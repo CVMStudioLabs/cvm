@@ -223,6 +223,8 @@ static int command(char *line) {
   if (strtok(NULL, sep) || (a && !number(a, &x)) || (b && !number(b, &y)))
     return -1;
   if (host && EQ(cmd, "devices") && !a) {
+    fprintf(stderr, "board %s LED %s button %s\n", sim.profile->name,
+            sim.profile->led, sim.profile->button);
     fprintf(stderr, "GPIO_INPUT 0x%08lx GPIO_OUTPUT 0x%08lx millis %lu\n",
             U(sim.input), U(sim.output), U(sim.millis));
   } else if (host && EQ(cmd, "gpio") && a && !b) {
@@ -302,7 +304,8 @@ static int command(char *line) {
 }
 
 static void usage(void) {
-  fputs("usage: cvmdbg [--target vm|sim] [--console stdio|uart] [-x commands] "
+  fputs("usage: cvmdbg [--target vm|sim|sim-f446re|sim-pico2] [--console "
+        "stdio|uart] [-x commands] "
         "[--input bytes] "
         "file.cvm\n",
         stderr);
@@ -360,7 +363,7 @@ int main(int argc, char **argv) {
     }
   }
   if (i != argc - 1 || argv[i][0] == '-' ||
-      (options.uart_console && !options.simulate)) {
+      (options.uart_console && !options.profile)) {
     usage();
     return 2;
   }
@@ -377,6 +380,11 @@ int main(int argc, char **argv) {
                      guest    ? guest
                      : script ? stdin
                               : NULL);
+  if (options.profile && !host) {
+    fputs("invalid simulator board mapping\n", stderr);
+    rc = 125;
+    goto done;
+  }
   if (!load(argv[i])) {
     rc = 125;
     goto done;

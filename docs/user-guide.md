@@ -109,7 +109,8 @@ normally, so check stderr to distinguish the two.
 
 The default `--target vm` runs without device bindings. Choose `--target sim`
 to run the same image with simulated peripherals. Both `cvm` and `cvmdbg`
-accept this option.
+also accept `--target sim-f446re` and `--target sim-pico2` for the
+[board example](hal.md#board-profiles).
 
 ```sh
 bin/cvmcc examples/vm/gpio.c -o build/gpio.cvm

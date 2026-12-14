@@ -1,9 +1,34 @@
 #include "sim.h"
 #include <string.h>
 
+/* Driver line numbers select bits in separate virtual input/output words.
+   Only the BSP knows which physical pins those bits represent. */
+static const CvmPin generic[] = {{CVM_LED_GREEN, CVM_GPIO_TOGGLE, 5, 0},
+                                 {CVM_BUTTON_USER, CVM_GPIO_GET, 0, 0}};
+static const CvmPin f446re[] = {{CVM_LED_GREEN, CVM_GPIO_TOGGLE, 5, 0},
+                                {CVM_BUTTON_USER, CVM_GPIO_GET, 13, 1}};
+static const CvmPin pico2[] = {{CVM_LED_GREEN, CVM_GPIO_TOGGLE, 25, 0}};
+#define COUNT(a) (sizeof(a) / sizeof((a)[0]))
+static const SimProfile profiles[] = {
+    {"sim", "OUT5", "IN0", generic, COUNT(generic)},
+    {"sim-f446re", "PA5", "PC13", f446re, COUNT(f446re)},
+    {"sim-pico2", "GP25", "none", pico2, COUNT(pico2)}};
+
 static void gpio_write(Sim *s, Word value) {
   s->output = value;
   s->writes++;
+}
+static int toggle_line(void *ctx, Word line, Word *level) {
+  Sim *s = ctx;
+  Word mask = (Word)1 << line;
+  gpio_write(s, s->output ^ mask);
+  *level = s->output & mask;
+  return 0;
+}
+static int get_line(void *ctx, Word line, Word *level) {
+  Sim *s = ctx;
+  *level = s->input & ((Word)1 << line);
+  return 0;
 }
 static int gpio_set(void *ctx, Word mask, Word *result) {
   Sim *s = ctx;
@@ -65,7 +90,18 @@ static int write_gpio(void *ctx, Word addr, Word width, Word value) {
 }
 
 void sim_reset(Sim *s) {
+  Word i;
   s->input = s->output = s->writes = s->millis = 0;
+  for (i = 0; i < s->board.count; i++) {
+    const CvmPin *pin = &s->board.pins[i];
+    if (pin->active_low) {
+      Word mask = (Word)1 << pin->line;
+      if (pin->service == CVM_GPIO_GET)
+        s->input |= mask;
+      else
+        s->output |= mask;
+    }
+  }
   memset(s->i2c, 0, sizeof s->i2c);
 }
 
@@ -90,14 +126,20 @@ const CvmHost *hosted_init(Sim *s, Cvm *vm, const HostOptions *options,
   static const CvmRegion gpio = {CVM_GPIO_INPUT, CVM_GPIO_OUTPUT + 3, read_gpio,
                                  write_gpio};
   CvmConsole terminal;
+  Word i;
   terminal.context = input;
   terminal.input = input ? terminal_input : NULL;
   terminal.output = terminal_output;
   cvm_console_attach(vm, &terminal);
-  if (!options->simulate)
+  if (!options->profile)
     return NULL;
 
-  sim_reset(s);
+  s->profile = options->profile;
+  s->board.context = s;
+  s->board.pins = s->profile->pins;
+  s->board.count = s->profile->count;
+  s->board.toggle = toggle_line;
+  s->board.get = get_line;
   s->gpio.context = s;
   s->gpio.set = gpio_set;
   s->gpio.clear = gpio_clear;
@@ -115,6 +157,12 @@ const CvmHost *hosted_init(Sim *s, Cvm *vm, const HostOptions *options,
   s->bus.write = i2c_write;
 
   cvm_hal_init(&s->hal);
+  if (cvm_hal_board(&s->hal, &s->board))
+    return NULL;
+  for (i = 0; i < s->board.count; ++i)
+    if (s->board.pins[i].line >= 32)
+      return NULL;
+  sim_reset(s);
   cvm_hal_gpio(&s->hal, &s->gpio);
   cvm_hal_uart(&s->hal, &s->uart);
   cvm_hal_timer(&s->hal, &s->timer);
@@ -138,9 +186,16 @@ int host_option(char **argv, int *index, HostOptions *options) {
   if (!value)
     return 0;
   if (target) {
-    if (strcmp(value, "sim") && strcmp(value, "vm"))
-      return 0;
-    options->simulate = !strcmp(value, "sim");
+    size_t i;
+    options->profile = NULL;
+    if (!strcmp(value, "vm"))
+      return 1;
+    for (i = 0; i < COUNT(profiles); i++)
+      if (!strcmp(value, profiles[i].name)) {
+        options->profile = &profiles[i];
+        return 1;
+      }
+    return 0;
   } else {
     if (strcmp(value, "stdio") && strcmp(value, "uart"))
       return 0;

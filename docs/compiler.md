@@ -62,7 +62,7 @@ supported initializer forms. See [globals.c](../examples/vm/globals.c).
   Direct calls to these functions become VM I/O instructions.
 - The [HAL headers](../include/hal/) expose individual drivers through
   `<hal/gpio.h>`, `<hal/uart.h>`, `<hal/spi.h>`, `<hal/timer.h>` and
-  `<hal/i2c.h>`. Console calls still use `<stdio.h>`.
+  `<hal/i2c.h>`. Use `<hal/board.h>` for discovery and logical GPIO. Console calls still use `<stdio.h>`.
 - [gpio.h](../include/gpio.h) and [cvm_io.h](../include/cvm_io.h) wrap the
   [native call interface](host-interface.md) for CVM2. The compiler extension
   `__cvm_native(id, ...)` takes a constant ID and scalar arguments and returns

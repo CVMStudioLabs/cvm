@@ -100,6 +100,10 @@ the watch. Use `restart` to repeat a run with a watch set in advance.
 
 ## Simulated devices
 
+The [board profiles](hal.md#board-profiles) also work with `cvmdbg`.
+Use `devices` to see the selected wiring. On `sim-f446re`, `gpio 0`
+presses the active-low button and `gpio 0x2000` releases it.
+
 Run `bin/cvmdbg --target sim build/gpio.cvm` with the
 [GPIO example](host-interface.md#run-a-simulated-peripheral).
 Use `devices` to inspect GPIO and virtual time, `gpio 0x42` to set input
