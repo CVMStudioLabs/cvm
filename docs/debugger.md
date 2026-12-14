@@ -110,7 +110,9 @@ command stays within RAM. Restart resets the devices and preserves the watch.
 
 ## Scripted sessions and guest I/O
 
-Debugger output goes to stderr and guest output goes to stdout. By default
+Both [console routes](hal.md#try-two-console-routes) preserve the same
+separation between commands and guest bytes. Debugger output goes to stderr
+and guest output goes to stdout. By default
 stdin supplies commands and guest reads return EOF. Use `--input file` to
 supply guest bytes. With `-x file`, the debugger reads commands from the file
 and leaves stdin for the guest unless `--input` is also given.

@@ -39,7 +39,10 @@ The [embedding API](vm.md#embedding-the-vm) already supports byte input
 and output. The [host interface](host-interface.md) supports native calls
 and controlled memory-mapped I/O. Use `--target sim` on Linux to exercise
 GPIO, UART, timers, SPI and I²C. The STM32 firmware still needs to supply
-board-specific callbacks using the same IDs and virtual addresses.
+board-specific callbacks using the same IDs and virtual addresses. The
+[HAL library](hal.md#embed-the-library) can attach a UART console and
+register selected native drivers. Include the HAL instance and its driver
+state in the board RAM budget when enabled.
 
 ST-LINK can debug the native firmware. The hosted [VM debugger](debugger.md)
 inspects guest instructions, registers and frames. Its optional stepping
@@ -70,7 +73,8 @@ root. They build a separate hosted runner with the proposed capacities.
 
 ```sh
 cc -std=c89 -pedantic-errors -O2 -DMEMORY=32768 -DMAX_REGS=1024 \
-   -DCVM_FRAMES=128 src/vm.c src/sim.c lib/libcvm_core.a -o bin/cvm-budget
+   -DCVM_FRAMES=128 -Isrc -Iplatform/linux/sim src/vm.c platform/linux/sim/sim.c \
+   lib/libcvm_hal.a lib/libcvm_core.a -o bin/cvm-budget
 bin/cvmcc -O2 benchmarks/recursion.c -o build/recursion-budget.cvm
 bin/cvm-budget --profile build/recursion-budget.cvm
 ```

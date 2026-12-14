@@ -18,24 +18,13 @@
 static unsigned char memory[MEMORY];
 static Word regs[MAX_REGS];
 static Frame frames[CVM_FRAMES];
-static int input(void *ctx) { return getc((FILE *)ctx); }
-static int output(int c, void *ctx) {
-  (void)ctx;
-  return putchar(c);
-}
-static Cvm vm = {memory,     MEMORY, regs,   MAX_REGS, frames,
-                 CVM_FRAMES, NULL,   output, NULL,     0};
+static Cvm vm = {memory,     MEMORY, regs, MAX_REGS, frames,
+                 CVM_FRAMES, NULL,   NULL, NULL,     0};
 static unsigned char *image, *breaks;
 static size_t length;
 static CvmState state;
 static Sim sim;
-static int simulate;
-static CvmStatus start_session(void) {
-  if (simulate)
-    sim_init(&sim, &vm);
-  return cvm_start_host(&state, &vm, image, length,
-                        simulate ? &sim.host : NULL);
-}
+static const CvmHost *host;
 
 static struct {
   Word start, size;
@@ -233,13 +222,12 @@ static int command(char *line) {
   b = strtok(NULL, sep);
   if (strtok(NULL, sep) || (a && !number(a, &x)) || (b && !number(b, &y)))
     return -1;
-  if (simulate && EQ(cmd, "devices") && !a) {
+  if (host && EQ(cmd, "devices") && !a) {
     fprintf(stderr, "GPIO_INPUT 0x%08lx GPIO_OUTPUT 0x%08lx millis %lu\n",
             U(sim.input), U(sim.output), U(sim.millis));
-  } else if (simulate && EQ(cmd, "gpio") && a && !b) {
+  } else if (host && EQ(cmd, "gpio") && a && !b) {
     sim.input = x;
-  } else if (simulate && EQ(cmd, "watch") && b && x == CVM_GPIO_OUTPUT &&
-             y == 4) {
+  } else if (host && EQ(cmd, "watch") && b && x == CVM_GPIO_OUTPUT && y == 4) {
     watch.start = x;
     watch.size = y;
     fputs("watching GPIO_OUTPUT\n", stderr);
@@ -295,7 +283,9 @@ static int command(char *line) {
     help();
   else if (EQ(cmd, "restart")) {
     memset(memory, 0, sizeof memory);
-    start_session();
+    if (host)
+      sim_reset(&sim);
+    cvm_start_host(&state, &vm, image, length, host);
     where();
   } else if (EQ(cmd, "regs")) {
     fprintf(stderr, "depth %lu sp %lu pending %lu\n", U(state.depth),
@@ -312,7 +302,8 @@ static int command(char *line) {
 }
 
 static void usage(void) {
-  fputs("usage: cvmdbg [--target vm|sim] [-x commands] [--input bytes] "
+  fputs("usage: cvmdbg [--target vm|sim] [--console stdio|uart] [-x commands] "
+        "[--input bytes] "
         "file.cvm\n",
         stderr);
 }
@@ -337,7 +328,7 @@ static int load(const char *path) {
     return 0;
   }
   fclose(f);
-  if (start_session() == CVM_TRAPPED) {
+  if (cvm_start_host(&state, &vm, image, length, host) == CVM_TRAPPED) {
     fprintf(stderr, "%s\n", state.error);
     return 0;
   }
@@ -349,6 +340,7 @@ static int load(const char *path) {
 
 int main(int argc, char **argv) {
   char line[256];
+  HostOptions options = {0};
   FILE *commands = stdin, *guest = NULL;
   const char *script = NULL, *data = NULL;
   int i, rc = 0;
@@ -362,12 +354,13 @@ int main(int argc, char **argv) {
       script = argv[++i];
     else if (EQ(argv[i], "--input"))
       data = argv[++i];
-    else if (target_option(argv, &i, &simulate) != 1) {
+    else if (!host_option(argv, &i, &options)) {
       usage();
       return 2;
     }
   }
-  if (i != argc - 1 || argv[i][0] == '-') {
+  if (i != argc - 1 || argv[i][0] == '-' ||
+      (options.uart_console && !options.simulate)) {
     usage();
     return 2;
   }
@@ -380,10 +373,10 @@ int main(int argc, char **argv) {
     rc = 2;
     goto done;
   }
-  if (guest || script) {
-    vm.context = guest ? guest : stdin;
-    vm.input = input;
-  }
+  host = hosted_init(&sim, &vm, &options,
+                     guest    ? guest
+                     : script ? stdin
+                              : NULL);
   if (!load(argv[i])) {
     rc = 125;
     goto done;

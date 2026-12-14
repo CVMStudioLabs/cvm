@@ -13,7 +13,7 @@ a read-only image with caller-provided memory and optional byte I/O callbacks.
 - [Host interface](docs/host-interface.md) — native calls, controlled MMIO and simulated peripherals.
 - [Embedded reference platform](docs/embedded.md) — STM32 NUCLEO-F446RE, proposed RAM budget and hardware test plan.
 - [Debugger](docs/debugger.md) — step through bytecode, inspect traps and watch memory writes.
-- [HAL design](docs/hal.md) — device interfaces, console routing, interrupt events and open heap questions.
+- [Hardware abstraction layer](docs/hal.md) — console routing, typed peripheral drivers and planned event handling.
 - [Benchmarks](docs/benchmarks.md) — measure execution time, bytecode size and peak VM resources, and compare with Python.
 
 ## Repository layout
@@ -24,6 +24,6 @@ core. The [target headers](include) define the available C library interface.
 counter. The [test guide](tests/README.md) explains how to run and extend the
 suite.
 
-Run `make` to create `bin/` for tools, `lib/` for the VM library and `build/`
+Run `make` to create `bin/` for tools, `lib/` for the VM and HAL libraries and `build/`
 for intermediate files. Try the [first program](docs/user-guide.md#build-and-run)
 with `bin/cvmcc` and `bin/cvm`. Run `make clean` to delete all three directories.

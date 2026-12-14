@@ -192,6 +192,9 @@ Provide a writable byte array and its byte count, a Word array and its word
 count, and a Frame array and its frame count. Use separate state and writable
 buffers for concurrent executions. The image can be shared.
 
+The optional [HAL library](hal.md#console-only) can install a custom,
+buffered or UART console in the same callback slots.
+
 The optional `input(context)` callback returns a byte or a negative value for
 EOF. The optional `output(byte, context)` callback returns a nonnegative value
 on success. Missing callbacks, EOF and I/O errors give the guest
@@ -217,7 +220,8 @@ To try a smaller hosted configuration after `make`, run
 
 ```sh
 cc -std=c89 -pedantic-errors -DMEMORY=4096 -DMAX_REGS=512 -DCVM_FRAMES=16 \
-   src/vm.c src/sim.c lib/libcvm_core.a -o bin/small
+   -Isrc -Iplatform/linux/sim src/vm.c platform/linux/sim/sim.c \
+   lib/libcvm_hal.a lib/libcvm_core.a -o bin/small
 bin/small build/counter.cvm
 ```
 

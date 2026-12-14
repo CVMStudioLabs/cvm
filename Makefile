@@ -24,12 +24,29 @@ build/make/profile.o: src/core.c $(HEADERS) | build/make
 build/make/step.o: src/core.c $(HEADERS) | build/make
 	$(CC) $(CPPFLAGS) $(CFLAGS) -std=c89 -pedantic-errors -DCVM_STEP -c $< -o $@
 
-build/make/sim.o build/make/vm.o build/make/dbg.o: src/sim.h include/cvm_devices.h
+HAL_OBJECTS = $(addprefix build/make/hal/,$(addsuffix .o,hal console buffer gpio uart timer spi i2c))
+HAL_HEADERS = src/hal/hal.h src/cvm.h include/cvm_devices.h
+SIM_DIR = platform/linux/sim
 
-bin/cvmdbg: build/make/dbg.o build/make/sim.o lib/libcvm_core.a | bin
+build/make/hal:
+	mkdir -p $@
+
+build/make/hal/%.o: src/hal/%.c $(HAL_HEADERS) | build/make/hal
+	$(CC) $(CPPFLAGS) $(CFLAGS) -std=c89 -pedantic-errors -c $< -o $@
+
+lib/libcvm_hal.a: $(HAL_OBJECTS) | lib
+	$(AR) rcs build/make/libcvm_hal.a $^
+	mv build/make/libcvm_hal.a $@
+
+build/make/vm.o build/make/dbg.o: override CPPFLAGS += -Isrc -I$(SIM_DIR)
+build/make/vm.o build/make/dbg.o: $(SIM_DIR)/sim.h $(HAL_HEADERS)
+build/make/sim.o: $(SIM_DIR)/sim.c $(SIM_DIR)/sim.h $(HAL_HEADERS) | build/make
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Isrc -std=c89 -pedantic-errors -c $< -o $@
+
+bin/cvmdbg: build/make/dbg.o build/make/sim.o lib/libcvm_core.a lib/libcvm_hal.a | bin
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ $(LDLIBS) -o $@
 
-bin/cvm: build/make/vm.o build/make/sim.o lib/libcvm_core.a | bin
+bin/cvm: build/make/vm.o build/make/sim.o lib/libcvm_core.a lib/libcvm_hal.a | bin
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ $(LDLIBS) -o $@
 
 bin/cvmld: build/make/link.o
