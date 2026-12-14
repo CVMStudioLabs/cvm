@@ -123,6 +123,10 @@ The repository's `include/` directory is for guest programs.
 const char *cvm_run(Cvm *vm, const unsigned char *image, size_t length);
 ```
 
+For a host using the same ABI as the build, you can also link your application
+against `lib/libcvm_core.a` and use `-Isrc` to find `cvm.h`. Rebuild the core
+with the target toolchain when moving to a different architecture.
+
 The caller owns the image and all buffers for the duration of the call.
 Provide a writable byte array and its byte count, a Word array and its word
 count, and a Frame array and its frame count. Use separate state and writable
@@ -153,8 +157,8 @@ To try a smaller hosted configuration after `make`, run
 
 ```sh
 cc -std=c89 -pedantic-errors -DMEMORY=4096 -DMAX_REGS=512 -DCVM_FRAMES=16 \
-   src/core.c src/vm.c -o build/small
-./build/small build/counter.cvm
+   src/core.c src/vm.c -o bin/small
+bin/small build/counter.cvm
 ```
 
 This command assumes the [counter image](user-guide.md#link-multiple-files)

@@ -4,7 +4,7 @@ name=$1
 driver=$2
 export CVM_BINDIR=$3
 unset CVM_MAX_ERRORS
-tmp=$(mktemp -d)
+tmp=$(mktemp -d "$3/../build/recovery.XXXXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 reject() {
     status=0

@@ -8,8 +8,8 @@ default build has no LLVM dependency.
 
 ```sh
 make
-./cvmcc examples/vm/local_string.c -o build/example.cvm
-./cvm build/example.cvm
+bin/cvmcc examples/vm/local_string.c -o build/example.cvm
+bin/cvm build/example.cvm
 ```
 
 The [example](../examples/vm/local_string.c) changes the first character of
@@ -17,29 +17,43 @@ The [example](../examples/vm/local_string.c) changes the first character of
 entry point and an explicit return value. Check the [compiler reference](compiler.md)
 before using library functions or floating-point types.
 
+## Build directories
+
+| Directory | Contents |
+| --- | --- |
+| `bin/` | The driver, compiler stages, linker, VM and any CMake test executables |
+| `lib/` | The static VM library, `libcvm_core.a` |
+| `build/` | Object files, temporary compiler files, CMake configuration and test artifacts |
+
+The default `make` creates all three directories. **`make clean` removes all
+three, including any files you saved in them.** Keep source files elsewhere.
+CMake's clean target removes `bin/` and `lib/` and retains its configuration
+in `build/`. Clean before switching build systems or configurations since
+they share output paths.
+
 ## Link multiple files
 
 The [counter example](../examples/counter) shares a global variable and a
 function between two source files. Build and run both in one command sequence.
 
 ```sh
-./cvmcc examples/counter/main.c examples/counter/counter.c -o build/counter.cvm
-./cvm build/counter.cvm
+bin/cvmcc examples/counter/main.c examples/counter/counter.c -o build/counter.cvm
+bin/cvm build/counter.cvm
 ```
 
 Expect `counter ok`. To rebuild just one file after a change, keep the object
 files and link them separately.
 
 ```sh
-./cvmcc -c examples/counter/main.c -o build/main.cvo
-./cvmcc -c examples/counter/counter.c -o build/counter.cvo
-./cvmcc build/main.cvo build/counter.cvo -o build/linked.cvm
-./cvm build/linked.cvm
+bin/cvmcc -c examples/counter/main.c -o build/main.cvo
+bin/cvmcc -c examples/counter/counter.c -o build/counter.cvo
+bin/cvmcc build/main.cvo build/counter.cvo -o build/linked.cvm
+bin/cvm build/linked.cvm
 ```
 
 The driver accepts a mix of `.c` and `.cvo` files when linking. Put `-o` and
 the output path last. To call the linker directly, use
-`build/cvmld build/main.cvo build/counter.cvo > build/linked.cvm`.
+`bin/cvmld build/main.cvo build/counter.cvo > build/linked.cvm`.
 
 ## Inspect a compilation
 
@@ -47,9 +61,9 @@ Each stop option takes a single source file. The example below saves the
 preprocessed C, syntax tree and relocatable object, respectively.
 
 ```sh
-./cvmcc -E examples/primes.c -o build/primes.i
-./cvmcc -S examples/primes.c -o build/primes.tree
-./cvmcc -c examples/primes.c -o build/primes.cvo
+bin/cvmcc -E examples/primes.c -o build/primes.i
+bin/cvmcc -S examples/primes.c -o build/primes.tree
+bin/cvmcc -c examples/primes.c -o build/primes.cvo
 ```
 
 If the driver fails, read stderr before running an older image at the same
@@ -65,19 +79,19 @@ normally, so check stderr to distinguish the two.
 
 `make test` runs the shell smoke tests. `make compare` also requires Python 3
 and compares selected programs against the host compiler. For the full
-[CTest suite](../tests/README.md), use a separate CMake build directory.
+[CTest suite](../tests/README.md), use CMake from the project root.
 
 ```sh
-cmake -S . -B out
-cmake --build out -j
-ctest --test-dir out -j 4 --output-on-failure
+cmake -S . -B build
+cmake --build build -j
+ctest --test-dir build -j 4 --output-on-failure
 ```
 
-With a single-configuration CMake build, use `CVM_BINDIR` to select its tools.
+Both build systems put the tools in the same place.
 
 ```sh
-CVM_BINDIR="$PWD/out" ./cvmcc examples/primes.c -o out/primes.cvm
-out/cvm out/primes.cvm
+bin/cvmcc examples/primes.c -o build/primes.cvm
+bin/cvm build/primes.cvm
 ```
 
 For a device without a filesystem, see [Embedding the VM](vm.md#embedding-the-vm).

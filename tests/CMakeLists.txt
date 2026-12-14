@@ -3,17 +3,17 @@ foreach(group alu memory control image io)
   set(source "${CMAKE_CURRENT_SOURCE_DIR}/unit/${group}.c")
   set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${source}")
   set(target "unit_${group}")
-  set(driver "#include \"${group}.c\"\nint main(int argc, char **argv) {\n  if(argc != 2) return 2;\n  reset();\n")
+  set(dispatcher "#include \"${group}.c\"\nint main(int argc, char **argv) {\n  if(argc != 2) return 2;\n  reset();\n")
   file(STRINGS "${source}" cases REGEX "^(CASE|ALU|ERROR_CASE)\\(")
   foreach(line IN LISTS cases)
     string(REGEX MATCH "^[A-Z_]+\\(([a-z0-9_]+)" matched "${line}")
     set(name "${CMAKE_MATCH_1}")
-    string(APPEND driver "  if(!strcmp(argv[1], \"${name}\")) return ${name}();\n")
+    string(APPEND dispatcher "  if(!strcmp(argv[1], \"${name}\")) return ${name}();\n")
     add_test(NAME unit.${group}.${name} COMMAND ${target} ${name})
     set_tests_properties(unit.${group}.${name} PROPERTIES LABELS "vm;unit;${group}" TIMEOUT 5)
   endforeach()
-  string(APPEND driver "  return 2;\n}\n")
-  file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/${target}.c" CONTENT "${driver}")
+  string(APPEND dispatcher "  return 2;\n}\n")
+  file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/${target}.c" CONTENT "${dispatcher}")
   add_executable(${target} "${CMAKE_CURRENT_BINARY_DIR}/${target}.c")
   target_include_directories(${target} PRIVATE unit)
   target_link_libraries(${target} PRIVATE cvm_core)
@@ -35,7 +35,7 @@ function(program name expected)
   endif()
   set(test "${kind}.${name}")
   add_test(NAME "${test}" COMMAND "${CMAKE_COMMAND}"
-    "-Dcompiler=${PROJECT_SOURCE_DIR}/cvmcc" "-Dbin=$<TARGET_FILE_DIR:cvmpp>"
+    "-Dcompiler=${driver}" "-Dbin=$<TARGET_FILE_DIR:cvmpp>"
     "-Dvm=$<TARGET_FILE:cvm>" "-Dsources=${files}"
     "-Dwork=${CMAKE_CURRENT_BINARY_DIR}/runs/${test}"
     "-Dexpected=${expected}" "-Doutput=${P_OUTPUT}" "-Dinput=${P_INPUT}"
@@ -111,9 +111,9 @@ program(floating_point 1 REJECT "floating point code generation unsupported")
 set(counter "${PROJECT_SOURCE_DIR}/examples/counter")
 add_custom_command(OUTPUT counter.inc
   COMMAND "${CMAKE_COMMAND}" -E env "CVM_BINDIR=$<TARGET_FILE_DIR:cvmpp>"
-    "${PROJECT_SOURCE_DIR}/cvmcc" "${counter}/main.c" "${counter}/counter.c" -o embedded.cvm
+    "${driver}" "${counter}/main.c" "${counter}/counter.c" -o embedded.cvm
   COMMAND "${CMAKE_COMMAND}" -P "${CMAKE_CURRENT_SOURCE_DIR}/embed.cmake"
-  DEPENDS cvmpp cvmscan cvmparse cvmgen cvmld "${PROJECT_SOURCE_DIR}/cvmcc"
+  DEPENDS cvmcc cvmpp cvmscan cvmparse cvmgen cvmld "${driver}"
     "${counter}/main.c" "${counter}/counter.c" "${counter}/counter.h"
     "${PROJECT_SOURCE_DIR}/include/stdio.h" "${PROJECT_SOURCE_DIR}/include/stddef.h"
     embed.cmake
@@ -128,7 +128,7 @@ foreach(case declarations semicolon statements arguments parameters array
              switching closing_paren fields cascade eof limit origins
              typedef_scope stray comma partial standalone bad_limit)
   add_test(NAME recovery.${case}
-    COMMAND sh check.sh "${case}" "${PROJECT_SOURCE_DIR}/cvmcc"
+    COMMAND sh check.sh "${case}" "${driver}"
             "$<TARGET_FILE_DIR:cvmparse>"
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/recovery")
   set_tests_properties(recovery.${case} PROPERTIES LABELS "frontend;recovery" TIMEOUT 5)

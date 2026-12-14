@@ -19,4 +19,6 @@ core. The [target headers](include) define the available C library interface.
 counter. The [test guide](tests/README.md) explains how to run and extend the
 suite. The [debugger proposal](docs/debugger.md) describes planned work.
 
-Start with `make`, then try the [first program](docs/user-guide.md#build-and-run).
+Run `make` to create `bin/` for tools, `lib/` for the VM library and `build/`
+for intermediate files. Try the [first program](docs/user-guide.md#build-and-run)
+with `bin/cvmcc` and `bin/cvm`. Run `make clean` to delete all three directories.

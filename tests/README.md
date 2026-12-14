@@ -1,16 +1,17 @@
 # Running the VM tests
 
-From the project root, use a separate CMake build directory. The existing
-Make build uses `build/` and can coexist with this one.
+Run these commands from the project root. CMake uses `build/` for intermediate
+files and shares `bin/` and `lib/` with Make. When changing build systems or
+compiler flags, run `make clean` first. It deletes all three directories.
 
 ```sh
-cmake -S . -B out
-cmake --build out -j
-ctest --test-dir out -j 4 --output-on-failure
+cmake -S . -B build
+cmake --build build -j
+ctest --test-dir build -j 4 --output-on-failure
 ```
 
-For CMake versions before 3.20, run `ctest` from inside `out/` without
-`--test-dir out`. No installed testing framework, Python, LLVM or hardware
+For CMake versions before 3.20, run `ctest` from inside `build/` without
+`--test-dir build`. No installed testing framework, Python, LLVM or hardware
 is required. These are host tests of the CVM1 target. The compiler driver
 uses a POSIX shell and the usual Unix utilities.
 
@@ -28,30 +29,29 @@ uses a POSIX shell and the usual Unix utilities.
 | recovery | 19 parser checks for independent diagnostics, locations, partial trees and limits |
 
 ```sh
-ctest --test-dir out -N
-ctest --test-dir out -L unit
-ctest --test-dir out -L functional
-ctest --test-dir out -L recovery
-ctest --test-dir out -R '^unit\.memory\.copy_backward$' -V
-ctest --test-dir out -R '^functional\.pointer_stride$' -V
-ctest --test-dir out --rerun-failed --output-on-failure
+ctest --test-dir build -N
+ctest --test-dir build -L unit
+ctest --test-dir build -L functional
+ctest --test-dir build -L recovery
+ctest --test-dir build -R '^unit\.memory\.copy_backward$' -V
+ctest --test-dir build -R '^functional\.pointer_stride$' -V
+ctest --test-dir build --rerun-failed --output-on-failure
 ```
 
-Each program has a private directory under `out/tests/runs/`. Its image and
+Each program has a private directory under `build/tests/runs/`. Its image and
 input remain available after the test. For example, inspect the standalone
 [pointer example](../examples/vm/pointer_stride.c) and run it again with
 
 ```sh
-out/cvm out/tests/runs/functional.pointer_stride/program.cvm
+bin/cvm build/tests/runs/functional.pointer_stride/program.cvm
 echo "$?"   # 13
 ```
 
-The driver uses the freshly built tools from CVM_BINDIR. To build an example
-manually using CMake's binaries, run
+To build an example manually with the same tools, run
 
 ```sh
-CVM_BINDIR="$PWD/out" ./cvmcc examples/vm/local_string.c -o out/example.cvm
-out/cvm out/example.cvm
+bin/cvmcc examples/vm/local_string.c -o build/example.cvm
+bin/cvm build/example.cvm
 ```
 
 ## Adding a case
@@ -82,10 +82,10 @@ recovery loop in CMakeLists.txt.
 Start with a fresh directory for each measurement to avoid accumulated counts.
 
 ```sh
-CC=gcc cmake -S . -B out/coverage -DCMAKE_C_FLAGS="--coverage -O0"
-cmake --build out/coverage -j
-ctest --test-dir out/coverage --output-on-failure
-(cd out/coverage && gcov -b CMakeFiles/cvm_core.dir/src/core.c.gcno)
+CC=gcc cmake -S . -B build/coverage -DCMAKE_C_FLAGS="--coverage -O0"
+cmake --build build/coverage -j
+ctest --test-dir build/coverage --output-on-failure
+(cd build/coverage && gcov -b CMakeFiles/cvm_core.dir/src/core.c.gcno)
 ```
 
 Coverage here measures the interpreter in src/core.c. It cannot establish

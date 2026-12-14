@@ -8,7 +8,7 @@ unit. Each separately compiled source file starts with an empty macro table.
 ## Inspect the result
 
 ```sh
-./cvmcc -E examples/counter/main.c -o build/main.i
+bin/cvmcc -E examples/counter/main.c -o build/main.i
 ```
 
 The [source](../examples/counter/main.c) includes [counter.h](../examples/counter/counter.h)
@@ -69,9 +69,9 @@ Extra tokens on a directive may be ignored. The driver has no `-D` or `-I` flags
 ## Standalone use and source locations
 
 ```sh
-build/cvmpp examples/counter/main.c include build/main.map > build/main.i
-build/cvmscan < build/main.i > build/main.tokens
-build/cvmparse --locations build/main.map < build/main.tokens > build/main.tree
+bin/cvmpp examples/counter/main.c include build/main.map > build/main.i
+bin/cvmscan < build/main.i > build/main.tokens
+bin/cvmparse --locations build/main.map < build/main.tokens > build/main.tree
 ```
 
 The first two arguments are the source path and one include directory. The

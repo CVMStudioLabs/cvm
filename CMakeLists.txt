@@ -7,14 +7,39 @@ if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
   add_compile_options(-Wall -Wextra -pedantic-errors)
 endif()
 
+# Keep all configurations in the same project-level output directories.
+set(bin_dir "${PROJECT_SOURCE_DIR}/bin")
+set(lib_dir "${PROJECT_SOURCE_DIR}/lib")
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "$<1:${bin_dir}>")
+set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "$<1:${lib_dir}>")
+set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "$<1:${lib_dir}>")
+set_property(DIRECTORY APPEND PROPERTY ADDITIONAL_CLEAN_FILES "${bin_dir};${lib_dir}")
+
+# A clean build can remove the output directories without reconfiguring.
+add_custom_target(output_dirs ALL
+  COMMAND "${CMAKE_COMMAND}" -E make_directory
+          "${bin_dir}" "${lib_dir}" "${PROJECT_SOURCE_DIR}/build"
+  VERBATIM)
+set(driver "${bin_dir}/cvmcc")
+add_custom_command(OUTPUT "${driver}"
+  COMMAND "${CMAKE_COMMAND}" -E copy "${PROJECT_SOURCE_DIR}/src/cvmcc.sh" "${driver}"
+  COMMAND chmod +x "${driver}"
+  DEPENDS src/cvmcc.sh output_dirs
+  VERBATIM)
+add_custom_target(cvmcc ALL DEPENDS "${driver}")
+
 add_library(cvm_core STATIC src/core.c)
+add_dependencies(cvm_core output_dirs)
 target_include_directories(cvm_core PUBLIC src)
 add_executable(cvm src/vm.c)
 target_link_libraries(cvm PRIVATE cvm_core)
 foreach(stage pp scan parse gen)
   add_executable(cvm${stage} src/${stage}.c)
+  add_dependencies(cvm${stage} output_dirs)
 endforeach()
 add_executable(cvmld src/link.c)
+add_dependencies(cvmld output_dirs)
+add_dependencies(cvmcc cvmpp cvmscan cvmparse cvmgen cvmld)
 
 include(CTest)
 if(BUILD_TESTING)

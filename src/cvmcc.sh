@@ -1,8 +1,8 @@
 #!/bin/sh
 set -eu
-root=$(CDPATH='' cd "$(dirname "$0")" && pwd)
-bin=${CVM_BINDIR:-$root/build}
-tmp=$(mktemp -d)
+root=$(CDPATH='' cd "$(dirname "$0")/.." && pwd)
+bin=${CVM_BINDIR:-$root/bin}
+tmp=$(mktemp -d "$root/build/cvmcc.XXXXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 mode=link
 case ${1-} in -E|-S|-c) mode=$1; shift;; esac

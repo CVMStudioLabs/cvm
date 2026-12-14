@@ -1,33 +1,56 @@
 LLVM_CONFIG ?= llvm-config
 CFLAGS ?= -O2 -Wall -Wextra -pedantic
 CXXFLAGS ?= -O2 -Wall
+
+TOOLS = bin/cvmpp bin/cvmscan bin/cvmparse bin/cvmgen bin/cvmld
+HEADERS = src/common.h src/tree.h src/lex.h src/isa.h src/cvm.h
+
 .PHONY: all clean test compare llvm
-all: cvm build/cvmpp build/cvmscan build/cvmparse build/cvmgen build/cvmld
+all: bin/cvm bin/cvmcc $(TOOLS) lib
 
-cvm: src/vm.c src/core.c src/cvm.h src/isa.h
-	$(CC) $(CFLAGS) -std=c89 -pedantic-errors src/vm.c src/core.c -o $@
+bin lib build/make:
+	mkdir -p $@
 
-build/backend: src/backend.cpp src/isa.h
-	mkdir -p build
-	$(CXX) $(CXXFLAGS) $$($(LLVM_CONFIG) --cxxflags) -std=c++17 $< -o $@ $$($(LLVM_CONFIG) --ldflags --libs core irreader --system-libs)
-	ln -sf "$$($(LLVM_CONFIG) --bindir)/clang" build/clang
+build/make/%.o: src/%.c $(HEADERS) | build/make
+	$(CC) $(CPPFLAGS) $(CFLAGS) -std=c89 -pedantic-errors -c $< -o $@
+
+lib/libcvm_core.a: build/make/core.o | lib
+	$(AR) rcs build/make/libcvm_core.a $<
+	mv build/make/libcvm_core.a $@
+
+bin/cvm: build/make/vm.o lib/libcvm_core.a | bin
+	$(CC) $(CFLAGS) $(LDFLAGS) $^ $(LDLIBS) -o $@
+
+bin/cvmld: build/make/link.o
+bin/cvmpp: build/make/pp.o
+bin/cvmscan: build/make/scan.o
+bin/cvmparse: build/make/parse.o
+bin/cvmgen: build/make/gen.o
+$(TOOLS): | bin
+	$(CC) $(CFLAGS) $(LDFLAGS) $< $(LDLIBS) -o $@
+
+bin/cvmcc: | $(TOOLS)
+bin/cvmcc-llvm: | bin/backend bin/clang
+bin/cvmcc bin/cvmcc-llvm: bin/%: src/%.sh | bin build/make
+	cp $< $@
+	chmod +x $@
+
+llvm: bin/cvm bin/cvmcc-llvm bin/backend bin/clang
+
+build/make/backend.o: src/backend.cpp src/isa.h | build/make
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $$($(LLVM_CONFIG) --cxxflags) -std=c++17 -c $< -o $@
+
+bin/backend: build/make/backend.o | bin
+	$(CXX) $(CXXFLAGS) $(LDFLAGS) $< -o $@ $$($(LLVM_CONFIG) --ldflags --libs core irreader --system-libs)
+
+bin/clang: | bin
+	ln -sf "$$($(LLVM_CONFIG) --bindir)/clang" $@
 
 test: all
 	CC="$(CC)" sh tests/pipeline.sh
 
-clean:
-	rm -rf build cvm
-
-build/cvmld: src/link.c
-build/cvmpp: src/pp.c
-build/cvmscan: src/scan.c
-build/cvmparse: src/parse.c
-build/cvmgen: src/gen.c
-build/cvmld build/cvmpp build/cvmscan build/cvmparse build/cvmgen: src/common.h src/tree.h src/lex.h src/isa.h src/cvm.h
-	mkdir -p build
-	$(CC) $(CFLAGS) -std=c89 -pedantic-errors $(filter %.c,$^) -o $@
-
-llvm: cvm build/backend
-
 compare: test
 	python3 tests/test.py
+
+clean:
+	rm -rf bin lib build

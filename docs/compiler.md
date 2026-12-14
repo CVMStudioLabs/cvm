@@ -1,6 +1,6 @@
 # Compiler reference
 
-The default [cvmcc driver](../cvmcc) compiles a subset of ANSI C (C89)
+The default [cvmcc driver](../src/cvmcc.sh) compiles a subset of ANSI C (C89)
 to [CVM1 bytecode](vm.md). All 32 C89 keywords are recognized by the scanner
 and parser. [The keyword fixture](../tests/keywords.c) illustrates the
 difference between syntax and execution. It parses successfully, but its
@@ -93,16 +93,16 @@ assigns final addresses. Only the generator and linker need the target ISA.
 Run these stages individually after `make` to inspect the intermediate files.
 
 ```sh
-build/cvmpp examples/primes.c include build/primes.map > build/primes.i
-build/cvmscan < build/primes.i > build/primes.tokens
-build/cvmparse --locations build/primes.map < build/primes.tokens > build/primes.tree
-build/cvmgen < build/primes.tree > build/primes.cvo
-build/cvmld build/primes.cvo > build/primes.cvm
+bin/cvmpp examples/primes.c include build/primes.map > build/primes.i
+bin/cvmscan < build/primes.i > build/primes.tokens
+bin/cvmparse --locations build/primes.map < build/primes.tokens > build/primes.tree
+bin/cvmgen < build/primes.tree > build/primes.cvo
+bin/cvmld build/primes.cvo > build/primes.cvm
 ```
 
 The original C++ backend is a separate experiment. With matching LLVM 22
 development tools, Clang and a C++17 compiler, `make llvm` builds it for
-`./cvmcc-llvm examples/primes.c -o build/legacy.cvm`. Its driver accepts one
+`bin/cvmcc-llvm examples/primes.c -o build/legacy.cvm`. Its driver accepts one
 source file. The rest of this reference describes the default C89 toolchain.
 
 ## Syntax error recovery
@@ -114,7 +114,7 @@ nearby follow-on errors. A recovered parse still fails. The driver stops before
 generating code for that file and leaves an existing output untouched.
 
 The default limit is 20 reported errors. Set a positive limit for one build
-with `CVM_MAX_ERRORS=5 ./cvmcc input.c -o output.cvm`. The standalone parser
+with `CVM_MAX_ERRORS=5 bin/cvmcc input.c -o output.cvm`. The standalone parser
 also accepts `--max-errors 5`. Reaching the limit stops parsing immediately.
 
 Diagnostics use the original path, physical line and one-based byte column of
@@ -127,9 +127,9 @@ coordinates. The CAST1 format remains unchanged.
 To inspect the surviving nodes of a failed parse, use the standalone stages.
 
 ```sh
-build/cvmpp tests/recovery/origins.c include build/origins.map > build/origins.i
-build/cvmscan < build/origins.i > build/origins.tokens
-build/cvmparse --locations build/origins.map --partial < build/origins.tokens > build/partial.tree
+bin/cvmpp tests/recovery/origins.c include build/origins.map > build/origins.i
+bin/cvmscan < build/origins.i > build/origins.tokens
+bin/cvmparse --locations build/origins.map --partial < build/origins.tokens > build/partial.tree
 ```
 
 The last command intentionally exits with status 1. With `--partial`, a completed
