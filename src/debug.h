@@ -1,0 +1,27 @@
+#ifndef CVM_DEBUG_H
+#define CVM_DEBUG_H
+#include "cvm.h"
+
+typedef enum { CVM_READY, CVM_HALTED, CVM_TRAPPED } CvmStatus;
+typedef struct {
+  Word op, a, b, c;
+} CvmInstruction;
+
+/* Caller-owned. Treat fields as read-only between calls. The image and
+   VM buffers must remain valid for the entire session. */
+typedef struct {
+  Cvm *vm;
+  const unsigned char *code, *table;
+  Word size, wide, stride;
+  Word pc, sp, base, count, depth, nargs;
+  int entering;
+  CvmStatus status;
+  const char *error;
+} CvmState;
+
+CvmStatus cvm_start(CvmState *state, Cvm *vm, const unsigned char *image,
+                    size_t length);
+CvmStatus cvm_step(CvmState *state);
+/* NULL on success. Decoding never changes the execution state. */
+const char *cvm_decode(const CvmState *state, Word pc, CvmInstruction *out);
+#endif

@@ -2,6 +2,9 @@
 #include "isa.h"
 
 #include "alu.h"
+#ifdef CVM_STEP
+#include "debug.h"
+#endif
 #ifdef CVM_PROFILE
 #include "profile.h"
 static void increment(unsigned long *p) {
@@ -25,22 +28,31 @@ static Word readword(const unsigned char *p) {
 #define RANGE(x, n)                                                            \
   if (!(x) || (x) > vm->memory_size || (n) > vm->memory_size - (x))            \
   return "invalid memory access"
-#ifdef CVM_PROFILE
+/* The step build splits initialization, fetch and dispatch into separate
+   calls. The normal and profile builds keep their local interpreter loop. */
+#ifdef CVM_STEP
+static const char *initialize(CvmState *state, Cvm *vm,
+                              const unsigned char *image, size_t length)
+#elif defined(CVM_PROFILE)
 const char *cvm_run_profile(Cvm *vm, const unsigned char *image, size_t length,
                             CvmProfile *profile)
 #else
 const char *cvm_run(Cvm *vm, const unsigned char *image, size_t length)
 #endif
 {
-  Word pc, data, size, sp, base = 0, count = 0, depth = 0, nargs = 0;
-  Word op, a, b, c, i, value;
-  Word *regs = vm->regs;
+  Word pc, data, size, sp, i;
   unsigned char *mem = vm->memory;
-  const unsigned char *p, *code, *table;
+  const unsigned char *code, *table;
   Word wide = 0, stride;
   int compact;
+#ifndef CVM_STEP
+  Word base = 0, count = 0, depth = 0, nargs = 0;
+  Word op, a, b, c, value;
+  Word *regs = vm->regs;
+  const unsigned char *p;
   Frame *f;
   int entering = 1;
+#endif
   if (length < 16 || image[0] != 'C' || image[1] != 'V' || image[2] != 'M' ||
       (image[3] != '1' && image[3] != '2'))
     return "bad magic";
@@ -63,7 +75,36 @@ const char *cvm_run(Cvm *vm, const unsigned char *image, size_t length)
   table = code + size * stride;
   for (i = 0; i < data; i++)
     mem[i] = image[16 + i];
+#ifdef CVM_STEP
+  state->pc = pc;
+  state->sp = sp;
+  state->size = size;
+  state->stride = stride;
+  state->wide = wide;
+  state->code = code;
+  state->table = table;
+  return NULL;
+}
+
+CvmStatus cvm_start(CvmState *state, Cvm *vm, const unsigned char *image,
+                    size_t length) {
+  CvmState empty = {0};
+  *state = empty;
+  state->vm = vm;
+  state->entering = 1;
+  state->error = initialize(state, vm, image, length);
+  state->status = state->error ? CVM_TRAPPED : CVM_READY;
+  return state->status;
+}
+
+const char *cvm_decode(const CvmState *state, Word pc, CvmInstruction *out) {
+  const unsigned char *p, *code = state->code, *table = state->table;
+  Word size = state->size, wide = state->wide, stride = state->stride;
+  Word op, a, b, c;
+  int compact = stride == 4;
+#else
   for (;;) {
+#endif
     if (pc >= size)
       trap("invalid instruction address");
     p = code + stride * pc++;
@@ -89,6 +130,33 @@ const char *cvm_run(Cvm *vm, const unsigned char *image, size_t length)
       b = readword(p + 4);
       c = readword(p + 8);
     }
+#ifdef CVM_STEP
+  out->op = op;
+  out->a = a;
+  out->b = b;
+  out->c = c;
+  return NULL;
+}
+
+static const char *execute(CvmState *state) {
+  Cvm *vm = state->vm;
+  Word *regs = vm->regs;
+  unsigned char *mem = vm->memory;
+  Word pc = state->pc, sp = state->sp, base = state->base;
+  Word depth = state->depth, count = state->count, nargs = state->nargs;
+  int entering = state->entering;
+  Frame *f;
+  Word op, a, b, c, i, value;
+  CvmInstruction ins;
+  const char *error = cvm_decode(state, pc, &ins);
+  if (error) return error;
+  pc++;
+  op = ins.op;
+  a = ins.a;
+  b = ins.b;
+  c = ins.c;
+  do {
+#endif
 #ifdef CVM_PROFILE
     increment(&profile->instructions);
     if (op <= LAST_OPCODE)
@@ -249,6 +317,10 @@ const char *cvm_run(Cvm *vm, const unsigned char *image, size_t length)
       f->dest = a;
       pc = op == CALL ? R(b) : b;
       base += count;
+#ifdef CVM_STEP
+      /* Only incoming arguments are live until ENTER succeeds. */
+      count = nargs;
+#endif
       entering = 1;
       break;
     case RET: {
@@ -257,6 +329,9 @@ const char *cvm_run(Cvm *vm, const unsigned char *image, size_t length)
         trap("unused arguments");
       if (!depth) {
         vm->result = result;
+#ifdef CVM_STEP
+        state->status = CVM_HALTED;
+#endif
         return NULL;
       }
       f = &vm->frames[--depth];
@@ -303,4 +378,25 @@ const char *cvm_run(Cvm *vm, const unsigned char *image, size_t length)
       return "unknown opcode";
     }
   }
+#ifdef CVM_STEP
+  while (0);
+  /* Commit only successful instructions. Traps and the outer RET leave
+     their original instruction and register window selected. */
+  state->pc = pc;
+  state->sp = sp;
+  state->base = base;
+  state->count = count;
+  state->depth = depth;
+  state->nargs = nargs;
+  state->entering = entering;
+  return NULL;
+}
+
+CvmStatus cvm_step(CvmState *state) {
+  if (state->status == CVM_READY) {
+    state->error = execute(state);
+    if (state->error) state->status = CVM_TRAPPED;
+  }
+  return state->status;
+#endif
 }

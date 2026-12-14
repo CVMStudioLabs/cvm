@@ -105,6 +105,17 @@ The hosted VM returns the low byte of the program's result. A VM trap prints
 a diagnostic on stderr and returns 125. A program can also return 125
 normally, so check stderr to distinguish the two.
 
+## Debug a program
+
+```sh
+bin/cvmcc tests/traps/divide_zero.c -o build/div.cvm
+bin/cvmdbg build/div.cvm
+```
+
+Enter `continue` to reach the trap, then `regs` and `bt` to inspect the
+registers and callers. Type `quit` to exit. The [debugger guide](debugger.md)
+covers stepping, breakpoints, memory watches and command files.
+
 ## Measure a program
 
 ```sh

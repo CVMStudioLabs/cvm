@@ -3,10 +3,10 @@ CFLAGS ?= -O2 -Wall -Wextra -pedantic
 CXXFLAGS ?= -O2 -Wall
 
 TOOLS = bin/cvmpp bin/cvmscan bin/cvmparse bin/cvmgen bin/cvmld
-HEADERS = src/common.h src/tree.h src/lex.h src/isa.h src/cvm.h src/opt.h src/alu.h src/profile.h
+HEADERS = src/common.h src/tree.h src/lex.h src/isa.h src/cvm.h src/opt.h src/alu.h src/profile.h src/debug.h src/names.h
 
 .PHONY: all clean test compare llvm
-all: bin/cvm bin/cvmcc $(TOOLS) lib
+all: bin/cvm bin/cvmdbg bin/cvmcc $(TOOLS) lib
 
 bin lib build/make:
 	mkdir -p $@
@@ -14,12 +14,18 @@ bin lib build/make:
 build/make/%.o: src/%.c $(HEADERS) | build/make
 	$(CC) $(CPPFLAGS) $(CFLAGS) -std=c89 -pedantic-errors -c $< -o $@
 
-lib/libcvm_core.a: build/make/core.o build/make/profile.o | lib
+lib/libcvm_core.a: build/make/core.o build/make/profile.o build/make/step.o | lib
 	$(AR) rcs build/make/libcvm_core.a $^
 	mv build/make/libcvm_core.a $@
 
 build/make/profile.o: src/core.c $(HEADERS) | build/make
 	$(CC) $(CPPFLAGS) $(CFLAGS) -std=c89 -pedantic-errors -DCVM_PROFILE -c $< -o $@
+
+build/make/step.o: src/core.c $(HEADERS) | build/make
+	$(CC) $(CPPFLAGS) $(CFLAGS) -std=c89 -pedantic-errors -DCVM_STEP -c $< -o $@
+
+bin/cvmdbg: build/make/dbg.o lib/libcvm_core.a | bin
+	$(CC) $(CFLAGS) $(LDFLAGS) $^ $(LDLIBS) -o $@
 
 bin/cvm: build/make/vm.o lib/libcvm_core.a | bin
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ $(LDLIBS) -o $@

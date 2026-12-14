@@ -1,6 +1,6 @@
 #ifndef FIXTURE_H
 #define FIXTURE_H
-#include "cvm.h"
+#include "debug.h"
 #include "isa.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -13,6 +13,7 @@ static unsigned char *image = storage + 1;
 static Word regs[16], pc;
 static Frame frames[3];
 static Cvm vm;
+static int stepping;
 static void put_word(unsigned char *p, Word x) {
   int i;
   for (i = 0; i < 4; ++i) {
@@ -52,7 +53,22 @@ static void reset(void) {
   vm.result = 0xdeadbeefU;
 }
 static int expect(size_t len, const char *trap, Word result) {
-  const char *actual = cvm_run(&vm, image, len);
+  const char *actual;
+  if (stepping) {
+    CvmState state;
+    int remaining = 10000;
+    cvm_start(&state, &vm, image, len);
+    while (state.status == CVM_READY && remaining--)
+      cvm_step(&state);
+    if (state.status == CVM_READY) {
+      fprintf(stderr, "step limit reached\n");
+      return 1;
+    }
+    actual = state.error;
+    if (cvm_step(&state) != (actual ? CVM_TRAPPED : CVM_HALTED))
+      return 1;
+  } else
+    actual = cvm_run(&vm, image, len);
   if (actual || trap) {
     if (trap && actual && strcmp(trap, actual) == 0)
       return 0;

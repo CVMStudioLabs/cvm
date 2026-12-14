@@ -1,0 +1,396 @@
+/* Hosted instruction debugger. Guest output owns stdout. */
+#include "debug.h"
+#include "isa.h"
+#include "names.h"
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define U(x) ((unsigned long)(x))
+#define EQ(a, b) (strcmp((a), (b)) == 0)
+#define LIMIT 10000000UL
+#ifndef CVM_FRAMES
+#define CVM_FRAMES 1024
+#endif
+
+static unsigned char memory[MEMORY];
+static Word regs[MAX_REGS];
+static Frame frames[CVM_FRAMES];
+static int input(void *ctx) { return getc((FILE *)ctx); }
+static int output(int c, void *ctx) {
+  (void)ctx;
+  return putchar(c);
+}
+static Cvm vm = {memory,     MEMORY, regs,   MAX_REGS, frames,
+                 CVM_FRAMES, NULL,   output, NULL,     0};
+static CvmState state;
+static unsigned char *image, *breaks;
+static size_t length;
+static struct {
+  Word start, size;
+  unsigned char *before;
+} watch;
+
+static void show_reg(Word n, Word value) {
+  fprintf(stderr, "r%lu = 0x%08lx (", U(n), U(value));
+  if (value & 0x80000000UL)
+    fprintf(stderr, "-%lu", U(0u - value));
+  else
+    fprintf(stderr, "%lu", U(value));
+  fprintf(stderr, ")\n");
+}
+
+/* Bits 0..2 indicate which of A, B and C are read as registers. */
+static int sources(Word op) {
+  if (op >= ADD && op <= SLE)
+    return 6;
+  if (op >= ADDI && op <= SLEI)
+    return 2;
+  switch (op) {
+  case JNZ:
+  case JZ:
+  case BGEI:
+  case BGEUI:
+  case PUSH:
+  case RET:
+    return 1;
+  case MOV:
+  case LOAD:
+  case CALL:
+  case OUT:
+  case PUTS:
+    return 2;
+  case STORE:
+    return 3;
+  case CALL1:
+    return 4;
+  case COPY:
+  case FILL:
+    return 7;
+  default:
+    return 0;
+  }
+}
+
+static void disasm(Word pc, int operands) {
+  CvmInstruction ins;
+  const char *err = cvm_decode(&state, pc, &ins);
+  Word r[3];
+  int i, mask;
+  fprintf(stderr, "%s pc %lu  ", pc == state.pc ? "->" : "  ", U(pc));
+  if (err) {
+    fprintf(stderr, "%s\n", err);
+    return;
+  }
+  fprintf(stderr, "%s %lu %lu %lu\n",
+          ins.op <= LAST_OPCODE ? opcode_names[ins.op] : "UNKNOWN", U(ins.a),
+          U(ins.b), U(ins.c));
+  if (!operands)
+    return;
+  r[0] = ins.a;
+  r[1] = ins.b;
+  r[2] = ins.c;
+  mask = sources(ins.op);
+  for (i = 0; i < 3; i++)
+    if ((mask & (1 << i)) && r[i] < state.count)
+      show_reg(r[i], regs[state.base + r[i]]);
+}
+
+static void where(void) {
+  if (state.status == CVM_TRAPPED)
+    fprintf(stderr, "trap at pc %lu: %s\n", U(state.pc), state.error);
+  if (state.status == CVM_HALTED)
+    fprintf(stderr, "halted result %lu (0x%08lx)\n", U(vm.result),
+            U(vm.result));
+  disasm(state.pc, 1);
+}
+
+static void backtrace(void) {
+  Word i;
+  fprintf(stderr, "#0 pc %lu\n", U(state.pc));
+  for (i = 0; i < state.depth; i++)
+    fprintf(stderr, "#%lu caller pc %lu\n", U(i + 1),
+            U(frames[state.depth - 1 - i].pc - 1));
+}
+
+/* Intersect the pending write with the watch range. Both ends are
+   validated before addition, even when inspecting a faulting program. */
+static Word snapshot(const CvmInstruction *ins, Word *start) {
+  Word *r = regs + state.base, addr, n, end;
+  if (ins->a >= state.count || ins->b >= state.count)
+    return 0;
+  if (ins->op == STORE) {
+    addr = r[ins->b];
+    n = ins->c;
+  } else if ((ins->op == COPY || ins->op == FILL) && ins->c < state.count) {
+    addr = r[ins->a];
+    n = r[ins->c];
+  } else
+    return 0;
+  if (addr >= MEMORY || n > MEMORY - addr)
+    return 0;
+  *start = addr > watch.start ? addr : watch.start;
+  end = addr + n;
+  if (end > watch.start + watch.size)
+    end = watch.start + watch.size;
+  if (end <= *start)
+    return 0;
+  memcpy(watch.before, memory + *start, end - *start);
+  return end - *start;
+}
+
+enum Mode { STEP, NEXT, RUN };
+static void resume(enum Mode mode, Word limit) {
+  Word depth = state.depth, target = state.pc + 1;
+  CvmInstruction ins;
+  if (mode == NEXT && state.status == CVM_READY &&
+      (cvm_decode(&state, state.pc, &ins) ||
+       (ins.op != CALL && ins.op != CALLD && ins.op != CALL1)))
+    mode = STEP;
+  while (state.status == CVM_READY) {
+    Word pc = state.pc, start = 0, n = 0, i;
+    if (watch.size && !cvm_decode(&state, pc, &ins))
+      n = snapshot(&ins, &start);
+    if (cvm_step(&state) != CVM_READY)
+      break;
+    if (n) {
+      fprintf(stderr, "write at pc %lu data %lu length %lu\n", U(pc), U(start),
+              U(n));
+      for (i = 0; i < n; i++)
+        if (watch.before[i] != memory[start + i]) {
+          fprintf(stderr, "data %lu: %02x -> %02x\n", U(start + i),
+                  (unsigned)watch.before[i], (unsigned)memory[start + i]);
+          break;
+        }
+      if (i == n)
+        fprintf(stderr, "bytes unchanged\n");
+      break;
+    }
+    if (mode == STEP)
+      break;
+    if (state.pc < state.size && breaks[state.pc]) {
+      fprintf(stderr, "breakpoint at pc %lu\n", U(state.pc));
+      break;
+    }
+    if (mode == NEXT && state.pc == target && state.depth == depth)
+      break;
+    if (!--limit) {
+      fprintf(stderr, "instruction limit reached\n");
+      break;
+    }
+  }
+  fflush(stdout);
+  where();
+}
+
+static int number(const char *s, Word *x) {
+  char *end;
+  unsigned long v;
+  if (!s || *s == '-')
+    return 0;
+  errno = 0;
+  v = strtoul(s, &end, 0);
+  if (errno || end == s || *end || v > 4294967295UL)
+    return 0;
+  *x = (Word)v;
+  return 1;
+}
+
+static void help(void) {
+  fputs("step (s) | next (n) [limit] | continue (c) [limit] | restart\n"
+        "break PC | delete PC | disasm [PC [count]] | where | regs | bt\n"
+        "mem offset count | watch offset count | unwatch | help | quit (q)\n",
+        stderr);
+}
+
+/* Return 1 to exit, -1 for a command error, 0 to keep reading. */
+static int command(char *line) {
+  const char *sep = " \t\r\n";
+  char *cmd = strtok(line, sep), *a, *b;
+  Word x = state.pc, y = 1, i;
+  if (!cmd || *cmd == '#')
+    return 0;
+  a = strtok(NULL, sep);
+  b = strtok(NULL, sep);
+  if (strtok(NULL, sep) || (a && !number(a, &x)) || (b && !number(b, &y)))
+    return -1;
+  if (EQ(cmd, "disasm")) {
+    if (x >= state.size || !y || y > state.size - x)
+      return -1;
+    for (i = 0; i < y; i++)
+      disasm(x + i, 0);
+  } else if (EQ(cmd, "break") || EQ(cmd, "delete")) {
+    if (!a || b || x >= state.size)
+      return -1;
+    breaks[x] = (unsigned char)EQ(cmd, "break");
+    fprintf(stderr, "breakpoint %s pc %lu\n", breaks[x] ? "set" : "deleted",
+            U(x));
+  } else if (EQ(cmd, "mem") || EQ(cmd, "watch")) {
+    if (!b || !y || x >= MEMORY || y > MEMORY - x)
+      return -1;
+    if (EQ(cmd, "mem")) {
+      for (i = 0; i < y; i++) {
+        if (!(i % 16))
+          fprintf(stderr, "data %lu:", U(x + i));
+        fprintf(stderr, " %02x", (unsigned)memory[x + i]);
+        if (i % 16 == 15 || i + 1 == y)
+          fputc('\n', stderr);
+      }
+    } else {
+      unsigned char *buf = realloc(watch.before, y);
+      if (!buf)
+        return -1;
+      watch.before = buf;
+      watch.start = x;
+      watch.size = y;
+      fprintf(stderr, "watching data %lu length %lu\n", U(x), U(y));
+    }
+  } else if (EQ(cmd, "continue") || EQ(cmd, "c") || EQ(cmd, "next") ||
+             EQ(cmd, "n")) {
+    if (b || (a && !x))
+      return -1;
+    resume(*cmd == 'n' ? NEXT : RUN, a ? x : LIMIT);
+  } else if (a)
+    return -1;
+  else if (EQ(cmd, "quit") || EQ(cmd, "q"))
+    return 1;
+  else if (EQ(cmd, "step") || EQ(cmd, "s"))
+    resume(STEP, 1);
+  else if (EQ(cmd, "where"))
+    where();
+  else if (EQ(cmd, "bt"))
+    backtrace();
+  else if (EQ(cmd, "unwatch"))
+    watch.size = 0;
+  else if (EQ(cmd, "help"))
+    help();
+  else if (EQ(cmd, "restart")) {
+    memset(memory, 0, sizeof memory);
+    cvm_start(&state, &vm, image, length);
+    where();
+  } else if (EQ(cmd, "regs")) {
+    fprintf(stderr, "depth %lu sp %lu pending %lu\n", U(state.depth),
+            U(state.sp), U(state.nargs));
+    for (i = 0; i < state.count; i++)
+      show_reg(i, regs[state.base + i]);
+    if (!state.entering)
+      for (i = 0; i < state.nargs; i++)
+        fprintf(stderr, "arg %lu = 0x%08lx\n", U(i),
+                U(regs[state.base + state.count + i]));
+  } else
+    return -1;
+  return 0;
+}
+
+static void usage(void) {
+  fputs("usage: cvmdbg [-x commands] [--input bytes] file.cvm\n", stderr);
+}
+static int load(const char *path) {
+  FILE *f = fopen(path, "rb");
+  long n;
+  if (!f) {
+    perror(path);
+    return 0;
+  }
+  if (fseek(f, 0, SEEK_END) || (n = ftell(f)) < 16 ||
+      n > 20L + MEMORY + 16L * MAX_CODE || fseek(f, 0, SEEK_SET)) {
+    fclose(f);
+    fprintf(stderr, "invalid image size\n");
+    return 0;
+  }
+  length = (size_t)n;
+  image = malloc(length);
+  if (!image || fread(image, 1, length, f) != length) {
+    fclose(f);
+    fprintf(stderr, "cannot load image\n");
+    return 0;
+  }
+  fclose(f);
+  if (cvm_start(&state, &vm, image, length) == CVM_TRAPPED) {
+    fprintf(stderr, "%s\n", state.error);
+    return 0;
+  }
+  breaks = calloc(state.size ? state.size : 1, 1);
+  if (!breaks)
+    fprintf(stderr, "cannot allocate breakpoints\n");
+  return breaks != NULL;
+}
+
+int main(int argc, char **argv) {
+  char line[256];
+  FILE *commands = stdin, *guest = NULL;
+  const char *script = NULL, *data = NULL;
+  int i, rc = 0;
+  if (argc == 2 && EQ(argv[1], "--help")) {
+    usage();
+    help();
+    return 0;
+  }
+  for (i = 1; i + 1 < argc - 1; i += 2) {
+    if (EQ(argv[i], "-x"))
+      script = argv[i + 1];
+    else if (EQ(argv[i], "--input"))
+      data = argv[i + 1];
+    else
+      break;
+  }
+  if (i != argc - 1 || argv[i][0] == '-') {
+    usage();
+    return 2;
+  }
+  if (script && !(commands = fopen(script, "r"))) {
+    perror(script);
+    return 2;
+  }
+  if (data && !(guest = fopen(data, "rb"))) {
+    perror(data);
+    rc = 2;
+    goto done;
+  }
+  if (guest || script) {
+    vm.context = guest ? guest : stdin;
+    vm.input = input;
+  }
+  if (!load(argv[i])) {
+    rc = 125;
+    goto done;
+  }
+  fprintf(stderr, "%lu instructions, type help for commands\n", U(state.size));
+  where();
+  for (;;) {
+    int action;
+    if (!script)
+      fputs("cvmdbg> ", stderr);
+    if (!fgets(line, sizeof line, commands))
+      break;
+    if (!strchr(line, '\n') && !feof(commands)) {
+      int ch;
+      do {
+        ch = getc(commands);
+      } while (ch != EOF && ch != '\n');
+      action = -1;
+    } else
+      action = command(line);
+    if (action == 1)
+      break;
+    if (action < 0) {
+      fputs("invalid command or range, type help\n", stderr);
+      if (script) {
+        rc = 2;
+        break;
+      }
+    }
+  }
+  if (ferror(commands))
+    rc = 2;
+done:
+  if (commands != stdin)
+    fclose(commands);
+  if (guest)
+    fclose(guest);
+  free(breaks);
+  free(watch.before);
+  free(image);
+  return rc;
+}

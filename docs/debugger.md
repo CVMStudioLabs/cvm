@@ -1,90 +1,150 @@
-# A debugger for CVM
+# Debugging CVM bytecode
 
-Design proposal. The current interpreter runs to completion or a trap. It has
-no debugger commands yet.
+`bin/cvmdbg` is a hosted, instruction-level debugger for CVM2 and CVM1
+images. It shares the [VM interpreter](../src/core.c) with `cvm`. You can
+inspect existing images without recompiling them or adding debug information.
 
-## First milestone
+## First session
 
-Start with a hosted `cvmdbg` executable. It would load the same CVM2 or CVM1 image as
-`cvm` and use the same instruction implementation. A caller debugging a failure
-should be able to answer three questions immediately.
+Build the [tools](user-guide.md#build-and-run), then compile the
+[divide-by-zero example](../tests/traps/divide_zero.c) from the project root.
 
-1. Which instruction failed, and what were its input operands?
-2. Which callers led to it?
-3. Which write last changed a suspect memory location?
-
-For a concrete first test, compile `tests/traps/divide_zero.c`. Step through
-the load of the zero-valued global. After SDIV traps, show the instruction
-index, the decoded source register numbers and values, and the call stack.
-Keep the faulting instruction selected until restart. This scenario needs no
-compiler changes or debug information.
-
-## Interpreter boundary
-
-Today `cvm_run` keeps pc, data size, code size, sp, register base and count,
-depth, pending argument count and entry state in local variables. A pause
-must preserve all of these, including the interval between PUSH and CALL.
-Move them into a caller-owned execution state that also borrows the image,
-length and Cvm buffers. Keep `cvm_run` as the existing convenience API.
-A possible C89 interface is
-
-```c
-typedef enum { CVM_READY, CVM_HALTED, CVM_TRAPPED } CvmStatus;
-CvmStatus cvm_start(CvmState *state, Cvm *vm,
-                    const unsigned char *image, size_t length);
-CvmStatus cvm_step(CvmState *state);
+```sh
+bin/cvmcc -O2 tests/traps/divide_zero.c -o build/div.cvm
+bin/cvmdbg build/div.cvm
 ```
 
-Initialization validates the image and copies static data once. A step executes
-exactly one instruction. Keep the current instruction index until execution
-succeeds. The existing fetch increments pc immediately, so recording its
-original value matters for jumps, calls and traps. A terminal step should
-return the same status without repeating I/O. Restart explicitly resets state
-and reloads static data. Console input and other external effects cannot be
-rewound automatically.
+The debugger stops before the first instruction of `main`. Enter these
+commands one at a time.
 
-Keep the command parser, breakpoint table, disassembly formatting and symbol
-lookup in the host executable. Use a shared dispatch implementation for
-single-step and continuous execution. Measure code size and throughput against
-the current loop before selecting the default embedded configuration.
+```text
+disasm 1 6
+break 4
+continue
+mem 16 4
+step
+continue
+regs
+bt
+quit
+```
 
-## Stop and inspect
+With the current compiler, instruction 4 loads the global variable `n`.
+The memory dump at byte offset 16 shows four zero bytes. Stepping executes
+the load and selects the division. Continuing reports the trap.
 
-| Proposed command | Behavior |
+```text
+trap at pc 5: division by zero
+-> pc 5  SDIV 1 0 1
+r0 = 0x00000005 (5)
+r1 = 0x00000000 (0)
+```
+
+Read the fields as opcode, A, B and C. For SDIV the destination is r1,
+the dividend is r0 and the divisor is r1. The failed instruction leaves
+the divisor visible. The arrow marks the selected instruction. A trap or
+the outermost RET keeps that instruction selected until `restart`.
+See the [instruction reference](vm.md#instruction-reference) for operand
+meanings. Optimization and image format can change instruction indices.
+
+## Commands
+
+A PC is a zero-based instruction index. A data address is a byte offset
+in guest linear memory. Numeric arguments accept decimal, `0x` hexadecimal
+and leading-zero octal.
+
+| Command | Effect |
 | --- | --- |
-| `disasm 20 5` | Decode five instructions starting at zero-based instruction index 20 |
-| `break 20` | Stop before instruction 20 using a host-side table, preserving read-only images |
-| `step` | Execute one instruction, even at a breakpoint |
-| `continue` | Skip the current breakpoint once, then check each subsequent pc, including loop re-entry |
-| `next` | On CALL, CALLD or CALL1, run to its return pc at the original depth, respecting other stops |
-| `regs` | Display active registers in hexadecimal and signed decimal |
-| `mem 16 8` | Read eight bytes at data offset 16 with bounds checks |
-| `bt` | Show current pc and saved caller sites, using saved return pc minus one |
-| `watch 16 4` | Pause after a successful STORE, COPY or FILL overlaps this byte range |
+| `where` | Show the selected instruction, its available source registers and any halt or trap. |
+| `disasm [PC [count]]` | Decode instructions without executing them. Defaults to one instruction at the selected PC. |
+| `step` or `s` | Execute one instruction, entering calls. |
+| `next [limit]` or `n` | Step over CALL, CALLD or CALL1 until the return PC at the original depth. Other instructions take one step. |
+| `continue [limit]` or `c` | Resume until a stop. The current breakpoint is skipped once and remains active on loop re-entry. |
+| `break PC`, `delete PC` | Set or remove a breakpoint before the specified instruction. The image remains read-only. |
+| `regs` | Show call depth, stack pointer, active registers and pending arguments. Register values include hex and signed decimal. |
+| `bt` | List the current PC and each caller's call instruction, starting with the nearest caller. |
+| `mem offset count` | Show a bounded range of data bytes in hexadecimal. |
+| `watch offset count` | Set or replace the single watched data range. |
+| `unwatch` | Disable the watchpoint. |
+| `restart` | Clear hosted guest memory, reload initial data and return to entry. Breakpoints and the watch range persist. External I/O is not rewound. |
+| `help`, `quit` or `q` | Show commands or exit. |
 
-Instruction indices and data offsets are different address spaces. Show the
-space explicitly. For watchpoints, capture the destination and length before
-execution and compare the old and new bytes afterward. Report the writing pc.
-Keep debugger input separate from the program's IN callback so a command file
-can drive repeatable CTest sessions.
+Both `next` and `continue` respect breakpoints, watches and traps. Each
+defaults to 10,000,000 instructions. Use `continue 1000` to stop sooner.
+The limit bounds VM instructions. A blocking host input callback can still
+wait for a byte.
 
-## Source-level debugging later
+### Find a writer
 
-Extend the parser’s existing source location map through the serialized
-syntax tree. Let the generator emit optional
-object-relative instruction ranges. The linker can relocate these alongside
-symbols into a companion map keyed to the exact image. The current parser's
-preprocessed line numbers alone cannot reliably identify original source.
-A missing or mismatched map should leave instruction debugging usable.
-Add variable locations and lexical lifetimes after source stepping works.
+Compile [volatile_word.c](../examples/vm/volatile_word.c) and follow the
+two writes to its local variable.
 
-## Acceptance tests
+```sh
+bin/cvmcc -O2 examples/vm/volatile_word.c -o build/port.cvm
+bin/cvmdbg build/port.cvm
+```
 
-- Run the same small VM fixtures continuously and one step at a time. Compare
-  full result, output bytes, final memory and any trap.
-- Pause after PUSH, on entry, deep in recursion and just before RET. Resume
-  and compare against uninterrupted execution.
-- Stop twice at a loop breakpoint without modifying any image bytes.
-- Check watchpoints on overlapping copies, zero-length fills and failed stores.
-- Bound scripted runs by instruction count so an infinite loop can be stopped.
-- Verify that production builds need no terminal, debugger storage or map file.
+```text
+watch 16 4
+continue
+continue
+mem 16 4
+quit
+```
+
+A watch stops **after** a successful STORE, COPY or FILL that overlaps the
+range. The report gives the writing PC, the intersection and the first
+changed byte, or says the bytes were unchanged. The selected PC is now the
+next instruction. Failed writes and zero-length operations do not trigger
+the watch. Use `restart` to repeat a run with a watch set in advance.
+
+## Scripted sessions and guest I/O
+
+Debugger output goes to stderr and guest output goes to stdout. By default
+stdin supplies commands and guest reads return EOF. Use `--input file` to
+supply guest bytes. With `-x file`, the debugger reads commands from the file
+and leaves stdin for the guest unless `--input` is also given.
+
+```sh
+bin/cvmcc examples/vm/echo.c -o build/echo.cvm
+printf 'continue\\nquit\\n' > build/echo.dbg
+printf 'hello\\n' | bin/cvmdbg -x build/echo.dbg build/echo.cvm 2> build/echo.log
+```
+
+Use one command per line. Blank lines and lines beginning with `#` are
+ignored. A normal debugger exit returns zero, including after inspecting a
+guest trap. Invalid scripts or arguments return 2. An image load failure
+returns 125. See the [scripted tests](../tests/debug/check.sh) for examples.
+
+## Stepping API and embedded use
+
+The [C89 interface](../src/debug.h) borrows the image, VM and buffers for
+the lifetime of the session. Allocate a separate `CvmState` for each VM.
+
+- `cvm_start(&state, &vm, image, length)` validates the header, copies
+  initial data and selects the entry PC. The caller owns initialization of
+  memory beyond that data region.
+- `cvm_decode(&state, pc, &instruction)` reads one instruction without
+  changing the state. It returns NULL on success or a diagnostic on failure.
+- `cvm_step(&state)` executes one instruction when ready. It returns
+  `CVM_READY`, `CVM_HALTED` or `CVM_TRAPPED`. Inspect `vm.result` on halt
+  and `state.error` on trap. Further steps preserve terminal state and
+  cannot repeat guest I/O.
+
+The static library keeps the stepping implementation in a separate object.
+Applications using only `cvm_run` need no debugger storage or terminal.
+When compiling the core directly, define `CVM_STEP` for the stepping object
+and compile the regular object separately if both APIs are needed. The host
+owns the command parser, breakpoint table and watch snapshots.
+
+## Future work
+
+The [STM32 port](embedded.md) could expose the same execution state over
+a serial connection while keeping command parsing on the development host.
+Serial transport and on-board testing are pending.
+
+Source stepping needs original source locations in the serialized syntax
+tree, instruction ranges from the generator and a linker-produced map tied
+to the exact image. Instruction debugging should remain available when a map
+is absent or mismatched. Named variables also need location and lifetime
+information for optimized code.

@@ -134,6 +134,11 @@ truncates toward zero and the remainder follows the dividend's sign. Dividing
 the minimum signed word by −1 produces `0x80000000` in the VM. These are
 instruction semantics. C source still has its own rules for overflow.
 
+## Instruction debugging
+
+The [hosted debugger](debugger.md) uses the same instruction indices as
+the profiler. Use `bin/cvmdbg build/primes.cvm` and enter `help` to begin.
+
 ## Profiling
 
 ```sh
@@ -160,6 +165,8 @@ profiled object contains counters. The normal loop has no profiling checks.
 The [benchmark runner](../benchmarks/runner.c) shows both calls.
 
 ## Embedding the VM
+
+See the [embedded reference platform](embedded.md) for the STM32 port plan and a Linux memory-budget check.
 
 Compile [core.c](../src/core.c) with [cvm.h](../src/cvm.h) and
 [isa.h](../src/isa.h) and [alu.h](../src/alu.h). The core includes only the host's `limits.h` and

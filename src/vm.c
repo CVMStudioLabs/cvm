@@ -1,3 +1,4 @@
+#include "names.h"
 #include "cvm.h"
 #include "profile.h"
 #include <stdio.h>
@@ -18,15 +19,6 @@ static int output(int ch, void *ctx) {
   return putchar(ch);
 }
 static void report(const CvmProfile *p) {
-  static const char *names[] = {
-      "ENTER", "IMM",   "MOV",  "LOCAL", "LOAD", "STORE", "COPY",  "FILL",
-      "ADD",   "SUB",   "MUL",  "UDIV",  "SDIV", "UREM",  "SREM",  "AND",
-      "OR",    "XOR",   "SHL",  "SHR",   "SAR",  "EQ",    "NE",    "ULT",
-      "ULE",   "SLT",   "SLE",  "JMP",   "JNZ",  "PUSH",  "CALL",  "RET",
-      "OUT",   "IN",    "PUTS", "ADDI",  "SUBI", "MULI",  "UDIVI", "SDIVI",
-      "UREMI", "SREMI", "ANDI", "ORI",   "XORI", "SHLI",  "SHRI",  "SARI",
-      "EQI",   "NEI",   "ULTI", "ULEI",  "SLTI", "SLEI",  "JZ",    "BGEI",
-      "BGEUI", "CALLD", "CALL1"};
   Word i;
   fprintf(stderr,
           "instructions %lu\npeak_registers %lu\npeak_stack_bytes "
@@ -35,7 +27,7 @@ static void report(const CvmProfile *p) {
           (unsigned long)p->stack_bytes, (unsigned long)p->frames);
   for (i = 0; i <= LAST_OPCODE; i++)
     if (p->opcodes[i])
-      fprintf(stderr, "opcode %s %lu\n", names[i], p->opcodes[i]);
+      fprintf(stderr, "opcode %s %lu\n", opcode_names[i], p->opcodes[i]);
   for (i = 0; i < p->pc_capacity; i++)
     if (p->pc_counts[i])
       fprintf(stderr, "pc %lu %lu\n", (unsigned long)i, p->pc_counts[i]);

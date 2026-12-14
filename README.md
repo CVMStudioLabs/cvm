@@ -10,6 +10,8 @@ a read-only image with caller-provided memory and optional byte I/O callbacks.
 - [Preprocessor](docs/preprocessor.md) — include search, macros, conditional compilation and source locations.
 - [Compiler](docs/compiler.md) — language support, limitations, error recovery and object files.
 - [Virtual machine](docs/vm.md) — execution model, instruction set, image format and embedding API.
+- [Embedded reference platform](docs/embedded.md) — STM32 NUCLEO-F446RE, proposed RAM budget and hardware test plan.
+- [Debugger](docs/debugger.md) — step through bytecode, inspect traps and watch memory writes.
 - [Benchmarks](docs/benchmarks.md) — measure execution time, bytecode size and peak VM resources, and compare with Python.
 
 ## Repository layout
@@ -18,7 +20,7 @@ a read-only image with caller-provided memory and optional byte I/O callbacks.
 core. The [target headers](include) define the available C library interface.
 [Examples](examples) range from individual C expressions to a multi-file
 counter. The [test guide](tests/README.md) explains how to run and extend the
-suite. The [debugger proposal](docs/debugger.md) describes planned work.
+suite.
 
 Run `make` to create `bin/` for tools, `lib/` for the VM library and `build/`
 for intermediate files. Try the [first program](docs/user-guide.md#build-and-run)
