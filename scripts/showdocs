@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# There is no `docs` target yet; fail clearly instead of running a build
+# that cannot work.
+if ! cmake --build "$_PROJECT_LOC/build" --target help 2>/dev/null \
+        | grep -q '\.\.\. docs$'; then
+    echo "showdocs: this checkout defines no 'docs' target" >&2
+    exit 1
+fi
+cmake --build "$_PROJECT_LOC/build" --target docs
+firefox "$_PROJECT_LOC/doc/out/html/index.html"
