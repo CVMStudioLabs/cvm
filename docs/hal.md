@@ -1,21 +1,119 @@
 # Hardware abstraction layer for CVM
 
-**Phase 1 design.** The goal is to compile an application once and run the
-same image on a PC, the [STM32 reference board](embedded.md) and eventually
-a second architecture. This document defines the boundaries and proposes
-the initial service assignments. It does not install drivers or add commands.
+**Phase 2 is implemented.** The optional C89 library provides console
+adapters and typed drivers for GPIO, UART, timers, SPI and I²C. The Linux
+simulator uses the same API available to an embedded host. Board mappings,
+capability queries, interrupt delivery and physical drivers remain future
+work. Heap support is undecided.
+
+## Try two console routes
+
+Build with [Make or CMake](user-guide.md#build-and-run). Run the same
+[echo image](../examples/hal/console.c) with each route.
+
+```sh
+bin/cvmcc examples/hal/console.c -o build/console.cvm
+printf 'PC console\n' | bin/cvm --console stdio build/console.cvm
+printf 'UART console\n' | bin/cvm --target sim --console uart build/console.cvm
+```
+
+Both runners accept `--console NAME` and `--console=NAME`. The default
+`stdio` connects the guest console to the host's byte streams. The `uart`
+route requires `--target sim` and passes bytes through the simulated UART.
+On Linux that UART uses the same terminal streams. No physical serial
+port is opened. Both routes preserve NUL, 0xff and line endings.
+
+[The second example](../examples/hal/uart.c) writes one line through
+`puts` and a second through raw UART service 3. The debugger keeps commands
+separate from guest input on either route.
+
+```sh
+bin/cvmcc examples/hal/uart.c -o build/uart.cvm
+bin/cvm --target sim build/uart.cvm
+printf 'continue\nquit\n' > build/uart.dbg
+printf 'echo\n' | bin/cvmdbg --target sim --console uart -x build/uart.dbg build/console.cvm
+```
+
+## Embed the library
+
+Use `-Isrc` for the [host header](../src/hal/hal.h) and link the application
+with `lib/libcvm_hal.a` and `lib/libcvm_core.a`. The HAL archive contains
+separate objects for each peripheral, the console adapters and initialization.
+Only referenced objects are linked. To build the core alone use
+`make lib/libcvm_core.a` or `cmake --build build --target cvm_core` in an
+existing CMake build. The [core embedding example](../tests/embedded.c)
+continues to work without the HAL.
+
+### Console only
+
+The console adapters use the existing `Cvm` callback slots. They work with
+both image formats and require no native service table.
+
+| Adapter | Behavior |
+| --- | --- |
+| `cvm_console_attach(vm, &console)` | Copy the input, output and context fields of a custom `CvmConsole` into the VM. Pass NULL to detach. |
+| `cvm_console_uart(vm, &uart)` | Attach the supplied UART's receive and transmit operations. Either direction may be absent. |
+| `cvm_console_buffer(vm, &buffer)` | Consume a byte sequence and capture output in caller-owned storage. Input ends at `length`. Output fails at `capacity` without overwriting bytes. |
+
+The buffer tracks `position` and `used` in bytes. Initialize them to zero
+for a fresh session. Attaching a console replaces the previous route and
+does not reset its buffers. No adapter adds a string terminator.
+
+### Console and native drivers
+
+This host function uses an existing VM with initialized memory, registers
+and frames. It captures console output while sending raw UART writes to an
+independent driver. To share the UART instead, replace the buffer attachment
+with `cvm_console_uart(vm, uart)`.
+
+```c
+#include "hal/hal.h"
+
+const char *run_devices(Cvm *vm, const unsigned char *image, size_t length,
+                        CvmUart *uart, CvmBufferConsole *console) {
+  CvmHal hal;
+  cvm_hal_init(&hal);
+  cvm_hal_uart(&hal, uart);
+  cvm_console_buffer(vm, console);
+  return cvm_run_host(vm, image, length, &hal.host);
+}
+```
+
+Initialize each `CvmHal` in its final storage. Its host points back to that
+instance and its own table. Do not copy or move an initialized instance.
+Keep drivers, contexts and buffers alive while attached. A stepping session
+also needs the HAL and its tables to remain valid while paused.
+
+Register individual drivers with `cvm_hal_gpio`, `cvm_hal_uart`,
+`cvm_hal_timer`, `cvm_hal_spi` or `cvm_hal_i2c`. Each driver has its own
+context. A NULL driver clears that module's bindings. Missing operations
+stay unbound. Attaching a UART console alone grants no native service.
+Only change bindings between runs.
+
+Device callbacks return zero on success and write requested results through
+their output pointers. A nonzero result traps a native call. For a UART
+console, a failed receive maps to EOF and a failed transmit maps to the
+console error result. A blocking UART driver should wait for input when
+its receive queue is temporarily empty. Console callbacks use the existing
+VM convention described below.
+
+A platform can additionally set `hal.host.regions` and
+`hal.host.region_count` for [checked MMIO](host-interface.md#device-regions).
+The region callbacks receive the `CvmHal` pointer. See the
+[Linux simulator](../platform/linux/sim/sim.c) for how native calls and
+register accesses share one GPIO state.
 
 ## Responsibilities
 
 | Layer | Responsibility |
 | --- | --- |
-| Guest headers in `include/hal/` | Expose typed C89 functions and stable logical device names. |
+| Guest headers in `include/hal/` | Expose typed C89 functions. Logical board names are planned. |
 | VM core in `lib/libcvm_core.a` | Execute bytecode, check VM operands and dispatch explicitly bound services. |
 | Optional HAL in `lib/libcvm_hal.a` | Adapt guest words to typed device operations, check arguments and report status. |
 | Board support package (BSP) | Resolve logical names, choose console routing and provide per-instance driver contexts. |
 | Platform drivers | Own initialization, physical registers, interrupts and synchronization. Linux drivers own simulated state. |
 
-The [host interface proposed in PR #1](https://github.com/embedded-vm/cvm/pull/1)
+The [host interface](host-interface.md)
 provides native calls and checked memory-mapped I/O (MMIO). The HAL builds on
 that interface. The core has no dependency on the HAL, vendor headers, an OS
 or dynamic allocation. A host can supply only the modules its application uses.
@@ -62,7 +160,7 @@ active-high LED on a different pin. The BSP translates both pin and polarity.
 The simulator records the logical state. Physical pin numbers stay in board
 code.
 
-Preserve the following assignments from PR #1. Each argument and result is
+The following service assignments are implemented. Each argument and result is
 one 32-bit word. Existing GPIO masks retain their meaning. A logical LED ID
 must never silently replace a mask in an existing call.
 
@@ -91,15 +189,15 @@ entries or reuse a retired ID.
 | 12 | Event poll | Take a guest buffer offset. Copy one event and return 1, or return 0 if empty. |
 | 13 | Logical GPIO toggle | Take a logical device ID. Return the new logical output state. |
 
-The first HAL-aware host must supply version and capability queries. A guest
+Phase 3 will introduce version and capability queries. A guest
 that uses them requires that baseline. Older hosts can still run older
 images. Keep service 3 usable independently of the console. For example,
 a PC console may use stdin and stdout while a simulated UART feeds a test
 fixture. Retain the existing simulator's UART routing by default.
 
 Define new IDs alongside their signatures and tests as modules are added.
-Candidate modules include system control, GPIO, UART, SPI, I²C, ADC, DAC,
-PWM, timers, storage, watchdog and debug transport. MMIO remains an optional
+Future modules may include system control, ADC, DAC, PWM, storage,
+watchdog and debug transport. MMIO remains an optional
 path for guests that depend on a specific register map. Expose only selected
 ranges and validate access widths and permissions in the host.
 
@@ -107,7 +205,7 @@ Use normal return values for expected conditions such as an empty queue.
 Reserve VM traps for invalid calls, invalid buffers, denied access and
 callback failures. Document each service's result and failure behavior.
 
-## Interrupts and guest events
+## Planned interrupts and guest events
 
 Native code owns the interrupt from entry through acknowledgment and return.
 No interrupt handler calls `cvm_step`, re-enters the interpreter or runs a
@@ -156,8 +254,8 @@ on representative programs. No heap service numbers are assigned.
 
 ## Delivery and verification
 
-1. **Design.** Review the boundaries, IDs and failure rules in this document.
-2. **HAL and console.** Build the optional library and migrate simulated
+1. **Design (complete).** Review the boundaries, IDs and failure rules in this document.
+2. **HAL and console (complete).** Build the optional library and migrate simulated
    devices. Test terminal and UART-backed consoles, EOF, binary bytes and
    output failures. Verify the standalone core still links without the HAL.
 3. **BSP and discovery.** Run one unchanged image with two different board

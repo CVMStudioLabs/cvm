@@ -60,6 +60,9 @@ supported initializer forms. See [globals.c](../examples/vm/globals.c).
   `NULL` and a simple member form of `offsetof`.
 - [stdio.h](../include/stdio.h) provides `EOF`, `getchar`, `putchar` and `puts`.
   Direct calls to these functions become VM I/O instructions.
+- The [HAL headers](../include/hal/) expose individual drivers through
+  `<hal/gpio.h>`, `<hal/uart.h>`, `<hal/spi.h>`, `<hal/timer.h>` and
+  `<hal/i2c.h>`. Console calls still use `<stdio.h>`.
 - [gpio.h](../include/gpio.h) and [cvm_io.h](../include/cvm_io.h) wrap the
   [native call interface](host-interface.md) for CVM2. The compiler extension
   `__cvm_native(id, ...)` takes a constant ID and scalar arguments and returns

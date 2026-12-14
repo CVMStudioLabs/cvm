@@ -50,6 +50,11 @@ selects its own bindings through the C API.
 
 ## Guest device interface
 
+Include individual [guest headers](../include/hal/) for GPIO, timer, SPI,
+UART or I²C. The older `gpio.h` and `cvm_io.h` include the corresponding
+module headers. The [HAL guide](hal.md) covers driver registration and
+console routing.
+
 [The shared constants](../include/cvm_devices.h) define the service IDs
 and virtual register addresses. [gpio.h](../include/gpio.h) and
 [cvm_io.h](../include/cvm_io.h) provide C89 wrappers. Arguments are
@@ -60,7 +65,7 @@ unsigned 32-bit words. The simulator starts with zeroed device state.
 | 0 | `gpio_set(mask)` | Set the selected output bits. |
 | 1 | `gpio_clear(mask)` | Clear the selected output bits. |
 | 2 | `gpio_read()` | Read the independent GPIO input bits. |
-| 3 | `uart_write(byte)` | Send the low byte through the VM output callback and return that byte. |
+| 3 | `uart_write(byte)` | Send the low byte through the UART driver and return that byte. The simulator writes to stdout. |
 | 4 | `millis()` | Read virtual time in milliseconds. |
 | 5 | `delay_ms(ms)` | Advance virtual time modulo 2³² without sleeping. This is the only clock source. |
 | 6 | `spi_transfer(byte)` | Loop back the low byte. |
@@ -146,7 +151,7 @@ support this path. The VM checks natural alignment and requires the entire
 reads to match the width. RAM retains its unaligned access behavior.
 COPY, FILL and PUTS remain confined to linear memory.
 
-Use the [hosted implementation](../src/sim.c) as a reference. Board code
+Use the [hosted implementation](../platform/linux/sim/sim.c) as a reference. Board code
 should explicitly translate allowed addresses into device operations and
 validate widths, values and permissions before touching hardware. Keep
 vendor headers in the board implementation. The core never converts a

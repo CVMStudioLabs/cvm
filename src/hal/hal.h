@@ -1,0 +1,73 @@
+#ifndef CVM_HAL_H
+#define CVM_HAL_H
+#include "../../include/cvm_devices.h"
+#include "../cvm.h"
+
+/* Console callbacks follow the existing Cvm convention. The device
+   callbacks below return zero on success and nonzero on failure. */
+typedef struct {
+  void *context;
+  int (*input)(void *);
+  int (*output)(int, void *);
+} CvmConsole;
+
+typedef struct {
+  void *context;
+  int (*receive)(void *, unsigned char *);
+  int (*transmit)(void *, unsigned char);
+} CvmUart;
+
+typedef struct {
+  const unsigned char *input;
+  size_t length, position;
+  unsigned char *output;
+  size_t capacity, used;
+} CvmBufferConsole;
+
+void cvm_console_attach(Cvm *vm, const CvmConsole *console);
+void cvm_console_uart(Cvm *vm, CvmUart *uart);
+void cvm_console_buffer(Cvm *vm, CvmBufferConsole *buffer);
+
+typedef struct {
+  void *context;
+  int (*set)(void *, Word mask, Word *output);
+  int (*clear)(void *, Word mask, Word *output);
+  int (*read)(void *, Word *input);
+} CvmGpio;
+
+typedef struct {
+  void *context;
+  int (*millis)(void *, Word *now);
+  int (*delay_ms)(void *, Word duration, Word *now);
+} CvmTimer;
+
+typedef struct {
+  void *context;
+  int (*transfer)(void *, unsigned char tx, unsigned char *rx);
+} CvmSpi;
+
+typedef struct {
+  void *context;
+  int (*write)(void *, Word address, Word reg, unsigned char byte);
+  int (*read)(void *, Word address, Word reg, unsigned char *byte);
+} CvmI2c;
+
+/* Initialize in place. Keep the HAL and registered drivers alive and
+   unchanged while running. Register only the services the guest may use. */
+typedef struct {
+  CvmHost host;
+  CvmNative services[CVM_I2C_READ + 1];
+  const CvmGpio *gpio;
+  const CvmUart *uart;
+  const CvmTimer *timer;
+  const CvmSpi *spi;
+  const CvmI2c *i2c;
+} CvmHal;
+
+void cvm_hal_init(CvmHal *hal);
+void cvm_hal_gpio(CvmHal *hal, const CvmGpio *gpio);
+void cvm_hal_uart(CvmHal *hal, const CvmUart *uart);
+void cvm_hal_timer(CvmHal *hal, const CvmTimer *timer);
+void cvm_hal_spi(CvmHal *hal, const CvmSpi *spi);
+void cvm_hal_i2c(CvmHal *hal, const CvmI2c *i2c);
+#endif

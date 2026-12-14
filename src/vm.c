@@ -11,14 +11,6 @@
 static unsigned char memory[MEMORY];
 static Word regs[MAX_REGS];
 static Frame frames[CVM_FRAMES];
-static int input(void *ctx) {
-  (void)ctx;
-  return getchar();
-}
-static int output(int ch, void *ctx) {
-  (void)ctx;
-  return putchar(ch);
-}
 static void report(const CvmProfile *p) {
   Word i;
   fprintf(stderr,
@@ -34,18 +26,19 @@ static void report(const CvmProfile *p) {
       fprintf(stderr, "pc %lu %lu\n", (unsigned long)i, p->pc_counts[i]);
 }
 int main(int argc, char **argv) {
-  int profiling = 0, detail = 0, simulate = 0, i;
+  int profiling = 0, detail = 0, i;
+  HostOptions options = {0};
   Sim sim;
   const CvmHost *host = NULL;
-  const char *usage =
-      "usage: cvm [--target vm|sim] [--profile|--profile-pc] file.cvm\n";
+  const char *usage = "usage: cvm [--target vm|sim] [--console stdio|uart] "
+                      "[--profile|--profile-pc] file.cvm\n";
   CvmProfile profile = {0};
   FILE *f;
   long n;
   unsigned char *image;
   const char *err;
-  Cvm vm = {memory,     MEMORY, regs,   MAX_REGS, frames,
-            CVM_FRAMES, input,  output, NULL,     0};
+  Cvm vm = {memory,     MEMORY, regs, MAX_REGS, frames,
+            CVM_FRAMES, NULL,   NULL, NULL,     0};
   if (argc == 2 && !strcmp(argv[1], "--help")) {
     fputs(usage, stdout);
     return 0;
@@ -54,19 +47,17 @@ int main(int argc, char **argv) {
     if (!strcmp(argv[i], "--profile") || !strcmp(argv[i], "--profile-pc")) {
       profiling = 1;
       detail = !strcmp(argv[i], "--profile-pc");
-    } else if (target_option(argv, &i, &simulate) != 1) {
+    } else if (!host_option(argv, &i, &options)) {
       fputs(usage, stderr);
       return 2;
     }
   }
-  if (i != argc - 1 || argv[i][0] == '-') {
+  if (i != argc - 1 || argv[i][0] == '-' ||
+      (options.uart_console && !options.simulate)) {
     fputs(usage, stderr);
     return 2;
   }
-  if (simulate) {
-    sim_init(&sim, &vm);
-    host = &sim.host;
-  }
+  host = hosted_init(&sim, &vm, &options, stdin);
   f = fopen(argv[i], "rb");
   if (!f) {
     perror(argv[i]);

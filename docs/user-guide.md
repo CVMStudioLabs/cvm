@@ -22,7 +22,7 @@ before using library functions or floating-point types.
 | Directory | Contents |
 | --- | --- |
 | `bin/` | The driver, compiler stages, linker, VM and any CMake test executables |
-| `lib/` | The static VM library, `libcvm_core.a` |
+| `lib/` | Static libraries `libcvm_core.a` and `libcvm_hal.a` |
 | `build/` | Object files, temporary compiler files, CMake configuration and test artifacts |
 
 The default `make` creates all three directories. **`make clean` removes all
@@ -119,6 +119,18 @@ bin/cvmdbg --target sim build/gpio.cvm
 
 The [host interface guide](host-interface.md) describes the device model,
 guest headers and C89 embedding API.
+
+### Choose a console
+
+Both runners default to `--console stdio`. Use `--target sim --console uart`
+to exercise the UART driver with the same terminal streams.
+
+```sh
+bin/cvmcc examples/hal/console.c -o build/console.cvm
+printf 'hello\n' | bin/cvm --target sim --console uart build/console.cvm
+```
+
+The [HAL guide](hal.md) covers the console adapters and driver registration.
 
 ## Debug a program
 
