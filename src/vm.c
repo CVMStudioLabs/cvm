@@ -30,7 +30,8 @@ int main(int argc, char **argv) {
   HostOptions options = {0};
   Sim sim;
   const CvmHost *host = NULL;
-  const char *usage = "usage: cvm [--target vm|sim] [--console stdio|uart] "
+  const char *usage = "usage: cvm [--target vm|sim|sim-f446re|sim-pico2] "
+                      "[--console stdio|uart] "
                       "[--profile|--profile-pc] file.cvm\n";
   CvmProfile profile = {0};
   FILE *f;
@@ -53,11 +54,15 @@ int main(int argc, char **argv) {
     }
   }
   if (i != argc - 1 || argv[i][0] == '-' ||
-      (options.uart_console && !options.simulate)) {
+      (options.uart_console && !options.profile)) {
     fputs(usage, stderr);
     return 2;
   }
   host = hosted_init(&sim, &vm, &options, stdin);
+  if (options.profile && !host) {
+    fputs("invalid simulator board mapping\n", stderr);
+    return 125;
+  }
   f = fopen(argv[i], "rb");
   if (!f) {
     perror(argv[i]);

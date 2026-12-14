@@ -42,7 +42,9 @@ Both runners accept `--target NAME` and `--target=NAME` before the image.
 | Target | Behavior |
 | --- | --- |
 | `vm` (default) | Standard VM and console I/O. Native calls and device addresses trap. |
-| `sim` | Opt in to the hosted device model below. No board or physical register access is involved. |
+| `sim` | Generic simulated peripherals with OUT5 and IN0. |
+| `sim-f446re` | Simulated PA5 LED and active-low PC13 button. |
+| `sim-pico2` | Simulated GP25 LED without a mapped button. |
 
 An unknown target gives a usage error. Running the GPIO image with the
 default target traps on its first native call. An embedded application
@@ -58,7 +60,7 @@ console routing.
 [The shared constants](../include/cvm_devices.h) define the service IDs
 and virtual register addresses. [gpio.h](../include/gpio.h) and
 [cvm_io.h](../include/cvm_io.h) provide C89 wrappers. Arguments are
-unsigned 32-bit words. The simulator starts with zeroed device state.
+unsigned 32-bit words. Device state starts at zero except for the released PC13 input on `sim-f446re` (0x2000).
 
 | ID | Guest wrapper | Simulator behavior |
 | ---: | --- | --- |

@@ -1,10 +1,9 @@
 # Hardware abstraction layer for CVM
 
-**Phase 2 is implemented.** The optional C89 library provides console
-adapters and typed drivers for GPIO, UART, timers, SPI and I²C. The Linux
-simulator uses the same API available to an embedded host. Board mappings,
-capability queries, interrupt delivery and physical drivers remain future
-work. Heap support is undecided.
+**Phase 3 is implemented.** The optional C89 library provides console
+adapters, peripheral drivers, [board profiles](#board-profiles) and capability
+queries. Interrupt delivery and physical drivers remain future work.
+Heap support is undecided.
 
 ## Try two console routes
 
@@ -19,7 +18,7 @@ printf 'UART console\n' | bin/cvm --target sim --console uart build/console.cvm
 
 Both runners accept `--console NAME` and `--console=NAME`. The default
 `stdio` connects the guest console to the host's byte streams. The `uart`
-route requires `--target sim` and passes bytes through the simulated UART.
+route requires a simulator profile and passes bytes through the simulated UART.
 On Linux that UART uses the same terminal streams. No physical serial
 port is opened. Both routes preserve NUL, 0xff and line endings.
 
@@ -107,7 +106,7 @@ register accesses share one GPIO state.
 
 | Layer | Responsibility |
 | --- | --- |
-| Guest headers in `include/hal/` | Expose typed C89 functions. Logical board names are planned. |
+| Guest headers in `include/hal/` | Expose typed C89 functions. Board names live in `cvm_devices.h`. |
 | VM core in `lib/libcvm_core.a` | Execute bytecode, check VM operands and dispatch explicitly bound services. |
 | Optional HAL in `lib/libcvm_hal.a` | Adapt guest words to typed device operations, check arguments and report status. |
 | Board support package (BSP) | Resolve logical names, choose console routing and provide per-instance driver contexts. |
@@ -154,11 +153,9 @@ the BSP must supply framing and ownership rules before enabling both uses.
 ## Device identity and service numbers
 
 A service number identifies an operation. A logical device ID identifies
-its destination. For example, a future `gpio_toggle(LED_GREEN)` passes the
-logical LED to the BSP. One board may have an active-low LED and another an
-active-high LED on a different pin. The BSP translates both pin and polarity.
-The simulator records the logical state. Physical pin numbers stay in board
-code.
+its destination. Use `gpio_toggle(CVM_LED_GREEN)` for the mapped LED.
+The older `gpio_set(LED_GREEN)` always writes mask 0x20, even on a board
+where the LED is wired to another bit.
 
 The following service assignments are implemented. Each argument and result is
 one 32-bit word. Existing GPIO masks retain their meaning. A logical LED ID
@@ -175,25 +172,65 @@ must never silently replace a mask in an existing call.
 | 6 | SPI transfer | byte |
 | 7 | I²C register write | address, register, byte |
 | 8 | I²C register read | address, register |
+| 9 | HAL version | none, returns 0x00010000 for 1.0 |
+| 10 | Capability query | service ID, device ID |
+| 13 | Logical GPIO toggle | device ID, returns new logical level |
+| 14 | Logical GPIO read | device ID, returns logical input level |
 
-Proposed additions for review before implementation follow. These are dense
-indices so a small host can use a short table. An omitted operation has a
-null entry or lies beyond the end of the table. Never renumber published
-entries or reuse a retired ID.
+IDs 11 and 12 are reserved for console readiness and event polling.
+Guests using discovery need a host with services 9 and 10. Calling
+`hal_version()` on the default `vm` target traps.
 
-| Proposed ID | Operation | Contract |
-| ---: | --- | --- |
-| 9 | HAL version | No arguments. Return major in the upper 16 bits and minor in the lower 16. Start at 1.0. |
-| 10 | Capability query | Take a service ID and logical device ID. Return 1 when available and permitted, otherwise 0. |
-| 11 | Console readiness | No arguments. Return 1 when a byte can be read immediately, otherwise 0. |
-| 12 | Event poll | Take a guest buffer offset. Copy one event and return 1, or return 0 if empty. |
-| 13 | Logical GPIO toggle | Take a logical device ID. Return the new logical output state. |
+## Board profiles
 
-Phase 3 will introduce version and capability queries. A guest
-that uses them requires that baseline. Older hosts can still run older
-images. Keep service 3 usable independently of the console. For example,
-a PC console may use stdin and stdout while a simulated UART feeds a test
-fixture. Retain the existing simulator's UART routing by default.
+Compile [board.c](../examples/hal/board.c) once and select the wiring at launch.
+
+```sh
+bin/cvmcc examples/hal/board.c -o build/board.cvm
+bin/cvm --target sim-f446re build/board.cvm
+bin/cvm --target sim-pico2 build/board.cvm
+bin/cvmdbg --target sim-f446re build/board.cvm
+```
+
+| Profile | Green LED | User button | Example output after LED on |
+| --- | --- | --- | --- |
+| `sim` | OUT5 | IN0, active high | button released |
+| `sim-f446re` | PA5 | PC13, active low | button released |
+| `sim-pico2` | GP25 | unmapped | no button |
+
+The F446RE mapping follows the [Nucleo manual](https://www.st.com/resource/en/user_manual/dm00105823.pdf)
+and [Zephyr board definition](https://github.com/zephyrproject-rtos/zephyr/blob/main/boards/st/nucleo_f446re/nucleo_f446re.dts).
+GP25 follows the [Pico 2 datasheet, page 9](https://pip-assets.raspberrypi.com/categories/1005-raspberry-pi-pico-2/documents/RP-008299-DS-1-pico-2-datasheet.pdf?disposition=inline#page=9).
+These profiles simulate wiring with one virtual input word and one output
+word. They do not emulate MCU register layouts or timing.
+
+In the F446RE debugger, enter `devices`, then `gpio 0` to drive all inputs
+low and press the button. Enter `watch 0x40020014 4` and `continue` to see
+bit 5 change. A second `continue` prints the button state. On `restart`,
+the LED goes off and input returns to 0x2000 (button released).
+
+### Discovering a device
+
+Include `<hal/board.h>`. Check the upper 16 bits of `hal_version()` for the
+major version. Use `hal_available(service, CVM_DEFAULT_DEVICE)` for ordinary
+services. For a mapped operation, query the exact pair, for example
+`hal_available(CVM_GPIO_GET, CVM_BUTTON_USER)`. Unknown pairs return zero.
+Calling an unavailable operation directly traps. Logical levels are 1 for
+on or pressed and 0 for off or released.
+
+### Embedding a board
+
+After `cvm_hal_init(&hal)`, call `cvm_hal_board(&hal, &board)`. Each
+`CvmPin` specifies a nonzero device ID, service, driver line and active-low
+flag. The driver receives its context and line, writes the physical level
+through the result pointer and returns zero on success. The HAL applies
+polarity. Simulator lines are bit positions 0 through 31.
+
+Registration returns nonzero for missing pin storage, duplicate pairs,
+invalid IDs or operations, or missing callbacks. Failure preserves the
+previous map. Pass NULL to detach. Keep the board, pin table and context
+alive while attached. Share immutable maps and give each VM its own driver
+state. Rebuild embedders because the size of `CvmHal` changed.
 
 Define new IDs alongside their signatures and tests as modules are added.
 Future modules may include system control, ADC, DAC, PWM, storage,
@@ -258,7 +295,7 @@ on representative programs. No heap service numbers are assigned.
 2. **HAL and console (complete).** Build the optional library and migrate simulated
    devices. Test terminal and UART-backed consoles, EOF, binary bytes and
    output failures. Verify the standalone core still links without the HAL.
-3. **BSP and discovery.** Run one unchanged image with two different board
+3. **BSP and discovery (complete).** Run one unchanged image with two different board
    mappings. Check capability queries, unavailable devices and isolation
    between two simultaneous VM instances. Select simulated boards at runtime.
 4. **Events.** Test FIFO order, overflow, invalid guest destinations, wraparound

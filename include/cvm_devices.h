@@ -10,6 +10,17 @@
 #define CVM_SPI_TRANSFER 6
 #define CVM_I2C_WRITE 7
 #define CVM_I2C_READ 8
+#define CVM_HAL_VERSION 9
+#define CVM_HAL_AVAILABLE 10
+/* 11 and 12 are reserved for readiness and event polling. */
+#define CVM_GPIO_TOGGLE 13
+#define CVM_GPIO_GET 14
+
+/* Logical device IDs, independent of GPIO masks and native IDs. */
+#define CVM_DEFAULT_DEVICE 0
+#define CVM_LED_GREEN 1
+#define CVM_BUTTON_USER 2
+
 #define CVM_GPIO_INPUT 0x40020010u
 #define CVM_GPIO_OUTPUT 0x40020014u
 #endif

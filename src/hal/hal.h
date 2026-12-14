@@ -52,11 +52,27 @@ typedef struct {
   int (*read)(void *, Word address, Word reg, unsigned char *byte);
 } CvmI2c;
 
+/* The board interprets line identifiers. Drivers return physical levels.
+   The HAL converts these to logical 0 or 1 using the mapping polarity. */
+typedef struct {
+  Word device, service, line;
+  int active_low;
+} CvmPin;
+
+typedef struct {
+  void *context;
+  const CvmPin *pins;
+  Word count;
+  int (*toggle)(void *, Word line, Word *level);
+  int (*get)(void *, Word line, Word *level);
+} CvmBoard;
+
 /* Initialize in place. Keep the HAL and registered drivers alive and
    unchanged while running. Register only the services the guest may use. */
 typedef struct {
   CvmHost host;
-  CvmNative services[CVM_I2C_READ + 1];
+  CvmNative services[CVM_GPIO_GET + 1];
+  const CvmBoard *board;
   const CvmGpio *gpio;
   const CvmUart *uart;
   const CvmTimer *timer;
@@ -65,6 +81,9 @@ typedef struct {
 } CvmHal;
 
 void cvm_hal_init(CvmHal *hal);
+int cvm_hal_available(const CvmHal *hal, Word service, Word device);
+/* NULL detaches the board. Invalid maps return -1 without changing bindings. */
+int cvm_hal_board(CvmHal *hal, const CvmBoard *board);
 void cvm_hal_gpio(CvmHal *hal, const CvmGpio *gpio);
 void cvm_hal_uart(CvmHal *hal, const CvmUart *uart);
 void cvm_hal_timer(CvmHal *hal, const CvmTimer *timer);

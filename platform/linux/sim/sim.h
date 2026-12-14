@@ -4,11 +4,20 @@
 #include <stdio.h>
 
 typedef struct {
-  int simulate, uart_console;
+  const char *name, *led, *button;
+  const CvmPin *pins;
+  Word count;
+} SimProfile;
+
+typedef struct {
+  const SimProfile *profile;
+  int uart_console;
 } HostOptions;
 
 typedef struct {
   CvmHal hal;
+  const SimProfile *profile;
+  CvmBoard board;
   CvmGpio gpio;
   CvmUart uart;
   CvmTimer timer;

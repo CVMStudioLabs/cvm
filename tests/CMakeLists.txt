@@ -1,5 +1,5 @@
 # Generate one dispatcher per group from the named C cases. No test framework.
-foreach(group alu compact memory control image io host hal)
+foreach(group alu compact memory control image io host hal board)
   set(source "${CMAKE_CURRENT_SOURCE_DIR}/unit/${group}.c")
   set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${source}")
   set(target "unit_${group}")
@@ -190,4 +190,14 @@ foreach(case stdio uart terminal raw debug commands invalid)
   add_test(NAME hal.${case}
     COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/hal/check.sh" "${case}")
   set_tests_properties(hal.${case} PROPERTIES LABELS "vm;hal" TIMEOUT 10)
+endforeach()
+
+target_link_libraries(unit_board PRIVATE cvm_hal)
+add_executable(board_isolation hal/isolation.c ../platform/linux/sim/sim.c)
+target_include_directories(board_isolation PRIVATE ../platform/linux/sim)
+target_link_libraries(board_isolation PRIVATE cvm_hal cvm_core)
+foreach(case portable isolation profile debug watch legacy_mask plain)
+  add_test(NAME board.${case}
+    COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/hal/boards.sh" "${case}")
+  set_tests_properties(board.${case} PROPERTIES LABELS "vm;hal;board" TIMEOUT 10)
 endforeach()
