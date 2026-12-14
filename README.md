@@ -12,6 +12,7 @@ a read-only image with caller-provided memory and optional byte I/O callbacks.
 - [Virtual machine](docs/vm.md) — execution model, instruction set, image format and embedding API.
 - [Embedded reference platform](docs/embedded.md) — STM32 NUCLEO-F446RE, proposed RAM budget and hardware test plan.
 - [Debugger](docs/debugger.md) — step through bytecode, inspect traps and watch memory writes.
+- [HAL design](docs/hal.md) — device interfaces, console routing, interrupt events and open heap questions.
 - [Benchmarks](docs/benchmarks.md) — measure execution time, bytecode size and peak VM resources, and compare with Python.
 
 ## Repository layout
