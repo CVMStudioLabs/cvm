@@ -1,0 +1,3 @@
+limit.c:1:9: error: expected expression, got ';'
+limit.c:2:9: error: expected expression, got ';'
+stopping after 2 syntax errors (limit reached)

@@ -1,0 +1,2 @@
+parameters.c:1:14: error: expected type, got ','
+parameters.c:2:16: error: expected expression, got ';'

@@ -1,0 +1,2 @@
+fields.c:3:11: error: expected declarator, got ';'
+fields.c:5:11: error: expected declarator, got '='

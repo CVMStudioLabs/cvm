@@ -1,0 +1,2 @@
+declarations.c:1:5: error: expected declarator, got '='
+declarations.c:3:13: error: expected expression, got ';'

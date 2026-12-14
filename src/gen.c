@@ -1,0 +1,961 @@
+#include "cvm.h"
+#include "isa.h"
+#include "tree.h"
+#include <errno.h>
+typedef struct Type Type;
+typedef struct Sym Sym;
+typedef struct Record Record;
+/* Type kinds: i integer, v void, p pointer, a array, f function, s record.
+   A Value carries a register and its type. place() yields an address,
+   load() converts it to an rvalue. Struct values travel by address. */
+struct Type {
+  int size, uns;
+  char kind;
+  Type *base;
+  Sym *fields;
+  Node *params;
+};
+struct Sym {
+  char *name, *label;
+  Type *type;
+  int offset;
+  char kind;
+  Sym *next;
+};
+struct Record {
+  int op;
+  Word a, b, c;
+  char *label;
+  Record *next;
+};
+typedef struct {
+  int r;
+  Type *t;
+} Value;
+static Type integer = {4, 0, 'i', NULL, NULL, NULL},
+            byte = {1, 0, 'i', NULL, NULL, NULL};
+static Sym *symbols;
+static Record *first, **tail = &first;
+static int seq, regno, frame, fn, noemit;
+static char *brk, *cont;
+static Type *ret_type;
+static Node *read_tree(void) {
+  Node *head = NULL, **end = &head, *n;
+  char line[LEN + 64], kind[20];
+  int pos;
+  for (;;) {
+    if (!fgets(line, sizeof line, stdin))
+      error("truncated tree");
+    if (EQS(line, "0\n"))
+      return head;
+    if (sscanf(line, "%d %19s %n", &line_no, kind, &pos) != 2)
+      error("invalid tree");
+    line[strcspn(line, "\n")] = 0;
+    n = alloc_zero(sizeof *n);
+    n->s = dupstr(line + pos);
+    n->kind = dupstr(kind);
+    n->line = line_no;
+    n->a = read_tree();
+    n->b = read_tree();
+    n->c = read_tree();
+    *end = n;
+    end = &n->next;
+  }
+}
+static char *label(void) {
+  char buf[40];
+  sprintf(buf, ".%d", ++seq);
+  return dupstr(buf);
+}
+static char *userlabel(char *name) {
+  char buf[LEN + 32];
+  sprintf(buf, ".u%d_%s", fn, name);
+  if (strlen(buf) >= LEN)
+    error("label too long");
+  return dupstr(buf);
+}
+static Record *emit(int op, Word a, Word b, Word c, char *name) {
+  Record *r = alloc_zero(sizeof *r);
+  r->op = op;
+  r->a = a;
+  r->b = b;
+  r->c = c;
+  r->label = name ? name : "-";
+  if (!noemit) {
+    *tail = r;
+    tail = &r->next;
+  }
+  return r;
+}
+#define ins(op, a, b, c) emit(op, a, b, c, NULL)
+static void mark(char *s) { emit(-1, 0, 0, 0, s); }
+static void jump(char *s) {
+  if (!s)
+    error("misplaced jump");
+  emit(JMP, 0, 0, 0, s);
+}
+static void yes(int reg, char *s) { emit(JNZ, reg, 0, 0, s); }
+static int imm(Word w) {
+  int r = regno++;
+  ins(IMM, r, w, 0);
+  return r;
+}
+static int addr(char *name) {
+  int r = regno++;
+  emit(IMM, r, 0, 0, name);
+  return r;
+}
+static int op2(int op, int a, int b) {
+  int r = regno++;
+  ins(op, r, a, b);
+  return r;
+}
+static void zero(int r, char *s) { yes(op2(EQ, r, imm(0)), s); }
+static Type *type(char k, int size, Type *base) {
+  Type *t = alloc_zero(sizeof *t);
+  t->kind = k;
+  t->size = size;
+  t->base = base;
+  return t;
+}
+static Type *ptr(Type *base) { return type('p', 4, base); }
+static Sym *add(Sym **head, char *name, Type *t, char k) {
+  Sym *s = alloc_zero(sizeof *s);
+  s->name = name;
+  s->type = t;
+  s->kind = k;
+  s->next = *head;
+  *head = s;
+  return s;
+}
+static Sym *lookup(Sym *s, char *name) {
+  for (; s; s = s->next)
+    if (EQS(s->name, name))
+      return s;
+  return NULL;
+}
+static Sym *get(char *name) {
+  Sym *s = lookup(symbols, name);
+  if (!s) {
+    fprintf(stderr, "unknown identifier: ");
+    error(name);
+  }
+  return s;
+}
+static int has(Node *n, char *s) {
+  for (; n; n = n->next)
+    if (EQS(n->s, s))
+      return 1;
+  return 0;
+}
+static int decode(char *s, unsigned char *out) {
+  int n = 0, i, c;
+  char *end;
+  if (*s == 'L')
+    error("wide literal unsupported");
+  for (s++; s[1]; s++) {
+    c = (unsigned char)*s;
+    if (c == '\\') {
+      c = *++s;
+      if (c >= '0' && c <= '7') {
+        c -= '0';
+        for (i = 1; i < 3 && s[1] >= '0' && s[1] <= '7'; i++)
+          c = c * 8 + *++s - '0';
+      } else if (c == 'x') {
+        c = (int)strtoul(s + 1, &end, 16);
+        if (end == s + 1)
+          error("bad escape");
+        s = end - 1;
+      } else {
+        char *esc = "abfnrtv", *p = strchr(esc, c);
+        if (p)
+          c = "\a\b\f\n\r\t\v"[p - esc];
+      }
+    }
+    out[n++] = (unsigned char)c;
+  }
+  out[n] = 0;
+  return n;
+}
+static Word constant(Node *n) {
+  unsigned long v;
+  char *end;
+  unsigned char buf[LEN];
+  Word a, b;
+  if (!n)
+    error("missing constant");
+  if (IS(n, "num")) {
+    errno = 0;
+    v = strtoul(n->s, &end, 0);
+    while (*end && strchr("ulUL", *end))
+      end++;
+    if (errno == ERANGE || *end || v > 4294967295UL)
+      error("expected 32-bit integer");
+    return (Word)v;
+  }
+  if (IS(n, "char") && decode(n->s, buf) == 1)
+    return buf[0];
+  if (IS(n, "id") && get(n->s)->kind == 'e')
+    return (Word)get(n->s)->offset;
+  if (IS(n, "unary")) {
+    a = constant(n->a);
+    if (EQS(n->s, "-"))
+      return 0u - a;
+    if (EQS(n->s, "+"))
+      return a;
+    if (EQS(n->s, "~"))
+      return ~a;
+    if (EQS(n->s, "!"))
+      return !a;
+  }
+  if (IS(n, "binary")) {
+    a = constant(n->a);
+    b = constant(n->b);
+    if (EQS(n->s, "+"))
+      return a + b;
+    if (EQS(n->s, "-"))
+      return a - b;
+    if (EQS(n->s, "*"))
+      return a * b;
+    if (EQS(n->s, "|"))
+      return a | b;
+    if (EQS(n->s, "<<") && b < 32)
+      return a << b;
+  }
+  error("unsupported constant expression");
+  return 0;
+}
+static Type *shape(Node *n, Type *t, char **name) {
+  Type *u;
+  Word count;
+  if (IS(n, "id") || IS(n, "empty")) {
+    *name = n->s;
+    return t;
+  }
+  if (IS(n, "ptr"))
+    u = ptr(t);
+  else if (IS(n, "array")) {
+    count = n->b ? constant(n->b) : 0;
+    if (!t->size || count > MEMORY / (Word)t->size)
+      error("invalid array size");
+    u = type('a', (int)count * t->size, t);
+  } else if (IS(n, "func")) {
+    u = type('f', 0, t);
+    u->params = n->b;
+  } else {
+    error("bad declarator");
+    return NULL;
+  }
+  return shape(n->a, u, name);
+}
+static int alignment(Type *t) {
+  int a = 1, k;
+  Sym *f;
+  if (t->kind == 'a')
+    return alignment(t->base);
+  if (t->kind != 's')
+    return t->size;
+  for (f = t->fields; f; f = f->next) {
+    k = alignment(f->type);
+    if (k > a)
+      a = k;
+  }
+  return a;
+}
+static Type *base_type(Node *n) {
+  Node *d, *i;
+  Type *t, *base, *field;
+  Sym *s;
+  char *name, tag[LEN + 2];
+  int offset, align, largest = 1, val = 0;
+  if (has(n, "float") || has(n, "double"))
+    error("floating point code generation unsupported");
+  for (d = n; d; d = d->next) {
+    if (IS(d, "id"))
+      return get(d->s)->type;
+    if (EQS(d->s, "enum")) {
+      for (i = d->b; i; i = i->next) {
+        if (i->a)
+          val = (int)constant(i->a);
+        add(&symbols, i->s, &integer, 'e')->offset = val++;
+      }
+      return &integer;
+    }
+    if (EQS(d->s, "struct") || EQS(d->s, "union")) {
+      s = NULL;
+      if (d->a) {
+        sprintf(tag, "#%s", d->a->s);
+        s = lookup(symbols, tag);
+      }
+      t = s ? s->type : type('s', 0, NULL);
+      if (!s && d->a)
+        add(&symbols, dupstr(tag), t, 't');
+      for (i = d->b; i; i = i->next) {
+        Node *j;
+        base = base_type(i->a);
+        for (j = i->b; j; j = j->next) {
+          if (j->c)
+            error("bitfields unsupported");
+          field = shape(j->a, base, &name);
+          if (!field->size)
+            error("incomplete field");
+          align = alignment(field);
+          if (align > largest)
+            largest = align;
+          offset =
+              EQS(d->s, "union") ? 0 : ((t->size + align - 1) / align) * align;
+          if (offset > (int)MEMORY - field->size)
+            error("struct too large");
+          add(&t->fields, name, field, 'm')->offset = offset;
+          if (offset + field->size > t->size)
+            t->size = offset + field->size;
+        }
+      }
+      t->size = (t->size + largest - 1) / largest * largest;
+      return t;
+    }
+  }
+  t = type(has(n, "void") ? 'v' : 'i',
+           has(n, "void")    ? 0
+           : has(n, "char")  ? 1
+           : has(n, "short") ? 2
+                             : 4,
+           NULL);
+  t->uns = has(n, "unsigned");
+  return t;
+}
+static Value val(int r, Type *t) {
+  Value v;
+  v.r = r;
+  v.t = t;
+  return v;
+}
+static Value num(int r) { return val(r, &integer); }
+static int narrow(int r, Type *t) {
+  int shift;
+  if (t->size == 4 || !t->size)
+    return r;
+  if (t->size != 1 && t->size != 2)
+    error("invalid scalar width");
+  shift = imm(32 - t->size * 8);
+  return op2(t->uns ? SHR : SAR, op2(SHL, r, shift), shift);
+}
+static Sym *local(char *name, Type *t);
+static Value location(Sym *s);
+static Value eval(Node *n);
+static Value place(Node *n) {
+  Sym *s;
+  Value x, y;
+  if (IS(n, "id")) {
+    s = get(n->s);
+    if (s->kind == 'l') {
+      int r = regno++;
+      ins(LOCAL, r, s->offset, 0);
+      return val(r, s->type);
+    }
+    if (s->label)
+      return val(addr(s->label), s->type);
+  } else if (IS(n, "index") || (IS(n, "unary") && EQS(n->s, "*"))) {
+    x = eval(n->a);
+    if (x.t->kind != 'p')
+      error("expected pointer");
+    if (IS(n, "index")) {
+      y = eval(n->b);
+      x.r = op2(ADD, x.r, op2(MUL, y.r, imm(x.t->base->size)));
+    }
+    return val(x.r, x.t->base);
+  } else if (IS(n, "member")) {
+    if (EQS(n->s, "."))
+      x = place(n->a);
+    else {
+      x = eval(n->a);
+      if (x.t->kind != 'p')
+        error("expected pointer");
+      x.t = x.t->base;
+    }
+    s = lookup(x.t->fields, n->b->s);
+    if (!s)
+      error("unknown member");
+    return val(op2(ADD, x.r, imm(s->offset)), s->type);
+  }
+  error("expected lvalue");
+  return num(0);
+}
+static Value load(Value x) {
+  int r;
+  if (x.t->kind == 'a')
+    return val(x.r, ptr(x.t->base));
+  if (x.t->kind == 'f')
+    return val(x.r, ptr(x.t));
+  if (x.t->kind == 's')
+    return x;
+  if (!x.t->size)
+    error("unsupported aggregate or void value");
+  r = regno++;
+  ins(LOAD, r, x.r, x.t->size);
+  return val(narrow(r, x.t), x.t);
+}
+static Value store(Value x, Value y) {
+  int r;
+  if (x.t->kind == 's') {
+    if (x.t != y.t)
+      error("incompatible struct");
+    ins(COPY, x.r, y.r, imm(x.t->size));
+    return x;
+  }
+  if (x.t->kind == 'a' || !x.t->size)
+    error("invalid assignment");
+  r = narrow(y.r, x.t);
+  ins(STORE, r, x.r, x.t->size);
+  return val(r, x.t);
+}
+static Value binary(char *s, Value x, Value y) {
+  static char *names[] = {"+", "-",  "*",  "/", "%",  "<<", ">>", "&", "|",
+                          "^", "==", "!=", "<", "<=", ">",  ">=", NULL};
+  static int ops[] = {ADD, SUB, MUL, SDIV, SREM, SHL, SAR, AND,
+                      OR,  XOR, EQ,  NE,   SLT,  SLE, SLT, SLE};
+  int i, op, u = (x.t->uns && x.t->size == 4) || (y.t->uns && y.t->size == 4);
+  Type *t = &integer;
+  for (i = 0; names[i] && !EQS(names[i], s); i++) {
+  }
+  if (!names[i])
+    error("bad operator");
+  op = ops[i];
+  if (x.t->kind == 'p' && (op == ADD || op == SUB)) {
+    if (y.t->kind == 'p' && op == SUB)
+      return num(op2(SDIV, op2(SUB, x.r, y.r), imm(x.t->base->size)));
+    y.r = op2(MUL, y.r, imm(x.t->base->size));
+    t = x.t;
+  } else if (u || x.t->kind == 'p') {
+    if (op == SDIV)
+      op = UDIV;
+    if (op == SREM)
+      op = UREM;
+    if (op == SAR)
+      op = SHR;
+    if (op == SLT)
+      op = ULT;
+    if (op == SLE)
+      op = ULE;
+    if (i < 10) {
+      t = type('i', 4, NULL);
+      t->uns = 1;
+    }
+  }
+  return val(i >= 14 ? op2(op, y.r, x.r) : op2(op, x.r, y.r), t);
+}
+static Value eval(Node *n) {
+  Value x, y;
+  char *s, *a, *b, *name, op[8];
+  int r, i, k, argv[128];
+  Type *t;
+  Sym *sym;
+  Node *p;
+  unsigned char buf[LEN];
+  Word w;
+  if (!n)
+    return num(imm(0));
+  line_no = n->line;
+  s = n->s;
+  if (IS(n, "num") || IS(n, "char")) {
+    w = constant(n);
+    t = &integer;
+    if (IS(n, "num") && (strpbrk(s, "uU") || w > 2147483647UL)) {
+      t = type('i', 4, NULL);
+      t->uns = 1;
+    }
+    return val(imm(w), t);
+  }
+  if (IS(n, "str")) {
+    k = decode(s, buf);
+    a = label();
+    if (!noemit) {
+      printf("D %s %d\n", a, k + 1);
+      for (i = 0; i < k; i++)
+        printf("B %d %u\n", i, (unsigned)buf[i]);
+    }
+    return val(addr(a), ptr(&byte));
+  }
+  if (IS(n, "id") && get(s)->kind == 'e')
+    return num(imm(constant(n)));
+  if (IS(n, "id") || IS(n, "index") || IS(n, "member"))
+    return load(place(n));
+  if (IS(n, "offset")) {
+    t = base_type(n->a);
+    sym = lookup(t->fields, s);
+    if (!sym)
+      error("unknown member");
+    return num(imm(sym->offset));
+  }
+  if (IS(n, "cast") || IS(n, "size-type")) {
+    t = shape(n->b, base_type(n->a), &name);
+    if (IS(n, "size-type"))
+      return num(imm(t->size));
+    x = eval(n->c);
+    return val(narrow(x.r, t), t);
+  }
+  if (IS(n, "call")) {
+    k = 0;
+    for (p = n->b; p; p = p->next) {
+      if (k >= 128)
+        error("too many arguments");
+      argv[k++] = eval(p).r;
+    }
+    r = regno++;
+    if (IS(n->a, "id")) {
+      name = n->a->s;
+      sym = lookup(symbols, name);
+      if ((!sym || !sym->offset) &&
+          (EQS(name, "putchar") || EQS(name, "puts") || EQS(name, "getchar"))) {
+        if (k != (!EQS(name, "getchar")))
+          error("bad I/O arguments");
+        ins(k ? (EQS(name, "puts") ? PUTS : OUT) : IN, r, k ? argv[0] : 0, 0);
+        return num(r);
+      }
+    }
+    x = eval(n->a);
+    if (x.t->kind != 'p' || x.t->base->kind != 'f')
+      error("expected function");
+    if (x.t->base->base->kind == 's') {
+      y = location(local("", x.t->base->base));
+      ins(PUSH, y.r, 0, 0);
+    }
+    for (i = 0; i < k; i++)
+      ins(PUSH, argv[i], 0, 0);
+    ins(CALL, r, x.r, 0);
+    return val(r, x.t->base->base);
+  }
+  if (IS(n, "choose")) {
+    a = label();
+    b = label();
+    r = regno++;
+    zero(eval(n->a).r, a);
+    x = eval(n->b);
+    ins(MOV, r, x.r, 0);
+    jump(b);
+    mark(a);
+    y = eval(n->c);
+    ins(MOV, r, y.r, 0);
+    mark(b);
+    return val(r, x.t);
+  }
+  if (IS(n, "binary")) {
+    x = eval(n->a);
+    if (EQS(s, "&&") || EQS(s, "||")) {
+      a = label();
+      r = imm(*s == '|');
+      if (*s == '|')
+        yes(x.r, a);
+      else
+        zero(x.r, a);
+      y = eval(n->b);
+      ins(NE, r, y.r, imm(0));
+      mark(a);
+      return num(r);
+    }
+    y = eval(n->b);
+    if (EQS(s, ","))
+      return y;
+    return binary(s, x, y);
+  }
+  if (IS(n, "assign")) {
+    x = place(n->a);
+    y = eval(n->b);
+    if (!EQS(s, "=")) {
+      if (strlen(s) > 3)
+        error("bad assignment");
+      strcpy(op, s);
+      op[strlen(s) - 1] = 0;
+      y = binary(op, load(x), y);
+    }
+    return store(x, y);
+  }
+  if (IS(n, "unary") || IS(n, "post")) {
+    if (EQS(s, "++") || EQS(s, "--")) {
+      x = place(n->a);
+      y = load(x);
+      x = store(x, binary(*s == '+' ? "+" : "-", y, num(imm(1))));
+      return IS(n, "post") ? y : x;
+    }
+    if (EQS(s, "&")) {
+      x = place(n->a);
+      return val(x.r, ptr(x.t));
+    }
+    if (EQS(s, "*"))
+      return load(place(n));
+    if (EQS(s, "sizeof")) {
+      if (IS(n->a, "str"))
+        return num(imm(decode(n->a->s, buf) + 1));
+      if (IS(n->a, "id"))
+        return num(imm(get(n->a->s)->type->size));
+      i = regno;
+      noemit++;
+      x = eval(n->a);
+      noemit--;
+      regno = i;
+      return num(imm(x.t->size));
+    }
+    x = eval(n->a);
+    if (*s == '!')
+      return num(op2(EQ, x.r, imm(0)));
+    if (*s == '-')
+      return num(op2(SUB, imm(0), x.r));
+    if (*s == '~')
+      return num(op2(XOR, x.r, imm((Word)-1)));
+    return x;
+  }
+  error("unsupported expression");
+  return num(0);
+}
+static void stmt(Node *n);
+static Sym *local(char *name, Type *t) {
+  Sym *s = add(&symbols, name, t, 'l');
+  if (!t->size || t->size > (int)MEMORY - frame)
+    error("invalid local size");
+  frame += (t->size + 3) & ~3;
+  s->offset = frame;
+  return s;
+}
+static Value location(Sym *s) {
+  int r = regno++;
+  ins(LOCAL, r, s->offset, 0);
+  return val(r, s->type);
+}
+static void function(Sym *s, Node *body) {
+  Node *p;
+  Sym *saved = symbols, *arg;
+  int k = 0, i = 0;
+  Type *t;
+  char *name;
+  Record *enter;
+  fn = ++seq;
+  frame = 0;
+  ret_type = s->type->base;
+  if (ret_type->kind == 's')
+    k = i = 1;
+  for (p = s->type->params; p; p = p->next) {
+    if (IS(p, "ellipsis"))
+      error("variadic definition unsupported");
+    if (IS(p->b, "empty") && has(p->a, "void"))
+      continue;
+    k++;
+  }
+  if (EQS(s->name, "main") &&
+      (k || ret_type->kind != 'i' || ret_type->size != 4))
+    error("expected int main(void)");
+  regno = k;
+  mark(s->label);
+  enter = ins(ENTER, 0, k, 0);
+  for (p = s->type->params; p; p = p->next) {
+    if (IS(p->b, "empty") && has(p->a, "void"))
+      continue;
+    t = shape(p->b, base_type(p->a), &name);
+    if (t->kind == 'a')
+      t = ptr(t->base);
+
+    arg = local(name, t);
+    store(location(arg), val(i, t));
+    i++;
+  }
+  stmt(body);
+  ins(RET, imm(0), 0, 0);
+  enter->a = regno;
+  enter->c = frame;
+  symbols = saved;
+}
+/* Scalar initialization is shared by recursive array and record initializers.
+   A negative destination denotes a link-time data object. */
+static void initializer(Type *t, Node *n, int dest, int off) {
+  Node *v;
+  Sym *field, *s;
+  int i, k = 0;
+  Word w = 0;
+  unsigned char bytes[LEN];
+  if (t->kind == 'a' && IS(n, "str") && t->base->size == 1) {
+    k = decode(n->s, bytes);
+    if (k > t->size)
+      error("string too long");
+    for (i = 0; i < k; i++) {
+      if (dest < 0)
+        printf("B %d %u\n", off + i, (unsigned)bytes[i]);
+      else
+        ins(STORE, imm(bytes[i]), op2(ADD, dest, imm(off + i)), 1);
+    }
+    return;
+  }
+  if (IS(n, "list")) {
+    for (v = n->a; v; v = v->next) {
+      if (t->kind == 's') {
+        int j = 0;
+        for (field = t->fields; field; field = field->next)
+          j++;
+        if (k >= j)
+          error("excess field initializer");
+        field = t->fields;
+        while (--j > k)
+          field = field->next;
+        initializer(field->type, v, dest, off + field->offset);
+        k++;
+      } else if (t->kind == 'a') {
+        if (k >= t->size)
+          error("excess array initializer");
+        initializer(t->base, v, dest, off + k);
+        k += t->base->size;
+      } else {
+        if (k++)
+          error("excess scalar initializer");
+        initializer(t, v, dest, off);
+      }
+    }
+    return;
+  }
+  if (dest >= 0) {
+    store(val(op2(ADD, dest, imm(off)), t), eval(n));
+    return;
+  }
+  if (t->kind == 'p' && !IS(n, "num")) {
+    if (IS(n, "binary") && EQS(n->s, "+")) {
+      w = constant(n->b) * t->base->size;
+      n = n->a;
+    }
+    if (IS(n, "unary") && EQS(n->s, "&"))
+      n = n->a;
+    if (IS(n, "str") && n->a) {
+      printf("W %d %lu %s\n", off, (unsigned long)w, n->a->s);
+      return;
+    }
+    if (!IS(n, "id"))
+      error("unsupported pointer initializer");
+    s = get(n->s);
+    if (!s->label)
+      error("invalid static address");
+    printf("W %d %lu %s\n", off, (unsigned long)w, s->label);
+    return;
+  }
+  if (t->kind == 's' || t->kind == 'a')
+    error("expected aggregate initializer");
+  w = constant(n);
+  for (i = 0; i < t->size; i++) {
+    printf("B %d %u\n", off + i, (unsigned)(w & 255));
+    w >>= 8;
+  }
+}
+static void string_objects(Node *n) {
+  int i, k;
+  unsigned char bytes[LEN];
+  char *name;
+  for (; n; n = n->next) {
+    if (IS(n, "str")) {
+      name = label();
+      k = decode(n->s, bytes);
+      n->a = alloc_zero(sizeof(Node));
+      n->a->s = name;
+      printf("D %s %d\n", name, k + 1);
+      for (i = 0; i < k; i++)
+        printf("B %d %u\n", i, (unsigned)bytes[i]);
+    } else
+      string_objects(n->a);
+  }
+}
+static void declaration(Node *n, int global) {
+  Type *base = base_type(n->a), *t;
+  int st = has(n->a, "static"), ext = has(n->a, "extern"),
+      td = has(n->a, "typedef");
+  Node *p, *init, *v;
+  char *name;
+  Sym *s, *old;
+  Value x;
+  unsigned char buf[LEN];
+  for (p = n->b; p; p = p->next) {
+    t = shape(p->a, base, &name);
+    init = p->b;
+    if (t->kind == 'a' && !t->size && init) {
+      if (IS(init, "str"))
+        t->size = decode(init->s, buf) + 1;
+      else if (IS(init, "list"))
+        for (v = init->a; v; v = v->next) {
+          if (t->size > (int)MEMORY - t->base->size)
+            error("array too large");
+          t->size += t->base->size;
+        }
+    }
+    if (td) {
+      add(&symbols, name, t, 't');
+      continue;
+    }
+    if (n->c && t->kind != 'f')
+      error("expected function definition");
+    if (t->kind == 'f' || global || st || ext) {
+      old = lookup(symbols, name);
+      s = add(&symbols, name, t, 'g');
+      s->label = old && old->label && global ? old->label : st ? label() : name;
+      if (t->kind == 'f') {
+        if (n->c) {
+          s->offset = 1;
+          function(s, n->c);
+        }
+        continue;
+      }
+      if (ext && !init)
+        continue;
+      if (!t->size)
+        error("incomplete object");
+      if (init)
+        string_objects(init);
+      printf("D %s %d\n", s->label, t->size);
+      if (init)
+        initializer(t, init, -1, 0);
+    } else {
+      s = local(name, t);
+      if (!init)
+        continue;
+      x = location(s);
+      if (IS(init, "list") || t->kind == 'a')
+        ins(FILL, x.r, imm(0), imm(t->size));
+      initializer(t, init, x.r, 0);
+    }
+  }
+}
+/* Switch dispatch follows its body, so cases can appear inside nested
+ * statements. */
+typedef struct Case Case;
+struct Case {
+  Node *value;
+  char *target;
+  Case *next;
+};
+static Case **cases;
+static void stmt(Node *n) {
+  Node *p;
+  Sym *saved;
+  char *a, *b, *oldb = brk, *oldc = cont, *def = NULL;
+  Case **outer = cases, *head = NULL, *c;
+  int r;
+  if (!n)
+    return;
+  line_no = n->line;
+  if (IS(n, "block")) {
+    saved = symbols;
+    for (p = n->a; p; p = p->next)
+      stmt(p);
+    symbols = saved;
+  } else if (IS(n, "decl"))
+    declaration(n, 0);
+  else if (IS(n, "eval")) {
+    if (n->a)
+      eval(n->a);
+  } else if (IS(n, "return")) {
+    if (!n->a && ret_type->kind != 'v')
+      error("missing return value");
+    if (ret_type->kind == 's') {
+      store(val(0, ret_type), eval(n->a));
+      ins(RET, 0, 0, 0);
+    } else {
+      r = eval(n->a).r;
+      ins(RET, narrow(r, ret_type), 0, 0);
+    }
+  } else if (IS(n, "if")) {
+    a = label();
+    b = label();
+    zero(eval(n->a).r, a);
+    stmt(n->b);
+    jump(b);
+    mark(a);
+    stmt(n->c);
+    mark(b);
+  } else if (IS(n, "break"))
+    jump(brk);
+  else if (IS(n, "continue"))
+    jump(cont);
+  else if (IS(n, "goto"))
+    jump(userlabel(n->s));
+  else if (IS(n, "label")) {
+    mark(userlabel(n->s));
+    stmt(n->a);
+  } else if (IS(n, "switch")) {
+    r = eval(n->a).r;
+    cases = &head;
+    a = label();
+    brk = label();
+    jump(a);
+    stmt(n->b);
+    jump(brk);
+    mark(a);
+    for (c = head; c; c = c->next) {
+      if (c->value)
+        yes(op2(EQ, r, imm(constant(c->value))), c->target);
+      else {
+        if (def)
+          error("duplicate default");
+        def = c->target;
+      }
+    }
+    if (def)
+      jump(def);
+    mark(brk);
+    cases = outer;
+    brk = oldb;
+  } else if (IS(n, "case") || IS(n, "default")) {
+    if (!cases)
+      error("case outside switch");
+    c = alloc_zero(sizeof *c);
+    c->value = n->a;
+    c->target = label();
+    c->next = *cases;
+    *cases = c;
+    mark(c->target);
+    stmt(n->b);
+  } else if (IS(n, "while") || IS(n, "for") || IS(n, "do")) {
+    a = label();
+    brk = label();
+    cont = label();
+    if (IS(n, "for") && n->a)
+      eval(n->a);
+    mark(a);
+    if (IS(n, "for")) {
+      if (n->b)
+        zero(eval(n->b).r, brk);
+      stmt(n->c->b);
+      mark(cont);
+      if (n->c->a)
+        eval(n->c->a);
+      jump(a);
+    } else if (IS(n, "do")) {
+      stmt(n->b);
+      mark(cont);
+      yes(eval(n->a).r, a);
+    } else {
+      zero(eval(n->a).r, brk);
+      stmt(n->b);
+      mark(cont);
+      jump(a);
+    }
+    mark(brk);
+    brk = oldb;
+    cont = oldc;
+  } else
+    error("unsupported statement");
+}
+int main(void) {
+  char buf[32];
+  Node *n;
+  Record *r;
+  if (!fgets(buf, sizeof buf, stdin) || !EQS(buf, "CAST1\n"))
+    error("bad tree header");
+  n = read_tree();
+  puts("CVO1");
+  for (; n; n = n->next) {
+    line_no = n->line;
+    if (!IS(n, "decl"))
+      error("expected declaration");
+    declaration(n, 1);
+  }
+  for (r = first; r; r = r->next) {
+    if (r->op < 0)
+      printf("L %s\n", r->label);
+    else
+      printf("I %d %lu %lu %lu %s\n", r->op, (unsigned long)r->a,
+             (unsigned long)r->b, (unsigned long)r->c, r->label);
+  }
+  return ferror(stdout) != 0;
+}

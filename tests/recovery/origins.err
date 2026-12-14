@@ -1,0 +1,3 @@
+./bad.h:2:19: error: expected expression, got ';'
+origins.c:2:9: error: expected expression, got ')'
+origins.c:4:9: error: expected expression, got ';'

@@ -1,0 +1,2 @@
+arguments.c:2:10: error: expected expression, got ','
+arguments.c:2:16: error: expected expression, got ')'

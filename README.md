@@ -1,0 +1,22 @@
+# CVM
+
+CVM compiles a subset of ANSI C for a portable 32-bit register machine.
+The default tools and interpreter are written in C89. The VM core runs from
+a read-only image with caller-provided memory and optional byte I/O callbacks.
+
+## Documentation
+
+- [Short user guide](docs/user-guide.md) — build the tools, compile a program, link multiple files and run tests.
+- [Preprocessor](docs/preprocessor.md) — include search, macros, conditional compilation and source locations.
+- [Compiler](docs/compiler.md) — language support, limitations, error recovery and object files.
+- [Virtual machine](docs/vm.md) — execution model, instruction set, image format and embedding API.
+
+## Repository layout
+
+[Source](src) contains the compiler stages, linker, hosted runner and embedded
+core. The [target headers](include) define the available C library interface.
+[Examples](examples) range from individual C expressions to a multi-file
+counter. The [test guide](tests/README.md) explains how to run and extend the
+suite. The [debugger proposal](docs/debugger.md) describes planned work.
+
+Start with `make`, then try the [first program](docs/user-guide.md#build-and-run).

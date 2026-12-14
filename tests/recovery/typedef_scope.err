@@ -1,0 +1,2 @@
+typedef_scope.c:3:14: error: expected declarator, got ';'
+typedef_scope.c:4:22: error: expected expression, got ';'

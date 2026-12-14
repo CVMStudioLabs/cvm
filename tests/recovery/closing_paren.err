@@ -1,0 +1,2 @@
+closing_paren.c:2:11: error: expected ')', got '{'
+closing_paren.c:3:13: error: expected expression, got ';'

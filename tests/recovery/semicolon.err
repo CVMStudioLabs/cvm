@@ -1,0 +1,2 @@
+semicolon.c:3:5: error: expected ';', got 'int'
+semicolon.c:3:13: error: expected expression, got ';'

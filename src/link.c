@@ -1,0 +1,154 @@
+#include "common.h"
+#include "cvm.h"
+#include "isa.h"
+typedef struct Symbol Symbol;
+struct Symbol {
+  char *name;
+  int unit, code;
+  Word addr;
+  Symbol *next;
+};
+static Symbol *symbols;
+static int unit;
+static Word pc, used;
+static unsigned char data[MEMORY];
+static Symbol *find(char *name, int define, int code) {
+  Symbol *p;
+  int scope = name[0] == '.' ? unit : 0;
+  for (p = symbols; p; p = p->next)
+    if (p->unit == scope && EQS(name, p->name)) {
+      if (define) {
+        fprintf(stderr, "duplicate symbol: ");
+        error(name);
+      }
+      return p;
+    }
+  if (!define) {
+    fprintf(stderr, "undefined symbol: ");
+    error(name);
+  }
+  p = alloc_zero(sizeof *p);
+  p->name = dupstr(name);
+  p->unit = scope;
+  p->addr = code ? pc : used;
+  p->code = code;
+  p->next = symbols;
+  symbols = p;
+  return p;
+}
+static void word(Word w) {
+  int i;
+  for (i = 0; i < 4; i++) {
+    putchar((int)(w & 255));
+    w >>= 8;
+  }
+}
+static Word number(char *s) {
+  char *end;
+  unsigned long n = strtoul(s, &end, 10);
+  if (!*s || *end || n > 4294967295UL)
+    error("bad object number");
+  return (Word)n;
+}
+static void process(char *path, int pass) {
+  FILE *f = fopen(path, "r");
+  char buf[2048], name[LEN], arg[LEN], extra;
+  unsigned long a, b, c, op;
+  Word start = 0, len = 0, off;
+  Symbol *sym;
+  if (!f)
+    error(path);
+  line_no = 1;
+  if (!fgets(buf, sizeof buf, f) || !EQS(buf, "CVO1\n"))
+    error("bad object header");
+  while (fgets(buf, sizeof buf, f)) {
+    line_no++;
+    if (*buf == 'L' && sscanf(buf, "L %511s %c", name, &extra) == 1) {
+      if (!pass)
+        find(name, 1, 1);
+    } else if (*buf == 'D' &&
+               sscanf(buf, "D %511s %511s %c", name, arg, &extra) == 2) {
+      len = number(arg);
+      start = used;
+      if (!len || len > MEMORY - used)
+        error("data overflow");
+      if (!pass)
+        find(name, 1, 0);
+      used = (used + len + 3) & ~3u;
+    } else if (*buf == 'B' &&
+               sscanf(buf, "B %lu %lu %c", &a, &b, &extra) == 2) {
+      if (a >= len || b > 255)
+        error("bad data byte");
+      if (!pass)
+        data[start + a] = (unsigned char)b;
+    } else if (*buf == 'W' &&
+               sscanf(buf, "W %lu %lu %511s %c", &a, &b, name, &extra) == 3) {
+      int i;
+      if (a > len || len - a < 4)
+        error("invalid data relocation");
+      if (pass == 1) {
+        off = find(name, 0, 0)->addr + (Word)b;
+        for (i = 0; i < 4; i++) {
+          data[start + a + i] = (unsigned char)off;
+          off >>= 8;
+        }
+      }
+    } else if (*buf == 'I' && sscanf(buf, "I %lu %lu %lu %lu %511s %c", &op, &a,
+                                     &b, &c, name, &extra) == 5) {
+      if (pc >= MAX_CODE || op > PUTS || a > 4294967295UL || b > 4294967295UL ||
+          c > 4294967295UL)
+        error("bad instruction");
+      pc++;
+      if (pass == 2) {
+        if (!EQS(name, "-")) {
+          sym = find(name, 0, 0);
+          off = sym->addr;
+          if (op == JMP || op == JNZ) {
+            if (!sym->code)
+              error("branch to data");
+          } else if (op != IMM)
+            error("bad relocation");
+          if (op == JMP)
+            a = off;
+          else
+            b = off;
+        }
+        word((Word)op);
+        word((Word)a);
+        word((Word)b);
+        word((Word)c);
+      }
+    } else
+      error("bad object record");
+  }
+  if (ferror(f))
+    error(path);
+  fclose(f);
+}
+int main(int argc, char **argv) {
+  int pass;
+  Symbol *main_sym;
+  if (argc < 2)
+    error("usage: cvmld file.cvo ...");
+  for (pass = 0; pass < 3; pass++) {
+    pc = 1;
+    used = 16;
+    for (unit = 1; unit < argc; unit++)
+      process(argv[unit], pass);
+    if (pass == 1) {
+      main_sym = find("main", 0, 0);
+      if (!main_sym->code)
+        error("main is not code");
+      fwrite(MAGIC, 1, 4, stdout);
+      word(main_sym->addr);
+      word(used);
+      word(pc);
+      fwrite(data, 1, used, stdout);
+      word(JMP);
+      word(0);
+      word(0);
+      word(0);
+    }
+  }
+  return ferror(stdout) != 0;
+}

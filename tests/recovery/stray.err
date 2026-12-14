@@ -1,0 +1,2 @@
+stray.c:1:1: error: expected type, got '}'
+stray.c:3:9: error: expected expression, got ';'

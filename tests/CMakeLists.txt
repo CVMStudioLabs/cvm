@@ -1,0 +1,135 @@
+# Generate one dispatcher per group from the named C cases. No test framework.
+foreach(group alu memory control image io)
+  set(source "${CMAKE_CURRENT_SOURCE_DIR}/unit/${group}.c")
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${source}")
+  set(target "unit_${group}")
+  set(driver "#include \"${group}.c\"\nint main(int argc, char **argv) {\n  if(argc != 2) return 2;\n  reset();\n")
+  file(STRINGS "${source}" cases REGEX "^(CASE|ALU|ERROR_CASE)\\(")
+  foreach(line IN LISTS cases)
+    string(REGEX MATCH "^[A-Z_]+\\(([a-z0-9_]+)" matched "${line}")
+    set(name "${CMAKE_MATCH_1}")
+    string(APPEND driver "  if(!strcmp(argv[1], \"${name}\")) return ${name}();\n")
+    add_test(NAME unit.${group}.${name} COMMAND ${target} ${name})
+    set_tests_properties(unit.${group}.${name} PROPERTIES LABELS "vm;unit;${group}" TIMEOUT 5)
+  endforeach()
+  string(APPEND driver "  return 2;\n}\n")
+  file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/${target}.c" CONTENT "${driver}")
+  add_executable(${target} "${CMAKE_CURRENT_BINARY_DIR}/${target}.c")
+  target_include_directories(${target} PRIVATE unit)
+  target_link_libraries(${target} PRIVATE cvm_core)
+endforeach()
+
+# Every driver invocation owns its image and files, even under ctest -j.
+function(program name expected)
+  cmake_parse_arguments(P "" "OUTPUT;INPUT;TRAP;REJECT" "SOURCES" ${ARGN})
+  set(kind functional)
+  set(files "${PROJECT_SOURCE_DIR}/examples/vm/${name}.c")
+  if(P_TRAP)
+    set(kind trap)
+    set(files "${CMAKE_CURRENT_SOURCE_DIR}/traps/${name}.c")
+  elseif(P_REJECT)
+    set(kind diagnostic)
+    set(files "${CMAKE_CURRENT_SOURCE_DIR}/invalid/${name}.c")
+  elseif(P_SOURCES)
+    set(files ${P_SOURCES})
+  endif()
+  set(test "${kind}.${name}")
+  add_test(NAME "${test}" COMMAND "${CMAKE_COMMAND}"
+    "-Dcompiler=${PROJECT_SOURCE_DIR}/cvmcc" "-Dbin=$<TARGET_FILE_DIR:cvmpp>"
+    "-Dvm=$<TARGET_FILE:cvm>" "-Dsources=${files}"
+    "-Dwork=${CMAKE_CURRENT_BINARY_DIR}/runs/${test}"
+    "-Dexpected=${expected}" "-Doutput=${P_OUTPUT}" "-Dinput=${P_INPUT}"
+    "-Dtrap=${P_TRAP}" "-Dreject=${P_REJECT}"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/program.cmake")
+  set_tests_properties("${test}" PROPERTIES LABELS "vm;${kind}" TIMEOUT 10)
+endfunction()
+
+program(integer_wrap 0)
+program(high_bit 0)
+program(signed_division 0)
+program(unsigned_division 0)
+program(bit_mask 4)
+program(sign_extend 0)
+program(zero_extend 0)
+program(narrow_assignment 2)
+program(pointer_stride 13)
+program(pointer_write 73)
+program(little_endian 0)
+program(array_zero 15)
+program(matrix 6)
+program(static_local 42)
+program(global_zero 0)
+program(local_string 0 OUTPUT "bat\n")
+program(escape_sequences 0 OUTPUT "A\tB\nCA\n")
+program(echo 0 INPUT "hello!\n" OUTPUT "hello!\n")
+program(eof 0)
+program(string_pointer 0 OUTPUT "ready\n")
+program(short_and 0)
+program(short_or 0)
+program(conditional 33)
+program(sizeof_side_effect 11)
+program(for_continue 6)
+program(do_while 1)
+program(switch_fallthrough 4)
+program(jump_label 0)
+program(nested_calls 22)
+program(recursive_local 21)
+program(shadow 7)
+program(exit_byte 52)
+program(exit_125 125)
+program(negative_exit 255)
+program(byte_return 0)
+program(array_argument 14)
+program(record_layout 0)
+program(pointer_table 0 OUTPUT "green\n")
+program(target_layout 13)
+program(recursion 144)
+program(globals 1 OUTPUT "anana\n")
+program(short_circuit 18)
+program(indirect 84)
+program(signed 120)
+program(struct_copy 32)
+program(switch 0 INPUT "abcabz\n" OUTPUT "XcXz\n")
+program(port 0)
+program(primes 0 SOURCES "${PROJECT_SOURCE_DIR}/examples/primes.c"
+        OUTPUT "Primes through 50\n2\n3\n5\n7\n11\n13\n17\n19\n23\n29\n31\n37\n41\n43\n47\n")
+program(counter 0 SOURCES "${PROJECT_SOURCE_DIR}/examples/counter/main.c"
+                          "${PROJECT_SOURCE_DIR}/examples/counter/counter.c"
+        OUTPUT "counter ok\n")
+program(divide_zero 125 TRAP "division by zero")
+program(remainder_zero 125 TRAP "division by zero")
+program(shift 125 TRAP "invalid shift")
+program(null_load 125 TRAP "invalid memory access")
+program(null_store 125 TRAP "invalid memory access")
+program(recursion_limit 125 TRAP "call stack exhausted")
+program(expression 1 REJECT "expected expression")
+program(main_args 1 REJECT "expected int main(void)")
+program(missing_return 1 REJECT "missing return value")
+program(floating_point 1 REJECT "floating point code generation unsupported")
+
+# Exercise a real linked image stored in read-only memory with tiny VM buffers.
+set(counter "${PROJECT_SOURCE_DIR}/examples/counter")
+add_custom_command(OUTPUT counter.inc
+  COMMAND "${CMAKE_COMMAND}" -E env "CVM_BINDIR=$<TARGET_FILE_DIR:cvmpp>"
+    "${PROJECT_SOURCE_DIR}/cvmcc" "${counter}/main.c" "${counter}/counter.c" -o embedded.cvm
+  COMMAND "${CMAKE_COMMAND}" -P "${CMAKE_CURRENT_SOURCE_DIR}/embed.cmake"
+  DEPENDS cvmpp cvmscan cvmparse cvmgen cvmld "${PROJECT_SOURCE_DIR}/cvmcc"
+    "${counter}/main.c" "${counter}/counter.c" "${counter}/counter.h"
+    "${PROJECT_SOURCE_DIR}/include/stdio.h" "${PROJECT_SOURCE_DIR}/include/stddef.h"
+    embed.cmake
+  VERBATIM)
+add_executable(vm_embedded embedded.c counter.inc)
+target_include_directories(vm_embedded PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
+target_link_libraries(vm_embedded PRIVATE cvm_core)
+add_test(NAME functional.embedded COMMAND vm_embedded)
+set_tests_properties(functional.embedded PROPERTIES LABELS "vm;functional;embedded" TIMEOUT 5)
+
+foreach(case declarations semicolon statements arguments parameters array
+             switching closing_paren fields cascade eof limit origins
+             typedef_scope stray comma partial standalone bad_limit)
+  add_test(NAME recovery.${case}
+    COMMAND sh check.sh "${case}" "${PROJECT_SOURCE_DIR}/cvmcc"
+            "$<TARGET_FILE_DIR:cvmparse>"
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/recovery")
+  set_tests_properties(recovery.${case} PROPERTIES LABELS "frontend;recovery" TIMEOUT 5)
+endforeach()
