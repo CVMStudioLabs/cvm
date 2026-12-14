@@ -1,10 +1,10 @@
 #include "cvm.h"
-#include "isa.h"
+#include "opt.h"
 #include "tree.h"
 #include <errno.h>
 typedef struct Type Type;
 typedef struct Sym Sym;
-typedef struct Record Record;
+
 /* Type kinds: i integer, v void, p pointer, a array, f function, s record.
    A Value carries a register and its type. place() yields an address,
    load() converts it to an rvalue. Struct values travel by address. */
@@ -22,19 +22,15 @@ struct Sym {
   char kind;
   Sym *next;
 };
-struct Record {
-  int op;
-  Word a, b, c;
-  char *label;
-  Record *next;
-};
 typedef struct {
   int r;
   Type *t;
+  int direct;
 } Value;
 static Type integer = {4, 0, 'i', NULL, NULL, NULL},
             byte = {1, 0, 'i', NULL, NULL, NULL};
-static Sym *symbols;
+static Sym *symbols, *addressed;
+static int level = 2, compact = 1;
 static Record *first, **tail = &first;
 static int seq, regno, frame, fn, noemit;
 static char *brk, *cont;
@@ -88,7 +84,7 @@ static Record *emit(int op, Word a, Word b, Word c, char *name) {
   return r;
 }
 #define ins(op, a, b, c) emit(op, a, b, c, NULL)
-static void mark(char *s) { emit(-1, 0, 0, 0, s); }
+static void mark(char *s) { emit(LABEL, 0, 0, 0, s); }
 static void jump(char *s) {
   if (!s)
     error("misplaced jump");
@@ -110,7 +106,12 @@ static int op2(int op, int a, int b) {
   ins(op, r, a, b);
   return r;
 }
-static void zero(int r, char *s) { yes(op2(EQ, r, imm(0)), s); }
+static void zero(int r, char *s) {
+  if (compact && level)
+    emit(JZ, r, 0, 0, s);
+  else
+    yes(op2(EQ, r, imm(0)), s);
+}
 static Type *type(char k, int size, Type *base) {
   Type *t = alloc_zero(sizeof *t);
   t->kind = k;
@@ -328,6 +329,7 @@ static Value val(int r, Type *t) {
   Value v;
   v.r = r;
   v.t = t;
+  v.direct = 0;
   return v;
 }
 static Value num(int r) { return val(r, &integer); }
@@ -348,6 +350,8 @@ static Value place(Node *n) {
   Value x, y;
   if (IS(n, "id")) {
     s = get(n->s);
+    if (s->kind == 'r')
+      return location(s);
     if (s->kind == 'l') {
       int r = regno++;
       ins(LOCAL, r, s->offset, 0);
@@ -392,7 +396,10 @@ static Value load(Value x) {
   if (!x.t->size)
     error("unsupported aggregate or void value");
   r = regno++;
-  ins(LOAD, r, x.r, x.t->size);
+  if (x.direct)
+    ins(MOV, r, x.r, 0);
+  else
+    ins(LOAD, r, x.r, x.t->size);
   return val(narrow(r, x.t), x.t);
 }
 static Value store(Value x, Value y) {
@@ -406,7 +413,10 @@ static Value store(Value x, Value y) {
   if (x.t->kind == 'a' || !x.t->size)
     error("invalid assignment");
   r = narrow(y.r, x.t);
-  ins(STORE, r, x.r, x.t->size);
+  if (x.direct)
+    ins(MOV, x.r, r, 0);
+  else
+    ins(STORE, r, x.r, x.t->size);
   return val(r, x.t);
 }
 static Value binary(char *s, Value x, Value y) {
@@ -511,6 +521,17 @@ static Value eval(Node *n) {
           error("bad I/O arguments");
         ins(k ? (EQS(name, "puts") ? PUTS : OUT) : IN, r, k ? argv[0] : 0, 0);
         return num(r);
+      }
+      if (compact && level && sym && sym->label && sym->type->kind == 'f' &&
+          sym->type->base->kind != 's') {
+        if (k == 1)
+          emit(CALL1, r, 0, argv[0], sym->label);
+        else {
+          for (i = 0; i < k; i++)
+            ins(PUSH, argv[i], 0, 0);
+          emit(CALLD, r, 0, 0, sym->label);
+        }
+        return val(r, sym->type->base);
       }
     }
     x = eval(n->a);
@@ -617,9 +638,41 @@ static Sym *local(char *name, Type *t) {
   return s;
 }
 static Value location(Sym *s) {
-  int r = regno++;
+  int r;
+  if (s->kind == 'r') {
+    Value v = val(s->offset, s->type);
+    v.direct = 1;
+    return v;
+  }
+  r = regno++;
   ins(LOCAL, r, s->offset, 0);
   return val(r, s->type);
+}
+/* Conservatively exclude every shadow of an address-taken name.
+   Only plain, explicitly declared word integers qualify for promotion. */
+static void find_addresses(Node *n) {
+  for (; n; n = n->next) {
+    if (IS(n, "unary") && EQS(n->s, "&") && IS(n->a, "id"))
+      add(&addressed, n->a->s, NULL, 'a');
+    find_addresses(n->a);
+    find_addresses(n->b);
+    find_addresses(n->c);
+  }
+}
+static Sym *automatic(char *name, Type *t, Node *specs, Node *init,
+                      int incoming) {
+  Node *n;
+  Sym *s;
+  if (level < 2 || t->kind != 'i' || t->size != 4 || IS(init, "list") ||
+      has(specs, "volatile") || lookup(addressed, name))
+    return local(name, t);
+  for (n = specs; n; n = n->next)
+    if (IS(n, "id"))
+      return local(name, t);
+  s = add(&symbols, name, t, 'r');
+  s->offset = incoming < 0 ? regno++ : incoming;
+  ins(RESIDENT, s->offset, 0, 0);
+  return s;
 }
 static void function(Sym *s, Node *body) {
   Node *p;
@@ -628,6 +681,9 @@ static void function(Sym *s, Node *body) {
   Type *t;
   char *name;
   Record *enter;
+  addressed = NULL;
+  if (level >= 2)
+    find_addresses(body);
   fn = ++seq;
   frame = 0;
   ret_type = s->type->base;
@@ -653,14 +709,17 @@ static void function(Sym *s, Node *body) {
     if (t->kind == 'a')
       t = ptr(t->base);
 
-    arg = local(name, t);
-    store(location(arg), val(i, t));
+    arg = automatic(name, t, p->a, NULL, i);
+    if (arg->kind != 'r')
+      store(location(arg), val(i, t));
     i++;
   }
   stmt(body);
   ins(RET, imm(0), 0, 0);
   enter->a = regno;
   enter->c = frame;
+  if (level)
+    optimize(enter, regno, compact);
   symbols = saved;
 }
 /* Scalar initialization is shared by recursive array and record initializers.
@@ -806,10 +865,14 @@ static void declaration(Node *n, int global) {
       if (init)
         initializer(t, init, -1, 0);
     } else {
-      s = local(name, t);
+      s = automatic(name, t, n->a, init, -1);
       if (!init)
         continue;
       x = location(s);
+      if (x.direct) {
+        store(x, eval(init));
+        continue;
+      }
       if (IS(init, "list") || t->kind == 'a')
         ins(FILL, x.r, imm(0), imm(t->size));
       initializer(t, init, x.r, 0);
@@ -825,6 +888,18 @@ struct Case {
   Case *next;
 };
 static Case **cases;
+static void scalar_return(Node *n) {
+  if (level && IS(n, "choose")) {
+    char *other = label();
+    zero(eval(n->a).r, other);
+    scalar_return(n->b);
+    mark(other);
+    scalar_return(n->c);
+  } else {
+    int r = eval(n).r;
+    ins(RET, narrow(r, ret_type), 0, 0);
+  }
+}
 static void stmt(Node *n) {
   Node *p;
   Sym *saved;
@@ -851,8 +926,7 @@ static void stmt(Node *n) {
       store(val(0, ret_type), eval(n->a));
       ins(RET, 0, 0, 0);
     } else {
-      r = eval(n->a).r;
-      ins(RET, narrow(r, ret_type), 0, 0);
+      scalar_return(n->a);
     }
   } else if (IS(n, "if")) {
     a = label();
@@ -936,14 +1010,23 @@ static void stmt(Node *n) {
   } else
     error("unsupported statement");
 }
-int main(void) {
+int main(int argc, char **argv) {
   char buf[32];
   Node *n;
   Record *r;
+  int i;
+  for (i = 1; i < argc; i++) {
+    if (EQS(argv[i], "-O0") || EQS(argv[i], "-O1") || EQS(argv[i], "-O2"))
+      level = argv[i][2] - '0';
+    else if (EQS(argv[i], "-mcvm1") || EQS(argv[i], "-mcvm2"))
+      compact = EQS(argv[i], "-mcvm2");
+    else
+      error("usage: cvmgen [-O0|-O1|-O2] [-mcvm1|-mcvm2]");
+  }
   if (!fgets(buf, sizeof buf, stdin) || !EQS(buf, "CAST1\n"))
     error("bad tree header");
   n = read_tree();
-  puts("CVO1");
+  puts(compact ? "CVO2" : "CVO1");
   for (; n; n = n->next) {
     line_no = n->line;
     if (!IS(n, "decl"))
@@ -951,7 +1034,9 @@ int main(void) {
     declaration(n, 1);
   }
   for (r = first; r; r = r->next) {
-    if (r->op < 0)
+    if (r->op == OMIT)
+      continue;
+    if (r->op == LABEL)
       printf("L %s\n", r->label);
     else
       printf("I %d %lu %lu %lu %s\n", r->op, (unsigned long)r->a,

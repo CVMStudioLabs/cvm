@@ -1,5 +1,7 @@
 #ifndef CVM_ISA_H
 #define CVM_ISA_H
+#define COMPACT_MAGIC "CVM2"
+#define WIDE 128u
 #define MAGIC "CVM1"
 #ifndef MEMORY
 #define MEMORY (4u * 1024 * 1024)
@@ -43,6 +45,31 @@ enum Opcode {
   RET,
   OUT,
   IN,
-  PUTS
+  PUTS,
+  ADDI,
+  SUBI,
+  MULI,
+  UDIVI,
+  SDIVI,
+  UREMI,
+  SREMI,
+  ANDI,
+  ORI,
+  XORI,
+  SHLI,
+  SHRI,
+  SARI,
+  EQI,
+  NEI,
+  ULTI,
+  ULEI,
+  SLTI,
+  SLEI,
+  JZ,
+  BGEI,
+  BGEUI,
+  CALLD,
+  CALL1,
+  LAST_OPCODE = CALL1
 };
 #endif

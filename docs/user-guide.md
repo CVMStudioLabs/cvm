@@ -51,9 +51,39 @@ bin/cvmcc build/main.cvo build/counter.cvo -o build/linked.cvm
 bin/cvm build/linked.cvm
 ```
 
-The driver accepts a mix of `.c` and `.cvo` files when linking. Put `-o` and
-the output path last. To call the linker directly, use
+The driver accepts a mix of `.c` and `.cvo` files in the specified order.
+Options can appear before or after the inputs. To call the linker directly, use
 `bin/cvmld build/main.cvo build/counter.cvo > build/linked.cvm`.
+
+## Compiler options
+
+Run `bin/cvmcc --help` for the complete option list. Options with values accept
+joined or separate arguments, such as `-Iinclude` and `-I include`.
+
+| Option | Effect |
+| --- | --- |
+| `-o FILE` | Write the result to FILE. Use `-o -` for stdout. The linked default is `a.cvm` in the current directory. |
+| `-I DIR` | Add a header search directory. Repeat to search directories in order. |
+| `-nostdinc` | Skip the built-in CVM include directory. |
+| `-D NAME[=VALUE]`, `-U NAME` | Define or undefine an object macro. A definition without a value means 1. |
+| `-mcvm2`, `-mcvm1` | Choose compact CVM2 (default) or legacy CVM1. Use `-mcvm1` for every compile and link step when targeting an older interpreter. |
+| `-O0`, `-O1`, `-O2` | Select baseline, temporary optimization or additional register promotion. The default is `-O2`. |
+| `-E`, `-S`, `-c` | Stop after preprocessing, parsing or object generation. Defaults are stdout, a sibling .tree file or a sibling .cvo file. |
+| `-fsyntax-only` | Check preprocessing and syntax only. A successful parse does not guarantee code generation. |
+| `-std=c89`, `-std=c90`, `-ansi` | Select the supported ANSI C dialect. |
+| `-v`, `--help` | Print stage commands on stderr or show usage. |
+
+For example, this command finds config.h in the first supplied directory.
+
+```sh
+bin/cvmcc -I tests/options/first -I tests/options/second tests/options/search.c -o build/search.cvm
+bin/cvmcc -DENABLED -D 'BASE=6 * 7' tests/options/macros.c -o build/macros.cvm
+```
+
+The driver recognizes `-L DIR` and `-l NAME` and reports that library linking
+is unavailable. Pass the required .cvo files explicitly for now. The host
+archive `lib/libcvm_core.a` contains native interpreter code and cannot be
+linked into a guest program.
 
 ## Inspect a compilation
 
@@ -74,6 +104,18 @@ The parser reports up to 20 syntax errors per file by default. Set
 The hosted VM returns the low byte of the program's result. A VM trap prints
 a diagnostic on stderr and returns 125. A program can also return 125
 normally, so check stderr to distinguish the two.
+
+## Measure a program
+
+```sh
+bin/cvmcc -O2 examples/primes.c -o build/primes.cvm
+bin/cvm --profile build/primes.cvm 2> build/primes.profile
+make benchmark
+make benchmark-python  # optional Python 3 comparison
+```
+
+Use `--profile-pc` for instruction-index counts. The [benchmark suite](benchmarks.md)
+compares all three optimization levels using the normal interpreter for timings.
 
 ## Test the tools
 

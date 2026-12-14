@@ -1,11 +1,11 @@
-# A debugger for CVM1
+# A debugger for CVM
 
 Design proposal. The current interpreter runs to completion or a trap. It has
 no debugger commands yet.
 
 ## First milestone
 
-Start with a hosted `cvmdbg` executable. It would load the same CVM1 image as
+Start with a hosted `cvmdbg` executable. It would load the same CVM2 or CVM1 image as
 `cvm` and use the same instruction implementation. A caller debugging a failure
 should be able to answer three questions immediately.
 
@@ -56,7 +56,7 @@ the current loop before selecting the default embedded configuration.
 | `break 20` | Stop before instruction 20 using a host-side table, preserving read-only images |
 | `step` | Execute one instruction, even at a breakpoint |
 | `continue` | Skip the current breakpoint once, then check each subsequent pc, including loop re-entry |
-| `next` | On CALL, run to its return pc at the original depth, respecting other stops |
+| `next` | On CALL, CALLD or CALL1, run to its return pc at the original depth, respecting other stops |
 | `regs` | Display active registers in hexadecimal and signed decimal |
 | `mem 16 8` | Read eight bytes at data offset 16 with bounds checks |
 | `bt` | Show current pc and saved caller sites, using saved return pc minus one |

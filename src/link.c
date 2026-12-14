@@ -9,7 +9,8 @@ struct Symbol {
   Symbol *next;
 };
 static Symbol *symbols;
-static int unit;
+static int unit, compact = 1;
+static Word *table, wide, capacity;
 static Word pc, used;
 static unsigned char data[MEMORY];
 static Symbol *find(char *name, int define, int code) {
@@ -43,6 +44,26 @@ static void word(Word w) {
     w >>= 8;
   }
 }
+/* Instruction addresses are indices in both formats. Only oversized
+   operands need storage outside the four-byte CVM2 instruction stream. */
+static void instruction(Word op, Word a, Word b, Word c) {
+  if (!compact) {
+    word(op);
+    word(a);
+    word(b);
+    word(c);
+  } else if ((a | b | c) <= 255) {
+    word(op | (a << 8) | (b << 16) | (c << 24));
+  } else {
+    if (wide >= capacity)
+      error("object changed during link");
+    word(op | WIDE | (wide << 8));
+    table[3 * wide] = a;
+    table[3 * wide + 1] = b;
+    table[3 * wide + 2] = c;
+    wide++;
+  }
+}
 static Word number(char *s) {
   char *end;
   unsigned long n = strtoul(s, &end, 10);
@@ -56,10 +77,16 @@ static void process(char *path, int pass) {
   unsigned long a, b, c, op;
   Word start = 0, len = 0, off;
   Symbol *sym;
+  int extended;
   if (!f)
     error(path);
   line_no = 1;
-  if (!fgets(buf, sizeof buf, f) || !EQS(buf, "CVO1\n"))
+  if (!fgets(buf, sizeof buf, f))
+    error("missing object header");
+  extended = EQS(buf, "CVO2\n");
+  if (extended && !compact)
+    error("CVO2 requires CVM2");
+  if (!extended && !EQS(buf, "CVO1\n"))
     error("bad object header");
   while (fgets(buf, sizeof buf, f)) {
     line_no++;
@@ -95,15 +122,15 @@ static void process(char *path, int pass) {
       }
     } else if (*buf == 'I' && sscanf(buf, "I %lu %lu %lu %lu %511s %c", &op, &a,
                                      &b, &c, name, &extra) == 5) {
-      if (pc >= MAX_CODE || op > PUTS || a > 4294967295UL || b > 4294967295UL ||
-          c > 4294967295UL)
+      if (pc >= MAX_CODE || op > (extended ? LAST_OPCODE : PUTS) ||
+          a > 4294967295UL || b > 4294967295UL || c > 4294967295UL)
         error("bad instruction");
       pc++;
       if (pass == 2) {
         if (!EQS(name, "-")) {
           sym = find(name, 0, 0);
           off = sym->addr;
-          if (op == JMP || op == JNZ) {
+          if (op == JMP || op == JNZ || (op >= JZ && op <= CALL1)) {
             if (!sym->code)
               error("branch to data");
           } else if (op != IMM)
@@ -113,10 +140,7 @@ static void process(char *path, int pass) {
           else
             b = off;
         }
-        word((Word)op);
-        word((Word)a);
-        word((Word)b);
-        word((Word)c);
+        instruction((Word)op, (Word)a, (Word)b, (Word)c);
       }
     } else
       error("bad object record");
@@ -128,8 +152,14 @@ static void process(char *path, int pass) {
 int main(int argc, char **argv) {
   int pass;
   Symbol *main_sym;
+  Word i;
+  if (argc > 1 && (EQS(argv[1], "-mcvm1") || EQS(argv[1], "-mcvm2"))) {
+    compact = EQS(argv[1], "-mcvm2");
+    argc--;
+    argv++;
+  }
   if (argc < 2)
-    error("usage: cvmld file.cvo ...");
+    error("usage: cvmld [-mcvm1|-mcvm2] file.cvo ...");
   for (pass = 0; pass < 3; pass++) {
     pc = 1;
     used = 16;
@@ -139,16 +169,22 @@ int main(int argc, char **argv) {
       main_sym = find("main", 0, 0);
       if (!main_sym->code)
         error("main is not code");
-      fwrite(MAGIC, 1, 4, stdout);
+      fwrite(compact ? COMPACT_MAGIC : MAGIC, 1, 4, stdout);
       word(main_sym->addr);
       word(used);
       word(pc);
       fwrite(data, 1, used, stdout);
-      word(JMP);
-      word(0);
-      word(0);
-      word(0);
+      capacity = pc;
+      if (compact)
+        table = alloc_zero(3 * capacity * sizeof *table);
+      instruction(JMP, 0, 0, 0);
     }
+  }
+  if (compact) {
+    for (i = 0; i < wide * 3; i++)
+      word(table[i]);
+    word(wide);
+    free(table);
   }
   return ferror(stdout) != 0;
 }

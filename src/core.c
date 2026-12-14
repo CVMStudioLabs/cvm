@@ -1,60 +1,22 @@
 #include "cvm.h"
 #include "isa.h"
 
-#define SIGN 0x80000000u
+#include "alu.h"
+#ifdef CVM_PROFILE
+#include "profile.h"
+static void increment(unsigned long *p) {
+  if (*p != ULONG_MAX)
+    ++*p;
+}
+static void peak(Word *p, Word value) {
+  if (*p < value)
+    *p = value;
+}
+#endif
 static Word readword(const unsigned char *p) {
   return (Word)p[0] | ((Word)p[1] << 8) | ((Word)p[2] << 16) |
          ((Word)p[3] << 24);
 }
-static Word calculate(Word op, Word x, Word y) {
-  switch (op) {
-  case ADD:
-    return x + y;
-  case SUB:
-    return x - y;
-  case MUL:
-    return x * y;
-  case AND:
-    return x & y;
-  case OR:
-    return x | y;
-  case XOR:
-    return x ^ y;
-  case EQ:
-    return x == y;
-  case NE:
-    return x != y;
-  case ULT:
-    return x < y;
-  case ULE:
-    return x <= y;
-  case SLT:
-    return (x ^ SIGN) < (y ^ SIGN);
-  case SLE:
-    return (x ^ SIGN) <= (y ^ SIGN);
-  case SHL:
-  case SHR:
-  case SAR:
-
-    if (op == SHL)
-      return x << y;
-    if (op == SHR || x < 0x80000000u)
-      return x >> y;
-    return ~(~x >> y);
-  default:
-
-    if (op == UDIV)
-      return x / y;
-    if (op == UREM)
-      return x % y;
-    {
-      Word ax = x & SIGN ? 0u - x : x, ay = y & SIGN ? 0u - y : y;
-      Word r = op == SDIV ? ax / ay : ax % ay;
-      return ((op == SDIV ? x ^ y : x) & SIGN) ? 0u - r : r;
-    }
-  }
-}
-
 #define trap(s) return (s)
 #define CHECK(i)                                                               \
   if ((i) >= count)                                                            \
@@ -63,44 +25,93 @@ static Word calculate(Word op, Word x, Word y) {
 #define RANGE(x, n)                                                            \
   if (!(x) || (x) > vm->memory_size || (n) > vm->memory_size - (x))            \
   return "invalid memory access"
-const char *cvm_run(Cvm *vm, const unsigned char *image, size_t length) {
+#ifdef CVM_PROFILE
+const char *cvm_run_profile(Cvm *vm, const unsigned char *image, size_t length,
+                            CvmProfile *profile)
+#else
+const char *cvm_run(Cvm *vm, const unsigned char *image, size_t length)
+#endif
+{
   Word pc, data, size, sp, base = 0, count = 0, depth = 0, nargs = 0;
   Word op, a, b, c, i, value;
   Word *regs = vm->regs;
   unsigned char *mem = vm->memory;
-  const unsigned char *p;
+  const unsigned char *p, *code, *table;
+  Word wide = 0, stride;
+  int compact;
   Frame *f;
   int entering = 1;
   if (length < 16 || image[0] != 'C' || image[1] != 'V' || image[2] != 'M' ||
-      image[3] != '1')
+      (image[3] != '1' && image[3] != '2'))
     return "bad magic";
+  compact = image[3] == '2';
+  stride = compact ? 4 : 16;
   pc = readword(image + 4);
   sp = data = readword(image + 8);
   size = readword(image + 12);
   if (data < 16 || data > vm->memory_size || data > length - 16 ||
-      size > MAX_CODE || (length - 16 - data) != size * 16)
+      size > MAX_CODE)
     return "invalid image size";
+  if (compact) {
+    wide = readword(image + length - 4);
+    if (wide > size)
+      return "invalid image size";
+  }
+  if (length - 16 - data != size * stride + wide * 12 + (compact ? 4u : 0u))
+    return "invalid image size";
+  code = image + 16 + data;
+  table = code + size * stride;
   for (i = 0; i < data; i++)
     mem[i] = image[16 + i];
   for (;;) {
     if (pc >= size)
       trap("invalid instruction address");
-    p = image + 16 + data + 16 * pc++;
-    op = readword(p);
-    a = readword(p + 4);
-    b = readword(p + 8);
-    c = readword(p + 12);
+    p = code + stride * pc++;
+    op = p[0];
+    if (compact && !(op & WIDE)) {
+      a = p[1];
+      b = p[2];
+      c = p[3];
+    } else {
+      if (compact) {
+        Word index = readword(p) >> 8;
+        if (index >= wide)
+          trap("invalid wide operand");
+        op &= ~WIDE;
+        p = table + 12 * index;
+      } else {
+        op = readword(p);
+        if (op > PUTS)
+          trap("unknown opcode");
+        p += 4;
+      }
+      a = readword(p);
+      b = readword(p + 4);
+      c = readword(p + 8);
+    }
+#ifdef CVM_PROFILE
+    increment(&profile->instructions);
+    if (op <= LAST_OPCODE)
+      increment(&profile->opcodes[op]);
+    if (profile->pc_counts && pc - 1 < profile->pc_capacity)
+      increment(&profile->pc_counts[pc - 1]);
+#endif
     if (entering != (op == ENTER))
       trap("invalid function entry");
-    if (op >= ADD && op <= SLE) {
+    if ((op >= ADD && op <= SLE) || (op >= ADDI && op <= SLEI)) {
+      const char *err;
       CHECK(a);
       CHECK(b);
-      CHECK(c);
-      if (op >= SHL && op <= SAR && R(c) >= 32)
-        return "invalid shift";
-      if (op >= UDIV && op <= SREM && !R(c))
-        return "division by zero";
-      R(a) = calculate(op, R(b), R(c));
+      if (op >= ADDI)
+        op -= ADDI - ADD;
+      else {
+        CHECK(c);
+        c = R(c);
+      }
+      err = arithmetic_error(op, c);
+      if (err)
+        return err;
+      R(a) = calculate(op, R(b), c);
       continue;
     }
     if (op != ENTER && op != JMP) {
@@ -125,6 +136,10 @@ const char *cvm_run(Cvm *vm, const unsigned char *image, size_t length) {
       for (i = b; i < a; i++)
         R(i) = 0;
       sp += c;
+#ifdef CVM_PROFILE
+      peak(&profile->registers, base + count);
+      peak(&profile->stack_bytes, sp - data);
+#endif
       nargs = 0;
       entering = 0;
       break;
@@ -144,14 +159,25 @@ const char *cvm_run(Cvm *vm, const unsigned char *image, size_t length) {
       if (c != 1 && c != 2 && c != 4)
         trap("invalid width");
       RANGE(R(b), c);
-      value = 0;
-      if (op == LOAD) {
-        for (i = 0; i < c; i++)
-          value |= (Word)mem[R(b) + i] << (8 * i);
-        R(a) = value;
-      } else
-        for (i = 0; i < c; i++)
-          mem[R(b) + i] = (unsigned char)(R(a) >> (8 * i));
+      /* Resolve the address before changing a possibly aliased register. */
+      {
+        unsigned char *q = mem + R(b);
+        if (op == LOAD) {
+          value = c == 4   ? readword(q)
+                  : c == 2 ? (Word)q[0] | ((Word)q[1] << 8)
+                           : q[0];
+          R(a) = value;
+        } else {
+          value = R(a);
+          q[0] = (unsigned char)value;
+          if (c >= 2)
+            q[1] = (unsigned char)(value >> 8);
+          if (c == 4) {
+            q[2] = (unsigned char)(value >> 16);
+            q[3] = (unsigned char)(value >> 24);
+          }
+        }
+      }
       break;
     }
     case COPY:
@@ -171,6 +197,18 @@ const char *cvm_run(Cvm *vm, const unsigned char *image, size_t length) {
     case JMP:
       pc = a;
       break;
+    case BGEI:
+      if ((R(a) ^ SIGN) >= (c ^ SIGN))
+        pc = b;
+      break;
+    case BGEUI:
+      if (R(a) >= c)
+        pc = b;
+      break;
+    case JZ:
+      if (!R(a))
+        pc = b;
+      break;
     case JNZ:
       if (R(a))
         pc = b;
@@ -179,17 +217,37 @@ const char *cvm_run(Cvm *vm, const unsigned char *image, size_t length) {
       if (nargs >= vm->register_count - base - count)
         trap("too many arguments");
       regs[base + count + nargs++] = R(a);
+#ifdef CVM_PROFILE
+      peak(&profile->registers, base + count + nargs);
+#endif
       break;
+    case CALL1:
+    case CALLD:
     case CALL:
+      if (op == CALL1) {
+        CHECK(c);
+        if (nargs)
+          trap("unused arguments");
+        if (count == vm->register_count - base)
+          trap("too many arguments");
+        regs[base + count] = R(c);
+        nargs = 1;
+#ifdef CVM_PROFILE
+        peak(&profile->registers, base + count + 1);
+#endif
+      }
       if (depth >= vm->frame_count)
         trap("call stack exhausted");
       f = &vm->frames[depth++];
+#ifdef CVM_PROFILE
+      peak(&profile->frames, depth);
+#endif
       f->pc = pc;
       f->base = base;
       f->count = count;
       f->sp = sp;
       f->dest = a;
-      pc = R(b);
+      pc = op == CALL ? R(b) : b;
       base += count;
       entering = 1;
       break;

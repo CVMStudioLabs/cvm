@@ -3,7 +3,7 @@
 [The preprocessor](../src/pp.c) runs once per C source file. It reads headers,
 selects conditional sections and expands object macros before the scanner sees
 the source. Macro definitions persist across includes in the same translation
-unit. Each separately compiled source file starts with an empty macro table.
+unit. Each source file starts with the definitions supplied on the command line.
 
 ## Inspect the result
 
@@ -20,8 +20,8 @@ The output separates tokens with spaces and does not preserve formatting.
 
 | Form | Behavior |
 | --- | --- |
-| `#include "name.h"` | Search the directory of the file containing the directive, then the configured include directory. |
-| `#include <name.h>` | Search only the configured include directory. The driver uses the repository's [include directory](../include). |
+| `#include "name.h"` | Search the including file’s directory first, then follow the angle-bracket search order. |
+| `#include <name.h>` | Search repeated `-I` directories from left to right, then the [target headers](../include) unless `-nostdinc` is set. |
 | `#define NAME replacement` | Define an object macro. Replacement text may be empty. A later definition takes precedence. |
 | `#undef NAME` | Remove all current definitions of the name. |
 | `#ifdef NAME` and `#ifndef NAME` | Test whether a name is defined, regardless of its replacement value. |
@@ -64,7 +64,9 @@ Keep expanded lines within the scanner's line buffer too. Unsupported features
 include function macros, stringification, token pasting, predefined macros,
 macro-generated include names, `#elif`, `#line`, `#pragma` and general
 `#if` expressions. In particular, use `#ifdef FLAG` instead of `#if defined(FLAG)`.
-Extra tokens on a directive may be ignored. The driver has no `-D` or `-I` flags.
+Extra tokens on a directive may be ignored. Command-line macro operations run in order before each file.
+For example, `-DDEBUG -UDEBUG` leaves DEBUG undefined. Use `-DCOUNT=8`
+for a numeric replacement or `-DCOUNT` to define COUNT as 1.
 
 ## Standalone use and source locations
 
@@ -74,8 +76,9 @@ bin/cvmscan < build/main.i > build/main.tokens
 bin/cvmparse --locations build/main.map < build/main.tokens > build/main.tree
 ```
 
-The first two arguments are the source path and one include directory. The
-optional third path receives a text map. A line beginning with `@` selects a
+The first two arguments are the source path and fallback include directory.
+The optional third path receives a text map. Append any `-I`, `-D`, `-U` and
+`-nostdinc` options after these paths. A line beginning with `@` selects a
 file. Each subsequent pair of numbers gives the physical line and one-based
 byte column of one emitted token. Macro expansions point to the invocation.
 Use the map with the exact token stream from that run.

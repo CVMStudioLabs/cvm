@@ -1,5 +1,5 @@
 # Generate one dispatcher per group from the named C cases. No test framework.
-foreach(group alu memory control image io)
+foreach(group alu compact memory control image io)
   set(source "${CMAKE_CURRENT_SOURCE_DIR}/unit/${group}.c")
   set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${source}")
   set(target "unit_${group}")
@@ -33,17 +33,31 @@ function(program name expected)
   elseif(P_SOURCES)
     set(files ${P_SOURCES})
   endif()
-  set(test "${kind}.${name}")
-  add_test(NAME "${test}" COMMAND "${CMAKE_COMMAND}"
-    "-Dcompiler=${driver}" "-Dbin=$<TARGET_FILE_DIR:cvmpp>"
-    "-Dvm=$<TARGET_FILE:cvm>" "-Dsources=${files}"
-    "-Dwork=${CMAKE_CURRENT_BINARY_DIR}/runs/${test}"
-    "-Dexpected=${expected}" "-Doutput=${P_OUTPUT}" "-Dinput=${P_INPUT}"
-    "-Dtrap=${P_TRAP}" "-Dreject=${P_REJECT}"
-    -P "${CMAKE_CURRENT_SOURCE_DIR}/program.cmake")
-  set_tests_properties("${test}" PROPERTIES LABELS "vm;${kind}" TIMEOUT 10)
+  set(levels O2)
+  if(NOT P_REJECT)
+    list(APPEND levels O0 O1)
+  endif()
+  foreach(level IN LISTS levels)
+    set(test "${kind}.${name}")
+    if(level STREQUAL O2)
+      set(flag "")
+    else()
+      set(flag "-${level}")
+      string(APPEND test ".${level}")
+    endif()
+    add_test(NAME "${test}" COMMAND "${CMAKE_COMMAND}"
+      "-Dcompiler=${driver}" "-Dbin=$<TARGET_FILE_DIR:cvmpp>" "-Dflag=${flag}"
+      "-Dvm=$<TARGET_FILE:cvm>" "-Dsources=${files}"
+      "-Dwork=${CMAKE_CURRENT_BINARY_DIR}/runs/${test}"
+      "-Dexpected=${expected}" "-Doutput=${P_OUTPUT}" "-Dinput=${P_INPUT}"
+      "-Dtrap=${P_TRAP}" "-Dreject=${P_REJECT}"
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/program.cmake")
+    set_tests_properties("${test}" PROPERTIES LABELS "vm;${kind};${level}" TIMEOUT 10)
+  endforeach()
 endfunction()
 
+program(direct_calls 25)
+program(wide_operand 0)
 program(integer_wrap 0)
 program(high_bit 0)
 program(signed_division 0)
@@ -132,4 +146,18 @@ foreach(case declarations semicolon statements arguments parameters array
             "$<TARGET_FILE_DIR:cvmparse>"
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/recovery")
   set_tests_properties(recovery.${case} PROPERTIES LABELS "frontend;recovery" TIMEOUT 5)
+endforeach()
+
+program(fold 42)
+program(alias 62)
+program(back_edge 21)
+program(volatile_word 3)
+program(mutable_copy 81)
+program(dead_division 125 TRAP "division by zero")
+
+foreach(case include_order include_spaces quoted nostdinc macros syntax_only
+             library_path library bad_opt fold reuse volatile profile_io
+             profile_trap profile_totals legacy mixed_objects compact_calls wide_target)
+  add_test(NAME options.${case} COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/options/check.sh" "${case}")
+  set_tests_properties(options.${case} PROPERTIES LABELS "options" TIMEOUT 10)
 endforeach()

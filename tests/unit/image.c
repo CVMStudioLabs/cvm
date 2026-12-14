@@ -4,7 +4,7 @@ CASE(short_header) {
   return 0;
 }
 CASE(version) {
-  image[3] = '2';
+  image[3] = '3';
   TRAP("bad magic");
   return 0;
 }

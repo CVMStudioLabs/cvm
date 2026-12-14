@@ -1,4 +1,4 @@
-# CVM1 virtual machine
+# CVM virtual machine
 
 CVM is a 32-bit register machine. The [interpreter core](../src/core.c)
 runs a linked image from a byte buffer. The [hosted runner](../src/vm.c)
@@ -12,7 +12,7 @@ The VM keeps three kinds of storage separate.
 
 | Storage | Contents | How the program refers to it |
 | --- | --- | --- |
-| Read-only image | Header, initial data and fixed-width instructions | The program counter and function pointers are instruction indices. |
+| Read-only image | Header, initial data, instructions and optional wide operands | The program counter and function pointers are instruction indices. |
 | Writable linear memory | A copy of the initial data, followed by an upward-growing stack for addressable locals | Data pointers are byte offsets. Address zero traps on access. |
 | Host-managed execution state | Register words and saved call frames | Register numbers are relative to the current function. Call metadata has no guest address. |
 
@@ -58,22 +58,40 @@ first argument pointing to storage reserved by the caller.
 
 ## Image format
 
-Every word is 32 bits, little-endian. The VM decodes words byte by byte, so
-the image can be unaligned. For data length D and instruction count N, the
-exact file length is `16 + D + 16*N` bytes.
+The interpreter reads both CVM2 (the default) and CVM1. All words are
+32-bit little-endian. Bytewise decoding allows an unaligned, read-only
+image in flash. Both versions use this header and data layout.
 
 | Byte offset | Field |
 | --- | --- |
-| 0 | Four ASCII bytes `CVM1` |
+| 0 | Four ASCII bytes `CVM2` or `CVM1` |
 | 4 | Entry instruction index |
 | 8 | D, initial data size in bytes, including the reserved prefix |
 | 12 | N, instruction count, including the reserved instruction |
 | 16 | D initial data bytes |
-| 16 + D | N instructions, each four words in opcode, A, B, C order |
+| 16 + D | Instruction stream |
 
-Instruction index i begins at byte offset `16 + D + 16*i`. The
-[opcode enumeration](../src/isa.h) defines the wire values. Renumbering them
-would break existing images.
+### CVM2 compact encoding
+
+Instruction i starts at `16 + D + 4*i`. The common case uses four bytes
+in opcode, A, B, C order. Each operand is zero-extended. When any operand
+exceeds 255, the linker sets bit 7 of the opcode byte and uses the other
+three bytes as a little-endian index into a table immediately after the
+instruction stream. Table entry j starts at `16 + D + 4*N + 12*j` and holds
+three full words A, B and C. A final word stores the table entry count W,
+including zero for an empty table.
+
+The interpreter checks that W is at most N and the exact length is
+`20 + D + 4*N + 12*W` bytes. It bounds-checks each wide index on fetch.
+Branch targets, function pointers and profiler locations remain instruction
+indices. No decompression buffer or address map is needed.
+
+### CVM1 legacy encoding
+
+Instruction i starts at `16 + D + 16*i` and contains four words in opcode,
+A, B, C order. The exact file length is `16 + D + 16*N` bytes. Only opcodes
+0 through 34 are valid. The [opcode enumeration](../src/isa.h) defines
+the wire values for both versions.
 
 ## Instruction reference
 
@@ -104,6 +122,11 @@ immediate value. Unused fields are normally zero.
 | 32 | OUT | Write the low byte of R[B]. Return that byte in R[A] on success. |
 | 33 | IN | Read one byte into R[A]. |
 | 34 | PUTS | Write the NUL-terminated string at R[B], then a newline. Set R[A] to zero on success. |
+| 35–53 | ADDI through SLEI | CVM2 immediate forms of codes 8–26 in the same order. Use the literal C in place of R[C], with the same arithmetic and traps. |
+| 54 | JZ | Jump to B if R[A] is zero. |
+| 55–56 | BGEI, BGEUI | Jump to B if R[A] is greater than or equal to literal C, signed or unsigned respectively. |
+| 57 | CALLD | Call instruction B directly with the staged arguments. Save A as the result destination. |
+| 58 | CALL1 | Stage R[C] as the sole argument and call B directly. Return into R[A]. Any earlier pending argument traps. |
 
 LOAD and STORE accept widths of 1, 2 or 4 and use little-endian byte order.
 Signed operations interpret the high bit as the sign bit. Signed division
@@ -111,10 +134,35 @@ truncates toward zero and the remainder follows the dividend's sign. Dividing
 the minimum signed word by −1 produces `0x80000000` in the VM. These are
 instruction semantics. C source still has its own rules for overflow.
 
+## Profiling
+
+```sh
+bin/cvm --profile build/primes.cvm
+bin/cvm --profile-pc build/primes.cvm 2> build/locations.txt
+```
+
+Both modes keep the program’s stdout and exit status intact. The report goes
+to stderr, including when a trap interrupts execution. The total counts fetched
+instructions, including the faulting instruction if it was fetched. Each
+`opcode NAME count` line reports a nonzero count for a recognized opcode.
+The detailed mode also emits `pc index count` for every visited instruction
+index. These indices refer to the linked image, not C source lines.
+
+- `peak_registers` counts live register words, including queued arguments.
+- `peak_stack_bytes` counts local storage above the initial data region.
+- `peak_frames` counts saved callers. Running main alone uses zero saved frames.
+
+The [profile API](../src/profile.h) takes a zero-initialized CvmProfile in
+addition to the normal run arguments. Optionally provide a zeroed array of
+unsigned long counts and its capacity. Indices beyond that capacity are skipped.
+Counts saturate at ULONG_MAX. The build compiles the core twice. Only the
+profiled object contains counters. The normal loop has no profiling checks.
+The [benchmark runner](../benchmarks/runner.c) shows both calls.
+
 ## Embedding the VM
 
 Compile [core.c](../src/core.c) with [cvm.h](../src/cvm.h) and
-[isa.h](../src/isa.h). The core includes only the host's `limits.h` and
+[isa.h](../src/isa.h) and [alu.h](../src/alu.h). The core includes only the host's `limits.h` and
 `stddef.h`. It requires eight-bit bytes and an unsigned int or unsigned long
 of exactly 32 bits. Use the host compiler's headers when building the core.
 The repository's `include/` directory is for guest programs.
@@ -157,7 +205,7 @@ To try a smaller hosted configuration after `make`, run
 
 ```sh
 cc -std=c89 -pedantic-errors -DMEMORY=4096 -DMAX_REGS=512 -DCVM_FRAMES=16 \
-   src/core.c src/vm.c -o bin/small
+   src/vm.c lib/libcvm_core.a -o bin/small
 bin/small build/counter.cvm
 ```
 

@@ -1,7 +1,7 @@
 # Compiler reference
 
 The default [cvmcc driver](../src/cvmcc.sh) compiles a subset of ANSI C (C89)
-to [CVM1 bytecode](vm.md). All 32 C89 keywords are recognized by the scanner
+to [CVM bytecode](vm.md). All 32 C89 keywords are recognized by the scanner
 and parser. [The keyword fixture](../tests/keywords.c) illustrates the
 difference between syntax and execution. It parses successfully, but its
 floating-point fields prevent code generation.
@@ -75,6 +75,44 @@ C semantics. VM pointers address VM memory, so a volatile pointer alone
 cannot access a peripheral on the host. Test code that depends on layout,
 conversions or side effects against known results.
 
+## Optimization levels
+
+The driver and standalone `cvmgen` default to `-O2`. Select a level per source
+compilation. Linking a previously compiled object does not reoptimize it.
+All levels can be linked together. The default `-mcvm2` emits CVO2 objects
+and compact CVM2 images. The linker accepts a mix of CVO1 and CVO2 inputs.
+For an older runtime, use `-mcvm1` at both compile and link time. This
+restricts the linker to CVO1 inputs and produces a CVM1 image.
+
+| Level | Changes |
+| --- | --- |
+| `-O0` | Emit the original instruction sequence with distinct temporary registers and addressable locals. |
+| `-O1` or driver shorthand `-O` | Fold constant arithmetic, propagate copies, remove redundant operations and reuse temporary registers. |
+| `-O2` | Also keep eligible 32-bit integer parameters and automatic variables in registers. |
+
+At `-O1` and above, CVM2 can use literal operands, direct calls to known
+functions and a single instruction for staging one argument and calling.
+A comparison against a constant followed by a zero branch can become a
+single signed or unsigned branch. Function pointers still use indirect
+calls. At `-O2`, eligible parameters stay in their incoming slots.
+
+The [optimizer](../src/opt.c) works one function at a time. It keeps argument
+slots fixed and reserves distinct slots for values spanning basic blocks.
+Within a block it reuses a temporary slot for the result of its last use.
+It also redirects a single-use temporary into the destination of an adjacent
+move when the temporary has a single definition. Copy
+propagation tracks writes to avoid substituting a newer value for an older
+snapshot. Constant folding uses the [VM arithmetic rules](../src/alu.h).
+A division by zero or invalid shift stays in the instruction stream when
+reachable, even when its result is unused.
+
+The generator conservatively excludes volatile variables, address-taken
+names including shadows, typedef-based declarations, brace-initialized
+locals, narrow types, pointers and aggregates from register promotion.
+Use `-O0` for a baseline and [profile the linked image](vm.md#profiling)
+to size the VM buffers. These optimizations apply to runtime expressions.
+The restrictions on compile-time initializers above still apply.
+
 ## Compilation stages
 
 The [frontend](../src/parse.c) uses recursive descent for declarations and
@@ -87,8 +125,8 @@ assigns final addresses. Only the generator and linker need the target ISA.
 | [cvmpp](../src/pp.c) | Source path, include directory, optional map path | Preprocessed C |
 | [cvmscan](../src/scan.c) | C text | Token records |
 | [cvmparse](../src/parse.c) | Token records | CAST1 syntax tree |
-| [cvmgen](../src/gen.c) | CAST1 | CVO1 relocatable object |
-| [cvmld](../src/link.c) | Object paths | CVM1 binary |
+| [cvmgen](../src/gen.c) | CAST1 | CVO2 or CVO1 relocatable object |
+| [cvmld](../src/link.c) | Object paths | CVM2 or CVM1 binary |
 
 Run these stages individually after `make` to inspect the intermediate files.
 
@@ -151,7 +189,7 @@ one line, followed by three child lists in [a, b, c order](../src/tree.h).
 For a binary expression, a and b are its operands. For a declaration, the
 three lists hold specifiers, declarators with initializers and an optional body.
 
-A relocatable object starts with `CVO1`. Numeric fields are decimal.
+A relocatable object starts with `CVO2` or `CVO1`. Numeric fields are decimal.
 
 | Record | Meaning |
 | --- | --- |
@@ -159,7 +197,7 @@ A relocatable object starts with `CVO1`. Numeric fields are decimal.
 | `D name size` | Allocate a zero-initialized object at a four-byte-aligned address. |
 | `B offset byte` | Write a byte relative to the current data object. |
 | `W offset addend symbol` | Write the little-endian word equal to the symbol address plus addend. |
-| `I opcode A B C symbol` | Emit an instruction. A dash means no relocation. A symbol replaces A on JMP or B on IMM and JNZ. |
+| `I opcode A B C symbol` | Emit an instruction. A dash means no relocation. A symbol replaces A on JMP or B on IMM, JNZ, JZ, BGEI, BGEUI, CALLD and CALL1. |
 
 Names starting with a dot are private to their object. The linker first
 assigns addresses, then patches data references, then writes the relocated

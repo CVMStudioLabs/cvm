@@ -44,7 +44,7 @@ with tempfile.TemporaryDirectory(dir="build") as folder:
 
     raw = image.read_bytes()
     start, data, size = struct.unpack_from("<III", raw, 4)
-    pos = 16 + data + start*16
+    pos = 16 + data + start * (4 if raw[:4] == b"CVM2" else 16)
     for bad in (b"xxxx", raw[:-1], raw+b"x", raw[:pos]+b"xxxx"+raw[pos+4:]):
         image.write_bytes(bad)
         assert run("bin/cvm", image).returncode == 125

@@ -3,7 +3,7 @@ file(MAKE_DIRECTORY "${work}")
 set(image "${work}/program.cvm")
 file(REMOVE "${image}")
 set(ENV{CVM_BINDIR} "${bin}")
-execute_process(COMMAND "${compiler}" ${sources} -o "${image}"
+execute_process(COMMAND "${compiler}" ${flag} ${sources} -o "${image}"
   RESULT_VARIABLE rc ERROR_VARIABLE err OUTPUT_VARIABLE out TIMEOUT 5)
 if(reject)
   string(FIND "${err}" "${reject}" found)

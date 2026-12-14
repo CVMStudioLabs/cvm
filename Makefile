@@ -3,7 +3,7 @@ CFLAGS ?= -O2 -Wall -Wextra -pedantic
 CXXFLAGS ?= -O2 -Wall
 
 TOOLS = bin/cvmpp bin/cvmscan bin/cvmparse bin/cvmgen bin/cvmld
-HEADERS = src/common.h src/tree.h src/lex.h src/isa.h src/cvm.h
+HEADERS = src/common.h src/tree.h src/lex.h src/isa.h src/cvm.h src/opt.h src/alu.h src/profile.h
 
 .PHONY: all clean test compare llvm
 all: bin/cvm bin/cvmcc $(TOOLS) lib
@@ -14,9 +14,12 @@ bin lib build/make:
 build/make/%.o: src/%.c $(HEADERS) | build/make
 	$(CC) $(CPPFLAGS) $(CFLAGS) -std=c89 -pedantic-errors -c $< -o $@
 
-lib/libcvm_core.a: build/make/core.o | lib
-	$(AR) rcs build/make/libcvm_core.a $<
+lib/libcvm_core.a: build/make/core.o build/make/profile.o | lib
+	$(AR) rcs build/make/libcvm_core.a $^
 	mv build/make/libcvm_core.a $@
+
+build/make/profile.o: src/core.c $(HEADERS) | build/make
+	$(CC) $(CPPFLAGS) $(CFLAGS) -std=c89 -pedantic-errors -DCVM_PROFILE -c $< -o $@
 
 bin/cvm: build/make/vm.o lib/libcvm_core.a | bin
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ $(LDLIBS) -o $@
@@ -25,9 +28,9 @@ bin/cvmld: build/make/link.o
 bin/cvmpp: build/make/pp.o
 bin/cvmscan: build/make/scan.o
 bin/cvmparse: build/make/parse.o
-bin/cvmgen: build/make/gen.o
+bin/cvmgen: build/make/gen.o build/make/opt.o
 $(TOOLS): | bin
-	$(CC) $(CFLAGS) $(LDFLAGS) $< $(LDLIBS) -o $@
+	$(CC) $(CFLAGS) $(LDFLAGS) $^ $(LDLIBS) -o $@
 
 bin/cvmcc: | $(TOOLS)
 bin/cvmcc-llvm: | bin/backend bin/clang
@@ -54,3 +57,19 @@ compare: test
 
 clean:
 	rm -rf bin lib build
+
+.PHONY: benchmark bench
+benchmark: all bin/cvmbench
+	sh benchmarks/run.sh
+
+bench: benchmark
+
+build/make/runner.o: benchmarks/runner.c $(HEADERS) | build/make
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Isrc -std=c89 -pedantic-errors -c $< -o $@
+
+bin/cvmbench: build/make/runner.o lib/libcvm_core.a | bin
+	$(CC) $(CFLAGS) $(LDFLAGS) $^ $(LDLIBS) -o $@
+
+.PHONY: benchmark-python
+benchmark-python: all bin/cvmbench
+	python3 benchmarks/compare_python.py

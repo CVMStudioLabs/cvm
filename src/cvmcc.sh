@@ -2,37 +2,110 @@
 set -eu
 root=$(CDPATH='' cd "$(dirname "$0")/.." && pwd)
 bin=${CVM_BINDIR:-$root/bin}
+usage() {
+    cat <<'HELP'
+Usage: cvmcc [options] input.c [more.c file.cvo ...]
+  -o FILE             output path (default a.cvm when linking)
+  -E                  preprocess one file (default stdout)
+  -S                  write one syntax tree (.tree)
+  -c                  compile one object (.cvo)
+  -fsyntax-only       check syntax without generating code
+  -I DIR              add a header directory, searched in order
+  -D NAME[=VALUE]     define an object macro (default 1)
+  -U NAME             undefine a macro
+  -nostdinc           omit CVM's built-in header directory
+  -mcvm1, -mcvm2      legacy or compact VM image (default -mcvm2)
+  -O0, -O1, -O2       baseline, optimize temporaries, promote locals (default -O2)
+  -std=c89            select the supported C dialect
+  -v                  print stages on stderr
+  -h, --help          show this help
+  -L DIR, -l NAME     reserved for future library linking (currently rejected)
+HELP
+}
+fail() { echo "cvmcc: $*" >&2; exit 2; }
+stage() { if [ "$verbose" = yes ]; then echo "+ $*" >&2; fi; "$@"; }
 tmp=$(mktemp -d "$root/build/cvmcc.XXXXXXXX")
 trap 'rm -rf "$tmp"' EXIT
-mode=link
-case ${1-} in -E|-S|-c) mode=$1; shift;; esac
-usage() { echo "usage: cvmcc [-E|-S|-c] input.c [more.c file.cvo ...] -o output" >&2; exit 2; }
-[ "$#" -ge 3 ] || usage
-n=0
-while [ "$1" != "-o" ]; do
-    [ "$#" -ge 3 ] || usage
-    n=$((n+1))
-    case "$1" in
-    *.cvo) [ "$mode" = link ] || usage; cp "$1" "$tmp/$n.cvo";;
-    *.c)
-        "$bin/cvmpp" "$1" "$root/include" "$tmp/locations" > "$tmp/pre"
-        if [ "$mode" != -E ]; then
-            "$bin/cvmscan" < "$tmp/pre" > "$tmp/tok"
-            "$bin/cvmparse" --locations "$tmp/locations" < "$tmp/tok" > "$tmp/tree"
-            if [ "$mode" != -S ]; then
-                "$bin/cvmgen" < "$tmp/tree" > "$tmp/$n.cvo"
-            fi
-        fi;;
-    *) usage;;
-    esac
-    shift
+mode=link target=-mcvm2 opt=-O2 output= pending= verbose=no options=yes n=0
+# Collect paths and options separately so flags can follow the input files.
+# Read each argument back literally, including spaces and shell metacharacters.
+parse() {
+    for arg do
+        if [ "$pending" ]; then
+            [ -n "$arg" ] || fail "empty argument for $pending"
+            arg=$pending$arg
+            pending=
+        elif [ "$options" = no ]; then
+            case "$arg" in -*) arg=./$arg;; esac
+        fi
+        case "$arg" in
+        --) options=no;;
+        -h|--help) usage; exit 0;;
+        -v) verbose=yes;;
+        -std=c89|-std=c90|-ansi) ;;
+        -E|-S|-c|-fsyntax-only)
+            [ "$mode" = link ] || fail 'choose one stop option'
+            mode=$arg;;
+        -mcvm1|-mcvm2) target=$arg;;
+        -O) opt=-O1;;
+        -O0|-O1|-O2) opt=$arg;;
+        -I|-D|-U|-o|-L|-l) pending=$arg;;
+        -I*|-D*|-U*|-nostdinc) printf '%s\n' "$arg" >> "$tmp/ppargs";;
+        -L*|-l*) fail "$arg: library linking is not implemented. Pass .cvo files directly.";;
+        -o*) [ -z "$output" ] || fail 'duplicate -o'; output=${arg#-o};;
+        -*) fail "unknown option $arg (try --help)";;
+        *.c|*.cvo)
+            n=$((n+1))
+            printf '%s\n' "$arg" >> "$tmp/inputs"
+            first=$arg;;
+        *) fail "unsupported input: $arg";;
+        esac
+    done
+}
+for arg do
+    case "$arg" in *'
+'*) fail 'newline in argument';; esac
 done
-[ "$#" = 2 ] && [ "$n" -gt 0 ] || usage
-[ "$mode" = link ] || [ "$n" = 1 ] || usage
-case $mode in
--E) file=pre;;
--S) file=tree;;
--c) file=1.cvo;;
-link) "$bin/cvmld" "$tmp"/*.cvo > "$tmp/image"; file=image;;
+: > "$tmp/ppargs"
+parse "$@"
+[ -z "$pending" ] || fail "missing argument for $pending"
+[ "$n" -gt 0 ] || fail 'missing input (try --help)'
+[ "$mode" = link ] || [ "$n" = 1 ] || fail "$mode requires one source"
+set --
+while IFS= read -r arg; do set -- "$@" "$arg"; done < "$tmp/ppargs"
+case "$mode" in
+    -E) file=pre; output=${output:--};;
+    -S) file=tree; output=${output:-${first%.c}.tree};;
+    -c) file=1.cvo; output=${output:-${first%.c}.cvo};;
+    -fsyntax-only) [ -z "$output" ] || fail '-o conflicts with -fsyntax-only';;
+    link) file=image; output=${output:-a.cvm};;
 esac
-cp "$tmp/$file" "$2"
+i=0
+while IFS= read -r input; do
+    i=$((i+1))
+    case "$input" in
+    *.cvo)
+        [ "$mode" = link ] || fail "$mode requires a C source"
+        cp "$input" "$tmp/$i.cvo";;
+    *.c)
+        stage "$bin/cvmpp" "$input" "$root/include" "$tmp/locations" "$@" > "$tmp/pre"
+        [ "$mode" != -E ] || continue
+        stage "$bin/cvmscan" < "$tmp/pre" > "$tmp/tok"
+        stage "$bin/cvmparse" --locations "$tmp/locations" < "$tmp/tok" > "$tmp/tree"
+        if [ "$mode" != -S ] && [ "$mode" != -fsyntax-only ]; then
+            stage "$bin/cvmgen" "$opt" "$target" < "$tmp/tree" > "$tmp/$i.cvo"
+        fi;;
+    esac
+done < "$tmp/inputs"
+[ "$mode" != -fsyntax-only ] || exit 0
+if [ "$mode" = link ]; then
+    set --
+    i=1
+    while [ "$i" -le "$n" ]; do set -- "$@" "$tmp/$i.cvo"; i=$((i+1)); done
+    stage "$bin/cvmld" "$target" "$@" > "$tmp/image"
+fi
+case "$output" in
+    -) cat "$tmp/$file";;
+    -*) cp "$tmp/$file" "./$output";;
+    *) cp "$tmp/$file" "$output";;
+esac

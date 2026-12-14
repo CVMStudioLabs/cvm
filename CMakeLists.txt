@@ -31,12 +31,16 @@ add_custom_target(cvmcc ALL DEPENDS "${driver}")
 add_library(cvm_core STATIC src/core.c)
 add_dependencies(cvm_core output_dirs)
 target_include_directories(cvm_core PUBLIC src)
+add_library(cvm_profile OBJECT src/core.c)
+target_compile_definitions(cvm_profile PRIVATE CVM_PROFILE)
+target_sources(cvm_core PRIVATE $<TARGET_OBJECTS:cvm_profile>)
 add_executable(cvm src/vm.c)
 target_link_libraries(cvm PRIVATE cvm_core)
 foreach(stage pp scan parse gen)
   add_executable(cvm${stage} src/${stage}.c)
   add_dependencies(cvm${stage} output_dirs)
 endforeach()
+target_sources(cvmgen PRIVATE src/opt.c)
 add_executable(cvmld src/link.c)
 add_dependencies(cvmld output_dirs)
 add_dependencies(cvmcc cvmpp cvmscan cvmparse cvmgen cvmld)
@@ -45,3 +49,16 @@ include(CTest)
 if(BUILD_TESTING)
   add_subdirectory(tests)
 endif()
+
+add_executable(cvmbench EXCLUDE_FROM_ALL benchmarks/runner.c)
+target_link_libraries(cvmbench PRIVATE cvm_core)
+add_custom_target(benchmark
+  COMMAND sh benchmarks/run.sh
+  DEPENDS cvmcc cvm cvmbench
+  WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+  VERBATIM)
+add_custom_target(benchmark-python
+  COMMAND python3 benchmarks/compare_python.py
+  DEPENDS cvmcc cvmbench
+  WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+  VERBATIM)

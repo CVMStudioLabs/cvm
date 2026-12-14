@@ -12,19 +12,22 @@ ctest --test-dir build -j 4 --output-on-failure
 
 For CMake versions before 3.20, run `ctest` from inside `build/` without
 `--test-dir build`. No installed testing framework, Python, LLVM or hardware
-is required. These are host tests of the CVM1 target. The compiler driver
+is required. These are host tests of the CVM1 and CVM2 targets. The compiler driver
 uses a POSIX shell and the usual Unix utilities.
 
 | Label | Scope |
 | --- | --- |
-| unit | 120 direct interpreter tests with independently encoded bytecode |
+| unit | 134 direct interpreter tests with independently encoded bytecode |
 | alu | Integer operations, comparisons, shifts, wrapping and arithmetic traps |
 | control | Branches, register isolation, argument handling, calls, returns and resource limits |
 | memory | Widths, byte order, unaligned accesses, overlapping copies, fills and bounds |
+| compact | CVM2 decoding, wide operands, immediate traps, fused branches and calls |
 | image | CVM1 header, wire encoding, truncation, entry and opcode validation |
 | io | Callback context, EOF, failed writes and string bounds |
-| functional | 50 tests including compiled C programs and a small embedded host |
-| trap | Six deliberately faulty C programs checked for the exact runtime error and status 125 |
+| functional | 56 compiled examples at three optimization levels and one embedded host test |
+| trap | Seven faulty programs at three levels checked for the exact runtime error and status 125 |
+| options | Driver options, header precedence, macro definitions, optimizer behavior and profiling |
+| O0, O1, O2 | Select a guest optimization level. The unsuffixed cases exercise the default O2. |
 | diagnostic | Four unsupported or invalid inputs checked for compiler rejection |
 | recovery | 19 parser checks for independent diagnostics, locations, partial trees and limits |
 
@@ -33,6 +36,7 @@ ctest --test-dir build -N
 ctest --test-dir build -L unit
 ctest --test-dir build -L functional
 ctest --test-dir build -L recovery
+ctest --test-dir build -L options
 ctest --test-dir build -R '^unit\.memory\.copy_backward$' -V
 ctest --test-dir build -R '^functional\.pointer_stride$' -V
 ctest --test-dir build --rerun-failed --output-on-failure
