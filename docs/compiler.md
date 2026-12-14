@@ -22,7 +22,7 @@ See the [two-file counter](../examples/counter) for a complete example.
 | `short`, `unsigned short` | 2 bytes | Narrow loads and assignments use sign or zero extension. |
 | `int`, `long` and unsigned variants | 4 bytes | Integer operations use 32-bit words. |
 | `enum` | 4 bytes | Enumerators use integer values. |
-| Object pointer | 4 bytes | Byte offset in VM memory. |
+| Object pointer | 4 bytes | Byte offset in VM memory or a host-mapped device address. |
 | Function pointer | 4 bytes | Instruction index in the linked image. |
 
 An array stores elements consecutively. A struct aligns fields to their
@@ -60,6 +60,10 @@ supported initializer forms. See [globals.c](../examples/vm/globals.c).
   `NULL` and a simple member form of `offsetof`.
 - [stdio.h](../include/stdio.h) provides `EOF`, `getchar`, `putchar` and `puts`.
   Direct calls to these functions become VM I/O instructions.
+- [gpio.h](../include/gpio.h) and [cvm_io.h](../include/cvm_io.h) wrap the
+  [native call interface](host-interface.md) for CVM2. The compiler extension
+  `__cvm_native(id, ...)` takes a constant ID and scalar arguments and returns
+  an unsigned word. Only services bound by the host are callable.
 
 There is no general host library binding, allocator, formatted I/O or file API.
 Use the [preprocessor reference](preprocessor.md) for header search rules.
@@ -71,8 +75,8 @@ definitions, old-style function definitions and command-line arguments to
 main are unsupported. Type checking, qualifier enforcement, arithmetic
 conversions and aggregate initializers are incomplete. The parser accepts
 `const` and `volatile`, but a successful build does not guarantee their full
-C semantics. VM pointers address VM memory, so a volatile pointer alone
-cannot access a peripheral on the host. Test code that depends on layout,
+C semantics. Peripheral access requires an explicit MMIO region or native
+function provided by the host. Test code that depends on layout,
 conversions or side effects against known results.
 
 ## Optimization levels

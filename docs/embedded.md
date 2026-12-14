@@ -36,9 +36,10 @@ native builds of the interpreter.
   stays in flash.
 
 The [embedding API](vm.md#embedding-the-vm) already supports byte input
-and output. Native bindings for GPIO, UART, SPI and I²C are planned. Guest
-pointers are offsets in VM memory. Future bindings should check buffer
-ranges and let board code decide which peripherals a guest may use.
+and output. The [host interface](host-interface.md) supports native calls
+and controlled memory-mapped I/O. Use `--target sim` on Linux to exercise
+GPIO, UART, timers, SPI and I²C. The STM32 firmware still needs to supply
+board-specific callbacks using the same IDs and virtual addresses.
 
 ST-LINK can debug the native firmware. The hosted [VM debugger](debugger.md)
 inspects guest instructions, registers and frames. Its optional stepping
@@ -69,7 +70,7 @@ root. They build a separate hosted runner with the proposed capacities.
 
 ```sh
 cc -std=c89 -pedantic-errors -O2 -DMEMORY=32768 -DMAX_REGS=1024 \
-   -DCVM_FRAMES=128 src/vm.c lib/libcvm_core.a -o bin/cvm-budget
+   -DCVM_FRAMES=128 src/vm.c src/sim.c lib/libcvm_core.a -o bin/cvm-budget
 bin/cvmcc -O2 benchmarks/recursion.c -o build/recursion-budget.cvm
 bin/cvm-budget --profile build/recursion-budget.cvm
 ```

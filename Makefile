@@ -24,10 +24,12 @@ build/make/profile.o: src/core.c $(HEADERS) | build/make
 build/make/step.o: src/core.c $(HEADERS) | build/make
 	$(CC) $(CPPFLAGS) $(CFLAGS) -std=c89 -pedantic-errors -DCVM_STEP -c $< -o $@
 
-bin/cvmdbg: build/make/dbg.o lib/libcvm_core.a | bin
+build/make/sim.o build/make/vm.o build/make/dbg.o: src/sim.h include/cvm_devices.h
+
+bin/cvmdbg: build/make/dbg.o build/make/sim.o lib/libcvm_core.a | bin
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ $(LDLIBS) -o $@
 
-bin/cvm: build/make/vm.o lib/libcvm_core.a | bin
+bin/cvm: build/make/vm.o build/make/sim.o lib/libcvm_core.a | bin
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ $(LDLIBS) -o $@
 
 bin/cvmld: build/make/link.o

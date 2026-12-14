@@ -2,6 +2,7 @@
 #include "debug.h"
 #include "isa.h"
 #include "names.h"
+#include "sim.h"
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -24,9 +25,18 @@ static int output(int c, void *ctx) {
 }
 static Cvm vm = {memory,     MEMORY, regs,   MAX_REGS, frames,
                  CVM_FRAMES, NULL,   output, NULL,     0};
-static CvmState state;
 static unsigned char *image, *breaks;
 static size_t length;
+static CvmState state;
+static Sim sim;
+static int simulate;
+static CvmStatus start_session(void) {
+  if (simulate)
+    sim_init(&sim, &vm);
+  return cvm_start_host(&state, &vm, image, length,
+                        simulate ? &sim.host : NULL);
+}
+
 static struct {
   Word start, size;
   unsigned char *before;
@@ -150,10 +160,17 @@ static void resume(enum Mode mode, Word limit) {
     mode = STEP;
   while (state.status == CVM_READY) {
     Word pc = state.pc, start = 0, n = 0, i;
-    if (watch.size && !cvm_decode(&state, pc, &ins))
+    Word previous = sim.output, writes = sim.writes;
+    if (watch.size && watch.start < MEMORY && !cvm_decode(&state, pc, &ins))
       n = snapshot(&ins, &start);
     if (cvm_step(&state) != CVM_READY)
       break;
+    /* Inspect the simulator directly, never re-read a device for display. */
+    if (watch.size && watch.start == CVM_GPIO_OUTPUT && writes != sim.writes) {
+      fprintf(stderr, "write at pc %lu GPIO_OUTPUT: 0x%08lx -> 0x%08lx\n",
+              U(pc), U(previous), U(sim.output));
+      break;
+    }
     if (n) {
       fprintf(stderr, "write at pc %lu data %lu length %lu\n", U(pc), U(start),
               U(n));
@@ -200,7 +217,8 @@ static int number(const char *s, Word *x) {
 static void help(void) {
   fputs("step (s) | next (n) [limit] | continue (c) [limit] | restart\n"
         "break PC | delete PC | disasm [PC [count]] | where | regs | bt\n"
-        "mem offset count | watch offset count | unwatch | help | quit (q)\n",
+        "mem offset count | watch offset count | unwatch | help | quit (q)\n"
+        "sim only: devices | gpio mask | watch 0x40020014 4\n",
         stderr);
 }
 
@@ -215,7 +233,17 @@ static int command(char *line) {
   b = strtok(NULL, sep);
   if (strtok(NULL, sep) || (a && !number(a, &x)) || (b && !number(b, &y)))
     return -1;
-  if (EQ(cmd, "disasm")) {
+  if (simulate && EQ(cmd, "devices") && !a) {
+    fprintf(stderr, "GPIO_INPUT 0x%08lx GPIO_OUTPUT 0x%08lx millis %lu\n",
+            U(sim.input), U(sim.output), U(sim.millis));
+  } else if (simulate && EQ(cmd, "gpio") && a && !b) {
+    sim.input = x;
+  } else if (simulate && EQ(cmd, "watch") && b && x == CVM_GPIO_OUTPUT &&
+             y == 4) {
+    watch.start = x;
+    watch.size = y;
+    fputs("watching GPIO_OUTPUT\n", stderr);
+  } else if (EQ(cmd, "disasm")) {
     if (x >= state.size || !y || y > state.size - x)
       return -1;
     for (i = 0; i < y; i++)
@@ -267,7 +295,7 @@ static int command(char *line) {
     help();
   else if (EQ(cmd, "restart")) {
     memset(memory, 0, sizeof memory);
-    cvm_start(&state, &vm, image, length);
+    start_session();
     where();
   } else if (EQ(cmd, "regs")) {
     fprintf(stderr, "depth %lu sp %lu pending %lu\n", U(state.depth),
@@ -284,7 +312,9 @@ static int command(char *line) {
 }
 
 static void usage(void) {
-  fputs("usage: cvmdbg [-x commands] [--input bytes] file.cvm\n", stderr);
+  fputs("usage: cvmdbg [--target vm|sim] [-x commands] [--input bytes] "
+        "file.cvm\n",
+        stderr);
 }
 static int load(const char *path) {
   FILE *f = fopen(path, "rb");
@@ -307,7 +337,7 @@ static int load(const char *path) {
     return 0;
   }
   fclose(f);
-  if (cvm_start(&state, &vm, image, length) == CVM_TRAPPED) {
+  if (start_session() == CVM_TRAPPED) {
     fprintf(stderr, "%s\n", state.error);
     return 0;
   }
@@ -327,13 +357,15 @@ int main(int argc, char **argv) {
     help();
     return 0;
   }
-  for (i = 1; i + 1 < argc - 1; i += 2) {
+  for (i = 1; i < argc - 1; i++) {
     if (EQ(argv[i], "-x"))
-      script = argv[i + 1];
+      script = argv[++i];
     else if (EQ(argv[i], "--input"))
-      data = argv[i + 1];
-    else
-      break;
+      data = argv[++i];
+    else if (target_option(argv, &i, &simulate) != 1) {
+      usage();
+      return 2;
+    }
   }
   if (i != argc - 1 || argv[i][0] == '-') {
     usage();

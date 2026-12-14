@@ -98,6 +98,16 @@ changed byte, or says the bytes were unchanged. The selected PC is now the
 next instruction. Failed writes and zero-length operations do not trigger
 the watch. Use `restart` to repeat a run with a watch set in advance.
 
+## Simulated devices
+
+Run `bin/cvmdbg --target sim build/gpio.cvm` with the
+[GPIO example](host-interface.md#run-a-simulated-peripheral).
+Use `devices` to inspect GPIO and virtual time, `gpio 0x42` to set input
+bits, and `watch 0x40020014 4` to stop on output writes from either a native
+call or STORE. This exact register watch shares the single RAM watch slot.
+It inspects simulator state without issuing an extra MMIO read. The `mem`
+command stays within RAM. Restart resets the devices and preserves the watch.
+
 ## Scripted sessions and guest I/O
 
 Debugger output goes to stderr and guest output goes to stdout. By default

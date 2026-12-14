@@ -1,6 +1,7 @@
-#include "names.h"
 #include "cvm.h"
+#include "names.h"
 #include "profile.h"
+#include "sim.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -33,7 +34,11 @@ static void report(const CvmProfile *p) {
       fprintf(stderr, "pc %lu %lu\n", (unsigned long)i, p->pc_counts[i]);
 }
 int main(int argc, char **argv) {
-  int profiling = 0, detail = 0;
+  int profiling = 0, detail = 0, simulate = 0, i;
+  Sim sim;
+  const CvmHost *host = NULL;
+  const char *usage =
+      "usage: cvm [--target vm|sim] [--profile|--profile-pc] file.cvm\n";
   CvmProfile profile = {0};
   FILE *f;
   long n;
@@ -41,20 +46,30 @@ int main(int argc, char **argv) {
   const char *err;
   Cvm vm = {memory,     MEMORY, regs,   MAX_REGS, frames,
             CVM_FRAMES, input,  output, NULL,     0};
-  if (argc == 3 &&
-      (!strcmp(argv[1], "--profile") || !strcmp(argv[1], "--profile-pc"))) {
-    profiling = 1;
-    detail = !strcmp(argv[1], "--profile-pc");
-    argv++;
-    argc--;
+  if (argc == 2 && !strcmp(argv[1], "--help")) {
+    fputs(usage, stdout);
+    return 0;
   }
-  if (argc != 2) {
-    fprintf(stderr, "usage: cvm [--profile|--profile-pc] file.cvm\n");
+  for (i = 1; i < argc - 1; i++) {
+    if (!strcmp(argv[i], "--profile") || !strcmp(argv[i], "--profile-pc")) {
+      profiling = 1;
+      detail = !strcmp(argv[i], "--profile-pc");
+    } else if (target_option(argv, &i, &simulate) != 1) {
+      fputs(usage, stderr);
+      return 2;
+    }
+  }
+  if (i != argc - 1 || argv[i][0] == '-') {
+    fputs(usage, stderr);
     return 2;
   }
-  f = fopen(argv[1], "rb");
+  if (simulate) {
+    sim_init(&sim, &vm);
+    host = &sim.host;
+  }
+  f = fopen(argv[i], "rb");
   if (!f) {
-    perror(argv[1]);
+    perror(argv[i]);
     return 125;
   }
   if (fseek(f, 0, SEEK_END) || (n = ftell(f)) < 16 ||
@@ -86,11 +101,11 @@ int main(int argc, char **argv) {
         return 125;
       }
     }
-    err = cvm_run_profile(&vm, image, (size_t)n, &profile);
+    err = cvm_run_profile_host(&vm, image, (size_t)n, &profile, host);
     report(&profile);
     free(profile.pc_counts);
   } else
-    err = cvm_run(&vm, image, (size_t)n);
+    err = cvm_run_host(&vm, image, (size_t)n, host);
   free(image);
   if (err) {
     fprintf(stderr, "cvm: %s\n", err);

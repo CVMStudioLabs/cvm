@@ -11,6 +11,7 @@ typedef struct {
    VM buffers must remain valid for the entire session. */
 typedef struct {
   Cvm *vm;
+  const CvmHost *host;
   const unsigned char *code, *table;
   Word size, wide, stride;
   Word pc, sp, base, count, depth, nargs;
@@ -21,6 +22,8 @@ typedef struct {
 
 CvmStatus cvm_start(CvmState *state, Cvm *vm, const unsigned char *image,
                     size_t length);
+CvmStatus cvm_start_host(CvmState *state, Cvm *vm, const unsigned char *image,
+                         size_t length, const CvmHost *host);
 CvmStatus cvm_step(CvmState *state);
 /* NULL on success. Decoding never changes the execution state. */
 const char *cvm_decode(const CvmState *state, Word pc, CvmInstruction *out);

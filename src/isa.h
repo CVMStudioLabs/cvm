@@ -70,6 +70,7 @@ enum Opcode {
   BGEUI,
   CALLD,
   CALL1,
-  LAST_OPCODE = CALL1
+  NATIVE,
+  LAST_OPCODE = NATIVE
 };
 #endif

@@ -23,6 +23,10 @@ top to the data length. It does not clear the rest of linear memory. A
 function must execute ENTER first. Execution continues until the outermost
 RET or a trap.
 
+A host can also register native functions and address ranges for scalar
+device accesses. See the [host interface](host-interface.md) for the
+callback contract, permissions and simulator.
+
 ### A small program
 
 This example shows decoded instructions, not assembler input. It returns
@@ -127,6 +131,7 @@ immediate value. Unused fields are normally zero.
 | 55–56 | BGEI, BGEUI | Jump to B if R[A] is greater than or equal to literal C, signed or unsigned respectively. |
 | 57 | CALLD | Call instruction B directly with the staged arguments. Save A as the result destination. |
 | 58 | CALL1 | Stage R[C] as the sole argument and call B directly. Return into R[A]. Any earlier pending argument traps. |
+| 59 | NATIVE | CVM2 only. Call host service B with C staged argument words and write the result into R[A]. No guest call frame is created. |
 
 LOAD and STORE accept widths of 1, 2 or 4 and use little-endian byte order.
 Signed operations interpret the high bit as the sign bit. Signed division
@@ -212,7 +217,7 @@ To try a smaller hosted configuration after `make`, run
 
 ```sh
 cc -std=c89 -pedantic-errors -DMEMORY=4096 -DMAX_REGS=512 -DCVM_FRAMES=16 \
-   src/vm.c lib/libcvm_core.a -o bin/small
+   src/vm.c src/sim.c lib/libcvm_core.a -o bin/small
 bin/small build/counter.cvm
 ```
 

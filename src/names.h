@@ -7,5 +7,5 @@ static const char *opcode_names[] = {
     "JMP",   "JNZ",  "PUSH",  "CALL",  "RET",   "OUT",   "IN",   "PUTS", "ADDI",
     "SUBI",  "MULI", "UDIVI", "SDIVI", "UREMI", "SREMI", "ANDI", "ORI",  "XORI",
     "SHLI",  "SHRI", "SARI",  "EQI",   "NEI",   "ULTI",  "ULEI", "SLTI", "SLEI",
-    "JZ",    "BGEI", "BGEUI", "CALLD", "CALL1"};
+    "JZ",    "BGEI", "BGEUI", "CALLD", "CALL1", "NATIVE"};
 #endif

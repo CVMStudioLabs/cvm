@@ -1,5 +1,5 @@
 # Generate one dispatcher per group from the named C cases. No test framework.
-foreach(group alu compact memory control image io)
+foreach(group alu compact memory control image io host)
   set(source "${CMAKE_CURRENT_SOURCE_DIR}/unit/${group}.c")
   set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${source}")
   set(target "unit_${group}")
@@ -10,7 +10,7 @@ foreach(group alu compact memory control image io)
     set(name "${CMAKE_MATCH_1}")
     string(APPEND dispatcher "  if(!strcmp(argv[1], \"${name}\")) return ${name}();\n")
     add_test(NAME step.${group}.${name} COMMAND ${target} ${name} step)
-    set_tests_properties(step.${group}.${name} PROPERTIES LABELS "vm;debugger;step" TIMEOUT 5)
+    set_tests_properties(step.${group}.${name} PROPERTIES LABELS "vm;debugger;step;${group}" TIMEOUT 5)
     add_test(NAME unit.${group}.${name} COMMAND ${target} ${name})
     set_tests_properties(unit.${group}.${name} PROPERTIES LABELS "vm;unit;${group}" TIMEOUT 5)
   endforeach()
@@ -177,3 +177,10 @@ target_include_directories(debug_compare PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 target_link_libraries(debug_compare PRIVATE cvm_core)
 add_test(NAME debugger.compare COMMAND debug_compare)
 set_tests_properties(debugger.compare PROPERTIES LABELS "vm;debugger" TIMEOUT 5)
+
+foreach(case gpio mmio spi_uart virtual_time i2c nested profile debugger disabled
+             unknown_target legacy dynamic_id aggregate wrong_arity readonly)
+  add_test(NAME host.${case}
+    COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/host/check.sh" "${case}")
+  set_tests_properties(host.${case} PROPERTIES LABELS "vm;host" TIMEOUT 10)
+endforeach()

@@ -13,6 +13,7 @@ static unsigned char *image = storage + 1;
 static Word regs[16], pc;
 static Frame frames[3];
 static Cvm vm;
+static const CvmHost *bindings;
 static int stepping;
 static void put_word(unsigned char *p, Word x) {
   int i;
@@ -41,6 +42,7 @@ static void reset(void) {
   put_word(image + 8, 16);
   pc = 0;
   emit(JMP, 0, 0, 0);
+  bindings = NULL;
   vm.memory = memory;
   vm.memory_size = 64;
   vm.regs = regs;
@@ -57,7 +59,10 @@ static int expect(size_t len, const char *trap, Word result) {
   if (stepping) {
     CvmState state;
     int remaining = 10000;
-    cvm_start(&state, &vm, image, len);
+    if (bindings)
+      cvm_start_host(&state, &vm, image, len, bindings);
+    else
+      cvm_start(&state, &vm, image, len);
     while (state.status == CVM_READY && remaining--)
       cvm_step(&state);
     if (state.status == CVM_READY) {
@@ -68,7 +73,8 @@ static int expect(size_t len, const char *trap, Word result) {
     if (cvm_step(&state) != (actual ? CVM_TRAPPED : CVM_HALTED))
       return 1;
   } else
-    actual = cvm_run(&vm, image, len);
+    actual = bindings ? cvm_run_host(&vm, image, len, bindings)
+                      : cvm_run(&vm, image, len);
   if (actual || trap) {
     if (trap && actual && strcmp(trap, actual) == 0)
       return 0;

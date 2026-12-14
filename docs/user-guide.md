@@ -105,6 +105,21 @@ The hosted VM returns the low byte of the program's result. A VM trap prints
 a diagnostic on stderr and returns 125. A program can also return 125
 normally, so check stderr to distinguish the two.
 
+## Choose a runtime target
+
+The default `--target vm` runs without device bindings. Choose `--target sim`
+to run the same image with simulated peripherals. Both `cvm` and `cvmdbg`
+accept this option.
+
+```sh
+bin/cvmcc examples/vm/gpio.c -o build/gpio.cvm
+bin/cvm --target sim build/gpio.cvm
+bin/cvmdbg --target sim build/gpio.cvm
+```
+
+The [host interface guide](host-interface.md) describes the device model,
+guest headers and C89 embedding API.
+
 ## Debug a program
 
 ```sh

@@ -34,6 +34,7 @@ static int inputs(Record *r, Word **v) {
   case CALL1:
     v[0] = &r->c;
     return 1;
+  case NATIVE:
   case CALLD:
   case IMM:
   case LOCAL:
@@ -72,7 +73,7 @@ static int inputs(Record *r, Word **v) {
   }
 }
 static int writes(int op) {
-  return op == IMM || op == MOV || op == LOCAL || op == LOAD ||
+  return op == NATIVE || op == IMM || op == MOV || op == LOCAL || op == LOAD ||
          (op >= ADD && op <= SLE) || op == CALL || op == IN || op == OUT ||
          op == PUTS || op == CALLD || op == CALL1 || (op >= ADDI && op <= SLEI);
 }

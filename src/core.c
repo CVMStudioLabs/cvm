@@ -20,6 +20,33 @@ static Word readword(const unsigned char *p) {
   return (Word)p[0] | ((Word)p[1] << 8) | ((Word)p[2] << 16) |
          ((Word)p[3] << 24);
 }
+/* Called only for scalar accesses outside RAM. No guest address is
+   converted to a host pointer. Check the entire access before dispatch. */
+static const char *device(const CvmHost *host, Word op, Word addr, Word width,
+                          Word *value) {
+  Word i, mask = width == 1 ? 255u : width == 2 ? 65535u : (Word)-1;
+  if (!host || !host->region_count)
+    return "invalid memory access";
+  for (i = 0; i < host->region_count; ++i) {
+    const CvmRegion *r = &host->regions[i];
+    if (addr < r->first)
+      break;
+    if (addr > r->last)
+      continue;
+    if ((addr & (width - 1)) || width - 1 > r->last - addr)
+      return "invalid MMIO access";
+    if (op == LOAD) {
+      Word result = 0;
+      if (!r->read || r->read(host->context, addr, width, &result))
+        return "MMIO read denied";
+      *value = result & mask;
+    } else if (!r->write || r->write(host->context, addr, width, *value & mask))
+      return "MMIO write denied";
+    return NULL;
+  }
+  return "invalid memory access";
+}
+
 #define trap(s) return (s)
 #define CHECK(i)                                                               \
   if ((i) >= count)                                                            \
@@ -32,12 +59,22 @@ static Word readword(const unsigned char *p) {
    calls. The normal and profile builds keep their local interpreter loop. */
 #ifdef CVM_STEP
 static const char *initialize(CvmState *state, Cvm *vm,
-                              const unsigned char *image, size_t length)
+                              const unsigned char *image, size_t length,
+                              const CvmHost *host)
 #elif defined(CVM_PROFILE)
 const char *cvm_run_profile(Cvm *vm, const unsigned char *image, size_t length,
-                            CvmProfile *profile)
+                            CvmProfile *profile) {
+  return cvm_run_profile_host(vm, image, length, profile, NULL);
+}
+const char *cvm_run_profile_host(Cvm *vm, const unsigned char *image,
+                                 size_t length, CvmProfile *profile,
+                                 const CvmHost *host)
 #else
-const char *cvm_run(Cvm *vm, const unsigned char *image, size_t length)
+const char *cvm_run(Cvm *vm, const unsigned char *image, size_t length) {
+  return cvm_run_host(vm, image, length, NULL);
+}
+const char *cvm_run_host(Cvm *vm, const unsigned char *image, size_t length,
+                         const CvmHost *host)
 #endif
 {
   Word pc, data, size, sp, i;
@@ -71,6 +108,18 @@ const char *cvm_run(Cvm *vm, const unsigned char *image, size_t length)
   }
   if (length - 16 - data != size * stride + wide * 12 + (compact ? 4u : 0u))
     return "invalid image size";
+  if (host) {
+    Word end = vm->memory_size - 1;
+    if ((host->native_count && !host->natives) ||
+        (host->region_count && !host->regions))
+      return "invalid host table";
+    for (i = 0; i < host->region_count; ++i) {
+      const CvmRegion *r = &host->regions[i];
+      if (r->first <= end || r->first > r->last)
+        return "invalid MMIO region";
+      end = r->last;
+    }
+  }
   code = image + 16 + data;
   table = code + size * stride;
   for (i = 0; i < data; i++)
@@ -88,11 +137,16 @@ const char *cvm_run(Cvm *vm, const unsigned char *image, size_t length)
 
 CvmStatus cvm_start(CvmState *state, Cvm *vm, const unsigned char *image,
                     size_t length) {
+  return cvm_start_host(state, vm, image, length, NULL);
+}
+CvmStatus cvm_start_host(CvmState *state, Cvm *vm, const unsigned char *image,
+                         size_t length, const CvmHost *host) {
   CvmState empty = {0};
   *state = empty;
   state->vm = vm;
   state->entering = 1;
-  state->error = initialize(state, vm, image, length);
+  state->host = host;
+  state->error = initialize(state, vm, image, length, host);
   state->status = state->error ? CVM_TRAPPED : CVM_READY;
   return state->status;
 }
@@ -140,6 +194,7 @@ const char *cvm_decode(const CvmState *state, Word pc, CvmInstruction *out) {
 
 static const char *execute(CvmState *state) {
   Cvm *vm = state->vm;
+  const CvmHost *host = state->host;
   Word *regs = vm->regs;
   unsigned char *mem = vm->memory;
   Word pc = state->pc, sp = state->sp, base = state->base;
@@ -226,6 +281,12 @@ static const char *execute(CvmState *state) {
     case STORE: {
       if (c != 1 && c != 2 && c != 4)
         trap("invalid width");
+      if (R(b) >= vm->memory_size) {
+        const char *err = device(host, op, R(b), c, &R(a));
+        if (err)
+          return err;
+        break;
+      }
       RANGE(R(b), c);
       /* Resolve the address before changing a possibly aliased register. */
       {
@@ -289,6 +350,20 @@ static const char *execute(CvmState *state) {
       peak(&profile->registers, base + count + nargs);
 #endif
       break;
+    case NATIVE: {
+      const CvmNative *fn;
+      if (!host || b >= host->native_count || !host->natives[b].call)
+        trap("unbound native function");
+      fn = &host->natives[b];
+      if (nargs != c || c != fn->arity)
+        trap("invalid native argument count");
+      value = 0;
+      if (fn->call(host->context, regs + base + count, &value))
+        trap("native call failed");
+      R(a) = value;
+      nargs = 0;
+      break;
+    }
     case CALL1:
     case CALLD:
     case CALL:
