@@ -13,4 +13,7 @@ typedef struct {
 } CvmProfile;
 const char *cvm_run_profile(Cvm *vm, const unsigned char *image, size_t length,
                             CvmProfile *profile);
+const char *cvm_run_profile_host(Cvm *vm, const unsigned char *image,
+                                 size_t length, CvmProfile *profile,
+                                 const CvmHost *host);
 #endif

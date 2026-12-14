@@ -505,13 +505,35 @@ static Value eval(Node *n) {
     return val(narrow(x.r, t), t);
   }
   if (IS(n, "call")) {
+    int native = IS(n->a, "id") && EQS(n->a->s, "__cvm_native");
+    p = n->b;
+    if (native) {
+      if (!compact)
+        error("native calls require CVM2");
+      if (!p)
+        error("missing native ID");
+      w = constant(p);
+      p = p->next;
+    }
     k = 0;
-    for (p = n->b; p; p = p->next) {
+    for (; p; p = p->next) {
       if (k >= 128)
         error("too many arguments");
-      argv[k++] = eval(p).r;
+      x = eval(p);
+      if (native && x.t->kind != 'i' && x.t->kind != 'p')
+        error("expected scalar native argument");
+      argv[k++] = x.r;
     }
     r = regno++;
+    if (native) {
+      /* Evaluate nested calls before staging any arguments. */
+      for (i = 0; i < k; i++)
+        ins(PUSH, argv[i], 0, 0);
+      ins(NATIVE, r, w, k);
+      t = type('i', 4, NULL);
+      t->uns = 1;
+      return val(r, t);
+    }
     if (IS(n->a, "id")) {
       name = n->a->s;
       sym = lookup(symbols, name);

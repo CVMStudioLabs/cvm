@@ -17,9 +17,10 @@ uses a POSIX shell and the usual Unix utilities.
 
 | Label | Scope |
 | --- | --- |
-| unit | 134 direct interpreter tests with independently encoded bytecode |
-| step | The same 134 fixtures run one instruction at a time, including repeated terminal steps |
+| unit | 156 direct interpreter tests with independently encoded bytecode |
+| step | The same 156 fixtures run one instruction at a time, including repeated terminal steps |
 | debugger | Stepping fixtures, a comparison with continuous execution and [scripted sessions](debug/check.sh) |
+| host | [Native and MMIO fixtures](unit/host.c), [target and simulator tests](host/check.sh) |
 | alu | Integer operations, comparisons, shifts, wrapping and arithmetic traps |
 | control | Branches, register isolation, argument handling, calls, returns and resource limits |
 | memory | Widths, byte order, unaligned accesses, overlapping copies, fills and bounds |
@@ -36,6 +37,7 @@ uses a POSIX shell and the usual Unix utilities.
 ```sh
 ctest --test-dir build -N
 ctest --test-dir build -L unit
+ctest --test-dir build -L host
 ctest --test-dir build -L debugger
 ctest --test-dir build -L functional
 ctest --test-dir build -L recovery
