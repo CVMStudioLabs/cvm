@@ -110,7 +110,12 @@ available compiler gets one CTest case per portable input in the
 `differential` group. Run `build test-binaries` then
 `ctest -L differential --output-on-failure` inside the project shell.
 Each case compares exit status, stdout and stderr against CVM at all
-three optimization levels. Only include programs with defined behavior
+three optimization levels. Each run opens the same input from the start.
+The default is immediate EOF. For programs that read stdin, supply a finite
+fixture in `tests/differential.sh`. The switch example reads `abcabz` and a
+newline to exercise break, continue and the default branch.
+
+Only include programs with defined behavior
 and results independent of host pointer size and signed char defaults.
 The samples use 32-bit int arithmetic. VM-only traps belong in the trap suite.
 
