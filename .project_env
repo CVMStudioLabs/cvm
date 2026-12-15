@@ -12,6 +12,12 @@ export PATH="$project_path:$PATH"
 
 build() {
     local dir="${_PROJECT_BUILD_DIR:-$_PROJECT_LOC/build}"
+    # CMake reserves "test" for the no-build CTest runner. In the shell
+    # always prepare prerequisites before testing, including a fresh checkout.
+    if [[ ${1:-} == test ]]; then
+        shift
+        set -- check "$@"
+    fi
     if (( $# )); then
         cmake --build "$dir" --parallel 12 --target "$@"
     else
@@ -21,6 +27,12 @@ build() {
 
 rebuild() {
     local dir="${_PROJECT_BUILD_DIR:-$_PROJECT_LOC/build}"
+    # CMake reserves "test" for the no-build CTest runner. In the shell
+    # always prepare prerequisites before testing, including a fresh checkout.
+    if [[ ${1:-} == test ]]; then
+        shift
+        set -- check "$@"
+    fi
     if (( $# )); then
         cmake --build "$dir" --parallel 12 --clean-first --target "$@"
     else

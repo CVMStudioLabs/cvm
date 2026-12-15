@@ -25,7 +25,13 @@ HELP
 }
 fail() { echo "cvmcc: $*" >&2; exit 2; }
 stage() { if [ "$verbose" = yes ]; then echo "+ $*" >&2; fi; "$@"; }
-tmp=$(mktemp -d "$root/build/cvmcc.XXXXXXXX")
+headers=$root/include
+scratch=$root/build
+if [ -d "$root/share/cvm/include" ]; then
+    headers=$root/share/cvm/include
+    scratch=${TMPDIR:-/tmp}
+fi
+tmp=$(mktemp -d "$scratch/cvmcc.XXXXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 mode=link target=-mcvm2 debug= opt= output= pending= verbose=no options=yes n=0
 # Collect paths and options separately so flags can follow the input files.
@@ -95,7 +101,7 @@ while IFS= read -r input; do
         [ "$mode" = link ] || fail "$mode requires a C source"
         cp "$input" "$tmp/$i.cvo";;
     *.c)
-        stage "$bin/cvmpp" "$input" "$root/include" "$tmp/locations" "$@" > "$tmp/pre"
+        stage "$bin/cvmpp" "$input" "$headers" "$tmp/locations" "$@" > "$tmp/pre"
         [ "$mode" != -E ] || continue
         stage "$bin/cvmscan" < "$tmp/pre" > "$tmp/tok"
         stage "$bin/cvmparse" $debug --locations "$tmp/locations" < "$tmp/tok" > "$tmp/tree"

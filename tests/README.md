@@ -2,7 +2,7 @@
 
 From the repository root, run `scripts/setup release`. In the project
 shell, use `build check` to build the tools and test programs and run
-CTest. Use `build test` to rerun the suite without rebuilding.
+CTest. `build test` does the same. Use `ctest` to rerun without rebuilding.
 
 A plain `build` skips test executables. For a filtered run, use
 `build test-binaries` in the project shell, then run `ctest -L unit`

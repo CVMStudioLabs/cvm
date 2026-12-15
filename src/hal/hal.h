@@ -1,6 +1,6 @@
 #ifndef CVM_HAL_H
 #define CVM_HAL_H
-#include "../../include/cvm_devices.h"
+#include "../cvm_devices.h"
 #include "../cvm.h"
 #include "events.h"
 

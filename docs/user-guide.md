@@ -167,8 +167,8 @@ compares all three optimization levels using the normal interpreter for timings.
 and compares selected programs against the host compiler. For the full
 [CTest suite](../tests/README.md), run `scripts/setup release` from the
 project root. In the project shell, `build` skips test executables.
-Use `build check` to build the tools and tests and run CTest, or
-`build test` to rerun the suite without rebuilding.
+Use `build test` or `build check` to prepare the tools and tests and run CTest.
+Run `ctest` in the build directory to rerun without rebuilding.
 
 Both build systems put the tools in the same place.
 
@@ -178,3 +178,19 @@ bin/cvm build/primes.cvm
 ```
 
 For a device without a filesystem, see [Embedding the VM](vm.md#embedding-the-vm).
+
+## Install and build the HTML documentation
+
+Run `scripts/setup release` from the repository root. In the project shell,
+`build test` builds all prerequisites and runs the suite, including on the
+first invocation. The raw CMake test target still only invokes CTest.
+`build docs` generates `doc/out/html/index.html` with Doxygen. Supply
+`docs/Doxyfile` to customize the site. Paths are relative to the repository
+root and the build fixes the HTML destination. Use `showdocs` for a preview.
+
+Exit the shell and run `scripts/install "$HOME/opt/cvm"`. Add its bin
+directory to PATH. The installed driver uses TMPDIR or /tmp for temporary
+files. Guest headers live under share/cvm/include and native applications
+include cvm/cvm.h or cvm/hal/hal.h under the prefix's include directory.
+Only production tools and libraries are installed. Existing build trees
+retain their configured prefix, so pass an explicit prefix when in doubt.

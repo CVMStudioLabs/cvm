@@ -62,6 +62,9 @@ export _PROJECT_LOC="$project_root"
 export _PROJECT_NAME="$(basename -- "$project_root")"
 
 cmake_args=()
+if [[ ! -f "$build_dir/CMakeCache.txt" ]]; then
+    cmake_args+=("-DCMAKE_INSTALL_PREFIX=$HOME/opt/cvm")
+fi
 if [[ -n "$cmake_build_type" ]]; then
     cmake_args+=("-DCMAKE_BUILD_TYPE=$cmake_build_type")
 fi
