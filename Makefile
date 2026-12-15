@@ -81,7 +81,7 @@ compare: test
 	python3 tests/test.py
 
 clean:
-	rm -rf bin lib build
+	rm -rf bin lib build temp
 
 .PHONY: benchmark bench
 benchmark: all bin/cvmbench
