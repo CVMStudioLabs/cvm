@@ -57,4 +57,19 @@ scope)
     grep -qx 'x = 1' "$d/log"
     grep -qx 'pair = {a = 7, b = 9}' "$d/log"
     grep -qx 'array = {2, 4, 6}' "$d/log";;
+expr)
+    bin/cvmcc -g tests/debug/values.c -o "$img"
+    run 'until 9' 'p (array[1] + p->b) * 2' 'p *(&x)' 'p (x & 4) != 0 && 1' 'p 0 && (1 / 0)'
+    for v in 26 7 1 0; do grep -qx "$v" "$d/log"; done;;
+assign)
+    bin/cvmcc -g tests/debug/values.c -o "$img"
+    run 'until 9' 'set x = array[2] + 5' 'set p->b = 65537' 'p pair.b' c
+    grep -qx '1' "$d/log"
+    grep -q 'halted result 12 ' "$d/log";;
+invalid_expr)
+    for expr in 'p 1 / 0' 'p 4 << 32' 'p *(int *)0' 'set 4 = 5' 'p add(3)' 'p *(int *)0x40020014'; do
+        printf '%s\n' "$expr" > "$d/cmd"
+        if bin/cvmdbg -x "$d/cmd" "$img" 2>"$d/log"; then exit 1; fi
+        grep -q 'invalid expression' "$d/log"
+    done;;
 esac

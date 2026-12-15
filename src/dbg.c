@@ -1,5 +1,6 @@
 /* Hosted instruction debugger. Guest output owns stdout. */
 #include "debug.h"
+#include "debugger/expr.h"
 #include "debugger/source.h"
 #include "debugger/values.h"
 #include "isa.h"
@@ -303,7 +304,8 @@ static int number(const char *s, Word *x) {
 }
 
 static void help(void) {
-  fputs("frame [number] | up | down | args | locals | globals | print name | "
+  fputs("frame [number] | up | down | args | locals | globals | print "
+        "expression | set object = expression | "
         "ptype name\n",
         stderr);
   fputs("stepi (si) | nexti (ni) | finish | until line|location\n", stderr);
@@ -325,6 +327,20 @@ static int command(char *line) {
   Word x = state.pc, y = 1, i;
   if (!cmd || *cmd == '#')
     return 0;
+  if (EQ(cmd, "print") || EQ(cmd, "p") || EQ(cmd, "ptype") || EQ(cmd, "set")) {
+    View v = view();
+    DValue value;
+    if (!evaluate(&v, strtok(NULL, "\r\n"), EQ(cmd, "set"), &value)) {
+      fputs("invalid expression, unavailable variable or RAM access\n", stderr);
+      return -1;
+    }
+    if (EQ(cmd, "ptype"))
+      value_type(value.type);
+    else
+      value_show(&v, value);
+    fputc('\n', stderr);
+    return 0;
+  }
   a = strtok(NULL, sep);
   b = strtok(NULL, sep);
   if (EQ(cmd, "frame") || EQ(cmd, "up") || EQ(cmd, "down")) {
@@ -345,17 +361,6 @@ static int command(char *line) {
     View v = view();
     if (!a && (EQ(cmd, "args") || EQ(cmd, "locals") || EQ(cmd, "globals"))) {
       values_list(&v, EQ(cmd, "args") ? 'p' : *cmd);
-      return 0;
-    }
-    if (a && (EQ(cmd, "print") || EQ(cmd, "ptype"))) {
-      DValue value;
-      if (!value_lookup(&v, a, &value))
-        return -1;
-      if (EQ(cmd, "ptype"))
-        value_type(value.type);
-      else
-        value_show(&v, value);
-      fputc('\n', stderr);
       return 0;
     }
   }
