@@ -1,5 +1,6 @@
 #include "expr.h"
 #include "../alu.h"
+#include "../promote.h"
 #include <ctype.h>
 #include <errno.h>
 #include <stdlib.h>
@@ -102,6 +103,12 @@ static int atom(Parser *p, DValue *x) {
       return 0;
     if (op == '*')
       return x->type->kind == 'p' && load(p, x, x->value, x->type->base);
+    if (op != '!') {
+      if (x->type->kind != 'i')
+        return 0;
+      x->type =
+          word_unsigned(x->type->uns, x->type->size) ? &positive : &integer;
+    }
     if (op == '!') {
       x->value = !x->value;
       x->type = &integer;
@@ -200,8 +207,22 @@ static int parse(Parser *p, int min, DValue *x) {
       x->type = &integer;
       continue;
     }
-    uns = (x->type->uns && x->type->size == 4) ||
-          (y.type->uns && y.type->size == 4);
+    uns = binary_unsigned(op, word_unsigned(x->type->uns, x->type->size),
+                          word_unsigned(y.type->uns, y.type->size));
+    if (op == ADD && y.type->kind == 'p') {
+      DType *left = x->type;
+      x->type = y.type;
+      y.type = left;
+      a = y.value;
+      b = x->value;
+    }
+    if (op == SUB && x->type->kind == 'p' && y.type->kind == 'p') {
+      if (!x->type->base || !x->type->base->size)
+        return 0;
+      x->value = calculate(SDIV, a - b, x->type->base->size);
+      x->type = &integer;
+      continue;
+    }
     if (x->type->kind == 'p' && (op == ADD || op == SUB)) {
       if (!x->type->base || !x->type->base->size || y.type->kind != 'i')
         return 0;

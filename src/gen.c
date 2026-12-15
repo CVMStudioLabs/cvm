@@ -1,5 +1,6 @@
 #include "cvm.h"
 #include "opt.h"
+#include "promote.h"
 #include "tree.h"
 #include <errno.h>
 typedef struct Type Type;
@@ -412,6 +413,7 @@ static int narrow(int r, Type *t) {
 static Sym *local(char *name, Type *t);
 static Value location(Sym *s);
 static Value eval(Node *n);
+static Value binary(char *s, Value x, Value y);
 static Value place(Node *n) {
   Sym *s;
   Value x, y;
@@ -428,12 +430,12 @@ static Value place(Node *n) {
       return val(addr(s->label), s->type);
   } else if (IS(n, "index") || (IS(n, "unary") && EQS(n->s, "*"))) {
     x = eval(n->a);
-    if (x.t->kind != 'p')
-      error("expected pointer");
     if (IS(n, "index")) {
       y = eval(n->b);
-      x.r = op2(ADD, x.r, op2(MUL, y.r, imm(x.t->base->size)));
+      x = binary("+", x, y);
     }
+    if (x.t->kind != 'p')
+      error("expected pointer");
     return val(x.r, x.t->base);
   } else if (IS(n, "member")) {
     if (EQS(n->s, "."))
@@ -491,16 +493,25 @@ static Value binary(char *s, Value x, Value y) {
                           "^", "==", "!=", "<", "<=", ">",  ">=", NULL};
   static int ops[] = {ADD, SUB, MUL, SDIV, SREM, SHL, SAR, AND,
                       OR,  XOR, EQ,  NE,   SLT,  SLE, SLT, SLE};
-  int i, op, u = (x.t->uns && x.t->size == 4) || (y.t->uns && y.t->size == 4);
+  int i, op, u;
   Type *t = &integer;
   for (i = 0; names[i] && !EQS(names[i], s); i++) {
   }
   if (!names[i])
     error("bad operator");
   op = ops[i];
+  u = binary_unsigned(op, word_unsigned(x.t->uns, x.t->size),
+                      word_unsigned(y.t->uns, y.t->size));
+  if (op == ADD && y.t->kind == 'p') {
+    Value tmp = x;
+    x = y;
+    y = tmp;
+  }
   if (x.t->kind == 'p' && (op == ADD || op == SUB)) {
     if (y.t->kind == 'p' && op == SUB)
       return num(op2(SDIV, op2(SUB, x.r, y.r), imm(x.t->base->size)));
+    if (y.t->kind != 'i' || !x.t->base->size)
+      error("invalid pointer arithmetic");
     y.r = op2(MUL, y.r, imm(x.t->base->size));
     t = x.t;
   } else if (u || x.t->kind == 'p') {
@@ -708,11 +719,14 @@ static Value eval(Node *n) {
     x = eval(n->a);
     if (*s == '!')
       return num(op2(EQ, x.r, imm(0)));
+    if (x.t->kind != 'i')
+      error("expected integer operand");
+    t = word_unsigned(x.t->uns, x.t->size) ? x.t : &integer;
     if (*s == '-')
-      return num(op2(SUB, imm(0), x.r));
+      return val(op2(SUB, imm(0), x.r), t);
     if (*s == '~')
-      return num(op2(XOR, x.r, imm((Word)-1)));
-    return x;
+      return val(op2(XOR, x.r, imm((Word)-1)), t);
+    return val(x.r, t);
   }
   error("unsupported expression");
   return num(0);
