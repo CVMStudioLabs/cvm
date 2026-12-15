@@ -127,7 +127,7 @@ int main(int argc, char **argv) {
     return 125;
   }
   if (fseek(f, 0, SEEK_END) || (n = ftell(f)) < 16 ||
-      n > 20L + MEMORY + 16L * MAX_CODE || fseek(f, 0, SEEK_SET)) {
+      (unsigned long)n > 20UL + MEMORY + 16UL * MAX_CODE || fseek(f, 0, SEEK_SET)) {
     fprintf(stderr, "cvm: invalid image size\n");
     fclose(f);
     return 125;
