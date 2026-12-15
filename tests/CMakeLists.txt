@@ -231,3 +231,19 @@ foreach(case frames write echo aggregate trap mismatch units legacy truncated)
     COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/debug/remote.sh" "${case}")
   set_tests_properties(remote.${case} PROPERTIES LABELS "vm;debugger;remote" TIMEOUT 15)
 endforeach()
+
+# Only compare programs independent of host pointer width and signed overflow.
+foreach(reference gcc clang)
+  find_program(CVM_REFERENCE_${reference} NAMES ${reference})
+  if(CVM_REFERENCE_${reference})
+    foreach(case shift_type pointer_sum unary_width unsigned_negate reverse_index
+                 recursion indirect globals struct_copy switch short_circuit
+                 narrow_assignment sign_extend direct_calls local_string)
+      add_test(NAME differential.${reference}.${case}
+        COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/differential.sh"
+                "${CVM_REFERENCE_${reference}}" "${case}")
+      set_tests_properties(differential.${reference}.${case}
+        PROPERTIES LABELS "vm;differential;${reference}" TIMEOUT 30)
+    endforeach()
+  endif()
+endforeach()
