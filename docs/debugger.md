@@ -543,3 +543,11 @@ The [source sessions](../tests/debug/source.sh), [remote sessions](../tests/debu
 and [simulator sessions](../tests/hal/debugger.sh) are runnable examples.
 In the project shell, run `build test-binaries` followed by
 `ctest -L debugger --output-on-failure`. The `source` and `remote` labels select smaller suites.
+
+## Rebuilds and simultaneous stops
+
+After a successful non-debug link, the driver removes a previous CVMD1
+companion at that output path, even if the executable bytes did not change.
+When copying an image manually, replace its map too. A watchpoint and
+a breakpoint on the following PC can both fire at the same stop. This
+counts the breakpoint hit and consumes a matching temporary breakpoint.

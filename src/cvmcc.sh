@@ -115,12 +115,17 @@ if [ "$mode" = link ]; then
     fi
     stage "$bin/cvmld" "$target" "$@" > "$tmp/image"
 fi
-if [ "$mode" = link ] && [ "$debug" ]; then
-    case "$output" in -*) output=./$output;; esac
-    cp "$tmp/map" "${output%.cvm}.cvmd"
-fi
 case "$output" in
-    -) cat "$tmp/$file";;
-    -*) cp "$tmp/$file" "./$output";;
-    *) cp "$tmp/$file" "$output";;
+    -) cat "$tmp/$file"; exit 0;;
+    -*) output=./$output;;
 esac
+cp "$tmp/$file" "$output"
+if [ "$mode" = link ]; then
+    companion=${output%.cvm}.cvmd
+    if [ "$debug" ]; then
+        cp "$tmp/map" "$companion"
+    elif [ -f "$companion" ] && [ "$(head -n 1 "$companion")" = CVMD1 ]; then
+        # Even a symbol rename can leave the executable byte-for-byte identical.
+        rm -f "$companion"
+    fi
+fi
