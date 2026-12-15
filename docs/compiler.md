@@ -246,3 +246,5 @@ result type from the promoted left operand. Adding an integer to a
 pointer scales by element size in either order. The subscript operator
 uses the same rule. See [shift_type.c](../examples/vm/shift_type.c)
 and [pointer_sum.c](../examples/vm/pointer_sum.c).
+
+See the [library and packaging guide](user-guide.md#libraries-and-standalone-applications) for guest archive selection, link maps and hosted deployment.

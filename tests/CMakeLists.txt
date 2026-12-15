@@ -247,3 +247,8 @@ foreach(reference gcc clang)
     endforeach()
   endif()
 endforeach()
+
+foreach(case archive collect bundle)
+  add_test(NAME library.${case} COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/library/check.sh" "${case}")
+  set_tests_properties(library.${case} PROPERTIES LABELS "linker" TIMEOUT 20)
+endforeach()

@@ -106,3 +106,11 @@ add_custom_target(docs
   COMMAND sh scripts/build-docs
   WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
   VERBATIM)
+
+add_custom_target(cvmar ALL
+  COMMAND "${CMAKE_COMMAND}" -E copy "${PROJECT_SOURCE_DIR}/src/cvmar.sh" "${bin_dir}/cvmar"
+  COMMAND chmod +x "${bin_dir}/cvmar"
+  DEPENDS output_dirs
+  VERBATIM)
+add_dependencies(cvmcc cvmar cvm)
+install(PROGRAMS src/cvmar.sh DESTINATION bin RENAME cvmar)

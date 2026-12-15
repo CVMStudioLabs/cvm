@@ -1,3 +1,4 @@
+#include "bundle.h"
 #include "checksum.h"
 #include "cvm.h"
 #include "debug.h"
@@ -76,6 +77,7 @@ int main(int argc, char **argv) {
   Word budget = 0, expected = 0;
   int require_hash = 0;
   int verify = 0;
+  int bundled = argc == 1, pack = argc == 3 && !strcmp(argv[1], "--pack");
   int inspect = 0, profiling = 0, detail = 0, i;
   HostOptions options = {0};
   Sim sim;
@@ -96,7 +98,7 @@ int main(int argc, char **argv) {
     fputs(usage, stdout);
     return 0;
   }
-  for (i = 1; i < argc - 1; i++) {
+  for (i = pack ? 2 : 1; i < argc - 1; i++) {
     if (!strcmp(argv[i], "--expect")) {
       char *end;
       unsigned long hash;
@@ -136,7 +138,8 @@ int main(int argc, char **argv) {
     }
   }
   if ((budget && (profiling || inspect || verify)) || (verify && profiling) ||
-      (inspect && profiling) || i != argc - 1 || argv[i][0] == '-' ||
+      (inspect && profiling) ||
+      (!bundled && (i != argc - 1 || argv[i][0] == '-')) ||
       (options.uart_console && !options.profile)) {
     fputs(usage, stderr);
     return 2;
@@ -146,14 +149,21 @@ int main(int argc, char **argv) {
     fputs("invalid simulator board mapping\n", stderr);
     return 125;
   }
-  f = fopen(argv[i], "rb");
+  f = bundled ? runner_file(argv[0]) : fopen(argv[i], "rb");
   if (!f) {
-    perror(argv[i]);
+    perror(bundled ? argv[0] : argv[i]);
     return 125;
   }
-  if (fseek(f, 0, SEEK_END) || (n = ftell(f)) < 16 ||
-      (unsigned long)n > 20UL + MEMORY + 16UL * MAX_CODE ||
-      fseek(f, 0, SEEK_SET)) {
+  if (bundled) {
+    if (!embedded_offset(f, &n, &expected)) {
+      fclose(f);
+      fputs(usage, stderr);
+      return 2;
+    }
+    require_hash = 1;
+  } else if (fseek(f, 0, SEEK_END) || (n = ftell(f)) < 16 ||
+             (unsigned long)n > 20UL + MEMORY + 16UL * MAX_CODE ||
+             fseek(f, 0, SEEK_SET)) {
     fprintf(stderr, "cvm: invalid image size\n");
     fclose(f);
     return 125;
@@ -166,6 +176,11 @@ int main(int argc, char **argv) {
     return 125;
   }
   fclose(f);
+  if (pack) {
+    int ok = pack_image(argv[0], image, (size_t)n);
+    free(image);
+    return ok ? 0 : 125;
+  }
   if (require_hash && expected != cvm_checksum(image, (size_t)n)) {
     fputs("image checksum mismatch\n", stderr);
     free(image);

@@ -81,10 +81,41 @@ bin/cvmcc -I tests/options/first -I tests/options/second tests/options/search.c 
 bin/cvmcc -DENABLED -D 'BASE=6 * 7' tests/options/macros.c -o build/macros.cvm
 ```
 
-The driver recognizes `-L DIR` and `-l NAME` and reports that library linking
-is unavailable. Pass the required .cvo files explicitly for now. The host
-archive `lib/libcvm_core.a` contains native interpreter code and cannot be
-linked into a guest program.
+## Libraries and standalone applications
+
+Build a guest archive from individual relocatable objects. The example
+uses a function that calls another archive member and returns 42.
+
+```sh
+bin/cvmcc -c tests/library/inc.c -o build/inc.cvo
+bin/cvmcc -c tests/library/add.c -o build/add.cvo
+bin/cvmar build/libcalc.cva build/inc.cvo build/add.cvo
+bin/cvmcc tests/library/main.c -L build -l calc --gc-sections -Map build/app.map -o build/app.cvm
+bin/cvm build/app.cvm
+echo $?
+bin/cvmcc --standalone tests/library/main.c -Lbuild -lcalc -o build/app
+build/app
+echo $?
+```
+
+The driver searches each `-L` directory in order, then the installation's
+`lib/`. You can pass an archive path directly. Guest archives contain a
+`CVA1` line followed by complete textual objects. Rebuild the archive when
+members change. Native host libraries such as `libcvm_core.a` cannot supply
+guest functions. The linker starts with explicit objects and main, adding
+members until all dependencies have been followed. By default it keeps
+whole selected objects. Use `--gc-sections` to retain reachable functions
+and data, and `-Map FILE` to inspect the result. Compile members and link
+with `-g` for source debugging.
+
+For deployment to a compatible host, `--standalone` copies the native runner,
+then appends the image and a 24-byte trailer containing `CVMAPP01`, the
+image length and its FNV-1a checksum in eight hex digits each. This checks
+for accidental corruption. Run the file without arguments. On systems
+without Linux procfs use an explicit path. Keep a separate debug image for
+cvmdbg. The executable requires the same OS and native ABI as the runner.
+For microcontrollers embed the portable image with the target VM and HAL.
+
 
 ## Inspect a compilation
 
