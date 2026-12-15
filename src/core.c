@@ -475,3 +475,51 @@ CvmStatus cvm_step(CvmState *state) {
   return state->status;
 #endif
 }
+
+#ifdef CVM_STEP
+CvmStatus cvm_slice(CvmState *state, Word budget, Word *executed) {
+  Word used = 0;
+  while (used < budget && state->status == CVM_READY) {
+    cvm_step(state);
+    ++used;
+  }
+  if (executed)
+    *executed = used;
+  return state->status;
+}
+
+/* Optional preflight, independent of the fast interpreter loop. */
+const char *cvm_verify(const CvmState *s) {
+  CvmInstruction ins;
+  Word pc;
+  const CvmHost *host = s->host;
+  if (s->status == CVM_TRAPPED)
+    return s->error;
+  if (cvm_decode(s, s->pc, &ins) || ins.op != ENTER || ins.b)
+    return "invalid program entry";
+  for (pc = 0; pc < s->size; ++pc) {
+    const char *error = cvm_decode(s, pc, &ins);
+    if (error)
+      return error;
+    if (ins.op > LAST_OPCODE)
+      return "unknown opcode";
+    if ((ins.op == JMP && ins.a >= s->size) ||
+        ((ins.op == JNZ || (ins.op >= JZ && ins.op <= CALL1)) &&
+         ins.b >= s->size))
+      return "invalid branch target";
+    if (ins.op == ENTER && (!ins.a || ins.b > ins.a ||
+        ins.a > s->vm->register_count || ins.c > s->vm->memory_size - s->sp))
+      return "invalid or oversized function frame";
+    if ((ins.op == LOAD || ins.op == STORE) &&
+        ins.c != 1 && ins.c != 2 && ins.c != 4)
+      return "invalid width";
+    if (ins.op == NATIVE) {
+      if (!host || ins.b >= host->native_count || !host->natives[ins.b].call)
+        return "unbound native function";
+      if (host->natives[ins.b].arity != ins.c)
+        return "invalid native argument count";
+    }
+  }
+  return NULL;
+}
+#endif

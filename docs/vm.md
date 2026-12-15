@@ -238,3 +238,30 @@ it returns the low byte of the result.
 **Use trusted programs.** Memory checks cover the whole linear region.
 They do not isolate individual C objects or stack frames. The interpreter
 has no instruction budget, and a loop can run indefinitely.
+
+## Preflight, execution budgets and faults
+
+`cvm --verify file.cvm` starts a session and scans all instructions without
+running them. Select the intended target first. Verification checks image
+structure, entry, opcode, branch ranges, scalar widths, individual frame
+capacity and native bindings including arity. It is deliberately strict
+about even unreachable native calls. Dynamic addresses, indirect calls,
+register use and aggregate stack depth still need runtime checks.
+
+Use `--resources` to record the eight-digit image checksum and
+`--expect HEX` to check that value before execution. FNV-1a detects common
+accidental changes. It cannot establish provenance or replace signing.
+For HAL version compatibility use the guest discovery services.
+
+`cvm --budget 10000 file.cvm` stops after at most 10000 attempted
+instructions. A trap or exhausted allowance returns 125 with PC and
+depth. The ordinary fast interpreter and profiler remain separate.
+
+An embedded scheduler can call `cvm_verify` immediately after a successful
+`cvm_start_host`. Then call `cvm_slice(&state, quota, &used)`. READY
+means the scheduler may yield and resume with another quota. A zero quota
+does no work. HALTED and TRAPPED are stable. Record the PC, depth and
+diagnostic before deciding whether to restart. Stop device producers,
+restore RAM and peripheral state and call the start function again for
+a cold restart. External I/O cannot be undone. A board's watchdog policy
+must account for blocking callbacks and real elapsed time separately.

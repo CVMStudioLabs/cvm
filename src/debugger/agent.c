@@ -73,7 +73,7 @@ static int serve(CvmLink *l, Cvm *vm, const unsigned char *image,
   Word stops[AGENT_STOPS];
   int command, started = 0;
   send_word(l, WIRE_VERSION);
-  send_word(l, fingerprint(image, length));
+  send_word(l, cvm_checksum(image, length));
   send_word(l, vm->memory_size);
   send_word(l, vm->register_count);
   send_word(l, vm->frame_count);

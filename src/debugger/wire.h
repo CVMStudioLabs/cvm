@@ -33,10 +33,5 @@ static Word receive_word(CvmLink *l) {
     x |= (Word)receive(l) << (8 * i);
   return x;
 }
-static Word fingerprint(const unsigned char *image, size_t length) {
-  Word h = 2166136261UL;
-  while (length--)
-    h = (h ^ *image++) * (Word)16777619;
-  return h;
-}
+#include "../checksum.h"
 #endif
