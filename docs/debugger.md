@@ -92,8 +92,8 @@ mem 16 4
 quit
 ```
 
-A watch stops **after** a successful STORE, COPY or FILL that overlaps the
-range. The report gives the writing PC, the intersection and the first
+A watch stops **after** a successful STORE, COPY, FILL or simulated event
+delivery that overlaps the range. Empty polls do not trigger a watch. The report gives the writing PC, the intersection and the first
 changed byte, or says the bytes were unchanged. The selected PC is now the
 next instruction. Failed writes and zero-length operations do not trigger
 the watch. Use `restart` to repeat a run with a watch set in advance.
@@ -111,6 +111,41 @@ bits, and `watch 0x40020014 4` to stop on output writes from either a native
 call or STORE. This exact register watch shares the single RAM watch slot.
 It inspects simulator state without issuing an extra MMIO read. The `mem`
 command stays within RAM. Restart resets the devices and preserves the watch.
+
+## Inject and inspect events
+
+Compile the [event example](../examples/hal/events.c) and start a simulator.
+
+```sh
+bin/cvmcc examples/hal/events.c -o build/events.cvm
+bin/cvmdbg --target sim-f446re build/events.cvm
+```
+
+Enter these commands while the program is paused.
+
+```text
+advance 25
+event 1 2 65
+event 1 2 66
+events
+continue
+events
+```
+
+The first inspection shows two pending records, zero losses and the oldest
+record at 25 ms. The guest prints `AB` on stdout when resumed. The final
+inspection shows an empty queue. Debugger diagnostics go to stderr.
+
+| Simulator command | Effect |
+| --- | --- |
+| `advance ms` | Advance the same 32-bit virtual clock used by guest delays, without executing instructions. |
+| `event kind source value` | Post a record at the current virtual time. The example prints values for kind 1 from device 2. |
+| `events` | Inspect the pending count, loss count and oldest record without consuming it. |
+
+All three event fields accept unsigned 32-bit values. Changing GPIO input
+does not automatically inject events. A full queue drops the newest event
+and reports a diagnostic. Restart clears the queue, loss count and clock.
+See the [HAL event contract](hal.md#native-interrupts-and-guest-events).
 
 ## Scripted sessions and guest I/O
 

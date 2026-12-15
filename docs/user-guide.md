@@ -121,6 +121,9 @@ bin/cvmdbg --target sim build/gpio.cvm
 The [host interface guide](host-interface.md) describes the device model,
 guest headers and C89 embedding API.
 
+To try a native event without hardware, follow the
+[debugger walkthrough](debugger.md#inject-and-inspect-events).
+
 ### Choose a console
 
 Both runners default to `--console stdio`. Use `--target sim --console uart`

@@ -16,6 +16,8 @@ typedef struct {
 
 typedef struct {
   CvmHal hal;
+  CvmEventQueue events;
+  CvmEvent records[16];
   const SimProfile *profile;
   CvmBoard board;
   CvmGpio gpio;

@@ -13,7 +13,7 @@ a read-only image with caller-provided memory and optional byte I/O callbacks.
 - [Host interface](docs/host-interface.md) — native calls, controlled MMIO and simulated peripherals.
 - [Embedded reference platform](docs/embedded.md) — STM32 NUCLEO-F446RE, proposed RAM budget and hardware test plan.
 - [Debugger](docs/debugger.md) — step through bytecode, inspect traps and watch memory writes.
-- [Hardware abstraction layer](docs/hal.md) — [board profiles and discovery](docs/hal.md#board-profiles), console routing and typed peripheral drivers.
+- [Hardware abstraction layer](docs/hal.md) — [board profiles and discovery](docs/hal.md#board-profiles), [event polling](docs/hal.md#native-interrupts-and-guest-events), console routing and typed peripheral drivers.
 - [Benchmarks](docs/benchmarks.md) — measure execution time, bytecode size and peak VM resources, and compare with Python.
 
 ## Repository layout

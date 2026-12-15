@@ -1,5 +1,5 @@
 # Generate one dispatcher per group from the named C cases. No test framework.
-foreach(group alu compact memory control image io host hal board)
+foreach(group alu compact memory control image io host hal board events)
   set(source "${CMAKE_CURRENT_SOURCE_DIR}/unit/${group}.c")
   set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${source}")
   set(target "unit_${group}")
@@ -200,4 +200,11 @@ foreach(case portable isolation profile debug watch legacy_mask plain)
   add_test(NAME board.${case}
     COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/hal/boards.sh" "${case}")
   set_tests_properties(board.${case} PROPERTIES LABELS "vm;hal;board" TIMEOUT 10)
+endforeach()
+
+target_link_libraries(unit_events PRIVATE cvm_hal)
+foreach(case empty pause overflow restart clock watch invalid isolation)
+  add_test(NAME events.${case}
+    COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/hal/events.sh" "${case}")
+  set_tests_properties(events.${case} PROPERTIES LABELS "vm;hal;events" TIMEOUT 10)
 endforeach()

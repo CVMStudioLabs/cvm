@@ -1,8 +1,9 @@
 # Hardware abstraction layer for CVM
 
-**Phase 3 is implemented.** The optional C89 library provides console
+**Phase 4 is implemented.** The optional C89 library provides console
 adapters, peripheral drivers, [board profiles](#board-profiles) and capability
-queries. Interrupt delivery and physical drivers remain future work.
+queries. [Event polling](#native-interrupts-and-guest-events) supports native
+producers and debugger injection. Physical drivers remain future work.
 Heap support is undecided.
 
 ## Try two console routes
@@ -174,10 +175,11 @@ must never silently replace a mask in an existing call.
 | 8 | I²C register read | address, register |
 | 9 | HAL version | none, returns 0x00010000 for 1.0 |
 | 10 | Capability query | service ID, device ID |
+| 12 | Event poll | guest RAM offset, returns 1 on delivery or 0 when empty |
 | 13 | Logical GPIO toggle | device ID, returns new logical level |
 | 14 | Logical GPIO read | device ID, returns logical input level |
 
-IDs 11 and 12 are reserved for console readiness and event polling.
+ID 11 is reserved for console readiness.
 Guests using discovery need a host with services 9 and 10. Calling
 `hal_version()` on the default `vm` target traps.
 
@@ -242,38 +244,80 @@ Use normal return values for expected conditions such as an empty queue.
 Reserve VM traps for invalid calls, invalid buffers, denied access and
 callback failures. Document each service's result and failure behavior.
 
-## Planned interrupts and guest events
+## Native interrupts and guest events
 
-Native code owns the interrupt from entry through acknowledgment and return.
-No interrupt handler calls `cvm_step`, re-enters the interpreter or runs a
-guest callback.
+A native driver captures peripheral state and acknowledges the interrupt
+in the order required by the device. It calls `cvm_event_post` and returns.
+The guest decides when to poll. Interrupt handlers never enter the VM.
+For example, a UART can retain bytes in its receive buffer and post a
+single readable event.
 
-1. The driver captures the peripheral state and acknowledges the interrupt
-   in the order required by that device.
-2. It hands a short event to a bounded, preallocated queue. A UART driver
-   can retain bytes in its own receive ring and post a readable event.
-3. The guest calls event poll at an instruction boundary. The HAL validates
-   the destination in ordinary guest RAM before removing an event.
-4. Guest code handles the event synchronously. A future callback dispatcher
-   can build on polling once pause and resume behavior is specified.
+### Guest API
 
-Propose a 16-byte record containing four little-endian words in order
-`kind`, `source`, `value`, `timestamp_ms`. The source is a logical device ID.
-Serialize words explicitly so host padding and byte order cannot affect
-the guest. No host pointers cross this boundary.
+Include [hal/events.h](../include/hal/events.h). On a host with discovery,
+check `hal_available(CVM_EVENT_POLL, CVM_DEFAULT_DEVICE)` before using an
+optional queue. Each call to `event_poll(&event)` returns 1 and removes the
+oldest record, or returns 0 and leaves the destination untouched if empty.
+An invalid destination traps even on an empty queue. The entire 16-byte
+range must fit in ordinary guest RAM at a nonzero offset. The HAL validates
+it before removing anything and permits unaligned buffers.
 
-Start with FIFO delivery. On overflow, drop the newest event and increment
-a saturating loss counter visible to the host and debugger. A queue of 16
-records needs 256 bytes of payload plus metadata. The BSP supplies critical
-sections or another synchronization mechanism for concurrent producers and
-consumers. C89 `volatile` alone cannot synchronize queue updates. Keep
-hardware priorities in the native driver. Guest-side priority scheduling
-can follow if applications need it.
+The record consists of four little-endian 32-bit words. The driver and guest
+agree on the meaning of `kind` and `value`. The `source` is a logical device
+ID. The final field, `timestamp_ms`, records the time at capture modulo 2³².
+The HAL serializes each word explicitly. Host padding and pointers never
+enter guest memory.
 
-While the debugger is paused, native interrupts may continue to enqueue
-events. Guest delivery waits for execution to resume. Simulation should
-use the same queue for injected events and a controllable virtual clock.
-A guest that never polls will not receive events in this first model.
+Try the [guest example](../examples/hal/events.c) with the
+[debugger walkthrough](debugger.md#inject-and-inspect-events). All simulator
+profiles provide a 16-record queue. The plain `vm` target has no HAL.
+
+### Host setup
+
+Use [hal.h](../src/hal/hal.h) with one initialized HAL and VM per session.
+Rebuild applications embedding `CvmHal` because its layout changed.
+
+```c
+static CvmEventQueue queue;
+static CvmEvent storage[16];
+
+static int attach_events(CvmHal *hal, Cvm *vm, const CvmCritical *hooks) {
+  if (cvm_events_init(&queue, storage, 16, hooks))
+    return -1;
+  return cvm_hal_events(hal, vm, &queue);
+}
+
+static int post_button(Word value, Word now) {
+  CvmEvent event;
+  event.kind = 1;
+  event.source = CVM_BUTTON_USER;
+  event.value = value;
+  event.timestamp_ms = now;
+  return cvm_event_post(&queue, &event);
+}
+```
+
+Initialize before enabling producers. Keep the queue, storage, hook context
+and bound VM alive. Use this HAL only with the bound VM, whose RAM receives
+the event. Passing `cvm_hal_events(hal, NULL, NULL)` disables polling.
+Stop producers before releasing storage.
+
+- Supply both `CvmCritical` callbacks when interrupts can overlap queue
+  access. The enter callback returns a token for leave to restore the prior
+  interrupt state. Both must be safe in every caller, including interrupt
+  context. Use NULL only for serialized access. C89 `volatile` alone cannot
+  provide mutual exclusion. The HAL writes guest RAM outside the critical
+  section.
+- Posting copies one record and returns 1. A full queue drops the incoming
+  record, returns 0 and increments the loss count up to 0xffffffff. The
+  queue uses caller-provided storage and requires no heap.
+- `cvm_events_inspect(&queue, &lost, &oldest)` returns the pending count
+  without consuming an event. Either output can be NULL. An empty queue
+  leaves `oldest` unchanged. `cvm_events_reset(&queue)` discards pending
+  records and clears the loss count.
+- Native producers can keep posting while the debugger is paused. Delivery
+  waits until the guest executes another poll. The simulator accepts explicit
+  injections and advances time only on request.
 
 ## Heap support remains open
 
@@ -298,7 +342,7 @@ on representative programs. No heap service numbers are assigned.
 3. **BSP and discovery (complete).** Run one unchanged image with two different board
    mappings. Check capability queries, unavailable devices and isolation
    between two simultaneous VM instances. Select simulated boards at runtime.
-4. **Events.** Test FIFO order, overflow, invalid guest destinations, wraparound
+4. **Events (complete).** Test FIFO order, overflow, invalid guest destinations, wraparound
    and deferred delivery after a debugger pause. Use deterministic injection.
 5. **Debugger.** Inspect devices and pending events without consuming input.
    Test scripted injection, watchpoints and separation of console streams.

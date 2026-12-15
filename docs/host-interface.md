@@ -69,16 +69,21 @@ unsigned 32-bit words. Device state starts at zero except for the released PC13 
 | 2 | `gpio_read()` | Read the independent GPIO input bits. |
 | 3 | `uart_write(byte)` | Send the low byte through the UART driver and return that byte. The simulator writes to stdout. |
 | 4 | `millis()` | Read virtual time in milliseconds. |
-| 5 | `delay_ms(ms)` | Advance virtual time modulo 2³² without sleeping. This is the only clock source. |
+| 5 | `delay_ms(ms)` | Advance virtual time modulo 2³² without sleeping. The debugger can also advance this clock. |
 | 6 | `spi_transfer(byte)` | Loop back the low byte. |
 | 7 | `i2c_write(address, reg, byte)` | Write the low byte to one of 256 registers at device 0x50. |
 | 8 | `i2c_read(address, reg)` | Return a register byte. An invalid device or register traps on read or write. |
+| 9 | `hal_version()` | Return the HAL version. |
+| 10 | `hal_available(service, device)` | Query a binding. |
+| 12 | `event_poll(&event)` | Deliver one [queued event](hal.md#native-interrupts-and-guest-events) or return zero. |
+| 13 | `gpio_toggle(device)` | Toggle a mapped output and return its logical level. |
+| 14 | `gpio_get(device)` | Read a mapped logical input. |
 
 See [virtual time](../examples/vm/virtual_time.c),
 [SPI and UART](../examples/vm/spi_uart.c), [I²C](../examples/vm/i2c.c)
 and [direct MMIO](../examples/vm/mmio.c) for independent examples.
-The simulation models values and calls. It has no bus timing, interrupt
-delivery or pin configuration.
+The simulation models values and calls. It has no bus timing, automatic interrupt
+generation or pin configuration.
 
 The simulated input register at `0x40020010` is read-only. The output
 register at `0x40020014` supports reads and writes. Both require aligned
