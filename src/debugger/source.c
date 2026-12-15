@@ -1,4 +1,5 @@
 #include "source.h"
+#include "values.h"
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -16,6 +17,7 @@ static char *copy(const char *s) {
 }
 void source_free(void) {
   Word i;
+  values_free();
   if (!locations)
     return;
   for (i = 0; i < size; i++) {
@@ -62,9 +64,16 @@ int source_load(const char *path, const unsigned char *image, size_t length,
       break;
     }
     if (sscanf(buf, "%lu %lu %c%n", &pc, &unit, &kind, &pos) != 3 || !pc ||
-        pc >= count || !unit || unit > 4294967295UL || buf[pos] != ' ')
+        pc > count || !unit || unit > 4294967295UL || buf[pos] != ' ')
       break;
     ++pos;
+    if (kind != 'S' && kind != 'F') {
+      if (!value_record((Word)pc, (Word)unit, kind, buf + pos))
+        break;
+      continue;
+    }
+    if (pc >= count)
+      break;
     if (unit != last) {
       fn = NULL;
       entry = 0;

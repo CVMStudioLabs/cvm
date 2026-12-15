@@ -229,3 +229,11 @@ F names a function and S carries the original statement line and path.
 The END record carries the instruction count and a 32-bit FNV-1a checksum
 of the complete executable. This detects accidental mismatches. It does
 not authenticate files. Use trusted maps and matching source checkouts.
+
+Additional debug records use object-local IDs. T describes a type and M
+a member with its byte offset. V identifies a variable, its storage class,
+type and location. A records the incoming argument register and E closes
+the lexical lifetime. The linker resolves D debug references into V
+records with absolute RAM offsets. Frame offsets count down from the VM
+stack pointer. Record types describe layout, including overlapping union
+members, without retaining typedef aliases.

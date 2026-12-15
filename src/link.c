@@ -100,7 +100,13 @@ static void process(char *path, int pass) {
     if (!strncmp(buf, "G ", 2)) {
       if (!strchr(buf, '\n'))
         error("unterminated debug record");
-      if (pass == 2 && map)
+      if (pass == 2 && map && !strncmp(buf, "G D ", 4)) {
+        int pos;
+        if (sscanf(buf + 4, "%511s %n", name, &pos) != 1)
+          error("invalid debug object");
+        fprintf(map, "%lu %d V %lu %s", (unsigned long)pc, unit,
+                (unsigned long)find(name, 0, 0)->addr, buf + 4 + pos);
+      } else if (pass == 2 && map)
         fprintf(map, "%lu %d %s", (unsigned long)pc, unit, buf + 2);
     } else if (*buf == 'L' && sscanf(buf, "L %511s %c", name, &extra) == 1) {
       if (!pass)
