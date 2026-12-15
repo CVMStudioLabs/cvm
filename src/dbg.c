@@ -764,7 +764,7 @@ static int load(const char *path) {
     return 0;
   }
   if (fseek(f, 0, SEEK_END) || (n = ftell(f)) < 16 ||
-      n > 20L + MEMORY + 16L * MAX_CODE || fseek(f, 0, SEEK_SET)) {
+      (unsigned long)n > 20UL + MEMORY + 16UL * MAX_CODE || fseek(f, 0, SEEK_SET)) {
     fclose(f);
     fprintf(stderr, "invalid image size\n");
     return 0;
