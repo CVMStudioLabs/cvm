@@ -1,12 +1,102 @@
+#if defined(__unix__) || defined(__APPLE__)
+#define _POSIX_C_SOURCE 200809L
+#include <errno.h>
+#include <fcntl.h>
+#include <poll.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#define HAS_POLL 1
+#endif
 #include "remote.h"
 #include "wire.h"
 #include <string.h>
+#ifdef HAS_POLL
+/** Bound idle time on either stream. A partial reply cannot be replayed. */
+static int ready(int fd, short events, int ms) {
+  struct pollfd p;
+  int result;
+  p.fd = fd;
+  p.events = events;
+  do {
+    result = poll(&p, 1, ms);
+  } while (result < 0 && errno == EINTR);
+  if (!result)
+    fputs("remote timeout\n", stderr);
+  return result > 0 && (p.revents & events);
+}
+static int read_port(void *ctx) {
+  Remote *r = ctx;
+  int fd = fileno(r->in);
+  if (r->index == r->length) {
+    ssize_t n;
+    do {
+      if (!ready(fd, POLLIN, r->timeout))
+        return -1;
+      n = read(fd, r->buffer, sizeof r->buffer);
+    } while (n < 0 && (errno == EINTR || errno == EAGAIN));
+    if (n <= 0)
+      return -1;
+    r->length = (size_t)n;
+    r->index = 0;
+  }
+  return r->buffer[r->index++];
+}
+static int write_port(int c, void *ctx) {
+  Remote *r = ctx;
+  int fd = fileno(r->out);
+  unsigned char byte = (unsigned char)c;
+  ssize_t n;
+  do {
+    n = write(fd, &byte, 1);
+    if (n == 1)
+      return c;
+    if (n < 0 && errno == EINTR)
+      continue;
+    if (n >= 0 || errno != EAGAIN || !ready(fd, POLLOUT, r->timeout))
+      return -1;
+  } while (1);
+}
+static int flush_port(void *ctx) {
+  (void)ctx;
+  return 0;
+}
+static FILE *channel(const char *path, int output, int timeout) {
+  int fd;
+  FILE *f;
+  for (;;) {
+    fd = open(path, O_NONBLOCK | (output ? O_WRONLY : O_RDONLY));
+    if (fd >= 0)
+      break;
+    if (errno != ENXIO)
+      return NULL;
+    if (timeout <= 0) {
+      errno = ETIMEDOUT;
+      return NULL;
+    }
+    poll(NULL, 0, timeout < 10 ? timeout : 10);
+    timeout -= 10;
+  }
+  if (output) {
+    struct stat info;
+    if (fstat(fd, &info) || S_ISREG(info.st_mode)) {
+      close(fd);
+      errno = EINVAL;
+      return NULL;
+    }
+  }
+  f = fdopen(fd, output ? "wb" : "rb");
+  if (!f)
+    close(fd);
+  return f;
+}
+#else
 static int read_port(void *ctx) { return getc(((Remote *)ctx)->in); }
 static int write_port(int c, void *ctx) {
   return putc(c, ((Remote *)ctx)->out);
 }
 static int flush_port(void *ctx) { return fflush(((Remote *)ctx)->out); }
 
+#endif
 /* Check every remote range before using it as a host index. */
 static int update(Remote *r, CvmState *state, Word *steps) {
   CvmLink *l = &r->link;
@@ -48,9 +138,10 @@ static int update(Remote *r, CvmState *state, Word *steps) {
   entering = receive_word(l);
   vm->result = receive_word(l);
   if (l->failed || executed > *steps || (*steps && !executed) ||
-      status > CVM_TRAPPED || s.base > vm->register_count ||
-      s.count > vm->register_count - s.base || s.sp > vm->memory_size ||
-      s.depth > vm->frame_count || entering > 1 ||
+      status > CVM_TRAPPED ||
+      (status == CVM_READY && (!s.pc || s.pc >= s.size)) ||
+      s.base > vm->register_count || s.count > vm->register_count - s.base ||
+      s.sp > vm->memory_size || s.depth > vm->frame_count || entering > 1 ||
       (!entering && s.nargs > vm->register_count - s.base - s.count) ||
       (entering && s.nargs > s.count))
     return 0;
@@ -118,12 +209,26 @@ int remote_open(Remote *r, const char *tx, const char *rx, CvmState *s,
                 const unsigned char *image, size_t length) {
   CvmLink *l = &r->link;
   Word ram, regs, frames, steps = 0;
-  r->out = fopen(tx, "ab");
+#ifdef HAS_POLL
+  if (!r->timeout)
+    r->timeout = 5000;
+  r->out = channel(tx, 1, r->timeout);
+#else
+  if (r->timeout) {
+    fputs("remote timeouts require poll support\n", stderr);
+    return 0;
+  }
+  r->out = fopen(tx, "r+b");
+#endif
   if (!r->out) {
     perror(tx);
     return 0;
   }
+#ifdef HAS_POLL
+  r->in = channel(rx, 0, r->timeout);
+#else
   r->in = fopen(rx, "rb");
+#endif
   if (!r->in) {
     perror(rx);
     return 0;
@@ -140,7 +245,7 @@ int remote_open(Remote *r, const char *tx, const char *rx, CvmState *s,
   ram = receive_word(l);
   regs = receive_word(l);
   frames = receive_word(l);
-  if (!ram || ram > s->vm->memory_size || !regs ||
+  if (l->failed || !ram || ram > s->vm->memory_size || !regs ||
       regs > s->vm->register_count || frames > s->vm->frame_count ||
       s->sp > ram)
     return 0;

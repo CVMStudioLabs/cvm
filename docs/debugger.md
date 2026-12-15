@@ -53,7 +53,7 @@ necessarily stores the return value. The edit affects only this session.
 
 ```text
 cvmdbg [--tui] [--target NAME] [--console stdio|uart]
-       [--input FILE] [-x COMMANDS] [--remote TX RX] IMAGE
+       [--input FILE] [-x COMMANDS] [--remote TX RX [--timeout MS]] IMAGE
 cvmdbg --help
 ```
 
@@ -492,8 +492,17 @@ and debugger stdout behavior consistent with local mode. You can also add
 The current agent supports plain VM images. Local simulator commands and
 device services are unavailable remotely. The transport assumes a trusted,
 ordered, reliable link. It has no authentication, retries, device discovery,
-timeouts or firmware loader. Do not expose it to untrusted peers. Real
+a firmware loader or automatic reconnection. Do not expose it to untrusted peers. Real
 UART or USB adapters and board timing still need hardware validation.
+
+On POSIX hosts both endpoints must already exist. Use named pipes or a
+configured serial device. A regular file cannot be used for transmission.
+The default idle timeout is five seconds. For slower targets use
+`--remote TX RX --timeout 15000` (milliseconds, 1 to 600000). The deadline
+applies to a blocked transfer, not the whole run or a guest input prompt.
+A timeout, disconnect or invalid reply ends the session with status 125.
+Restart the agent and reconnect with the same image. Retrying an instruction
+could repeat a device write. Hosts without poll use blocking streams only.
 
 ### How execution stays synchronized
 

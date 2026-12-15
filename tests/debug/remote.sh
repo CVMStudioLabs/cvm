@@ -19,7 +19,18 @@ bin/cvmcc -g "$source" -o "$d/app.cvm"
 case "$1" in
 units) bin/cvmcc -g examples/counter/main.c examples/counter/counter.c -o "$d/app.cvm";;
 legacy) bin/cvmcc -g -mcvm1 "$source" -o "$d/app.cvm";;
+absent)
+    if bin/cvmdbg --remote "$d/request" "$d/rx" "$d/app.cvm" 2>"$d/log"; then exit 1; else test "$?" = 125; fi
+    test ! -e "$d/request"
+    exit 0;;
+stall|disconnect)
+    (if [ "$1" = stall ]; then read -r ignored; else printf DBG; fi) <"$d/tx" >"$d/rx" &
+    pid=$!
+    if bin/cvmdbg --timeout 250 --remote "$d/tx" "$d/rx" "$d/app.cvm" 2>"$d/log"; then exit 1; else test "$?" = 125; fi
+    if [ "$1" = stall ]; then grep -q 'remote timeout' "$d/log"; fi
+    exit 0;;
 truncated)
+    ln -s /dev/null "$d/request"
     printf 'DBG' > "$d/broken"
     if bin/cvmdbg --remote "$d/request" "$d/broken" "$d/app.cvm" 2>"$d/log"; then exit 1; else test "$?" = 125; fi
     grep -q 'remote image or protocol mismatch' "$d/log"

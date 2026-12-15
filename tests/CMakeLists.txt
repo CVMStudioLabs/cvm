@@ -226,7 +226,7 @@ foreach(case map sidebar recall expires relink coincident promotions screen tui 
   set_tests_properties(source.${case} PROPERTIES LABELS "vm;debugger;source" TIMEOUT 15)
 endforeach()
 
-foreach(case frames write echo aggregate trap mismatch units legacy truncated)
+foreach(case frames write echo aggregate trap mismatch units legacy truncated stall absent disconnect)
   add_test(NAME remote.${case}
     COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/debug/remote.sh" "${case}")
   set_tests_properties(remote.${case} PROPERTIES LABELS "vm;debugger;remote" TIMEOUT 15)

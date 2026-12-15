@@ -6,6 +6,9 @@ typedef struct {
   CvmLink link;
   FILE *in, *out;
   char error[128];
+  int timeout;
+  unsigned char buffer[4096];
+  size_t index, length;
 } Remote;
 int remote_open(Remote *r, const char *tx, const char *rx, CvmState *s,
                 const unsigned char *image, size_t length);
