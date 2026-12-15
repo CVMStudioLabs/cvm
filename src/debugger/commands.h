@@ -20,7 +20,8 @@ static void help(void) {
   fputs("step (s) | next (n) [limit] | continue (c) [limit] | restart\n"
         "break PC | delete PC | disasm [PC [count]] | where | regs | bt\n"
         "mem offset count | watch offset count | unwatch | help | quit (q)\n"
-        "sim only: devices | gpio mask | watch 0x40020014 4\n"
+        "sim only: controls | control address name value\n          devices | "
+        "gpio mask | watch 0x40020014 4\n"
         "          event kind source value | events | advance ms\n"
         "          watch event [kind [source]] | i2c reg [count] | temperature "
         "C\n",
@@ -200,12 +201,27 @@ static int command(char *line) {
     fputs("watching event delivery\n", stderr);
     return 0;
   }
+  if (host && EQ(cmd, "controls") && !a) {
+    show_controls();
+    return 0;
+  }
+  if (host && EQ(cmd, "control")) {
+    char *value = strtok(NULL, sep), *end;
+    long n;
+    if (!number(a, &x) || !b || !value || strtok(NULL, sep))
+      return -1;
+    errno = 0;
+    n = strtol(value, &end, 10);
+    if (errno || *end || n < INT_MIN || n > INT_MAX)
+      return -1;
+    return cvm_sim_set(&sim.bus, x, b, (int)n);
+  }
   if (host && EQ(cmd, "temperature")) {
     int celsius;
     if (b || cvm_sim_find(&sim.bus, 0x4c) != &sim.sensor.device ||
         !sim_parse_temperature(a, &celsius))
       return -1;
-    return cvm_sim_emc2101_set(&sim.sensor, celsius);
+    return cvm_sim_set(&sim.bus, 0x4c, "temperature", celsius);
   }
   if (host && EQ(cmd, "event")) {
     CvmEvent event;
@@ -329,14 +345,14 @@ static int dispatch(char *line) {
   static char history[32][256];
   static unsigned long total;
   static const char *names[] = {
-      "advance", "args",   "addwatch", "break",       "bt",     "continue",
-      "cwatch",  "delete", "devices",  "disable",     "disasm", "down",
-      "enable",  "event",  "events",   "finish",      "frame",  "globals",
-      "gpio",    "help",   "history",  "temperature", "i2c",    "info",
-      "list",    "locals", "mem",      "next",        "nexti",  "print",
-      "ptype",   "quit",   "regs",     "restart",     "run",    "rwatch",
-      "screen",  "set",    "step",     "stepi",       "until",  "unwatch",
-      "up",      "watch",  "where",    NULL};
+      "controls", "control",  "advance", "args",   "addwatch", "break",
+      "bt",       "continue", "cwatch",  "delete", "devices",  "disable",
+      "disasm",   "down",     "enable",  "event",  "events",   "finish",
+      "frame",    "globals",  "gpio",    "help",   "history",  "temperature",
+      "i2c",      "info",     "list",    "locals", "mem",      "next",
+      "nexti",    "print",    "ptype",   "quit",   "regs",     "restart",
+      "run",      "rwatch",   "screen",  "set",    "step",     "stepi",
+      "until",    "unwatch",  "up",      "watch",  "where",    NULL};
   unsigned long i, oldest = total > 32 ? total - 32 : 0;
   char *start = line + strspn(line, " \t");
   size_t n = strcspn(start, "\r\n");

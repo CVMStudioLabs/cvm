@@ -37,3 +37,24 @@ int cvm_sim_emc2101_init(CvmSimEmc2101 *sensor, int celsius) {
   sensor->device.reset = reset;
   return 0;
 }
+
+static int temperature(void *ctx, unsigned index) {
+  (void)index;
+  return ((CvmSimEmc2101 *)ctx)->celsius;
+}
+static int inject(void *ctx, unsigned index, int value) {
+  (void)index;
+  return cvm_sim_emc2101_set(ctx, value);
+}
+int cvm_sim_emc2101_attach(CvmSimBus *bus, CvmSimEmc2101 *sensor) {
+  static const CvmSimControl inputs[] = {{"temperature", "degC", -64, 127, 0}};
+  CvmSimOptions *o;
+  if (!sensor || cvm_sim_attach(bus, 0x4c, &sensor->device))
+    return -1;
+  o = &bus->options[0x4c];
+  o->controls = inputs;
+  o->count = 1;
+  o->get = temperature;
+  o->set = inject;
+  return 0;
+}

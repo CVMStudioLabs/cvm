@@ -166,7 +166,7 @@ const CvmHost *hosted_init(Sim *s, Cvm *vm, const HostOptions *options,
     return NULL;
   if (options->with_sensor &&
       (cvm_sim_emc2101_init(&s->sensor, options->celsius) ||
-       cvm_sim_attach(&s->bus, 0x4c, &s->sensor.device)))
+       cvm_sim_emc2101_attach(&s->bus, &s->sensor)))
     return NULL;
 
   cvm_hal_init(&s->hal);
@@ -185,6 +185,7 @@ const CvmHost *hosted_init(Sim *s, Cvm *vm, const HostOptions *options,
   cvm_hal_timer(&s->hal, &s->timer);
   cvm_hal_spi(&s->hal, &s->spi);
   cvm_hal_i2c(&s->hal, &s->bus.driver);
+  cvm_hal_transfers(&s->hal, vm, cvm_sim_transfer);
   s->hal.host.regions = &gpio;
   s->hal.host.region_count = 1;
   if (options->uart_console)

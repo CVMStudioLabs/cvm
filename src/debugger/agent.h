@@ -20,4 +20,8 @@ typedef struct {
  */
 int cvm_agent(CvmLink *link, Cvm *vm, const unsigned char *image,
               size_t length);
+/** Serve a standard HAL binding and reset its devices for each run. */
+int cvm_agent_host(CvmLink *link, Cvm *vm, const unsigned char *image,
+                   size_t length, const CvmHost *host, void (*reset)(void *),
+                   void *context);
 #endif

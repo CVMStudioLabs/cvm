@@ -227,7 +227,13 @@ static void backtrace(void) {
    validated before addition, even when inspecting a faulting program. */
 static Word snapshot(Watch *w, const CvmInstruction *ins, Word *start) {
   Word *r = regs + state.base, addr, n, end;
-  if (w->mode == 'r') {
+  if (ins->op == NATIVE && ins->c == 4 && state.nargs == 4 &&
+      ins->b == (Word)(w->mode == 'r' ? CVM_I2C_SEND : CVM_I2C_RECEIVE)) {
+    addr = r[state.count + 2];
+    n = r[state.count + 3];
+    if (!addr || n > CVM_I2C_MAX)
+      return 0;
+  } else if (w->mode == 'r') {
     if (ins->b >= state.count)
       return 0;
     addr = r[ins->b];
@@ -243,8 +249,8 @@ static Word snapshot(Watch *w, const CvmInstruction *ins, Word *start) {
         ++n;
     } else
       return 0;
-  } else if (host && ins->op == NATIVE && ins->b == CVM_EVENT_POLL &&
-             ins->c == 1 && state.nargs == 1) {
+  } else if ((host || remote.in) && ins->op == NATIVE &&
+             ins->b == CVM_EVENT_POLL && ins->c == 1 && state.nargs == 1) {
     addr = r[state.count];
     n = CVM_EVENT_BYTES;
   } else if (ins->a >= state.count || ins->b >= state.count)
@@ -291,6 +297,16 @@ static void show_events(void) {
 }
 
 /* Inspect simulator latches only. Device callbacks may consume input. */
+static void show_controls(void) {
+  Word address;
+  for (address = 8; address <= 0x77; address++) {
+    unsigned i;
+    CvmSimControl c;
+    for (i = 0; !cvm_sim_control(&sim.bus, address, i, &c); i++)
+      fprintf(stderr, "0x%02lx %s %d %s [%d,%d]\n", U(address), c.name, c.value,
+              c.unit, c.minimum, c.maximum);
+  }
+}
 static void show_devices(void) {
   Word i;
   fprintf(stderr, "board %s LED %s button %s\n", sim.profile->name,
@@ -351,6 +367,7 @@ static void resume(enum Mode mode, Word limit) {
        (ins.op != CALL && ins.op != CALLD && ins.op != CALL1)))
     mode = STEP;
   while (state.status == CVM_READY) {
+    Word transfer_start = 0;
     Word pc = state.pc, previous = sim.output, writes = sim.writes;
     int slot, stop = 0, match = 0;
     Watch *primary = watches;
@@ -361,6 +378,8 @@ static void resume(enum Mode mode, Word limit) {
       break;
     }
     if (watch_count && !cvm_decode(&state, pc, &ins)) {
+      if (ins.op == NATIVE && state.nargs == 4 && ins.c == 4)
+        transfer_start = regs[state.base + state.count + 2];
       for (slot = 0; slot < watch_count; slot++) {
         Watch *w = watches + slot;
         w->length =
@@ -410,6 +429,15 @@ static void resume(enum Mode mode, Word limit) {
     for (slot = 0; slot < watch_count; slot++) {
       Watch *w = watches + slot;
       Word i, start = w->offset, n = w->length;
+      if (n && ins.op == NATIVE &&
+          (ins.b == CVM_I2C_RECEIVE || ins.b == CVM_I2C_SEND)) {
+        Word done = regs[state.base + ins.a] >> 8;
+        Word skip = start - transfer_start;
+        if (skip >= done)
+          continue;
+        if (n > done - skip)
+          n = done - skip;
+      }
       if (!n || (ins.op == NATIVE && !regs[state.base + ins.a]))
         continue;
       for (i = 0; i < n && w->before[i] == memory[start + i]; ++i) {

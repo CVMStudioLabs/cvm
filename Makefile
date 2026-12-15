@@ -46,8 +46,8 @@ lib/libcvm_hal.a: $(HAL_OBJECTS) | lib
 	mv build/make/libcvm_hal.a $@
 
 build/make/vm.o: src/bundle.h
-build/make/vm.o build/make/dbg.o: override CPPFLAGS += -Isrc -I$(SIM_DIR)
-build/make/vm.o build/make/dbg.o: $(SIM_DIR)/sim.h $(SIM_HEADERS) $(HAL_HEADERS)
+build/make/agent.o build/make/vm.o build/make/dbg.o: override CPPFLAGS += -Isrc -I$(SIM_DIR)
+build/make/agent.o build/make/vm.o build/make/dbg.o: $(SIM_DIR)/sim.h $(SIM_HEADERS) $(HAL_HEADERS)
 build/make/sim.o: $(SIM_DIR)/sim.c $(SIM_DIR)/sim.h $(SIM_HEADERS) $(HAL_HEADERS) | build/make
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Isrc -std=c89 -pedantic-errors -c $< -o $@
 
@@ -68,7 +68,7 @@ build/make/target_agent.o: src/debugger/agent.c | build/make
 	$(CC) $(CPPFLAGS) $(CFLAGS) -std=c89 -pedantic-errors -c $< -o $@
 build/make/remote.o: src/debugger/remote.c src/debugger/remote.h | build/make
 	$(CC) $(CPPFLAGS) $(CFLAGS) -std=c89 -pedantic-errors -c $< -o $@
-bin/cvmagent: build/make/agent.o build/make/target_agent.o lib/libcvm_core.a | bin
+bin/cvmagent: build/make/agent.o build/make/target_agent.o build/make/sim.o lib/libcvm_sim.a lib/libcvm_hal.a lib/libcvm_core.a | bin
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ $(LDLIBS) -o $@
 
 bin/cvmdbg: build/make/dbg.o build/make/remote.o build/make/source.o build/make/values.o build/make/expr.o build/make/screen.o build/make/sim.o lib/libcvm_sim.a lib/libcvm_core.a lib/libcvm_hal.a | bin

@@ -1,3 +1,4 @@
+#include "../cvm_devices.h"
 #include "../isa.h"
 #include "wire.h"
 #include <string.h>
@@ -45,7 +46,7 @@ static void report(CvmLink *l, CvmState *s, Word executed) {
   }
   flush_link(l);
 }
-/* Only successful STORE, COPY and FILL can modify plain VM RAM. Capture
+/* Report ordinary stores and the HAL operations that update RAM. Capture
    operands before stepping so aliases cannot change the reported range. */
 static void advance(CvmLink *l, CvmState *s) {
   CvmInstruction ins;
@@ -59,7 +60,23 @@ static void advance(CvmLink *l, CvmState *s) {
       n = r[ins.c];
     }
   }
-  if (cvm_step(s) == CVM_READY && n) {
+  if (s->host && !cvm_decode(s, s->pc, &ins) && ins.op == NATIVE &&
+      ins.c == s->nargs) {
+    if (ins.b == CVM_I2C_RECEIVE && ins.c == 4)
+      addr = r[s->count + 2];
+    else if (ins.b == CVM_EVENT_POLL && ins.c == 1)
+      addr = r[s->count];
+  }
+  if (cvm_step(s) != CVM_READY)
+    return;
+  if (s->host && ins.op == NATIVE) {
+    if (ins.b == CVM_I2C_RECEIVE && ins.c == 4)
+      n = r[ins.a] >> 8;
+    if (ins.b == CVM_EVENT_POLL && ins.c == 1 && r[ins.a])
+      n = CVM_EVENT_BYTES;
+  }
+  if (n && addr && addr < s->vm->memory_size &&
+      n <= s->vm->memory_size - addr) {
     send_byte(l, 'M');
     send_word(l, addr);
     send_word(l, n);
@@ -67,8 +84,8 @@ static void advance(CvmLink *l, CvmState *s) {
       send_byte(l, s->vm->memory[addr + i]);
   }
 }
-static int serve(CvmLink *l, Cvm *vm, const unsigned char *image,
-                 size_t length) {
+static int serve(CvmLink *l, Cvm *vm, const unsigned char *image, size_t length,
+                 const CvmHost *host, void (*reset)(void *), void *context) {
   CvmState s;
   Word stops[AGENT_STOPS];
   int command, started = 0;
@@ -85,7 +102,9 @@ static int serve(CvmLink *l, Cvm *vm, const unsigned char *image,
     if (command == 'R') {
       memset(vm->memory, 0, vm->memory_size);
       vm->result = 0;
-      cvm_start(&s, vm, image, length);
+      if (reset)
+        reset(context);
+      cvm_start_host(&s, vm, image, length, host);
       started = 1;
       report(l, &s, 0);
     } else if (started && command == 'W') {
@@ -122,9 +141,14 @@ static int serve(CvmLink *l, Cvm *vm, const unsigned char *image,
   return -1;
 }
 int cvm_agent(CvmLink *l, Cvm *vm, const unsigned char *image, size_t length) {
+  return cvm_agent_host(l, vm, image, length, NULL, NULL, NULL);
+}
+int cvm_agent_host(CvmLink *l, Cvm *vm, const unsigned char *image,
+                   size_t length, const CvmHost *host, void (*reset)(void *),
+                   void *context) {
   Cvm target = *vm;
   target.input = input;
   target.output = output;
   target.context = l;
-  return serve(l, &target, image, length);
+  return serve(l, &target, image, length, host, reset, context);
 }
