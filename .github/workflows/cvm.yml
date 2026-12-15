@@ -1,0 +1,24 @@
+name: CVM
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [gcc, clang, sanitize, linux32, coverage, arm]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install 32-bit Linux development files
+        if: matrix.mode == 'linux32'
+        run: sudo apt-get update && sudo apt-get install -y gcc-multilib
+      - name: Build and verify
+        run: scripts/ci ${{ matrix.mode }}
+      - uses: actions/upload-artifact@v4
+        if: matrix.mode == 'coverage'
+        with:
+          name: interpreter-coverage
+          path: build/coverage

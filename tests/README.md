@@ -112,3 +112,13 @@ Each case compares exit status, stdout and stderr against CVM at all
 three optimization levels. Only include programs with defined behavior
 and results independent of host pointer size and signed char defaults.
 The samples use 32-bit int arithmetic. VM-only traps belong in the trap suite.
+
+## Continuous integration
+
+The GitHub Actions matrix runs `scripts/ci MODE` in a fresh checkout per
+job. Choose gcc, clang, sanitize, linux32, coverage or arm. The Linux
+32-bit job needs GCC multilib. The ARM job cross-compiles the interpreter
+variants as freestanding Cortex-M4 objects. It does not exercise a board.
+The sanitizer run uses ASan and UBSan with leak detection disabled for
+the process-lifetime compiler trees. The coverage job uploads gcov line
+and branch reports for the normal VM interpreter in build/coverage.

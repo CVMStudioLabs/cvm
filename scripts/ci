@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Each job needs a fresh checkout because all configurations share bin/ and lib/.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export HISTFILE=/dev/null CTEST_PARALLEL_LEVEL=4
+export CFLAGS="-Werror"
+mode=${1:-gcc}
+case "$mode" in
+    gcc|clang) export CC="$mode" ;;
+    sanitize)
+        export CC=clang CFLAGS="$CFLAGS -O1 -g -fsanitize=address,undefined"
+        # Compiler passes use process-lifetime syntax trees.
+        export ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ;;
+    linux32) export CC=gcc CFLAGS="$CFLAGS -m32" ;;
+    coverage) export CC=gcc CFLAGS="$CFLAGS --coverage -O0" ;;
+    arm)
+        mkdir -p build/arm
+        for variant in CVM_RUN CVM_STEP CVM_PROFILE; do
+            clang --target=arm-none-eabi -mcpu=cortex-m4 -mthumb -ffreestanding \
+                -std=c89 -pedantic-errors -Wall -Wextra -Werror -D"$variant" \
+                -c src/core.c -o "build/arm/$variant.o"
+        done
+        exit 0 ;;
+    *) echo "unknown CI mode: $mode" >&2; exit 2 ;;
+esac
+build_type=release
+if [[ "$mode" = coverage || "$mode" = sanitize ]]; then build_type=debug; fi
+printf 'build test && exit 0 || exit 1\n' | scripts/setup "$build_type"
+if [[ "$mode" = coverage ]]; then
+    mkdir -p build/coverage
+    cd build/coverage
+    gcov -b ../CMakeFiles/cvm_core.dir/src/core.c.gcno | tee summary.txt
+fi
