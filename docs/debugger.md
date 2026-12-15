@@ -84,10 +84,20 @@ bin/cvmdbg --tui build/add.cvm
 
 ## Console view
 
-`--tui` uses a virtual 78-column, 12-row screen and an ANSI terminal.
-Use at least 80 columns and 24 rows. Source and status occupy the top
-panel. The command prompt and diagnostics scroll below. The interface
-uses the same line commands as plain mode. No curses library is required.
+`--tui` uses an ANSI alternate screen. At each prompt it measures the terminal,
+opens the selected frame’s source file and centers the current line when
+possible. The lower third scrolls independently for commands and diagnostics.
+At 64 columns or more, the right pane shows locals, arguments and the call
+stack. Try `break add`, `c`, `up` and `down` to inspect both frames. Aggregate
+previews show addresses. Use `p name` to expand one. At the declaration PC
+the preview flags the declaration. This does not track all uninitialized reads.
+Below 12 terminal rows use the command prompt alone. Without a terminal size
+report the debugger uses `COLUMNS` and `LINES` or 100 by 24. The buffer holds
+up to 512 columns and 256 panel rows. No curses library is required.
+
+Use `history` for the last 32 commands, `!!` to repeat and `!2` to replay
+entry 2. Replaying an edit or execution command repeats its side effects.
+Use `complete ste` for a list of command names beginning with ste.
 
 ```text
  CVM   paused     pc 24       frame 0       main
@@ -234,8 +244,9 @@ the bytes were unchanged. Zero-length accesses and failed writes do not stop.
 
 Each RAM watch accepts an address and byte count or one object expression
 without spaces, such as `pair.a`. Use the primary slot plus up to 15
-additional RAM watches. Object addresses are captured once. Clear a
-local watch when its frame returns to avoid stopping on reused storage.
+additional RAM watches. Object addresses are captured once. Watches resolved
+to automatic storage expire at the mapped scope end, frame return or restart.
+Numeric watches persist until explicitly cleared.
 For example, open `build/add.cvm` and try the following.
 
 ```text

@@ -30,4 +30,6 @@ int value_read(View *v, DValue *x);
 void value_show(View *v, DValue x);
 void value_type(DType *t);
 void values_list(View *v, char group);
+void values_preview(View *v, void (*row)(void *, const char *), void *context);
+Word local_end(View *v, Word address);
 #endif

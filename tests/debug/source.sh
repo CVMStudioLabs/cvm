@@ -11,6 +11,25 @@ run() {
     bin/cvmdbg -x "$d/cmd" "$img" > "$d/out" 2> "$d/log" || { cat "$d/log"; exit 1; }
 }
 case "$1" in
+sidebar)
+    COLUMNS=132 LINES=42
+    export COLUMNS LINES
+    run 'break add' c screen up screen
+    grep -q '| n = 4' "$d/log"
+    grep -q '| x = 4' "$d/log"
+    grep -q '| >#1 main' "$d/log"
+    grep -q '^.\{132\}$' "$d/log"
+    COLUMNS=48
+    run screen
+    grep -q '^.\{48\}$' "$d/log";;
+recall)
+    run 'until 10' 'p x' '!!' '!2' history 'complete ste'
+    test "$(grep -cx 4 "$d/log")" = 3
+    grep -qx '2  p x' "$d/log"
+    grep -qx stepi "$d/log";;
+expires)
+    run 'break source.c:5' c 'watch value' finish 'info watches'
+    grep -q 'watch #1 left scope' "$d/log";;
 relink)
     cp "$img" "$d/old"
     sed 's/total/renamed/g' "$src" > "$d/new.c"
