@@ -119,8 +119,9 @@ that interface. The core has no dependency on the HAL, vendor headers, an OS
 or dynamic allocation. A host can supply only the modules its application uses.
 
 Keep generic adapters in `src/hal/`, simulation in `platform/linux/sim/` and
-board mappings in directories such as `platform/stm32/nucleo-f446re/`.
-Keep shared STM32 drivers separate from board wiring. Each device instance
+board mappings in board-specific directories. The proposed first port puts
+shared chip drivers in `platform/rp2350/` and wiring in its `feather/` directory.
+See the [Feather pin assignments](embedded.md#board-connections). Each device instance
 pairs a read-only operations table with a context pointer. Mutable state,
 queues and device permissions belong to a VM instance. Sharing a physical
 device requires explicit coordination by the host.
@@ -352,9 +353,11 @@ on representative programs. No heap service numbers are assigned.
    and deferred delivery after a debugger pause. Use deterministic injection.
 5. **Debugger (complete).** Inspect devices and pending events without consuming input.
    Test scripted injection, watchpoints and separation of console streams.
-6. **STM32.** Bind the reference board drivers, measure RAM, flash and timing,
-   and compare guest-visible behavior with the Linux simulation.
-7. **Portability.** Repeat with a second architecture using the same bytecode.
+6. **Feather RP2350 (planned).** Bind the board drivers on Cortex-M33, measure
+   RAM, flash and timing, and compare guest behavior with Linux.
+7. **Portability (planned).** Run the same bytecode on Hazard3 RISC-V.
+   Retain STM32 as an independent MCU family for later testing. See the
+   [port and tooling roadmap](roadmap.md).
 
 Add small examples under `examples/hal/` and focused CTest cases under
 `tests/hal/`. Keep hardware-dependent tests separate from the Linux suite.

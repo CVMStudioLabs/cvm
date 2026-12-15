@@ -1,101 +1,120 @@
 # Embedded reference platform
 
-The **STM32 NUCLEO-F446RE** is the reference board for the first bare-metal
-CVM port. Hardware work is deferred until a board is available. Development
-and testing continue on Linux. The repository currently provides the portable
-interpreter and a host embedding example. Board firmware and hardware
-measurements are pending.
+The **Adafruit Feather RP2350 with HSTX** is the initial CVM hardware
+reference. Use the [base board without PSRAM](https://www.adafruit.com/product/6000)
+for the first port. The Linux tools, simulator, HAL and debug agent exist
+today. Feather firmware, a Feather simulator profile, the USB monitor and
+an integrated editor are [planned work](roadmap.md). No board measurements
+are available yet.
 
-## Board selection
+## Why this board
 
-The [NUCLEO-F446RE](https://www.st.com/en/evaluation-tools/nucleo-f446re.html)
-includes an ST-LINK programmer and debugger. Its
-[STM32F446RE](https://www.st.com/resource/en/datasheet/stm32f446re.pdf)
-has a Cortex-M4 with an FPU, a maximum clock of 180 MHz, 512 KiB of flash
-and 128 KiB of main SRAM. This lets us debug the native interpreter from
-the first board bring-up and measure how much memory remains for an application.
+The [RP2350](https://www.raspberrypi.com/products/rp2350/) offers a choice
+of two 32-bit processor pairs at 150 MHz and 520 KiB of on-chip SRAM.
+Start on one Arm Cortex-M33 core. Build a second firmware for Hazard3
+RISC-V and repeat the tests with the same guest image. Leave the other
+core idle until measurements justify concurrent execution.
 
-The [Raspberry Pi Pico 2](https://www.raspberrypi.com/products/raspberry-pi-pico-2/)
-is a candidate for a second port. Its selectable Arm Cortex-M33 and RISC-V
-Hazard3 cores would let us run the same guest image with two different
-native builds of the interpreter.
+The Feather adds 8 MiB of QSPI flash, USB-C, a debug connector, FeatherWing
+headers and a STEMMA QT socket for solderless I²C peripherals. This gives
+a beginner a first exercise using just the board and a USB data cable,
+then a path to sensors and displays. Extra RAM and add-on boards are optional.
+
+The Pico 2 remains a low-cost deployment candidate. The Metro RP2350 is a
+candidate for Arduino-style shields, subject to pin and voltage checks.
+The STM32 NUCLEO-F446RE remains a later test of portability across MCU
+families. The existing `sim-f446re` and `sim-pico2` profiles still model
+their original boards. Neither reproduces Feather wiring.
+
+## Board connections
+
+Use the [Adafruit pinout](https://learn.adafruit.com/adafruit-feather-rp2350/pinouts)
+and the [Pico SDK board definition](https://github.com/raspberrypi/pico-sdk/blob/master/src/boards/include/boards/adafruit_feather_rp2350.h)
+for `adafruit_feather_rp2350`. Confirm the board revision and SDK version
+in each hardware test report. Use 3.3 V logic.
+
+| Connection | Proposed CVM use |
+| --- | --- |
+| Red LED on GPIO7 | First GPIO output. The addressable NeoPixel on GPIO21 is a separate device. |
+| UART0 TX GPIO0, RX GPIO1 | Initial console using an optional 3.3 V USB serial adapter and common ground. |
+| USB-C data | Firmware loading, then the resident monitor, console and guest debugging. |
+| STEMMA QT on I²C1 | SDA GPIO2, SCL GPIO3. Start with a sensor whose identity register can be checked. |
+| SPI0 | SCK GPIO22, TX GPIO23, RX GPIO20. Choose chip select per accessory. |
+| Three-pin SWD port | External probe for native firmware bring-up. Use the CVM debugger for guest source. |
+
+The first board profile should add a color-neutral `CVM_LED_USER` alias
+for the existing `CVM_LED_GREEN` device ID 1. This preserves compiled
+[board examples](../examples/hal/board.c) on the red LED. Advertise no
+user button by default. Reserve BOOT and RESET for board control.
+Keep pin numbers in the board support package. Expose only registered
+services through the [HAL](hal.md) and keep interrupts in native drivers.
 
 ## What runs where
 
-- **Development host.** Run the compiler and linker on Linux to produce a
-  CVM2 image. Keep this image identical when comparing different boards.
-- **Portable VM.** Cross-compile [core.c](../src/core.c) as ANSI C89 with
-  the target toolchain. The caller supplies storage through
-  [Cvm](../src/cvm.h). The core requires no heap, filesystem or operating
-  system. Keep vendor headers and peripheral drivers in the board code.
-- **Board firmware (planned).** Initialize clocks and a UART, provide the
-  byte I/O callbacks and call `cvm_run`. Link the image as a read-only byte
-  array in flash, following the [embedding example](../tests/embedded.c).
-  The interpreter fetches bytecode directly from the array and copies the
-  initial guest data into SRAM. Check the linker map to confirm the image
-  stays in flash.
-
-The [embedding API](vm.md#embedding-the-vm) already supports byte input
-and output. The [host interface](host-interface.md) supports native calls
-and controlled memory-mapped I/O. Use `--target sim` on Linux to exercise
-GPIO, UART, timers, SPI and I²C. The STM32 firmware still needs to supply
-board-specific callbacks using the same IDs and virtual addresses. The
-[HAL library](hal.md#embed-the-library) can attach a UART console and
-register selected native drivers. Include the HAL instance and its driver
-state in the board RAM budget when enabled.
-
-ST-LINK can debug the native firmware. The hosted [VM debugger](debugger.md)
-inspects guest instructions, registers and frames. Its optional stepping
-API can pause between instructions. A serial connection to the board is
-a later milestone. The ordinary `cvm_run` API runs until return or a trap.
+1. The desktop compiler and linker produce a CVM2 image. Keep the matching
+   debug map and C sources on the host. Use the same image bytes on both CPUs.
+2. The native toolchain builds [the C89 interpreter](../src/core.c) with
+   the board startup code and drivers. Keep Pico SDK headers in the platform
+   layer. The caller provides [VM storage](../src/cvm.h). No heap, filesystem
+   or operating system is required by the interpreter.
+3. For the first boot, link a read-only image into flash as in the
+   [embedding test](../tests/embedded.c). Check the linker map for accidental
+   SRAM copies. Later the [resident monitor](roadmap.md#resident-vm-monitor)
+   will load applications independently of the firmware. The hosted
+   `--standalone` option produces a desktop executable and is unsuitable
+   for flashing the Feather.
 
 ## Initial SRAM budget
 
-These are proposed buffer sizes for one VM instance. They leave room to
-adjust the balance after profiling the application.
+Keep the original small test configuration for cross-board comparisons.
+Use the larger proposal to test the guest scanner and applications with
+larger data segments. Neither configuration requires PSRAM.
 
-| Buffer | Capacity | SRAM |
+| Per-instance buffer | Small comparison | Feather proposal |
 | --- | ---: | ---: |
-| Guest linear memory, including initial data and local stack | 32,768 bytes | 32 KiB |
-| Registers, including pending arguments | 1,024 words | 4 KiB |
-| Saved calls | 128 frames × 20 bytes | 2.5 KiB |
-| **Total VM buffers** | | **38.5 KiB** |
+| Guest data and local stack | 32 KiB | 128 KiB |
+| Registers and pending arguments | 1,024 words (4 KiB) | 2,048 words (8 KiB) |
+| Saved calls | 128 frames (2.5 KiB) | 256 frames (5 KiB) |
+| **Total VM buffers** | **38.5 KiB** | **141 KiB** |
 
-This assumes `sizeof(Word) == 4` and `sizeof(Frame) == 20`. Verify both
-with the target compiler. The remaining 89.5 KiB of main SRAM must also
-cover the `Cvm` structure, native stack, interrupt handlers, driver buffers,
-other firmware data and any profiling or debugging state.
+Verify four-byte words and 20-byte frames with each compiler. The proposed
+configuration leaves 379 KiB before firmware data, native stack, interrupt
+handlers, USB buffers, HAL queues, debug state and any uploaded image in RAM.
+Size the upload area from the link map and measured stack headroom.
+Record the allowed image size separately from guest linear memory.
 
 ## Check the budget on Linux
 
-After building the tools and library, run these commands from the project
-root. They build a separate hosted runner with the proposed capacities.
+After a normal build, run from the repository root. These flags constrain
+the hosted runner without recompiling it.
 
 ```sh
-cc -std=c89 -pedantic-errors -O2 -DMEMORY=32768 -DMAX_REGS=1024 \
-   -DCVM_FRAMES=128 -Isrc -Iplatform/linux/sim src/vm.c platform/linux/sim/sim.c \
-   lib/libcvm_hal.a lib/libcvm_core.a -o bin/cvm-budget
+bin/cvmcc -O2 examples/counter/main.c examples/counter/counter.c -o build/feather-counter.cvm
+bin/cvm --verify --ram 131072 --registers 2048 --frames 256 build/feather-counter.cvm
+bin/cvm --profile --ram 131072 --registers 2048 --frames 256 build/feather-counter.cvm
 bin/cvmcc -O2 benchmarks/recursion.c -o build/recursion-budget.cvm
-bin/cvm-budget --profile build/recursion-budget.cvm
+bin/cvm --profile --ram 32768 --registers 1024 --frames 128 build/recursion-budget.cvm
 ```
 
-The expected shell exit status is 115, the low byte of 317811. The current
-optimized guest peaks at 85 register words, 28 saved frames and zero bytes
-of local stack. The guest's initial data still occupies linear memory.
-This check exercises the VM limits on Linux. The hosted file loader and
-profiler use additional memory.
+Expect `counter ok` and a zero exit status from the counter. Recursion
+returns 317811, or 115 in the shell. The current optimized recursion guest
+peaks at 85 register words, 28 saved frames and zero local stack bytes.
+For a larger workload follow the [scanner bootstrap](bootstrap.md). On
+Linux the scanner processing its own preprocessed source used 66,220 bytes
+of initial RAM and peaked at 8,848 local stack bytes, 35 registers and four
+saved frames. The image occupied 73,492 bytes. These host figures explain
+why the larger profile is useful and may change as the scanner evolves.
 
 ## First hardware checks
 
-1. Run the [counter example](../examples/counter) from flash. Verify
-   `counter ok` over UART and a zero result. Repeat with one register and
-   confirm a trap, as in the host embedding test.
-2. Run the four [benchmark workloads](benchmarks.md) and check each full
-   32-bit result. Measure cycles around the normal `cvm_run` call. Keep
-   serial reporting outside the timed interval and profile separately.
-3. Record the actual clock rate, compiler version and flags, image size,
-   firmware flash and SRAM use, native stack peak and VM resource peaks.
-   Compare the measurements with the proposed budget before adjusting it.
+1. Confirm that the embedded counter prints `counter ok` and returns zero.
+   Repeat with one register and confirm a controlled trap.
+2. Check the physical LED changes state, the board reports no user button
+   and a missing sensor returns a bounded error. Compare with simulation.
+3. Run all four [benchmarks](benchmarks.md) on each architecture. Compare
+   full return words and record image checksums, compiler flags, clock,
+   board revision, flash and SRAM usage, native stack and VM peaks. Measure
+   the normal interpreter separately from profiling and serial output.
 
 ## Estimate a guest budget on the host
 

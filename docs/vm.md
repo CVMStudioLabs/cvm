@@ -171,7 +171,7 @@ The [benchmark runner](../benchmarks/runner.c) shows both calls.
 
 ## Embedding the VM
 
-See the [embedded reference platform](embedded.md) for the STM32 port plan and a Linux memory-budget check.
+See the [embedded reference platform](embedded.md) for the Feather RP2350 port and a Linux memory-budget check. The [roadmap](roadmap.md) covers the resident monitor and IDE.
 
 Compile [core.c](../src/core.c) with [cvm.h](../src/cvm.h) and
 [isa.h](../src/isa.h) and [alu.h](../src/alu.h). The core includes only the host's `limits.h` and
