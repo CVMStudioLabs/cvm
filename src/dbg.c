@@ -1,5 +1,6 @@
 /* Hosted instruction debugger. Guest output owns stdout. */
 #include "debug.h"
+#include "debugger/source.h"
 #include "isa.h"
 #include "names.h"
 #include "sim.h"
@@ -104,6 +105,7 @@ static void where(void) {
   if (state.status == CVM_HALTED)
     fprintf(stderr, "halted result %lu (0x%08lx)\n", U(vm.result),
             U(vm.result));
+  source_show(state.pc);
   disasm(state.pc, 1);
 }
 
@@ -266,6 +268,7 @@ static int number(const char *s, Word *x) {
 }
 
 static void help(void) {
+  fputs("list [location] | info functions | break/delete function|file:line\n", stderr);
   fputs("step (s) | next (n) [limit] | continue (c) [limit] | restart\n"
         "break PC | delete PC | disasm [PC [count]] | where | regs | bt\n"
         "mem offset count | watch offset count | unwatch | help | quit (q)\n"
@@ -284,6 +287,23 @@ static int command(char *line) {
     return 0;
   a = strtok(NULL, sep);
   b = strtok(NULL, sep);
+  if (locations && EQ(cmd, "list") && !b) {
+    if (a && !source_find(a, &x) && (!number(a, &x) || x >= state.size))
+      return -1;
+    source_list(x);
+    return 0;
+  }
+  if (locations && EQ(cmd, "info") && a && EQ(a,"functions") && !b) {
+    source_functions();
+    return 0;
+  }
+  if (locations && (EQ(cmd,"break") || EQ(cmd,"delete")) && a && !b &&
+      !number(a,&x)) {
+    if (!source_find(a,&x)) return -1;
+    breaks[x] = (unsigned char)EQ(cmd,"break");
+    source_show(x);
+    return 0;
+  }
   if (host && EQ(cmd, "watch") && a && EQ(a, "event")) {
     char *source = strtok(NULL, sep);
     if ((b && !number(b, &x)) || (source && !number(source, &y)) ||
@@ -437,6 +457,7 @@ static int load(const char *path) {
     fprintf(stderr, "%s\n", state.error);
     return 0;
   }
+  source_load(path, image, length, state.size);
   breaks = calloc(state.size ? state.size : 1, 1);
   if (!breaks)
     fprintf(stderr, "cannot allocate breakpoints\n");
@@ -524,6 +545,7 @@ done:
     fclose(commands);
   if (guest)
     fclose(guest);
+  source_free();
   free(breaks);
   free(watch.before);
   free(image);
