@@ -11,6 +11,20 @@ run() {
     bin/cvmdbg -x "$d/cmd" "$img" > "$d/out" 2> "$d/log" || { cat "$d/log"; exit 1; }
 }
 case "$1" in
+relink)
+    cp "$img" "$d/old"
+    sed 's/total/renamed/g' "$src" > "$d/new.c"
+    bin/cvmcc -O0 "$d/new.c" -o "$img"
+    cmp "$img" "$d/old"
+    test ! -e "$d/a.cvmd"
+    echo unrelated > "$d/a.cvmd"
+    bin/cvmcc -O0 "$src" -o "$img"
+    grep -qx unrelated "$d/a.cvmd";;
+coincident)
+    run 'until 10' 'watch x' 'tbreak source.c:11' c 'info breakpoints' c
+    grep -q 'write at pc' "$d/log"
+    grep -q 'breakpoint at pc .*hit 1' "$d/log"
+    if grep -q 'enabled temporary' "$d/log"; then exit 1; fi;;
 promotions)
     bin/cvmcc -g tests/debug/values.c -o "$img"
     run 'until 9' 'p (x << 1u) > -1' 'p (1 + p) - p' 'p -1u > 0' 'p ~pair.b < 0'
@@ -31,7 +45,8 @@ symbols)
     grep -q '^> *3 .*static int add' "$d/log";;
 mismatch)
     echo 'int main(void) {return 0;}' > "$d/other.c"
-    bin/cvmcc "$d/other.c" -o "$img"
+    bin/cvmcc "$d/other.c" -o "$d/other.cvm"
+    cp "$d/other.cvm" "$img"
     run where c
     grep -q 'mismatched debug map' "$d/log"
     grep -q 'halted result 0' "$d/log";;

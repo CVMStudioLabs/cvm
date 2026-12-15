@@ -404,11 +404,9 @@ static void resume(enum Mode mode, Word limit) {
       }
       stop = 1;
     }
-    if (stop)
-      break;
-    if (mode == STEP)
-      break;
-    if (check_break())
+    /* A data stop can coincide with entry to a code breakpoint. Account
+       for both before resuming past this PC, including one-shot stops. */
+    if (check_break() || stop || mode == STEP)
       break;
     if (mode == NEXT && state.pc == target && state.depth == depth)
       break;
