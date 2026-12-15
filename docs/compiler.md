@@ -212,3 +212,20 @@ assigns addresses, then patches data references, then writes the relocated
 instructions. It requires a global code symbol named `main` and rejects
 duplicate definitions and unresolved references. It does not compare C types
 or function signatures across objects.
+
+## Debug builds
+
+Use `bin/cvmcc -g file.c -o build/app.cvm` to create a matching
+`build/app.cvmd` beside the executable. Debug builds default to `-O0` and
+reject explicit higher levels. Use `-g` at both compile and link time for
+separate objects. The target does not need the map.
+
+With debug enabled the parser prefixes located tree nodes with
+`@line path`. The generator emits optional G records in the object.
+The linker discards those records on a regular link. With `cvmld -mcvm2
+-g path.cvmd objects...` it writes a CVMD1 text file. Records start with
+the final instruction index, one-based object number and record kind.
+F names a function and S carries the original statement line and path.
+The END record carries the instruction count and a 32-bit FNV-1a checksum
+of the complete executable. This detects accidental mismatches. It does
+not authenticate files. Use trusted maps and matching source checkouts.
