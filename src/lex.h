@@ -1,4 +1,8 @@
+#ifdef CVM_BOOTSTRAP
+#include "bootstrap.h"
+#else
 #include "common.h"
+#endif
 /* Consume one preprocessing token, preserving the literal spelling. */
 static int comment;
 /* Logical lines may span several physical lines via backslash-newline. */
@@ -37,8 +41,10 @@ static char *lex(char *p, char *buf) {
         p++;
       p++;
     }
-    if (!*p)
+    if (!*p) {
       error("unterminated literal");
+      return NULL;
+    }
     p++;
   } else if (isalpha((unsigned char)*p) || *p == '_') {
     while (isalnum((unsigned char)*p) || *p == '_')
@@ -57,8 +63,10 @@ static char *lex(char *p, char *buf) {
     p += ops[i] ? strlen(ops[i]) : 1;
   }
   len = p - start;
-  if (len >= LEN)
+  if (len >= LEN) {
     error("token too long");
+    return NULL;
+  }
   memcpy(buf, start, len);
   buf[len] = 0;
   return p;
@@ -74,8 +82,10 @@ static int read_line(FILE *f, char *line) {
     }
     line_no++;
     n = strlen(line);
-    if (n >= 8191)
+    if (n >= 8191) {
       error("line too long");
+      return 0;
+    }
     if (n && line[n - 1] == '\n')
       line[--n] = 0;
     if (n && line[n - 1] == '\r')

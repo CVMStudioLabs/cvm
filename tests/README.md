@@ -16,8 +16,8 @@ uses a POSIX shell and the usual Unix utilities.
 
 | Label | Scope |
 | --- | --- |
-| unit | 190 direct interpreter tests with independently encoded bytecode |
-| step | The same 190 fixtures run one instruction at a time, including repeated terminal steps |
+| unit | 192 direct interpreter tests with independently encoded bytecode |
+| step | The same 192 fixtures run one instruction at a time, including repeated terminal steps |
 | debugger | Stepping fixtures, a comparison with continuous execution and [scripted sessions](debug/check.sh) and [simulator inspection and event watches](hal/debugger.sh) |
 | events | [FIFO and guest buffer fixtures](unit/events.c), [injection, timing and isolation](hal/events.sh) |
 | board | [Board registration](unit/board.c), [profile tests](hal/boards.sh) and [VM isolation](hal/isolation.c) |

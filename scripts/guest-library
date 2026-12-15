@@ -1,0 +1,9 @@
+#!/bin/sh
+# Build guest objects separately from the host's native static libraries.
+set -eu
+cd "$(dirname "$0")/.."
+mkdir -p build/guest lib
+for unit in string ctype; do
+    bin/cvmcc -c "src/runtime/$unit.c" -o "build/guest/$unit.cvo"
+done
+bin/cvmar lib/libguest.cva build/guest/string.cvo build/guest/ctype.cvo

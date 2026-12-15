@@ -1,4 +1,5 @@
-/** @file Command handlers share the session owned by dbg.c. */
+/** @file
+ * @brief Command handlers share the session owned by dbg.c. */
 #ifndef CVM_COMMANDS_H
 #define CVM_COMMANDS_H
 static void help(void) {

@@ -252,3 +252,12 @@ foreach(case archive collect bundle)
   add_test(NAME library.${case} COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/library/check.sh" "${case}")
   set_tests_properties(library.${case} PROPERTIES LABELS "linker" TIMEOUT 20)
 endforeach()
+
+program(static_null 1)
+if(NOT CMAKE_CROSSCOMPILING)
+  foreach(case self tokens invalid)
+    add_test(NAME bootstrap.${case}
+      COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/library/bootstrap.sh" "${case}")
+    set_tests_properties(bootstrap.${case} PROPERTIES LABELS "vm;bootstrap" TIMEOUT 30)
+  endforeach()
+endif()

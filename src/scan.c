@@ -28,14 +28,18 @@ static const char *kind(char *s) {
     error("invalid character");
   return "op";
 }
+#ifndef CVM_BOOTSTRAP
+static void emit_token(int row, int col, const char *kind, const char *token) {
+  printf("%d:%d %s %s\n", row, col, kind, token);
+}
+#endif
 int main(void) {
   char line[8192], s[LEN], *p;
   while (read_line(stdin, line)) {
     p = line;
     while ((p = lex(p, s)) != NULL) {
       size_t start = (size_t)(p - line) - strlen(s);
-      printf("%d:%d %s %s\n", physical_line[start], physical_column[start],
-             kind(s), s);
+      emit_token(physical_line[start], physical_column[start], kind(s), s);
     }
   }
   if (comment)

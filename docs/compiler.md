@@ -55,6 +55,9 @@ supported initializer forms. See [globals.c](../examples/vm/globals.c).
 
 ### Target headers and library
 
+- [string.h](../include/string.h) and [ctype.h](../include/ctype.h) declare
+  a small set of guest functions. Link with `-lguest` as in the
+  [scanner bootstrap](bootstrap.md).
 - [limits.h](../include/limits.h) supplies integer ranges and character limits.
 - [stddef.h](../include/stddef.h) defines `size_t`, `ptrdiff_t`, `wchar_t`,
   `NULL` and a simple member form of `offsetof`.

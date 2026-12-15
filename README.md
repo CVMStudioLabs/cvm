@@ -9,6 +9,7 @@ a read-only image with caller-provided memory and optional byte I/O callbacks.
 - [Short user guide](docs/user-guide.md) — build the tools, compile a program, link multiple files and run tests.
 - [Preprocessor](docs/preprocessor.md) — include search, macros, conditional compilation and source locations.
 - [Compiler](docs/compiler.md) — language support, limitations, error recovery and object files.
+- [Bootstrap guide](docs/bootstrap.md) — build the scanner for the VM and compare its output with the native tool.
 - [Virtual machine](docs/vm.md) — execution model, instruction set, image format and embedding API.
 - [Host interface](docs/host-interface.md) — native calls, controlled MMIO and simulated peripherals.
 - [Embedded reference platform](docs/embedded.md) — STM32 NUCLEO-F446RE, proposed RAM budget and hardware test plan.
