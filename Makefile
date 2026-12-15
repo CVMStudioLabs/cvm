@@ -43,7 +43,11 @@ build/make/vm.o build/make/dbg.o: $(SIM_DIR)/sim.h $(HAL_HEADERS)
 build/make/sim.o: $(SIM_DIR)/sim.c $(SIM_DIR)/sim.h $(HAL_HEADERS) | build/make
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Isrc -std=c89 -pedantic-errors -c $< -o $@
 
-bin/cvmdbg: build/make/dbg.o build/make/sim.o lib/libcvm_core.a lib/libcvm_hal.a | bin
+build/make/dbg.o: src/debugger/source.h
+build/make/source.o: src/debugger/source.c src/debugger/source.h | build/make
+	$(CC) $(CPPFLAGS) $(CFLAGS) -std=c89 -pedantic-errors -c $< -o $@
+
+bin/cvmdbg: build/make/dbg.o build/make/source.o build/make/sim.o lib/libcvm_core.a lib/libcvm_hal.a | bin
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ $(LDLIBS) -o $@
 
 bin/cvm: build/make/vm.o build/make/sim.o lib/libcvm_core.a lib/libcvm_hal.a | bin

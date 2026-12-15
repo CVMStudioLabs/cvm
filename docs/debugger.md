@@ -234,3 +234,11 @@ tree, instruction ranges from the generator and a linker-produced map tied
 to the exact image. Instruction debugging should remain available when a map
 is absent or mismatched. Named variables also need location and lifetime
 information for optimized code.
+
+## Symbolic locations
+
+Compile with `-g` and keep the companion `.cvmd` alongside the executable.
+Use `info functions`, `list`, `break add` or `break source.c:5`. Paths
+are resolved from the build working directory. Use a full recorded path
+when basenames conflict. An absent or mismatched map leaves PC commands
+available. Source files must still correspond to the build.

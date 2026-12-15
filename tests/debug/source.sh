@@ -21,4 +21,14 @@ object)
     bin/cvmcc -g "$d/a.cvo" -o "$d/b.cvm"
     cmp "$d/a.cvmd" "$d/b.cvmd"
     if bin/cvmcc -O2 -g "$src" -o "$img"; then exit 1; fi;;
+symbols)
+    run 'info functions' 'break add' c list 'delete add' 'break source.c:5' c where
+    grep -q 'add at tests/debug/source.c:5' "$d/log"
+    grep -q '^> *3 .*static int add' "$d/log";;
+mismatch)
+    echo 'int main(void) {return 0;}' > "$d/other.c"
+    bin/cvmcc "$d/other.c" -o "$img"
+    run where c
+    grep -q 'mismatched debug map' "$d/log"
+    grep -q 'halted result 0' "$d/log";;
 esac
