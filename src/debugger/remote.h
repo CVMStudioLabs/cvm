@@ -1,0 +1,16 @@
+#ifndef CVM_REMOTE_H
+#define CVM_REMOTE_H
+#include "agent.h"
+#include <stdio.h>
+typedef struct {
+  CvmLink link;
+  FILE *in, *out;
+  char error[128];
+} Remote;
+int remote_open(Remote *r, const char *tx, const char *rx, CvmState *s,
+                const unsigned char *image, size_t length);
+int remote_run(Remote *r, CvmState *s, Word *steps, const Word *points,
+               Word count);
+int remote_write(Remote *r, Cvm *vm, Word offset, Word size);
+void remote_close(Remote *r);
+#endif

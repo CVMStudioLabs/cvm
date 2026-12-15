@@ -117,7 +117,12 @@ void source_list(Word pc) {
   FILE *f;
   char buf[8192];
   Word i = 0;
-  Location *l = locations + pc;
+  Location *l;
+  if (!locations || pc >= size) {
+    fputs("source unavailable\n", stderr);
+    return;
+  }
+  l = locations + pc;
   if (!l->file || !(f = fopen(l->file, "r"))) {
     fputs("source unavailable\n", stderr);
     return;

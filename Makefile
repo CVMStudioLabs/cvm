@@ -6,7 +6,7 @@ TOOLS = bin/cvmpp bin/cvmscan bin/cvmparse bin/cvmgen bin/cvmld
 HEADERS = src/common.h src/tree.h src/lex.h src/isa.h src/cvm.h src/opt.h src/alu.h src/profile.h src/debug.h src/names.h
 
 .PHONY: all clean test compare llvm
-all: bin/cvm bin/cvmdbg bin/cvmcc $(TOOLS) lib
+all: bin/cvm bin/cvmagent bin/cvmdbg bin/cvmcc $(TOOLS) lib
 
 bin lib build/make:
 	mkdir -p $@
@@ -54,7 +54,16 @@ build/make/values.o: src/debugger/values.c src/debugger/values.h src/debugger/so
 build/make/source.o: src/debugger/source.c src/debugger/source.h | build/make
 	$(CC) $(CPPFLAGS) $(CFLAGS) -std=c89 -pedantic-errors -c $< -o $@
 
-bin/cvmdbg: build/make/dbg.o build/make/source.o build/make/values.o build/make/expr.o build/make/screen.o build/make/sim.o lib/libcvm_core.a lib/libcvm_hal.a | bin
+build/make/agent.o build/make/dbg.o: src/debugger/agent.h src/debugger/remote.h
+build/make/remote.o build/make/target_agent.o: src/debugger/agent.h src/debugger/wire.h $(HEADERS)
+build/make/target_agent.o: src/debugger/agent.c | build/make
+	$(CC) $(CPPFLAGS) $(CFLAGS) -std=c89 -pedantic-errors -c $< -o $@
+build/make/remote.o: src/debugger/remote.c src/debugger/remote.h | build/make
+	$(CC) $(CPPFLAGS) $(CFLAGS) -std=c89 -pedantic-errors -c $< -o $@
+bin/cvmagent: build/make/agent.o build/make/target_agent.o lib/libcvm_core.a | bin
+	$(CC) $(CFLAGS) $(LDFLAGS) $^ $(LDLIBS) -o $@
+
+bin/cvmdbg: build/make/dbg.o build/make/remote.o build/make/source.o build/make/values.o build/make/expr.o build/make/screen.o build/make/sim.o lib/libcvm_core.a lib/libcvm_hal.a | bin
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ $(LDLIBS) -o $@
 
 bin/cvm: build/make/vm.o build/make/sim.o lib/libcvm_core.a lib/libcvm_hal.a | bin
