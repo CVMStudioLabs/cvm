@@ -165,13 +165,10 @@ compares all three optimization levels using the normal interpreter for timings.
 
 `make test` runs the shell smoke tests. `make compare` also requires Python 3
 and compares selected programs against the host compiler. For the full
-[CTest suite](../tests/README.md), use CMake from the project root.
-
-```sh
-cmake -S . -B build
-cmake --build build -j
-ctest --test-dir build -j 4 --output-on-failure
-```
+[CTest suite](../tests/README.md), run `scripts/setup release` from the
+project root. In the project shell, `build` skips test executables.
+Use `build check` to build the tools and tests and run CTest, or
+`build test` to rerun the suite without rebuilding.
 
 Both build systems put the tools in the same place.
 

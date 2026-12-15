@@ -62,7 +62,19 @@ add_dependencies(cvmcc cvmpp cvmscan cvmparse cvmgen cvmld)
 
 include(CTest)
 if(BUILD_TESTING)
-  add_subdirectory(tests)
+  add_subdirectory(tests EXCLUDE_FROM_ALL)
+
+  # Include new test helpers automatically. Scripted tests also launch the
+  # compiler, runner, debugger and agent, even in a fresh build tree.
+  get_property(test_targets DIRECTORY tests PROPERTY BUILDSYSTEM_TARGETS)
+  add_custom_target(test-binaries)
+  add_dependencies(test-binaries cvmcc cvm cvmdbg cvmagent ${test_targets})
+  add_custom_target(check
+    COMMAND "${CMAKE_CTEST_COMMAND}" -C "$<CONFIG>" --output-on-failure
+    WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"
+    USES_TERMINAL
+    VERBATIM)
+  add_dependencies(check test-binaries)
 endif()
 
 add_executable(cvmbench EXCLUDE_FROM_ALL benchmarks/runner.c)

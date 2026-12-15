@@ -27,3 +27,6 @@ suite.
 Run `make` to create `bin/` for tools, `lib/` for the VM and HAL libraries and `build/`
 for intermediate files. Try the [first program](docs/user-guide.md#build-and-run)
 with `bin/cvmcc` and `bin/cvm`. Run `make clean` to delete all three directories.
+
+In the `scripts/setup` shell, `build` builds the tools and libraries.
+Use `build check` to build and run the [test suite](tests/README.md).

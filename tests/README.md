@@ -1,14 +1,13 @@
 # Running the VM tests
 
-Run these commands from the project root. CMake uses `build/` for intermediate
-files and shares `bin/` and `lib/` with Make. When changing build systems or
-compiler flags, run `make clean` first. It deletes all three directories.
+From the repository root, run `scripts/setup release`. In the project
+shell, use `build check` to build the tools and test programs and run
+CTest. Use `build test` to rerun the suite without rebuilding.
 
-```sh
-cmake -S . -B build
-cmake --build build -j
-ctest --test-dir build -j 4 --output-on-failure
-```
+A plain `build` skips test executables. For a filtered run, use
+`build test-binaries` in the project shell, then run `ctest -L unit`
+or another selection from the build directory. The examples below
+use the repository root as the working directory.
 
 For CMake versions before 3.20, run `ctest` from inside `build/` without
 `--test-dir build`. No installed testing framework, Python, LLVM or hardware
@@ -96,8 +95,7 @@ Start with a fresh directory for each measurement to avoid accumulated counts.
 
 ```sh
 CC=gcc cmake -S . -B build/coverage -DCMAKE_C_FLAGS="--coverage -O0"
-cmake --build build/coverage -j
-ctest --test-dir build/coverage --output-on-failure
+cmake --build build/coverage -j --target check
 (cd build/coverage && gcov -b CMakeFiles/cvm_core.dir/src/core.c.gcno)
 ```
 
