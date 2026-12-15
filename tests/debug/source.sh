@@ -50,4 +50,11 @@ variables)
     grep -qx 'total = 3' "$d/log"
     grep -qx 'value = 7' "$d/log"
     grep -qx 'int' "$d/log";;
+scope)
+    bin/cvmcc -g tests/debug/values.c -o "$img"
+    run 'until 9' locals 'ptype pair' 'until 11' locals
+    grep -qx 'x = 7' "$d/log"
+    grep -qx 'x = 1' "$d/log"
+    grep -qx 'pair = {a = 7, b = 9}' "$d/log"
+    grep -qx 'array = {2, 4, 6}' "$d/log";;
 esac
