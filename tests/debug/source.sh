@@ -11,6 +11,10 @@ run() {
     bin/cvmdbg -x "$d/cmd" "$img" > "$d/out" 2> "$d/log" || { cat "$d/log"; exit 1; }
 }
 case "$1" in
+promotions)
+    bin/cvmcc -g tests/debug/values.c -o "$img"
+    run 'until 9' 'p (x << 1u) > -1' 'p (1 + p) - p' 'p -1u > 0' 'p ~pair.b < 0'
+    test "$(grep -cx 1 "$d/log")" = 4;;
 map)
     bin/cvmcc -O0 "$src" -o "$d/plain.cvm"
     cmp "$d/plain.cvm" "$img"

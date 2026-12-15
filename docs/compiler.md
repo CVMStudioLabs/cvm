@@ -237,3 +237,12 @@ the lexical lifetime. The linker resolves D debug references into V
 records with absolute RAM offsets. Frame offsets count down from the VM
 stack pointer. Record types describe layout, including overlapping union
 members, without retaining typedef aliases.
+
+## Integer promotions
+
+Unary arithmetic promotes char and short operands to the VM's 32-bit
+int. A full-width unsigned operand stays unsigned. Shifts take their
+result type from the promoted left operand. Adding an integer to a
+pointer scales by element size in either order. The subscript operator
+uses the same rule. See [shift_type.c](../examples/vm/shift_type.c)
+and [pointer_sum.c](../examples/vm/pointer_sum.c).

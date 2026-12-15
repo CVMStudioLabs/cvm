@@ -3,7 +3,7 @@ CFLAGS ?= -O2 -Wall -Wextra -pedantic
 CXXFLAGS ?= -O2 -Wall
 
 TOOLS = bin/cvmpp bin/cvmscan bin/cvmparse bin/cvmgen bin/cvmld
-HEADERS = src/common.h src/tree.h src/lex.h src/isa.h src/cvm.h src/opt.h src/alu.h src/profile.h src/debug.h src/names.h
+HEADERS = src/promote.h src/common.h src/tree.h src/lex.h src/isa.h src/cvm.h src/opt.h src/alu.h src/profile.h src/debug.h src/names.h
 
 .PHONY: all clean test compare llvm
 all: bin/cvm bin/cvmagent bin/cvmdbg bin/cvmcc $(TOOLS) lib
@@ -43,7 +43,7 @@ build/make/vm.o build/make/dbg.o: $(SIM_DIR)/sim.h $(HAL_HEADERS)
 build/make/sim.o: $(SIM_DIR)/sim.c $(SIM_DIR)/sim.h $(HAL_HEADERS) | build/make
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Isrc -std=c89 -pedantic-errors -c $< -o $@
 
-build/make/expr.o: src/debugger/expr.c src/debugger/expr.h src/debugger/values.h src/alu.h | build/make
+build/make/expr.o: src/debugger/expr.c src/debugger/expr.h src/debugger/values.h src/alu.h src/promote.h | build/make
 	$(CC) $(CPPFLAGS) $(CFLAGS) -std=c89 -pedantic-errors -c $< -o $@
 build/make/screen.o: src/debugger/screen.c src/debugger/screen.h src/debugger/source.h | build/make
 	$(CC) $(CPPFLAGS) $(CFLAGS) -std=c89 -pedantic-errors -c $< -o $@
