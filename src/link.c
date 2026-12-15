@@ -1,6 +1,7 @@
 #include "common.h"
 #include "cvm.h"
 #include "isa.h"
+#include "objects.h"
 typedef struct Symbol Symbol;
 struct Symbol {
   char *name;
@@ -8,7 +9,7 @@ struct Symbol {
   Word addr;
   Symbol *next;
 };
-static FILE *map;
+static FILE *map, *listing;
 static Word hash = 2166136261UL;
 static void output(unsigned char byte) {
   if (map)
@@ -78,25 +79,21 @@ static Word number(char *s) {
     error("bad object number");
   return (Word)n;
 }
-static void process(char *path, int pass) {
-  FILE *f = fopen(path, "r");
-  char buf[8192], name[LEN], arg[LEN], extra;
+static void process(Input *obj, int pass) {
+  Line *line;
+  char name[LEN], arg[LEN], extra;
   unsigned long a, b, c, op;
   Word start = 0, len = 0, off;
   Symbol *sym;
-  int extended;
-  if (!f)
-    error(path);
-  line_no = 1;
-  if (!fgets(buf, sizeof buf, f))
-    error("missing object header");
-  extended = EQS(buf, "CVO2\n");
+  int extended = obj->extended;
   if (extended && !compact)
     error("CVO2 requires CVM2");
-  if (!extended && !EQS(buf, "CVO1\n"))
-    error("bad object header");
-  while (fgets(buf, sizeof buf, f)) {
-    line_no++;
+  line_no = 1;
+  for (line = obj->lines; line; line = line->next) {
+    char *buf = line->text;
+    ++line_no;
+    if (collect && line->section && !line->section->live)
+      continue;
     if (!strncmp(buf, "G ", 2)) {
       if (!strchr(buf, '\n'))
         error("unterminated debug record");
@@ -163,10 +160,19 @@ static void process(char *path, int pass) {
     } else
       error("bad object record");
   }
-  if (ferror(f))
-    error(path);
-  fclose(f);
 }
+
+static void write_listing(void) {
+  Symbol *sym;
+  fprintf(listing, "instructions %lu\ninitial_ram_bytes %lu\n",
+          (unsigned long)pc, (unsigned long)used);
+  for (sym = symbols; sym; sym = sym->next)
+    fprintf(listing, "%s %lu %s unit %d\n", sym->code ? "code" : "data",
+            (unsigned long)sym->addr, sym->name, sym->unit);
+  if (ferror(listing) || fclose(listing))
+    error("cannot write link map");
+}
+
 int main(int argc, char **argv) {
   int pass;
   Symbol *main_sym;
@@ -175,6 +181,18 @@ int main(int argc, char **argv) {
     compact = EQS(argv[1], "-mcvm2");
     argc--;
     argv++;
+  }
+  if (argc > 1 && EQS(argv[1], "--gc-sections")) {
+    collect = 1;
+    argv++;
+    argc--;
+  }
+  if (argc >= 4 && EQS(argv[1], "-Map")) {
+    listing = fopen(argv[2], "w");
+    if (!listing)
+      error("cannot create link map");
+    argv += 2;
+    argc -= 2;
   }
   if (argc >= 4 && EQS(argv[1], "-g")) {
     map = fopen(argv[2], "w");
@@ -186,11 +204,19 @@ int main(int argc, char **argv) {
   }
   if (argc < 2)
     error("usage: cvmld [-mcvm1|-mcvm2] file.cvo ...");
+  for (unit = 1; unit < argc; unit++)
+    read_objects(argv[unit]);
+  select_objects();
   for (pass = 0; pass < 3; pass++) {
+    Input *obj;
     pc = 1;
     used = 16;
-    for (unit = 1; unit < argc; unit++)
-      process(argv[unit], pass);
+    unit = 0;
+    for (obj = inputs; obj; obj = obj->next)
+      if (obj->selected) {
+        ++unit;
+        process(obj, pass);
+      }
     if (pass == 1) {
       main_sym = find("main", 0, 0);
       if (!main_sym->code)
@@ -219,5 +245,7 @@ int main(int argc, char **argv) {
     if (ferror(map) || fclose(map))
       error("cannot write debug map");
   }
+  if (listing)
+    write_listing();
   return ferror(stdout) != 0;
 }

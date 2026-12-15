@@ -6,7 +6,7 @@ TOOLS = bin/cvmpp bin/cvmscan bin/cvmparse bin/cvmgen bin/cvmld
 HEADERS = src/checksum.h src/promote.h src/common.h src/tree.h src/lex.h src/isa.h src/cvm.h src/opt.h src/alu.h src/profile.h src/debug.h src/names.h
 
 .PHONY: all clean test compare llvm
-all: bin/cvm bin/cvmagent bin/cvmdbg bin/cvmcc $(TOOLS) lib
+all: bin/cvm bin/cvmagent bin/cvmdbg bin/cvmcc bin/cvmar $(TOOLS) lib
 
 bin lib build/make:
 	mkdir -p $@
@@ -38,6 +38,7 @@ lib/libcvm_hal.a: $(HAL_OBJECTS) | lib
 	$(AR) rcs build/make/libcvm_hal.a $^
 	mv build/make/libcvm_hal.a $@
 
+build/make/vm.o: src/bundle.h
 build/make/vm.o build/make/dbg.o: override CPPFLAGS += -Isrc -I$(SIM_DIR)
 build/make/vm.o build/make/dbg.o: $(SIM_DIR)/sim.h $(HAL_HEADERS)
 build/make/sim.o: $(SIM_DIR)/sim.c $(SIM_DIR)/sim.h $(HAL_HEADERS) | build/make
@@ -69,6 +70,7 @@ bin/cvmdbg: build/make/dbg.o build/make/remote.o build/make/source.o build/make/
 bin/cvm: build/make/vm.o build/make/sim.o lib/libcvm_core.a lib/libcvm_hal.a | bin
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ $(LDLIBS) -o $@
 
+build/make/link.o: src/objects.h
 bin/cvmld: build/make/link.o
 bin/cvmpp: build/make/pp.o
 bin/cvmscan: build/make/scan.o
@@ -79,7 +81,7 @@ $(TOOLS): | bin
 
 bin/cvmcc: | $(TOOLS)
 bin/cvmcc-llvm: | bin/backend bin/clang
-bin/cvmcc bin/cvmcc-llvm: bin/%: src/%.sh | bin build/make
+bin/cvmcc bin/cvmar bin/cvmcc-llvm: bin/%: src/%.sh | bin build/make
 	cp $< $@
 	chmod +x $@
 

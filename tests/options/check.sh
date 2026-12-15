@@ -64,11 +64,10 @@ syntax_only)
     if bin/cvmcc -fsyntax-only tests/invalid/expression.c 2>"$d/err"; then exit 1; fi
     grep -q 'expected expression' "$d/err";;
 library_path)
-    reject -L "$d" examples/primes.c
-    grep -q 'library linking' "$d/err";;
+    bin/cvmcc -L "$d" examples/primes.c -o "$image";;
 library)
     reject examples/primes.c -lmath
-    grep -q 'library linking' "$d/err";;
+    grep -q 'library not found' "$d/err";;
 bad_opt)
     reject -O9 examples/primes.c
     grep -q 'unknown option' "$d/err";;
