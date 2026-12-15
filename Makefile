@@ -24,8 +24,8 @@ build/make/profile.o: src/core.c $(HEADERS) | build/make
 build/make/step.o: src/core.c $(HEADERS) | build/make
 	$(CC) $(CPPFLAGS) $(CFLAGS) -std=c89 -pedantic-errors -DCVM_STEP -c $< -o $@
 
-HAL_OBJECTS = $(addprefix build/make/hal/,$(addsuffix .o,hal console buffer gpio uart timer spi i2c))
-HAL_HEADERS = src/hal/hal.h src/cvm.h include/cvm_devices.h
+HAL_OBJECTS = $(addprefix build/make/hal/,$(addsuffix .o,hal events console buffer gpio uart timer spi i2c))
+HAL_HEADERS = src/hal/hal.h src/hal/events.h src/cvm.h include/cvm_devices.h
 SIM_DIR = platform/linux/sim
 
 build/make/hal:

@@ -91,6 +91,7 @@ static int write_gpio(void *ctx, Word addr, Word width, Word value) {
 
 void sim_reset(Sim *s) {
   Word i;
+  cvm_events_reset(&s->events);
   s->input = s->output = s->writes = s->millis = 0;
   for (i = 0; i < s->board.count; i++) {
     const CvmPin *pin = &s->board.pins[i];
@@ -162,6 +163,10 @@ const CvmHost *hosted_init(Sim *s, Cvm *vm, const HostOptions *options,
   for (i = 0; i < s->board.count; ++i)
     if (s->board.pins[i].line >= 32)
       return NULL;
+  if (cvm_events_init(&s->events, s->records,
+                      sizeof s->records / sizeof s->records[0], NULL) ||
+      cvm_hal_events(&s->hal, vm, &s->events))
+    return NULL;
   sim_reset(s);
   cvm_hal_gpio(&s->hal, &s->gpio);
   cvm_hal_uart(&s->hal, &s->uart);

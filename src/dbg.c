@@ -117,9 +117,13 @@ static void backtrace(void) {
    validated before addition, even when inspecting a faulting program. */
 static Word snapshot(const CvmInstruction *ins, Word *start) {
   Word *r = regs + state.base, addr, n, end;
-  if (ins->a >= state.count || ins->b >= state.count)
+  if (host && ins->op == NATIVE && ins->b == CVM_EVENT_POLL &&
+      ins->c == 1 && state.nargs == 1) {
+    addr = r[state.count];
+    n = CVM_EVENT_BYTES;
+  } else if (ins->a >= state.count || ins->b >= state.count)
     return 0;
-  if (ins->op == STORE) {
+  else if (ins->op == STORE) {
     addr = r[ins->b];
     n = ins->c;
   } else if ((ins->op == COPY || ins->op == FILL) && ins->c < state.count) {
@@ -160,7 +164,8 @@ static void resume(enum Mode mode, Word limit) {
               U(pc), U(previous), U(sim.output));
       break;
     }
-    if (n) {
+    /* Empty polls leave RAM untouched. A successful poll returns one. */
+    if (n && (ins.op != NATIVE || regs[state.base + ins.a])) {
       fprintf(stderr, "write at pc %lu data %lu length %lu\n", U(pc), U(start),
               U(n));
       for (i = 0; i < n; i++)
@@ -207,7 +212,8 @@ static void help(void) {
   fputs("step (s) | next (n) [limit] | continue (c) [limit] | restart\n"
         "break PC | delete PC | disasm [PC [count]] | where | regs | bt\n"
         "mem offset count | watch offset count | unwatch | help | quit (q)\n"
-        "sim only: devices | gpio mask | watch 0x40020014 4\n",
+        "sim only: devices | gpio mask | watch 0x40020014 4\n"
+        "          event kind source value | events | advance ms\n",
         stderr);
 }
 
@@ -220,6 +226,16 @@ static int command(char *line) {
     return 0;
   a = strtok(NULL, sep);
   b = strtok(NULL, sep);
+  if (host && EQ(cmd, "event")) {
+    CvmEvent event;
+    if (!number(a, &event.kind) || !number(b, &event.source) ||
+        !number(strtok(NULL, sep), &event.value) || strtok(NULL, sep))
+      return -1;
+    event.timestamp_ms = sim.millis;
+    if (!cvm_event_post(&sim.events, &event))
+      fputs("event dropped (queue full)\n", stderr);
+    return 0;
+  }
   if (strtok(NULL, sep) || (a && !number(a, &x)) || (b && !number(b, &y)))
     return -1;
   if (host && EQ(cmd, "devices") && !a) {
@@ -227,6 +243,17 @@ static int command(char *line) {
             sim.profile->led, sim.profile->button);
     fprintf(stderr, "GPIO_INPUT 0x%08lx GPIO_OUTPUT 0x%08lx millis %lu\n",
             U(sim.input), U(sim.output), U(sim.millis));
+  } else if (host && EQ(cmd, "advance") && a && !b) {
+    sim.millis += x;
+  } else if (host && EQ(cmd, "events") && !a) {
+    CvmEvent oldest;
+    Word lost;
+    size_t count = cvm_events_inspect(&sim.events, &lost, &oldest);
+    fprintf(stderr, "events pending %lu lost %lu\n", U(count), U(lost));
+    if (count)
+      fprintf(stderr, "oldest kind %lu source %lu value %lu timestamp_ms %lu\n",
+              U(oldest.kind), U(oldest.source), U(oldest.value),
+              U(oldest.timestamp_ms));
   } else if (host && EQ(cmd, "gpio") && a && !b) {
     sim.input = x;
   } else if (host && EQ(cmd, "watch") && b && x == CVM_GPIO_OUTPUT && y == 4) {

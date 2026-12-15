@@ -2,6 +2,7 @@
 #define CVM_HAL_H
 #include "../../include/cvm_devices.h"
 #include "../cvm.h"
+#include "events.h"
 
 /* Console callbacks follow the existing Cvm convention. The device
    callbacks below return zero on success and nonzero on failure. */
@@ -73,6 +74,8 @@ typedef struct {
   CvmHost host;
   CvmNative services[CVM_GPIO_GET + 1];
   const CvmBoard *board;
+  CvmEventQueue *events;
+  const Cvm *event_vm;
   const CvmGpio *gpio;
   const CvmUart *uart;
   const CvmTimer *timer;
@@ -81,6 +84,8 @@ typedef struct {
 } CvmHal;
 
 void cvm_hal_init(CvmHal *hal);
+/* Bind to this VM only. A NULL queue disables guest polling. */
+int cvm_hal_events(CvmHal *hal, const Cvm *vm, CvmEventQueue *queue);
 int cvm_hal_available(const CvmHal *hal, Word service, Word device);
 /* NULL detaches the board. Invalid maps return -1 without changing bindings. */
 int cvm_hal_board(CvmHal *hal, const CvmBoard *board);
