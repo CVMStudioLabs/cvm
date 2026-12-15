@@ -40,7 +40,8 @@ int main(int argc, char **argv) {
     if (!host_option(argv, &i, &options))
       return 2;
   if (i != argc - 1 || options.uart_console || (i > 1 && !options.profile)) {
-    fputs("usage: cvmagent [--target sim-feather] [--emc2101 C] image.cvm\n",
+    fputs("usage: cvmagent [--target sim-feather] [--emc2101 C] [--ssd1306] "
+          "[--replay FILE] image.cvm\n",
           stderr);
     return 2;
   }

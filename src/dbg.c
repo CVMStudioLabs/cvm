@@ -227,7 +227,7 @@ static void backtrace(void) {
    validated before addition, even when inspecting a faulting program. */
 static Word snapshot(Watch *w, const CvmInstruction *ins, Word *start) {
   Word *r = regs + state.base, addr, n, end;
-  if (ins->op == NATIVE && ins->c == 4 && state.nargs == 4 &&
+  if (!state.entering && ins->op == NATIVE && ins->c == 4 && state.nargs == 4 &&
       ins->b == (Word)(w->mode == 'r' ? CVM_I2C_SEND : CVM_I2C_RECEIVE)) {
     addr = r[state.count + 2];
     n = r[state.count + 3];
@@ -378,7 +378,7 @@ static void resume(enum Mode mode, Word limit) {
       break;
     }
     if (watch_count && !cvm_decode(&state, pc, &ins)) {
-      if (ins.op == NATIVE && state.nargs == 4 && ins.c == 4)
+      if (!state.entering && ins.op == NATIVE && state.nargs == 4 && ins.c == 4)
         transfer_start = regs[state.base + state.count + 2];
       for (slot = 0; slot < watch_count; slot++) {
         Watch *w = watches + slot;
@@ -497,7 +497,7 @@ static int number(const char *s, Word *x) {
 
 static void usage(void) {
   fputs("usage: cvmdbg [--target vm|sim|sim-f446re|sim-pico2|sim-feather] "
-        "[--emc2101 C] [--console "
+        "[--emc2101 C] [--ssd1306] [--replay FILE] [--console "
         "stdio|uart] [-x commands] "
         "[--input bytes] [--tui] [--remote TX RX [--timeout MS]] "
         "file.cvm\n",
@@ -571,7 +571,9 @@ int main(int argc, char **argv) {
   }
   if ((!tx && remote.timeout) || (tx && options.profile) || i != argc - 1 ||
       argv[i][0] == '-' ||
-      ((options.uart_console || options.with_sensor) && !options.profile)) {
+      ((options.uart_console || options.with_sensor || options.with_oled ||
+        options.trace) &&
+       !options.profile)) {
     usage();
     return 2;
   }

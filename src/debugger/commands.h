@@ -20,7 +20,8 @@ static void help(void) {
   fputs("step (s) | next (n) [limit] | continue (c) [limit] | restart\n"
         "break PC | delete PC | disasm [PC [count]] | where | regs | bt\n"
         "mem offset count | watch offset count | unwatch | help | quit (q)\n"
-        "sim only: controls | control address name value\n          devices | "
+        "sim only: display | controls | control address name value\n          "
+        "devices | "
         "gpio mask | watch 0x40020014 4\n"
         "          event kind source value | events | advance ms\n"
         "          watch event [kind [source]] | i2c reg [count] | temperature "
@@ -201,6 +202,10 @@ static int command(char *line) {
     fputs("watching event delivery\n", stderr);
     return 0;
   }
+  if (host && EQ(cmd, "display") && !a && cvm_sim_find(&sim.bus, 0x3c)) {
+    sim_preview(&sim, stderr);
+    return 0;
+  }
   if (host && EQ(cmd, "controls") && !a) {
     show_controls();
     return 0;
@@ -248,7 +253,7 @@ static int command(char *line) {
         fputc('\n', stderr);
     }
   } else if (host && EQ(cmd, "advance") && a && !b) {
-    sim.millis += x;
+    sim_advance(&sim, x);
   } else if (host && EQ(cmd, "events") && !a) {
     show_events();
   } else if (host && EQ(cmd, "gpio") && a && !b) {
@@ -345,14 +350,15 @@ static int dispatch(char *line) {
   static char history[32][256];
   static unsigned long total;
   static const char *names[] = {
-      "controls", "control",  "advance", "args",   "addwatch", "break",
-      "bt",       "continue", "cwatch",  "delete", "devices",  "disable",
-      "disasm",   "down",     "enable",  "event",  "events",   "finish",
-      "frame",    "globals",  "gpio",    "help",   "history",  "temperature",
-      "i2c",      "info",     "list",    "locals", "mem",      "next",
-      "nexti",    "print",    "ptype",   "quit",   "regs",     "restart",
-      "run",      "rwatch",   "screen",  "set",    "step",     "stepi",
-      "until",    "unwatch",  "up",      "watch",  "where",    NULL};
+      "display",     "controls", "control",  "advance", "args",   "addwatch",
+      "break",       "bt",       "continue", "cwatch",  "delete", "devices",
+      "disable",     "disasm",   "down",     "enable",  "event",  "events",
+      "finish",      "frame",    "globals",  "gpio",    "help",   "history",
+      "temperature", "i2c",      "info",     "list",    "locals", "mem",
+      "next",        "nexti",    "print",    "ptype",   "quit",   "regs",
+      "restart",     "run",      "rwatch",   "screen",  "set",    "step",
+      "stepi",       "until",    "unwatch",  "up",      "watch",  "where",
+      NULL};
   unsigned long i, oldest = total > 32 ? total - 32 : 0;
   char *start = line + strspn(line, " \t");
   size_t n = strcspn(start, "\r\n");

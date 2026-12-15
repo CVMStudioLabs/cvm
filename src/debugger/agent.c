@@ -51,7 +51,8 @@ static void report(CvmLink *l, CvmState *s, Word executed) {
 static void advance(CvmLink *l, CvmState *s) {
   CvmInstruction ins;
   Word addr = 0, n = 0, i, *r = s->vm->regs + s->base;
-  if (!cvm_decode(s, s->pc, &ins) && ins.b < s->count && ins.a < s->count) {
+  int decoded = !cvm_decode(s, s->pc, &ins);
+  if (decoded && ins.b < s->count && ins.a < s->count) {
     if (ins.op == STORE) {
       addr = r[ins.b];
       n = ins.c;
@@ -60,7 +61,7 @@ static void advance(CvmLink *l, CvmState *s) {
       n = r[ins.c];
     }
   }
-  if (s->host && !cvm_decode(s, s->pc, &ins) && ins.op == NATIVE &&
+  if (s->host && decoded && !s->entering && ins.op == NATIVE &&
       ins.c == s->nargs) {
     if (ins.b == CVM_I2C_RECEIVE && ins.c == 4)
       addr = r[s->count + 2];
@@ -69,7 +70,7 @@ static void advance(CvmLink *l, CvmState *s) {
   }
   if (cvm_step(s) != CVM_READY)
     return;
-  if (s->host && ins.op == NATIVE) {
+  if (s->host && decoded && ins.op == NATIVE) {
     if (ins.b == CVM_I2C_RECEIVE && ins.c == 4)
       n = r[ins.a] >> 8;
     if (ins.b == CVM_EVENT_POLL && ins.c == 1 && r[ins.a])

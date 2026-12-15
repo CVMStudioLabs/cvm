@@ -27,11 +27,11 @@ build/make/step.o: src/core.c $(HEADERS) | build/make
 HAL_OBJECTS = $(addprefix build/make/hal/,$(addsuffix .o,hal events console buffer gpio uart timer spi i2c))
 HAL_HEADERS = src/hal/hal.h src/hal/events.h src/cvm.h include/cvm_devices.h
 SIM_DIR = platform/linux/sim
-SIM_HEADERS = src/sim/i2c.h src/sim/emc2101.h
+SIM_HEADERS = src/sim/i2c.h src/sim/emc2101.h src/sim/ssd1306.h
 build/make/sim_%.o: src/sim/%.c $(SIM_HEADERS) $(HAL_HEADERS) | build/make
 	$(CC) $(CPPFLAGS) $(CFLAGS) -std=c89 -pedantic-errors -c $< -o $@
 
-lib/libcvm_sim.a: build/make/sim_i2c.o build/make/sim_emc2101.o | lib
+lib/libcvm_sim.a: build/make/sim_i2c.o build/make/sim_emc2101.o build/make/sim_ssd1306.o | lib
 	$(AR) rcs build/make/libcvm_sim.a $^
 	mv build/make/libcvm_sim.a $@
 
@@ -48,6 +48,8 @@ lib/libcvm_hal.a: $(HAL_OBJECTS) | lib
 build/make/vm.o: src/bundle.h
 build/make/agent.o build/make/vm.o build/make/dbg.o: override CPPFLAGS += -Isrc -I$(SIM_DIR)
 build/make/agent.o build/make/vm.o build/make/dbg.o: $(SIM_DIR)/sim.h $(SIM_HEADERS) $(HAL_HEADERS)
+build/make/replay.o: $(SIM_DIR)/replay.c $(SIM_DIR)/sim.h $(SIM_HEADERS) $(HAL_HEADERS) | build/make
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Isrc -std=c89 -pedantic-errors -c $< -o $@
 build/make/sim.o: $(SIM_DIR)/sim.c $(SIM_DIR)/sim.h $(SIM_HEADERS) $(HAL_HEADERS) | build/make
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Isrc -std=c89 -pedantic-errors -c $< -o $@
 
@@ -68,13 +70,13 @@ build/make/target_agent.o: src/debugger/agent.c | build/make
 	$(CC) $(CPPFLAGS) $(CFLAGS) -std=c89 -pedantic-errors -c $< -o $@
 build/make/remote.o: src/debugger/remote.c src/debugger/remote.h | build/make
 	$(CC) $(CPPFLAGS) $(CFLAGS) -std=c89 -pedantic-errors -c $< -o $@
-bin/cvmagent: build/make/agent.o build/make/target_agent.o build/make/sim.o lib/libcvm_sim.a lib/libcvm_hal.a lib/libcvm_core.a | bin
+bin/cvmagent: build/make/agent.o build/make/target_agent.o build/make/sim.o build/make/replay.o lib/libcvm_sim.a lib/libcvm_hal.a lib/libcvm_core.a | bin
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ $(LDLIBS) -o $@
 
-bin/cvmdbg: build/make/dbg.o build/make/remote.o build/make/source.o build/make/values.o build/make/expr.o build/make/screen.o build/make/sim.o lib/libcvm_sim.a lib/libcvm_core.a lib/libcvm_hal.a | bin
+bin/cvmdbg: build/make/dbg.o build/make/remote.o build/make/source.o build/make/values.o build/make/expr.o build/make/screen.o build/make/sim.o build/make/replay.o lib/libcvm_sim.a lib/libcvm_core.a lib/libcvm_hal.a | bin
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ $(LDLIBS) -o $@
 
-bin/cvm: build/make/vm.o build/make/sim.o lib/libcvm_sim.a lib/libcvm_core.a lib/libcvm_hal.a | bin
+bin/cvm: build/make/vm.o build/make/sim.o build/make/replay.o lib/libcvm_sim.a lib/libcvm_core.a lib/libcvm_hal.a | bin
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ $(LDLIBS) -o $@
 
 build/make/link.o: src/objects.h
@@ -133,5 +135,5 @@ benchmark-python: all bin/cvmbench
 lib/libguest.cva: scripts/guest-library src/runtime/string.c src/runtime/ctype.c include/string.h include/ctype.h include/stddef.h bin/cvmcc bin/cvmar $(TOOLS) | lib
 	sh scripts/guest-library
 
-lib/libperipherals.cva: scripts/peripheral-library libraries/emc2101/emc2101.c include/sensors/emc2101.h include/hal/i2c.h include/cvm_devices.h bin/cvmcc bin/cvmar $(TOOLS) | lib
+lib/libperipherals.cva: scripts/peripheral-library libraries/emc2101/emc2101.c libraries/ssd1306/ssd1306.c include/displays/ssd1306.h include/sensors/emc2101.h include/hal/i2c.h include/cvm_devices.h bin/cvmcc bin/cvmar $(TOOLS) | lib
 	sh scripts/peripheral-library

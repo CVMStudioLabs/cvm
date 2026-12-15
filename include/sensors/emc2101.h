@@ -7,4 +7,6 @@
 int emc2101_identify(void);
 /** Read signed whole degrees Celsius from the internal sensor. */
 int emc2101_temperature(void);
+/** Return a recoverable bus status. Leave degrees unchanged on failure. */
+int emc2101_sample(int *degrees);
 #endif

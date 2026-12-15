@@ -79,15 +79,18 @@ int main(int argc, char **argv) {
   int verify = 0;
   int bundled = argc == 1, pack = argc == 3 && !strcmp(argv[1], "--pack");
   int inspect = 0, profiling = 0, detail = 0, i;
+  const char *capture = NULL;
   HostOptions options = {0};
   Sim sim;
   const CvmHost *host = NULL;
-  const char *usage = "usage: cvm [--target "
-                      "vm|sim|sim-f446re|sim-pico2|sim-feather] [--emc2101 C] "
-                      "[--console stdio|uart] "
-                      "[--ram BYTES] [--registers WORDS] [--frames COUNT] "
-                      "[--expect HEX] [--budget COUNT] [--verify] "
-                      "[--resources|--profile|--profile-pc] file.cvm\n";
+  const char *usage =
+      "usage: cvm [--target "
+      "vm|sim|sim-f446re|sim-pico2|sim-feather] [--emc2101 C] [--ssd1306] "
+      "[--replay FILE] "
+      "[--console stdio|uart] "
+      "[--ram BYTES] [--registers WORDS] [--frames COUNT] "
+      "[--expect HEX] [--budget COUNT] [--verify] "
+      "[--capture FILE] [--resources|--profile|--profile-pc] file.cvm\n";
   CvmProfile profile = {0};
   FILE *f;
   long n;
@@ -100,6 +103,12 @@ int main(int argc, char **argv) {
     return 0;
   }
   for (i = pack ? 2 : 1; i < argc - 1; i++) {
+    if (!strcmp(argv[i], "--capture")) {
+      if (capture || ++i >= argc - 1)
+        return 2;
+      capture = argv[i];
+      continue;
+    }
     if (!strcmp(argv[i], "--expect")) {
       char *end;
       unsigned long hash;
@@ -138,10 +147,20 @@ int main(int argc, char **argv) {
       return 2;
     }
   }
+  if (capture && (!options.with_oled || inspect || verify ||
+                  !strcmp(capture, argv[argc - 1]) ||
+                  (options.trace && !strcmp(capture, options.trace)))) {
+    fputs(
+        "capture needs a running OLED simulation and a separate output path\n",
+        stderr);
+    return 2;
+  }
   if ((budget && (profiling || inspect || verify)) || (verify && profiling) ||
       (inspect && profiling) ||
       (!bundled && (i != argc - 1 || argv[i][0] == '-')) ||
-      ((options.uart_console || options.with_sensor) && !options.profile)) {
+      ((options.uart_console || options.with_sensor || options.with_oled ||
+        options.trace) &&
+       !options.profile)) {
     fputs(usage, stderr);
     return 2;
   }
@@ -187,6 +206,11 @@ int main(int argc, char **argv) {
     free(image);
     return 125;
   }
+  if (capture && !(sim.capture = fopen(capture, "wb"))) {
+    perror(capture);
+    free(image);
+    return 125;
+  }
   if (verify || budget) {
     CvmState session;
     cvm_start_host(&session, &vm, image, (size_t)n, host);
@@ -224,6 +248,11 @@ int main(int argc, char **argv) {
     free(profile.pc_counts);
   } else
     err = cvm_run_host(&vm, image, (size_t)n, host);
+  if (capture) {
+    int ok = !err && sim_frame(&sim, sim.capture);
+    if ((fclose(sim.capture) || !ok) && !err)
+      err = "cannot write display capture";
+  }
   free(image);
   if (err) {
     fprintf(stderr, "cvm: %s\n", err);
