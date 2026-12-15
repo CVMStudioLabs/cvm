@@ -6,7 +6,7 @@ TOOLS = bin/cvmpp bin/cvmscan bin/cvmparse bin/cvmgen bin/cvmld
 HEADERS = src/checksum.h src/promote.h src/common.h src/tree.h src/lex.h src/isa.h src/cvm.h src/opt.h src/alu.h src/profile.h src/debug.h src/names.h
 
 .PHONY: all clean test compare llvm
-all: bin/cvm bin/cvmagent bin/cvmdbg bin/cvmcc bin/cvmar $(TOOLS) lib
+all: lib/libguest.cva bin/cvm bin/cvmagent bin/cvmdbg bin/cvmcc bin/cvmar $(TOOLS) lib
 
 bin lib build/make:
 	mkdir -p $@
@@ -120,3 +120,6 @@ bin/cvmbench: build/make/runner.o lib/libcvm_core.a | bin
 .PHONY: benchmark-python
 benchmark-python: all bin/cvmbench
 	python3 benchmarks/compare_python.py
+
+lib/libguest.cva: scripts/guest-library src/runtime/string.c src/runtime/ctype.c include/string.h include/ctype.h include/stddef.h bin/cvmcc bin/cvmar $(TOOLS) | lib
+	sh scripts/guest-library

@@ -114,3 +114,19 @@ add_custom_target(cvmar ALL
   VERBATIM)
 add_dependencies(cvmcc cvmar cvm)
 install(PROGRAMS src/cvmar.sh DESTINATION bin RENAME cvmar)
+
+# Execute the just-built compiler only on hosts that can run it.
+if(NOT CMAKE_CROSSCOMPILING)
+  add_custom_command(OUTPUT "${lib_dir}/libguest.cva"
+    COMMAND sh scripts/guest-library
+    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+    DEPENDS cvmcc "${driver}" cvmpp cvmscan cvmparse cvmgen
+            scripts/guest-library src/cvmar.sh src/runtime/ctype.c src/runtime/string.c
+            include/ctype.h include/string.h include/stddef.h
+    VERBATIM)
+  add_custom_target(guest_library ALL DEPENDS "${lib_dir}/libguest.cva")
+  if(BUILD_TESTING)
+    add_dependencies(test-binaries guest_library)
+  endif()
+  install(FILES "${lib_dir}/libguest.cva" DESTINATION lib)
+endif()

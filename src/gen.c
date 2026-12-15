@@ -878,6 +878,10 @@ static void initializer(Type *t, Node *n, int dest, int off) {
     store(val(op2(ADD, dest, imm(off)), t), eval(n));
     return;
   }
+  /* A casted integer zero (including stddef.h NULL) needs no relocation. */
+  if (t->kind == 'p' && IS(n, "cast") && IS(n->c, "num") &&
+      constant(n->c) == 0)
+    n = n->c;
   if (t->kind == 'p' && !IS(n, "num")) {
     if (IS(n, "binary") && EQS(n->s, "+")) {
       w = constant(n->b) * t->base->size;
