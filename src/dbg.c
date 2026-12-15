@@ -38,12 +38,80 @@ static View view(void) {
 static Sim sim;
 static const CvmHost *host;
 
-static struct {
-  Word start, size;
+typedef struct {
+  Word pc, hits;
+  int enabled, temporary;
+  char condition[256];
+} Breakpoint;
+static Breakpoint points[256];
+static int check_break(void) {
+  unsigned id;
+  Breakpoint *point;
+  if (state.pc >= state.size || !(id = breaks[state.pc]))
+    return 0;
+  point = points + id;
+  if (!point->enabled)
+    return 0;
+  if (point->condition[0]) {
+    View v = view();
+    DValue result;
+    if (!evaluate(&v, point->condition, 0, &result) ||
+        (result.type->kind != 'i' && result.type->kind != 'p')) {
+      fprintf(stderr, "cannot evaluate breakpoint %u condition\n", id);
+      return 1;
+    }
+    if (!result.value)
+      return 0;
+  }
+  ++point->hits;
+  fprintf(stderr, "breakpoint at pc %lu (#%u hit %lu)\n", U(state.pc), id,
+          U(point->hits));
+  if (point->temporary)
+    breaks[state.pc] = 0;
+  return 1;
+}
+
+#define WATCHES 16
+typedef struct {
+  Word start, size, offset, length;
+  char mode;
   int event, filter_kind, filter_source;
   Word kind, source;
   unsigned char *before;
-} watch;
+} Watch;
+static Watch watches[WATCHES];
+static int watch_count;
+static void unwatch(unsigned slot) {
+  free(watches[slot].before);
+  memset(watches + slot, 0, sizeof *watches);
+  while (watch_count && !watches[watch_count - 1].size &&
+         !watches[watch_count - 1].event)
+    --watch_count;
+}
+static int watch_ram(Word address, Word size, char mode, int append) {
+  unsigned char *buf;
+  int slot = 0;
+  if (!size || address >= MEMORY || size > MEMORY - address)
+    return -1;
+  if (append)
+    for (slot = 1; slot < WATCHES && watches[slot].size; ++slot) {
+    }
+  if (slot == WATCHES)
+    return -1;
+  buf = malloc(size);
+  if (!buf)
+    return -1;
+  unwatch(slot);
+  watches[slot].start = address;
+  watches[slot].size = size;
+  watches[slot].mode = mode;
+  watches[slot].before = buf;
+  if (watch_count <= slot)
+    watch_count = slot + 1;
+  fprintf(stderr, "watching data %lu length %lu (#%d %c)\n", U(address),
+          U(size), slot + 1, mode);
+  return 0;
+}
 
 static void show_reg(Word n, Word value) {
   fprintf(stderr, "r%lu = 0x%08lx (", U(n), U(value));
@@ -136,10 +204,26 @@ static void backtrace(void) {
 
 /* Intersect the pending write with the watch range. Both ends are
    validated before addition, even when inspecting a faulting program. */
-static Word snapshot(const CvmInstruction *ins, Word *start) {
+static Word snapshot(Watch *w, const CvmInstruction *ins, Word *start) {
   Word *r = regs + state.base, addr, n, end;
-  if (host && ins->op == NATIVE && ins->b == CVM_EVENT_POLL && ins->c == 1 &&
-      state.nargs == 1) {
+  if (w->mode == 'r') {
+    if (ins->b >= state.count)
+      return 0;
+    addr = r[ins->b];
+    if (ins->op == LOAD)
+      n = ins->c;
+    else if (ins->op == COPY && ins->c < state.count)
+      n = r[ins->c];
+    else if (ins->op == PUTS && addr < MEMORY) {
+      n = 0;
+      while (n < MEMORY - addr && memory[addr + n])
+        ++n;
+      if (n < MEMORY - addr)
+        ++n;
+    } else
+      return 0;
+  } else if (host && ins->op == NATIVE && ins->b == CVM_EVENT_POLL &&
+             ins->c == 1 && state.nargs == 1) {
     addr = r[state.count];
     n = CVM_EVENT_BYTES;
   } else if (ins->a >= state.count || ins->b >= state.count)
@@ -154,13 +238,13 @@ static Word snapshot(const CvmInstruction *ins, Word *start) {
     return 0;
   if (addr >= MEMORY || n > MEMORY - addr)
     return 0;
-  *start = addr > watch.start ? addr : watch.start;
+  *start = addr > w->start ? addr : w->start;
   end = addr + n;
-  if (end > watch.start + watch.size)
-    end = watch.start + watch.size;
+  if (end > w->start + w->size)
+    end = w->start + w->size;
   if (end <= *start)
     return 0;
-  memcpy(watch.before, memory + *start, end - *start);
+  memcpy(w->before, memory + *start, end - *start);
   return end - *start;
 }
 
@@ -225,53 +309,61 @@ static void resume(enum Mode mode, Word limit) {
        (ins.op != CALL && ins.op != CALLD && ins.op != CALL1)))
     mode = STEP;
   while (state.status == CVM_READY) {
-    Word pc = state.pc, start = 0, n = 0, i;
-    Word previous = sim.output, writes = sim.writes;
+    Word pc = state.pc, previous = sim.output, writes = sim.writes;
+    int slot, stop = 0, match = 0;
+    Watch *primary = watches;
     CvmEvent pending;
-    int match = 0;
-    if ((watch.event || (watch.size && watch.start < MEMORY)) &&
-        !cvm_decode(&state, pc, &ins)) {
-      if (!watch.event)
-        n = snapshot(&ins, &start);
-      /* Only a guest poll can remove the oldest record in this simulator. */
-      else if (ins.op == NATIVE && ins.b == CVM_EVENT_POLL &&
-               cvm_events_inspect(&sim.events, NULL, &pending))
-        match = (!watch.filter_kind || pending.kind == watch.kind) &&
-                (!watch.filter_source || pending.source == watch.source);
+    if (watch_count && !cvm_decode(&state, pc, &ins)) {
+      for (slot = 0; slot < watch_count; slot++) {
+        Watch *w = watches + slot;
+        w->length =
+            w->size && w->start < MEMORY ? snapshot(w, &ins, &w->offset) : 0;
+      }
+      if (primary->event && ins.op == NATIVE && ins.b == CVM_EVENT_POLL &&
+          cvm_events_inspect(&sim.events, NULL, &pending))
+        match = (!primary->filter_kind || primary->kind == pending.kind) &&
+                (!primary->filter_source || primary->source == pending.source);
     }
     if (cvm_step(&state) != CVM_READY)
       break;
     if (match && regs[state.base + ins.a]) {
       fprintf(stderr, "delivered at pc %lu ", U(pc));
       show_event(&pending);
-      break;
+      stop = 1;
     }
-    /* Inspect the simulator directly, never re-read a device for display. */
-    if (watch.size && watch.start == CVM_GPIO_OUTPUT && writes != sim.writes) {
+    if (primary->size && primary->start == CVM_GPIO_OUTPUT &&
+        writes != sim.writes) {
       fprintf(stderr, "write at pc %lu GPIO_OUTPUT: 0x%08lx -> 0x%08lx\n",
               U(pc), U(previous), U(sim.output));
-      break;
+      stop = 1;
     }
-    /* Empty polls leave RAM untouched. A successful poll returns one. */
-    if (n && (ins.op != NATIVE || regs[state.base + ins.a])) {
-      fprintf(stderr, "write at pc %lu data %lu length %lu\n", U(pc), U(start),
-              U(n));
-      for (i = 0; i < n; i++)
-        if (watch.before[i] != memory[start + i]) {
+    for (slot = 0; slot < watch_count; slot++) {
+      Watch *w = watches + slot;
+      Word i, start = w->offset, n = w->length;
+      if (!n || (ins.op == NATIVE && !regs[state.base + ins.a]))
+        continue;
+      for (i = 0; i < n && w->before[i] == memory[start + i]; ++i) {
+      }
+      if (w->mode == 'c' && i == n)
+        continue;
+      fprintf(stderr, "%s at pc %lu data %lu length %lu (#%d)\n",
+              w->mode == 'r' ? "read" : "write", U(pc), U(start), U(n),
+              slot + 1);
+      if (w->mode != 'r') {
+        if (i == n)
+          fprintf(stderr, "bytes unchanged\n");
+        else
           fprintf(stderr, "data %lu: %02x -> %02x\n", U(start + i),
-                  (unsigned)watch.before[i], (unsigned)memory[start + i]);
-          break;
-        }
-      if (i == n)
-        fprintf(stderr, "bytes unchanged\n");
-      break;
+                  (unsigned)w->before[i], (unsigned)memory[start + i]);
+      }
+      stop = 1;
     }
+    if (stop)
+      break;
     if (mode == STEP)
       break;
-    if (state.pc < state.size && breaks[state.pc]) {
-      fprintf(stderr, "breakpoint at pc %lu\n", U(state.pc));
+    if (check_break())
       break;
-    }
     if (mode == NEXT && state.pc == target && state.depth == depth)
       break;
     if ((mode == FINISH && state.depth < depth) ||
@@ -304,6 +396,10 @@ static int number(const char *s, Word *x) {
 }
 
 static void help(void) {
+  fputs("break|tbreak location [if condition] | info breakpoints | "
+        "enable|disable ID\n"
+        "watch|addwatch|rwatch|cwatch object | info watches | unwatch [ID]\n",
+        stderr);
   fputs("frame [number] | up | down | args | locals | globals | print "
         "expression | set object = expression | "
         "ptype name\n",
@@ -343,6 +439,87 @@ static int command(char *line) {
   }
   a = strtok(NULL, sep);
   b = strtok(NULL, sep);
+  if (EQ(cmd, "break") || EQ(cmd, "tbreak") || EQ(cmd, "delete")) {
+    unsigned id;
+    char *condition = NULL;
+    if (!a || (b && !EQ(b, "if")) || (b && EQ(cmd, "delete")))
+      return -1;
+    if (b && !(condition = strtok(NULL, "\r\n")))
+      return -1;
+    if (EQ(cmd, "delete") && *a == '#') {
+      if (!number(a + 1, &x) || !x || x >= 256 || breaks[points[x].pc] != x)
+        return -1;
+      x = points[x].pc;
+    } else if (!number(a, &x) && (!locations || !source_find(a, &x)))
+      return -1;
+    if (x >= state.size)
+      return -1;
+    if (EQ(cmd, "delete")) {
+      breaks[x] = 0;
+      return 0;
+    }
+    id = breaks[x];
+    if (!id)
+      for (id = 1; id < 256 && breaks[points[id].pc] == id; ++id) {
+      }
+    if (id == 256)
+      return -1;
+    breaks[x] = (unsigned char)id;
+    points[id].pc = x;
+    points[id].hits = 0;
+    points[id].enabled = 1;
+    points[id].temporary = EQ(cmd, "tbreak");
+    strcpy(points[id].condition, condition ? condition : "");
+    fprintf(stderr, "breakpoint set pc %lu (#%u)\n", U(x), id);
+    source_show(x);
+    return 0;
+  }
+  if (EQ(cmd, "info") && a && !b && EQ(a, "breakpoints")) {
+    for (i = 1; i < 256; i++)
+      if (breaks[points[i].pc] == i)
+        fprintf(stderr, "#%lu %s%s pc %lu hits %lu %s\n", U(i),
+                points[i].enabled ? "enabled" : "disabled",
+                points[i].temporary ? " temporary" : "", U(points[i].pc),
+                U(points[i].hits), points[i].condition);
+    return 0;
+  }
+  if (EQ(cmd, "enable") || EQ(cmd, "disable")) {
+    if (!a || b || !number(a, &x) || !x || x >= 256 ||
+        breaks[points[x].pc] != x)
+      return -1;
+    points[x].enabled = EQ(cmd, "enable");
+    return 0;
+  }
+  if (EQ(cmd, "info") && a && !b && EQ(a, "watches")) {
+    for (i = 0; i < (Word)watch_count; ++i)
+      if (watches[i].event || watches[i].size)
+        fprintf(stderr, "#%lu %c address %lu length %lu\n", U(i + 1),
+                watches[i].event ? 'e' : watches[i].mode, U(watches[i].start),
+                U(watches[i].size));
+    return 0;
+  }
+  if (EQ(cmd, "unwatch")) {
+    if (!a) {
+      while (watch_count)
+        unwatch(watch_count - 1);
+      return 0;
+    }
+    if (b || !number(a, &x) || !x || x > WATCHES)
+      return -1;
+    unwatch(x - 1);
+    return 0;
+  }
+  if (a && !b &&
+      (EQ(cmd, "watch") || EQ(cmd, "rwatch") || EQ(cmd, "cwatch") ||
+       EQ(cmd, "addwatch")) &&
+      !EQ(a, "event")) {
+    View v = view();
+    DValue value;
+    if (!evaluate(&v, a, 0, &value) || !value.address)
+      return -1;
+    return watch_ram(value.address, value.type->size,
+                     EQ(cmd, "addwatch") ? 'w' : *cmd, !EQ(cmd, "watch"));
+  }
   if (EQ(cmd, "frame") || EQ(cmd, "up") || EQ(cmd, "down")) {
     if (b || (a && (!EQ(cmd, "frame") || !number(a, &x))))
       return -1;
@@ -390,25 +567,19 @@ static int command(char *line) {
     source_functions();
     return 0;
   }
-  if (locations && (EQ(cmd, "break") || EQ(cmd, "delete")) && a && !b &&
-      !number(a, &x)) {
-    if (!source_find(a, &x))
-      return -1;
-    breaks[x] = (unsigned char)EQ(cmd, "break");
-    source_show(x);
-    return 0;
-  }
   if (host && EQ(cmd, "watch") && a && EQ(a, "event")) {
     char *source = strtok(NULL, sep);
     if ((b && !number(b, &x)) || (source && !number(source, &y)) ||
         strtok(NULL, sep))
       return -1;
-    watch.size = 0;
-    watch.event = 1;
-    watch.filter_kind = b != NULL;
-    watch.filter_source = source != NULL;
-    watch.kind = x;
-    watch.source = y;
+    unwatch(0);
+    if (!watch_count)
+      watch_count = 1;
+    watches[0].event = 1;
+    watches[0].filter_kind = b != NULL;
+    watches[0].filter_source = source != NULL;
+    watches[0].kind = x;
+    watches[0].source = y;
     fputs("watching event delivery\n", stderr);
     return 0;
   }
@@ -443,22 +614,20 @@ static int command(char *line) {
   } else if (host && EQ(cmd, "gpio") && a && !b) {
     sim.input = x;
   } else if (host && EQ(cmd, "watch") && b && x == CVM_GPIO_OUTPUT && y == 4) {
-    watch.event = 0;
-    watch.start = x;
-    watch.size = y;
+    unwatch(0);
+    if (!watch_count)
+      watch_count = 1;
+    watches[0].mode = 'w';
+    watches[0].start = x;
+    watches[0].size = y;
     fputs("watching GPIO_OUTPUT\n", stderr);
   } else if (EQ(cmd, "disasm")) {
     if (x >= state.size || !y || y > state.size - x)
       return -1;
     for (i = 0; i < y; i++)
       disasm(x + i, 0);
-  } else if (EQ(cmd, "break") || EQ(cmd, "delete")) {
-    if (!a || b || x >= state.size)
-      return -1;
-    breaks[x] = (unsigned char)EQ(cmd, "break");
-    fprintf(stderr, "breakpoint %s pc %lu\n", breaks[x] ? "set" : "deleted",
-            U(x));
-  } else if (EQ(cmd, "mem") || EQ(cmd, "watch")) {
+  } else if (EQ(cmd, "mem") || EQ(cmd, "watch") || EQ(cmd, "rwatch") ||
+             EQ(cmd, "cwatch") || EQ(cmd, "addwatch")) {
     if (!b || !y || x >= MEMORY || y > MEMORY - x)
       return -1;
     if (EQ(cmd, "mem")) {
@@ -470,14 +639,8 @@ static int command(char *line) {
           fputc('\n', stderr);
       }
     } else {
-      unsigned char *buf = realloc(watch.before, y);
-      if (!buf)
-        return -1;
-      watch.before = buf;
-      watch.event = 0;
-      watch.start = x;
-      watch.size = y;
-      fprintf(stderr, "watching data %lu length %lu\n", U(x), U(y));
+      return watch_ram(x, y, EQ(cmd, "addwatch") ? 'w' : *cmd,
+                       !EQ(cmd, "watch"));
     }
   } else if (EQ(cmd, "continue") || EQ(cmd, "c") || EQ(cmd, "next") ||
              EQ(cmd, "n") || EQ(cmd, "nexti") || EQ(cmd, "ni")) {
@@ -501,10 +664,7 @@ static int command(char *line) {
     where();
   else if (EQ(cmd, "bt"))
     backtrace();
-  else if (EQ(cmd, "unwatch")) {
-    watch.event = 0;
-    watch.size = 0;
-  } else if (EQ(cmd, "help"))
+  else if (EQ(cmd, "help"))
     help();
   else if (EQ(cmd, "restart")) {
     selected = 0;
@@ -649,7 +809,8 @@ done:
     fclose(guest);
   source_free();
   free(breaks);
-  free(watch.before);
+  while (watch_count)
+    unwatch(watch_count - 1);
   free(image);
   return rc;
 }
