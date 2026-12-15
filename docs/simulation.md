@@ -1,0 +1,157 @@
+# Simulation lab
+
+Run guest C on a virtual Feather RP2350 with an EMC2101 temperature input
+and an SSD1306 display. No device, credentials or network access are
+needed for these exercises. Both peripherals are reference examples.
+Physical testing on the [reference board](embedded.md) remains required
+before claiming hardware support. Purchases are deferred.
+
+## First run
+
+After a normal build, run from the checkout root. The optional `cvmlab`
+launcher uses Python 3.8 or newer and only its standard library. There is
+also a [C89 tool workflow](#direct-tool-workflow) without Python.
+
+```sh
+bin/cvmlab list
+bin/cvmlab run weather
+bin/cvmlab show weather
+bin/cvmlab debug weather
+```
+
+The [weather example](../examples/simulation/weather.c) takes five
+measurements. Four one-second delays advance virtual time without sleeping.
+The [trace](../examples/simulation/weather.trace) disconnects the sensor at
+two seconds and reconnects it one second later. Expect these lines.
+
+```text
+23 C
+-5 C
+sensor unavailable
+12 C
+27 C
+```
+
+`show` also prints each captured frame cropped to its lit pixels.
+The pixels come from the display model's RAM, independently of the console
+text. Use `bin/cvmlab show ssd1306` for a single display example and
+`bin/cvmlab run emc2101` for the original byte-register example.
+
+## Change a reading in the debugger
+
+In `bin/cvmlab debug weather`, enter these lines at the prompt.
+
+```text
+controls
+break weather.c:34
+c
+control 0x4c temperature 31
+delete #1
+c
+display
+restart
+c
+```
+
+The breakpoint stops before the first sample. The first line changes to
+`31 C`. Later trace entries override interactive changes. Restart restores
+the original configuration and reapplies time-zero entries. Use `devices`,
+`events`, `locals` and `screen` to inspect a paused guest. The sidebar
+shows device state, clock and pending events when space permits. Use
+`display` at a stop to inspect the visible pixels or `q` to leave.
+
+`controls` lists the address, name, current value, unit and bounds.
+`control ADDRESS NAME VALUE` changes a value without issuing a bus read.
+All attached models have `online` and `timeout` boolean controls. A timeout
+is an injected status, never a real delay. Try `control 0x4c online 0` or
+`control 0x4c timeout 1`. Use 1 and 0 respectively to restore service.
+The original `temperature N` shortcut still works.
+
+## Direct tool workflow
+
+```sh
+bin/cvmcc -g examples/simulation/weather.c -lperipherals -o build/weather.cvm
+bin/cvm --target sim-feather --emc2101 23 --ssd1306 --replay examples/simulation/weather.trace --capture build/weather.pbm build/weather.cvm
+bin/cvmdbg --tui --target sim-feather --emc2101 23 --ssd1306 --replay examples/simulation/weather.trace build/weather.cvm
+```
+
+Use a new, separate output file for `--capture`. The runner writes a binary
+PBM image just before every guest delay and one on successful halt.
+Each frame has header `P4`, dimensions 128 by 64 and 1,024 raster bytes
+with the leftmost pixel in the high bit. Set bits denote lit pixels.
+The weather sequence occupies 5,170 bytes. Some image viewers show
+only the first image. Use `--budget` with unbounded examples to limit
+runtime and capture growth.
+
+## Trace files
+
+One entry per line, in nondecreasing decimal milliseconds. Use spaces or
+tabs, blank lines and whole-line comments starting with `#`. Use decimal
+or hexadecimal addresses and masks. A control value is signed decimal.
+The simulator validates the entire trace before starting. The limit is
+256 changes, each line under 256 bytes including its newline.
+
+```text
+# ms  address  control      value
+0     0x4c     temperature  19
+100   0x4c     timeout      1
+200   0x4c     timeout      0
+200   gpio     0x20
+250   event    1 2 65
+```
+
+`gpio` replaces the input word. `event` posts kind, source and value using
+the scheduled timestamp. Normal queue overflow rules apply. A delay or
+debugger `advance` consumes every crossed change in file order. A trace
+runs once per restart, even across clock wrap. Time advances only on
+explicit delays or debugger commands. No bus timing or CPU cycles are
+emulated.
+
+## Offline projects and catalog
+
+Copy [weather.json](../examples/simulation/weather.json), its C file and
+trace into a directory of your own. Try `bin/cvmlab check path/to/weather.json`
+and replace `check` with `run`, `show` or `debug`. Each action rebuilds in
+a fresh directory and verifies the image with its selected services.
+`check` stops before guest execution. Use trusted C sources, just as when
+invoking the compiler directly.
+
+Schema 1 uses the following required keys.
+
+| Key | Meaning |
+| --- | --- |
+| `schema` | Integer 1 |
+| `board` | A [local simulator profile](hal.md#board-profiles) |
+| `source`, `trace` | One relative C source and a relative trace file, or null for no trace |
+| `devices` | Object mapping catalog IDs to exact supported version strings |
+| `requires` | Array of required HAL service names |
+| `pins` | Additional exclusive virtual line numbers, 0 through 31 |
+
+The launcher rejects duplicate fields, unknown models, incompatible
+versions, invalid addresses, missing services, overlapping declared lines
+and paths escaping the project. The Feather profile reserves GP2, GP3 and
+GP7. Other profiles reserve their mapped LED and button lines. This is a
+logical resource check. Electrical compatibility still needs hardware review.
+
+Use `--catalog DIR` to validate an alternate SDK data tree with `libraries/`,
+`include/` and `examples/`. Model names resolve through the launcher's
+allowlist. Metadata cannot supply executable commands. A new model needs
+registration in C, the launcher model table, installation rules and tests.
+See [how to add a peripheral](peripherals.md#add-a-peripheral). Installed
+catalog entries and examples live under `share/cvm/`.
+
+## Display contract
+
+The [SSD1306 model](../src/sim/ssd1306.c) uses address `0x3c` and
+eight pages of 128 columns. Each data byte represents eight vertical
+pixels, least significant bit first. A command packet starts with control
+byte 0 and a data packet with `0x40`. The model supports page selection
+(`b0`–`b7`), low and high column commands, normal and inverse modes and
+display off/on. A data write wraps within its page. Unsupported commands
+report a rejected transfer. Reset blanks and clears the panel.
+
+The [guest library](../include/displays/ssd1306.h) assumes page mode.
+It implements a subset of the [controller data sheet](https://cdn-shop.adafruit.com/datasheets/SSD1306.pdf).
+Actual module wiring, reset, charge pump, addressing and panel initialization
+still require validation. Use the display and sensor as examples of the
+interfaces while the early peripheral list remains open.

@@ -28,7 +28,7 @@ to initialize the target and its own memory view. All requests are sequential.
 | --- | --- |
 | O | One guest output byte. |
 | I | No payload. The client must reply with one word containing an input byte or 0xffffffff for EOF. |
-| M | RAM offset, byte count and changed range bytes following a STORE, COPY or FILL. |
+| M | RAM offset, byte count and written range after STORE, COPY, FILL, event delivery or an I²C receive. |
 | S | Execution state described below. |
 
 S begins with the number of instructions attempted, status (0 ready,
@@ -43,8 +43,11 @@ count, saved SP and result register index.
 The client applies M updates in order and never runs a second copy of a
 target instruction. It evaluates conditions and handles watch snapshots.
 The target checks stop PCs after stepping so resuming at a breakpoint
-makes progress. The implementation supports the plain VM. Adding a native
-service that modifies RAM would require a corresponding update mechanism.
+makes progress. The hosted agent can bind a local simulator profile with
+`cvm_agent_host`. The existing M record also carries a delivered event
+or the completed prefix of a receive. R resets devices and rewinds the
+trace. Any future service that writes guest memory must describe its
+changed ranges too. No model-control messages are sent over DBG1.
 
 Use a private link. Version and checksum detect mistakes and do not
 authenticate a peer. The stream has no resynchronization after corruption.

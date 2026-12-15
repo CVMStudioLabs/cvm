@@ -5,6 +5,15 @@ connect a [Feather RP2350](embedded.md) over USB, upload the **same image**
 and stop at a source breakpoint. After a one-time firmware installation,
 changing a guest program should require only a new application upload.
 
+**Hardware remains a release requirement.** Purchases are deferred.
+Continue host work independently. Keep P2–P4, physical USB, flash recovery
+and hardware debugging open until measured on the target. Simulator passes
+cannot close those checks. No purchase date is assumed.
+
+The EMC2101 and SSD1306 exercise the interfaces. Revisit the first supported
+peripheral list when Adafruit feedback is available. Track demand, driver
+scope, bus requirements and the ability to verify each device on hardware.
+
 This is a development plan. The identifiers below name proposed review
 units. They are independent of GitHub PR numbers.
 
@@ -13,8 +22,8 @@ units. They are independent of GitHub PR numbers.
 Today [cvmcc](user-guide.md) builds guest images, [cvm](vm.md) runs them
 and [cvmdbg](debugger.md) provides console source debugging. The
 [HAL](hal.md) has Linux simulations and the [debug agent](debug-protocol.md)
-can control a plain VM over a byte stream. The first Feather simulator
-profile and a temperature sensor example are available. Physical Feather
+can control a plain VM over a byte stream. The [simulation lab](simulation.md) now supports a virtual Feather, sensor,
+display, scheduled inputs and an offline catalog. Physical Feather
 firmware, the application loader and [CVM Studio](studio.md) are planned.
 
 Prioritize the peripheral contract and repeatable headless examples before
@@ -24,8 +33,8 @@ debugger sessions. Hardware bring-up can progress independently.
 | Milestone | Depends on | What a user can demonstrate |
 | --- | --- | --- |
 | D1 and P1 (host implementation available) | Existing HAL | Run a guest driver on a virtual Feather and change a sensor input |
-| D2–D3 | D1 | Handle missing parts and replay a sensor and display project |
-| D4 | D2–D3 | Validate a project against an offline device catalog |
+| D2–D3 (host implementation available) | D1 | Handle missing parts and replay a sensor and display project |
+| D4 (initial CLI available) | D2–D3 | Validate a project against an offline device catalog |
 | P2–P3 | P1, D1, hardware | Run an embedded image and use real peripherals on Arm |
 | P4 | P2–P3 | Repeat with identical bytecode on RISC-V |
 | M1–M2 | Host tests can start immediately. USB needs P2. | Identify the board and run a RAM upload |
@@ -52,35 +61,36 @@ temperature in the debugger and restart. Check reset, invalid registers,
 address conflicts, read-only and write-only devices, detach and isolation.
 Physical sensor validation belongs to P3.
 
-### D2 — Recoverable transactions and inspection (next)
+### D2 — Recoverable transactions and inspection (available)
 
-Design negotiated HAL operations for status-bearing I²C transactions and
-bounded multi-byte transfers. Preserve existing trapping calls. Distinguish
-an unavailable bus, absent device, rejected register and timeout. Check
-guest ranges before transfers and synchronize native RAM changes with the
-debugger. Add a common interface for typed model controls and side-effect-free
-inspection so frontends can enumerate inputs without device-specific commands.
+Optional [HAL services 15 and 16](peripherals.md#recoverable-transfers)
+report status and completed length. The simulator exposes numeric and
+boolean controls. The debugger observes partial receives locally and
+through DBG1 RAM updates. Hidden physical bus timing remains unverified.
 
 **Acceptance.** Unplug a simulated sensor during polling and recover
 without restarting the application. Test partial transfers, out-of-bounds
 buffers, timeouts and unchanged legacy behavior. Query an input's unit,
 limits and value through the generic interface.
 
-### D3 — Second driver and replayable simulation
+### D3 — Second driver and replayable simulation (available)
 
-Use a multi-byte device such as an SSD1306 display to test the interface
-beyond one-byte reads. Give the display model a bounded framebuffer.
-Schedule sensor changes using the simulated clock. Keep rendering optional.
+The [weather project](../examples/simulation/weather.json) combines a
+temperature sensor with a page-mode SSD1306 model. The virtual clock
+drives input changes, disconnects, timeouts, GPIO and posted events.
+Compare PBM frames or inspect the display in the debugger.
 
 **Acceptance.** Feed a recorded sequence to a sensor-to-display example.
 Compare framebuffer snapshots and guest output across repeated headless
 runs. Reset and run a second independent session without shared state.
 
-### D4 — Offline catalog
+### D4 — Offline catalog (CLI available)
 
-Validate device descriptions, versions, required HAL services, model IDs,
-addresses, pin use and example paths. Keep unverified hardware clearly
-marked. Package the same catalog with the standalone SDK and IDE.
+[cvmlab](simulation.md#offline-projects-and-catalog) checks the two bundled
+models, pinned versions, paths, addresses, requested HAL services and
+virtual line conflicts before execution. The SDK installs the examples
+and descriptions. Reuse the same data in Studio when the editor is ready.
+Extend the model registry as additional parts are selected.
 
 **Acceptance.** Build each bundled example offline and reject conflicting
 addresses, unsupported versions, unsafe paths and unavailable services
@@ -211,10 +221,9 @@ and recovery through the board's ROM bootloader.
 Adapt the existing [DBG1 agent](debug-protocol.md) to a dedicated logical
 channel. Define how the monitor passes exclusive VM ownership to the
 agent and regains it on detach. Start with a fresh debug session. DBG1
-resets the guest and currently supports only the plain VM. Preserve that
-behavior for existing clients. Negotiate a versioned extension for host
-bindings and changes to guest RAM made by native services, including event
-delivery. Keep breakpoint evaluation on the desktop.
+resets the guest. Its hosted simulator reports event and I²C changes
+via M records. Preserve this behavior and negotiate board capabilities
+and any additional native write ranges over the monitor. Keep breakpoint evaluation on the desktop.
 
 **Acceptance.** Check image identity before using the local debug map.
 Compare scripted local and remote stops, caller locals, watches, edits
@@ -239,6 +248,10 @@ a syntax error, jump to it, fix it and run. A failed build must never
 silently launch a previous image. Exercise paths containing spaces.
 
 ### I2 — Simulator and source debugging
+
+The standalone [simulation lab](simulation.md) already exercises source
+breakpoints, control edits, pending events and display inspection. Editor
+integration, project management and a graphical frontend remain open.
 
 Reuse `cvmdbg` commands and source mapping for breakpoints, stepping,
 locals, watches and the call stack. Show the selected board, memory limits,

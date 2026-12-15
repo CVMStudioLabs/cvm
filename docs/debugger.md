@@ -74,7 +74,7 @@ Put options before the image. Use `help` inside the debugger and
   bytecode. Only open trusted debug maps.
 - `--target vm` is the default. Local simulation also supports `sim`,
   `sim-f446re`, `sim-feather` and `sim-pico2`. The UART console requires a simulator.
-  Remote mode uses the plain VM and its standard console.
+  In remote mode configure any simulation on the agent.
 - `--input` supplies guest bytes and `-x` reads debugger commands from a file.
   See [stream routing](#scripted-sessions-and-guest-io) for details.
 
@@ -353,6 +353,10 @@ call or STORE. GPIO and event watches occupy the primary slot.
 It inspects simulator state without issuing an extra MMIO read. The `mem`
 command stays within RAM. Restart resets the devices and preserves the watch.
 
+See the [simulation lab](simulation.md) for `controls`,
+`control ADDRESS NAME VALUE`, `display`, replay and screen capture.
+The source sidebar includes simulation state when space permits.
+
 Start with `--target sim-feather --emc2101 23` to attach the
 [virtual temperature sensor](peripherals.md). Use `devices` to list models,
 then `temperature -5` while paused to change the next sample. The range
@@ -496,8 +500,11 @@ traffic. Guest I/O travels inside the protocol, keeping `--input`, `-x`
 and debugger stdout behavior consistent with local mode. You can also add
 `--tui` to the debugger command.
 
-The current agent supports plain VM images. Local simulator commands and
-device services are unavailable remotely. The transport assumes a trusted,
+The agent defaults to a plain VM. For simulated peripherals add
+`--target sim-feather --emc2101 23 --ssd1306` and optionally `--replay FILE`
+to **cvmagent**. Its native UART output is disabled to keep protocol bytes
+separate. Interactive model controls remain local. Remote memory updates
+include event records and I²C receives. The transport assumes a trusted,
 ordered, reliable link. It has no authentication, retries, device discovery,
 a firmware loader or automatic reconnection. Do not expose it to untrusted peers. Real
 UART or USB adapters and board timing still need hardware validation.

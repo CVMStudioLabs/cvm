@@ -105,6 +105,13 @@ of initial RAM and peaked at 8,848 local stack bytes, 35 registers and four
 saved frames. The image occupied 73,492 bytes. These host figures explain
 why the larger profile is useful and may change as the scanner evolves.
 
+## Physical verification requirement
+
+Hardware purchases are deferred. Keep the checks below open until the
+physical board is available. The [simulation lab](simulation.md) provides
+repeatable guest tests in the meantime. It cannot establish timing,
+electrical compatibility, USB reliability or flash recovery.
+
 ## First hardware checks
 
 1. Confirm that the embedded counter prints `counter ok` and returns zero.

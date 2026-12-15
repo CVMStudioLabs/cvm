@@ -82,6 +82,11 @@ unsigned 32-bit words. Device state starts at zero except for the released PC13 
 | 12 | `event_poll(&event)` | Deliver one [queued event](hal.md#native-interrupts-and-guest-events) or return zero. |
 | 13 | `gpio_toggle(device)` | Toggle a mapped output and return its logical level. |
 | 14 | `gpio_get(device)` | Read a mapped logical input. |
+| 15 | `i2c_receive(address, reg, dest, count)` | Receive a bounded prefix into guest RAM. |
+| 16 | `i2c_send(address, reg, src, count)` | Send a bounded packet. |
+
+See [transfer status](peripherals.md#recoverable-transfers) and the
+[simulation lab](simulation.md) for scripted input and display capture.
 
 See [virtual time](../examples/vm/virtual_time.c),
 [SPI and UART](../examples/vm/spi_uart.c), [I²C](../examples/vm/i2c.c)

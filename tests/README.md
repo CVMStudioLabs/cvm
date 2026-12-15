@@ -21,6 +21,8 @@ uses a POSIX shell and the usual Unix utilities.
 | debugger | Stepping fixtures, a comparison with continuous execution and [scripted sessions](debug/check.sh) and [simulator inspection and event watches](hal/debugger.sh) |
 | events | [FIFO and guest buffer fixtures](unit/events.c), [injection, timing and isolation](hal/events.sh) |
 | board | [Board registration](unit/board.c), [profile tests](hal/boards.sh) and [VM isolation](hal/isolation.c) |
+| simulation | [Transfer errors, local and remote watches, GPIO, event replay, OLED snapshots and reset](simulation/check.sh) |
+| catalog | [Optional Python 3.8+ launcher validation and example builds](simulation/catalog.py) |
 | peripheral | [I²C model callbacks](peripherals/bus.c), guest driver, debugger injection and Feather profile |
 | hal | [Console and driver fixtures](unit/hal.c) and [hosted console routes](hal/check.sh) |
 | host | [Native and MMIO fixtures](unit/host.c), [target and simulator tests](host/check.sh) |

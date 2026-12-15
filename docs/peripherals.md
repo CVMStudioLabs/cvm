@@ -47,7 +47,7 @@ Try `break emc2101_temperature`, `c`, `temperature 9` and `c`.
 
 The first driver reads the internal temperature of the
 [Adafruit EMC2101 breakout](https://learn.adafruit.com/emc2101-fan-controller-and-temperature-sensor).
-It exercises a real register protocol within the current one-byte HAL.
+The original example uses one-byte register calls. The [simulation lab](simulation.md) also exercises recoverable block transfers.
 Consult the [device data sheet](https://docs.rs-online.com/7e3c/A700000013416744.pdf)
 for the temperature encoding and the [Adafruit register definitions](https://github.com/adafruit/Adafruit_EMC2101/blob/master/Adafruit_EMC2101.h)
 for part IDs. For future hardware testing use the Feather's
@@ -64,7 +64,7 @@ control. Other registers and writes fail. A readable but unexpected ID
 returns zero from identification. An absent address or failed transaction
 traps with `native call failed` under the existing HAL. A service availability
 query reports bus support only. Do not scan arbitrary addresses with trapping
-reads. Recoverable bus errors are a [roadmap item](roadmap.md#peripheral-ecosystem).
+reads. Use `emc2101_sample(&degrees)` for a recoverable read. It leaves the supplied integer unchanged on failure.
 
 ## Layer boundaries
 
@@ -101,7 +101,7 @@ int main(void) {
   cvm_hal_init(&hal);
   cvm_sim_bus_init(&bus);
   if (cvm_sim_emc2101_init(&sensor, 23) ||
-      cvm_sim_attach(&bus, 0x4c, &sensor.device))
+      cvm_sim_emc2101_attach(&bus, &sensor))
     return 1;
   cvm_hal_i2c(&hal, &bus.driver);
   if (hal.i2c->read(hal.i2c->context, 0x4c, 0, &sample))
@@ -150,10 +150,48 @@ See the [extension header](../src/sim/i2c.h) and the independent
 5. Compare the same guest image against real hardware before claiming
    hardware support. Record board revision, firmware and observed behavior.
 
-The schema 1 JSON file is a **catalog prototype**. Paths are relative to
-the project root or installed `share/cvm/` tree. Header names are relative
-to its `include/` directory. The library name is the argument to `-l`.
-Addresses are decimal and inputs carry explicit units, bounds and steps.
-The model name identifies compiled code. No runtime code loading, JSON
-parser or network access is involved. The CLI still configures devices
-explicitly. Catalog validation and automatic configuration come later.
+The [offline catalog](simulation.md#offline-projects-and-catalog) validates
+the schema 1 JSON files. Register each supported model and version in
+[cvmlab](../src/cvmlab.py). Raw runner commands remain independent of Python.
+
+## Recoverable transfers
+
+Bind the bus with `cvm_hal_i2c`, then call
+`cvm_hal_transfers(&hal, &vm, cvm_sim_transfer)` for that same VM. Rebuild
+native HAL consumers against the expanded structures. The guest HAL
+version remains 1.0. Negotiate the optional services using
+`hal_available(CVM_I2C_RECEIVE, CVM_DEFAULT_DEVICE)` and likewise for
+`CVM_I2C_SEND`. An unbound native call still traps. Preflight checks every
+referenced service, even on an untaken path.
+
+```c
+unsigned char sample;
+unsigned int result = i2c_receive(0x4c, 0, &sample, 1);
+```
+
+Both calls take address, register or control byte, guest buffer and byte
+count (1–128). `i2c_status(result)` extracts the low byte and
+`i2c_count(result)` the completed prefix length. Inspect both after errors.
+A receive changes only that prefix. Sending may already have changed the
+device. Never assume a failed transfer can be retried without side effects.
+
+| Status | Meaning |
+| --- | --- |
+| `CVM_I2C_OK` | All bytes transferred |
+| `CVM_I2C_UNAVAILABLE` | Transfer service bound without a bus or transfer callback |
+| `CVM_I2C_ABSENT` | No model or offline |
+| `CVM_I2C_REJECTED` | Unsupported operation, register or command |
+| `CVM_I2C_TIMEOUT` | Device timeout |
+| `CVM_I2C_RANGE` | Invalid address, register, length or guest RAM range |
+
+The HAL validates guest memory before calling a driver and uses a bounded
+128-byte staging buffer. Basic register devices advance the register number
+without wrapping. Stream devices install an address-specific transfer
+callback in the bus options. See the [OLED example](../src/sim/ssd1306.c).
+
+Use `cvm_sim_control` to enumerate inputs from index zero until failure.
+The returned descriptor contains a name, unit, inclusive limits and current
+integer value. Boolean values use 0 or 1. `cvm_sim_set` checks bounds and
+dispatches a named edit. Control metadata must outlive the attachment.
+Getters must be side-effect-free. Reset restores initial values, connection
+and timeout state before applying replay inputs.
