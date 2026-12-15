@@ -99,6 +99,7 @@ static void disasm(Word pc, int operands) {
       show_reg(r[i], regs[state.base + r[i]]);
 }
 
+static void backtrace(void);
 static void where(void) {
   if (state.status == CVM_TRAPPED)
     fprintf(stderr, "trap at pc %lu: %s\n", U(state.pc), state.error);
@@ -107,14 +108,19 @@ static void where(void) {
             U(vm.result));
   source_show(state.pc);
   disasm(state.pc, 1);
+  if (locations && state.status == CVM_TRAPPED)
+    backtrace();
 }
 
 static void backtrace(void) {
   Word i;
   fprintf(stderr, "#0 pc %lu\n", U(state.pc));
-  for (i = 0; i < state.depth; i++)
-    fprintf(stderr, "#%lu caller pc %lu\n", U(i + 1),
-            U(frames[state.depth - 1 - i].pc - 1));
+  source_show(state.pc);
+  for (i = 0; i < state.depth; i++) {
+    Word pc = frames[state.depth - 1 - i].pc - 1;
+    fprintf(stderr, "#%lu caller pc %lu\n", U(i + 1), U(pc));
+    source_show(pc);
+  }
 }
 
 /* Intersect the pending write with the watch range. Both ends are
@@ -187,10 +193,21 @@ static void show_devices(void) {
   }
 }
 
-enum Mode { STEP, NEXT, RUN };
+enum Mode { STEP, NEXT, RUN, LINE, OVER, FINISH, UNTIL };
+static Word until_pc;
+static int mapped(Word pc) {
+  return locations && pc < state.size && locations[pc].file;
+}
+static int changed_line(Word before, Word after) {
+  return !mapped(after) || locations[before].line != locations[after].line ||
+         locations[before].unit != locations[after].unit ||
+         strcmp(locations[before].file, locations[after].file);
+}
 static void resume(enum Mode mode, Word limit) {
-  Word depth = state.depth, target = state.pc + 1;
+  Word origin = state.pc, depth = state.depth, target = state.pc + 1;
   CvmInstruction ins;
+  if ((mode == LINE || mode == OVER) && !mapped(origin))
+    mode = mode == LINE ? STEP : NEXT;
   if (mode == NEXT && state.status == CVM_READY &&
       (cvm_decode(&state, state.pc, &ins) ||
        (ins.op != CALL && ins.op != CALLD && ins.op != CALL1)))
@@ -245,6 +262,13 @@ static void resume(enum Mode mode, Word limit) {
     }
     if (mode == NEXT && state.pc == target && state.depth == depth)
       break;
+    if ((mode == FINISH && state.depth < depth) ||
+        (mode == UNTIL && state.pc == until_pc && state.depth <= depth))
+      break;
+    if ((mode == LINE || (mode == OVER && state.depth <= depth)) &&
+        (state.depth != depth || changed_line(origin, state.pc) ||
+         state.pc <= origin))
+      break;
     if (!--limit) {
       fprintf(stderr, "instruction limit reached\n");
       break;
@@ -268,6 +292,7 @@ static int number(const char *s, Word *x) {
 }
 
 static void help(void) {
+  fputs("stepi (si) | nexti (ni) | finish | until line|location\n",stderr);
   fputs("list [location] | info functions | break/delete function|file:line\n", stderr);
   fputs("step (s) | next (n) [limit] | continue (c) [limit] | restart\n"
         "break PC | delete PC | disasm [PC [count]] | where | regs | bt\n"
@@ -287,6 +312,19 @@ static int command(char *line) {
     return 0;
   a = strtok(NULL, sep);
   b = strtok(NULL, sep);
+  if (locations && EQ(cmd,"until") && a && !b) {
+    if (number(a,&x) && mapped(state.pc)) {
+      Word i;
+      for(i=1;i<state.size;i++)
+        if(mapped(i) && locations[i].line==x &&
+           locations[i].unit==locations[state.pc].unit &&
+           !strcmp(locations[i].file,locations[state.pc].file)) break;
+      if(i==state.size) return -1;
+      until_pc=i;
+    } else if (!source_find(a,&until_pc)) return -1;
+    resume(UNTIL,LIMIT);
+    return 0;
+  }
   if (locations && EQ(cmd, "list") && !b) {
     if (a && !source_find(a, &x) && (!number(a, &x) || x >= state.size))
       return -1;
@@ -386,16 +424,21 @@ static int command(char *line) {
       fprintf(stderr, "watching data %lu length %lu\n", U(x), U(y));
     }
   } else if (EQ(cmd, "continue") || EQ(cmd, "c") || EQ(cmd, "next") ||
-             EQ(cmd, "n")) {
+             EQ(cmd, "n") || EQ(cmd,"nexti") || EQ(cmd,"ni")) {
     if (b || (a && !x))
       return -1;
-    resume(*cmd == 'n' ? NEXT : RUN, a ? x : LIMIT);
+    resume(*cmd != 'n' ? RUN : EQ(cmd,"ni") || EQ(cmd,"nexti") ? NEXT : OVER,
+           a ? x : LIMIT);
   } else if (a)
     return -1;
   else if (EQ(cmd, "quit") || EQ(cmd, "q"))
     return 1;
   else if (EQ(cmd, "step") || EQ(cmd, "s"))
+    resume(LINE, LIMIT);
+  else if (EQ(cmd,"stepi") || EQ(cmd,"si"))
     resume(STEP, 1);
+  else if (EQ(cmd,"finish"))
+    resume(FINISH, LIMIT);
   else if (EQ(cmd, "where"))
     where();
   else if (EQ(cmd, "bt"))
