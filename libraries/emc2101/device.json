@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "id": "emc2101",
+  "version": "0.1.0",
+  "name": "EMC2101 internal temperature",
+  "bus": "i2c",
+  "address": 76,
+  "requires": ["CVM_I2C_READ"],
+  "header": "sensors/emc2101.h",
+  "library": "peripherals",
+  "model": "CvmSimEmc2101",
+  "inputs": [
+    {"id": "temperature", "unit": "degC", "min": -64, "max": 127, "step": 1}
+  ],
+  "example": "examples/peripherals/temperature.c",
+  "hardware_verified": false
+}

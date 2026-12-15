@@ -6,7 +6,7 @@ mkdir -p build doc/out
 {
     cat <<'DEFAULTS'
 PROJECT_NAME = CVM
-INPUT = README.md docs src include tests/README.md
+INPUT = README.md docs src include libraries tests/README.md
 RECURSIVE = YES
 FILE_PATTERNS = *.md *.h *.c
 MARKDOWN_ID_STYLE = GITHUB

@@ -22,7 +22,8 @@ static void help(void) {
         "mem offset count | watch offset count | unwatch | help | quit (q)\n"
         "sim only: devices | gpio mask | watch 0x40020014 4\n"
         "          event kind source value | events | advance ms\n"
-        "          watch event [kind [source]] | i2c reg [count]\n",
+        "          watch event [kind [source]] | i2c reg [count] | temperature "
+        "C\n",
         stderr);
 }
 
@@ -199,6 +200,13 @@ static int command(char *line) {
     fputs("watching event delivery\n", stderr);
     return 0;
   }
+  if (host && EQ(cmd, "temperature")) {
+    int celsius;
+    if (b || cvm_sim_find(&sim.bus, 0x4c) != &sim.sensor.device ||
+        !sim_parse_temperature(a, &celsius))
+      return -1;
+    return cvm_sim_emc2101_set(&sim.sensor, celsius);
+  }
   if (host && EQ(cmd, "event")) {
     CvmEvent event;
     if (!number(a, &event.kind) || !number(b, &event.source) ||
@@ -321,14 +329,14 @@ static int dispatch(char *line) {
   static char history[32][256];
   static unsigned long total;
   static const char *names[] = {
-      "advance", "args",   "addwatch", "break",   "bt",      "continue",
-      "cwatch",  "delete", "devices",  "disable", "disasm",  "down",
-      "enable",  "event",  "events",   "finish",  "frame",   "globals",
-      "gpio",    "help",   "history",  "i2c",     "info",    "list",
-      "locals",  "mem",    "next",     "nexti",   "print",   "ptype",
-      "quit",    "regs",   "restart",  "run",     "rwatch",  "screen",
-      "set",     "step",   "stepi",    "until",   "unwatch", "up",
-      "watch",   "where",  NULL};
+      "advance", "args",   "addwatch", "break",       "bt",     "continue",
+      "cwatch",  "delete", "devices",  "disable",     "disasm", "down",
+      "enable",  "event",  "events",   "finish",      "frame",  "globals",
+      "gpio",    "help",   "history",  "temperature", "i2c",    "info",
+      "list",    "locals", "mem",      "next",        "nexti",  "print",
+      "ptype",   "quit",   "regs",     "restart",     "run",    "rwatch",
+      "screen",  "set",    "step",     "stepi",       "until",  "unwatch",
+      "up",      "watch",  "where",    NULL};
   unsigned long i, oldest = total > 32 ? total - 32 : 0;
   char *start = line + strspn(line, " \t");
   size_t n = strcspn(start, "\r\n");

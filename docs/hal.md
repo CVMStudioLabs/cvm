@@ -155,7 +155,8 @@ the BSP must supply framing and ownership rules before enabling both uses.
 ## Device identity and service numbers
 
 A service number identifies an operation. A logical device ID identifies
-its destination. Use `gpio_toggle(CVM_LED_GREEN)` for the mapped LED.
+its destination. Use `gpio_toggle(CVM_LED_USER)` for the mapped LED.
+The older name `CVM_LED_GREEN` still refers to logical device 1.
 The older `gpio_set(LED_GREEN)` always writes mask 0x20, even on a board
 where the LED is wired to another bit.
 
@@ -195,11 +196,15 @@ bin/cvm --target sim-pico2 build/board.cvm
 bin/cvmdbg --target sim-f446re build/board.cvm
 ```
 
-| Profile | Green LED | User button | Example output after LED on |
+| Profile | User LED | User button | Example output after LED on |
 | --- | --- | --- | --- |
 | `sim` | OUT5 | IN0, active high | button released |
 | `sim-f446re` | PA5 | PC13, active low | button released |
 | `sim-pico2` | GP25 | unmapped | no button |
+| `sim-feather` | GP7 (red) | unmapped | no button |
+
+See the [Feather wiring](embedded.md#board-connections) and
+[peripheral model API](peripherals.md) for optional I²C devices.
 
 The F446RE mapping follows the [Nucleo manual](https://www.st.com/resource/en/user_manual/dm00105823.pdf)
 and [Zephyr board definition](https://github.com/zephyrproject-rtos/zephyr/blob/main/boards/st/nucleo_f446re/nucleo_f446re.dts).

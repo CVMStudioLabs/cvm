@@ -3,8 +3,8 @@
 The **Adafruit Feather RP2350 with HSTX** is the initial CVM hardware
 reference. Use the [base board without PSRAM](https://www.adafruit.com/product/6000)
 for the first port. The Linux tools, simulator, HAL and debug agent exist
-today. Feather firmware, a Feather simulator profile, the USB monitor and
-an integrated editor are [planned work](roadmap.md). No board measurements
+today. The [Feather simulator](peripherals.md) models logical wiring and
+optional devices. Feather firmware, the USB monitor and an integrated editor are [planned work](roadmap.md). No board measurements
 are available yet.
 
 ## Why this board
@@ -42,7 +42,7 @@ in each hardware test report. Use 3.3 V logic.
 | SPI0 | SCK GPIO22, TX GPIO23, RX GPIO20. Choose chip select per accessory. |
 | Three-pin SWD port | External probe for native firmware bring-up. Use the CVM debugger for guest source. |
 
-The first board profile should add a color-neutral `CVM_LED_USER` alias
+The simulator uses a color-neutral `CVM_LED_USER` alias
 for the existing `CVM_LED_GREEN` device ID 1. This preserves compiled
 [board examples](../examples/hal/board.c) on the red LED. Advertise no
 user button by default. Reserve BOOT and RESET for board control.

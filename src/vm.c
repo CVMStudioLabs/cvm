@@ -82,7 +82,8 @@ int main(int argc, char **argv) {
   HostOptions options = {0};
   Sim sim;
   const CvmHost *host = NULL;
-  const char *usage = "usage: cvm [--target vm|sim|sim-f446re|sim-pico2] "
+  const char *usage = "usage: cvm [--target "
+                      "vm|sim|sim-f446re|sim-pico2|sim-feather] [--emc2101 C] "
                       "[--console stdio|uart] "
                       "[--ram BYTES] [--registers WORDS] [--frames COUNT] "
                       "[--expect HEX] [--budget COUNT] [--verify] "
@@ -140,7 +141,7 @@ int main(int argc, char **argv) {
   if ((budget && (profiling || inspect || verify)) || (verify && profiling) ||
       (inspect && profiling) ||
       (!bundled && (i != argc - 1 || argv[i][0] == '-')) ||
-      (options.uart_console && !options.profile)) {
+      ((options.uart_console || options.with_sensor) && !options.profile)) {
     fputs(usage, stderr);
     return 2;
   }

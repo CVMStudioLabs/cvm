@@ -20,7 +20,8 @@
 
 /* Logical device IDs, independent of GPIO masks and native IDs. */
 #define CVM_DEFAULT_DEVICE 0
-#define CVM_LED_GREEN 1
+#define CVM_LED_USER 1
+#define CVM_LED_GREEN CVM_LED_USER
 #define CVM_BUTTON_USER 2
 
 #define CVM_GPIO_INPUT 0x40020010u

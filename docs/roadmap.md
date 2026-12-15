@@ -1,4 +1,4 @@
-# CVM roadmap for Feather, resident monitor and IDE
+# CVM roadmap for peripherals, Feather, resident monitor and IDE
 
 The first release should let a user open a C example, run it on Linux,
 connect a [Feather RP2350](embedded.md) over USB, upload the **same image**
@@ -13,31 +13,87 @@ units. They are independent of GitHub PR numbers.
 Today [cvmcc](user-guide.md) builds guest images, [cvm](vm.md) runs them
 and [cvmdbg](debugger.md) provides console source debugging. The
 [HAL](hal.md) has Linux simulations and the [debug agent](debug-protocol.md)
-can control a plain VM over a byte stream. No Feather backend or application
-loader ships yet.
+can control a plain VM over a byte stream. The first Feather simulator
+profile and a temperature sensor example are available. Physical Feather
+firmware, the application loader and [CVM Studio](studio.md) are planned.
+
+Prioritize the peripheral contract and repeatable headless examples before
+graphical UI work. The console workspace can use the same inputs and
+debugger sessions. Hardware bring-up can progress independently.
 
 | Milestone | Depends on | What a user can demonstrate |
 | --- | --- | --- |
-| P1–P3 | Existing compiler, VM and HAL | Run an embedded image and use real peripherals on Arm |
+| D1 and P1 (host implementation available) | Existing HAL | Run a guest driver on a virtual Feather and change a sensor input |
+| D2–D3 | D1 | Handle missing parts and replay a sensor and display project |
+| D4 | D2–D3 | Validate a project against an offline device catalog |
+| P2–P3 | P1, D1, hardware | Run an embedded image and use real peripherals on Arm |
 | P4 | P2–P3 | Repeat with identical bytecode on RISC-V |
 | M1–M2 | Host tests can start immediately. USB needs P2. | Identify the board and run a RAM upload |
 | M3–M4 | M2 and P3 | Recover from a failed update and debug on hardware |
-| I1–I2 | Existing host tools, then P1 | Edit, build, run and debug on Linux |
+| I1–I2 | Host tools, then P1 and D1–D3 | Edit, build, run and debug on Linux |
 | I3 | I2 and M4 | Switch between simulation and the board from the IDE |
+| I4 | I3 and D4 | Open a catalog example offline on each supported desktop OS |
 
 Keep each step independently testable. The simulator, protocol tests and
 editor can advance while hardware is in transit. Preserve the default
 host build without requiring a board SDK, GUI toolkit or connected device.
 
+## Peripheral ecosystem
+
+### D1 — Guest driver and simulator contract (available)
+
+The [first implementation](peripherals.md) separates portable guest code,
+the HAL bus and native simulator callbacks. The EMC2101 model and the
+existing register bank share an instance-local bus. The SDK installs the
+driver archive, headers, simulator library, example and prototype metadata.
+
+**Acceptance.** Run one image under all four local profiles. Change a signed
+temperature in the debugger and restart. Check reset, invalid registers,
+address conflicts, read-only and write-only devices, detach and isolation.
+Physical sensor validation belongs to P3.
+
+### D2 — Recoverable transactions and inspection (next)
+
+Design negotiated HAL operations for status-bearing I²C transactions and
+bounded multi-byte transfers. Preserve existing trapping calls. Distinguish
+an unavailable bus, absent device, rejected register and timeout. Check
+guest ranges before transfers and synchronize native RAM changes with the
+debugger. Add a common interface for typed model controls and side-effect-free
+inspection so frontends can enumerate inputs without device-specific commands.
+
+**Acceptance.** Unplug a simulated sensor during polling and recover
+without restarting the application. Test partial transfers, out-of-bounds
+buffers, timeouts and unchanged legacy behavior. Query an input's unit,
+limits and value through the generic interface.
+
+### D3 — Second driver and replayable simulation
+
+Use a multi-byte device such as an SSD1306 display to test the interface
+beyond one-byte reads. Give the display model a bounded framebuffer.
+Schedule sensor changes using the simulated clock. Keep rendering optional.
+
+**Acceptance.** Feed a recorded sequence to a sensor-to-display example.
+Compare framebuffer snapshots and guest output across repeated headless
+runs. Reset and run a second independent session without shared state.
+
+### D4 — Offline catalog
+
+Validate device descriptions, versions, required HAL services, model IDs,
+addresses, pin use and example paths. Keep unverified hardware clearly
+marked. Package the same catalog with the standalone SDK and IDE.
+
+**Acceptance.** Build each bundled example offline and reject conflicting
+addresses, unsupported versions, unsafe paths and unavailable services
+before launch. Document how to add a third-party driver and model.
+
 ## Feather port
 
-### P1 — Board contract and simulation
+### P1 — Board contract and simulation (available)
 
-Add an opt-in Feather simulator profile to both the runner and debugger.
-Use the [board connections](embedded.md#board-connections) and keep the
-existing logical device IDs stable. Document which devices are optional.
-Model device behavior rather than processor timing. Keep simulated inputs
-deterministic so small CTest cases can reproduce a failure.
+Both the runner and debugger accept `--target sim-feather`. The profile
+uses [GP7 for the user LED](embedded.md#board-connections) and has no
+mapped user button. Optional I²C inputs are deterministic. Board timing
+and native firmware remain outside this simulation.
 
 **Acceptance.** Compile [board.c](../examples/hal/board.c) once. On a fresh
 Feather simulation expect `LED on` and `no button`. Check a second toggle,
@@ -63,7 +119,7 @@ the existing Cortex-M4 object compile check.
 ### P3 — HAL and peripheral examples
 
 Register the LED, timer and console first. Add I²C using a documented
-STEMMA QT sensor with a known identity register, then SPI loopback and
+EMC2101 STEMMA QT breakout using D1 and D2, then SPI loopback and
 UART. Keep interrupt handlers native and post bounded events to the HAL
 queue. Define pin ownership, timeouts and reset behavior in each driver.
 Use short guest C examples shared by simulation and hardware.
@@ -207,6 +263,18 @@ the exact same image, stop at the same breakpoint and inspect a local.
 Reconnect after unplugging the board. Confirm the active image before
 continuing. A first-time user should complete this exercise without an
 external debug probe.
+
+### I4 — Portable distribution and optional GUI
+
+Package the CLI, guest libraries, local help, device catalog and console
+workspace together. Test Linux first, then macOS and Windows. Resolve
+shell, path and serial transport differences at the host boundary.
+Prototype a graphical frontend using the proven session and model APIs.
+
+**Acceptance.** On each supported OS, start offline on a clean machine,
+open an example from a path containing spaces, build, simulate, inspect a
+variable and replay the same sensor sequence. Keep the headless tools
+independently usable.
 
 ## Release evidence
 

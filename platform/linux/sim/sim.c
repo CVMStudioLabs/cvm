@@ -1,4 +1,5 @@
 #include "sim.h"
+#include <stdlib.h>
 #include <string.h>
 
 /* Driver line numbers select bits in separate virtual input/output words.
@@ -7,12 +8,14 @@ static const CvmPin generic[] = {{CVM_LED_GREEN, CVM_GPIO_TOGGLE, 5, 0},
                                  {CVM_BUTTON_USER, CVM_GPIO_GET, 0, 0}};
 static const CvmPin f446re[] = {{CVM_LED_GREEN, CVM_GPIO_TOGGLE, 5, 0},
                                 {CVM_BUTTON_USER, CVM_GPIO_GET, 13, 1}};
+static const CvmPin feather[] = {{CVM_LED_USER, CVM_GPIO_TOGGLE, 7, 0}};
 static const CvmPin pico2[] = {{CVM_LED_GREEN, CVM_GPIO_TOGGLE, 25, 0}};
 #define COUNT(a) (sizeof(a) / sizeof((a)[0]))
 static const SimProfile profiles[] = {
-    {"sim", "OUT5", "IN0", generic, COUNT(generic)},
-    {"sim-f446re", "PA5", "PC13", f446re, COUNT(f446re)},
-    {"sim-pico2", "GP25", "none", pico2, COUNT(pico2)}};
+    {"sim", "OUT5", "IN0", "green", generic, COUNT(generic)},
+    {"sim-f446re", "PA5", "PC13", "green", f446re, COUNT(f446re)},
+    {"sim-feather", "GP7", "none", "red", feather, COUNT(feather)},
+    {"sim-pico2", "GP25", "none", "green", pico2, COUNT(pico2)}};
 
 static void gpio_write(Sim *s, Word value) {
   s->output = value;
@@ -61,19 +64,19 @@ static int spi_transfer(void *ctx, unsigned char tx, unsigned char *rx) {
   *rx = tx;
   return 0;
 }
-static int i2c_write(void *ctx, Word address, Word reg, unsigned char byte) {
+static int bank_write(void *ctx, unsigned char reg, unsigned char byte) {
   Sim *s = ctx;
-  if (address != 0x50 || reg >= sizeof s->i2c)
-    return -1;
   s->i2c[reg] = byte;
   return 0;
 }
-static int i2c_read(void *ctx, Word address, Word reg, unsigned char *byte) {
+static int bank_read(void *ctx, unsigned char reg, unsigned char *byte) {
   Sim *s = ctx;
-  if (address != 0x50 || reg >= sizeof s->i2c)
-    return -1;
   *byte = s->i2c[reg];
   return 0;
+}
+static void bank_reset(void *ctx) {
+  Sim *s = ctx;
+  memset(s->i2c, 0, sizeof s->i2c);
 }
 static int read_gpio(void *ctx, Word addr, Word width, Word *value) {
   Sim *s = ((CvmHal *)ctx)->gpio->context;
@@ -103,7 +106,7 @@ void sim_reset(Sim *s) {
         s->output |= mask;
     }
   }
-  memset(s->i2c, 0, sizeof s->i2c);
+  cvm_sim_bus_reset(&s->bus);
 }
 
 static int terminal_input(void *ctx) { return getc((FILE *)ctx); }
@@ -153,9 +156,18 @@ const CvmHost *hosted_init(Sim *s, Cvm *vm, const HostOptions *options,
   s->timer.delay_ms = delay_ms;
   s->spi.context = s;
   s->spi.transfer = spi_transfer;
-  s->bus.context = s;
-  s->bus.read = i2c_read;
-  s->bus.write = i2c_write;
+  cvm_sim_bus_init(&s->bus);
+  s->bank.name = "register bank";
+  s->bank.context = s;
+  s->bank.read = bank_read;
+  s->bank.write = bank_write;
+  s->bank.reset = bank_reset;
+  if (cvm_sim_attach(&s->bus, 0x50, &s->bank))
+    return NULL;
+  if (options->with_sensor &&
+      (cvm_sim_emc2101_init(&s->sensor, options->celsius) ||
+       cvm_sim_attach(&s->bus, 0x4c, &s->sensor.device)))
+    return NULL;
 
   cvm_hal_init(&s->hal);
   if (cvm_hal_board(&s->hal, &s->board))
@@ -172,7 +184,7 @@ const CvmHost *hosted_init(Sim *s, Cvm *vm, const HostOptions *options,
   cvm_hal_uart(&s->hal, &s->uart);
   cvm_hal_timer(&s->hal, &s->timer);
   cvm_hal_spi(&s->hal, &s->spi);
-  cvm_hal_i2c(&s->hal, &s->bus);
+  cvm_hal_i2c(&s->hal, &s->bus.driver);
   s->hal.host.regions = &gpio;
   s->hal.host.region_count = 1;
   if (options->uart_console)
@@ -180,16 +192,37 @@ const CvmHost *hosted_init(Sim *s, Cvm *vm, const HostOptions *options,
   return &s->hal.host;
 }
 
+int sim_parse_temperature(const char *text, int *out) {
+  long n;
+  char *end;
+  if (!text)
+    return 0;
+  n = strtol(text, &end, 10);
+  if (text == end || *end || n < -64 || n > 127)
+    return 0;
+  *out = (int)n;
+  return 1;
+}
+
 /* Both runners accept --option value and --option=value. */
 int host_option(char **argv, int *index, HostOptions *options) {
   const char *arg = argv[*index], *value;
   int target = !strcmp(arg, "--target") || !strncmp(arg, "--target=", 9);
-  if (!target && strcmp(arg, "--console") && strncmp(arg, "--console=", 10))
+  int sensor = !strcmp(arg, "--emc2101") || !strncmp(arg, "--emc2101=", 10);
+  if (!sensor && !target && strcmp(arg, "--console") &&
+      strncmp(arg, "--console=", 10))
     return 0;
   value = strchr(arg, '=');
   value = value ? value + 1 : argv[++*index];
   if (!value)
     return 0;
+  if (sensor) {
+    if (options->with_sensor ||
+        !sim_parse_temperature(value, &options->celsius))
+      return 0;
+    options->with_sensor = 1;
+    return 1;
+  }
   if (target) {
     size_t i;
     options->profile = NULL;
