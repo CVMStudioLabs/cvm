@@ -12,7 +12,8 @@ a read-only image with caller-provided memory and optional byte I/O callbacks.
 - [Bootstrap guide](docs/bootstrap.md) — build the scanner for the VM and compare its output with the native tool.
 - [Virtual machine](docs/vm.md) — execution model, instruction set, image format and embedding API.
 - [Host interface](docs/host-interface.md) — native calls, controlled MMIO and simulated peripherals.
-- [Embedded reference platform](docs/embedded.md) — STM32 NUCLEO-F446RE, proposed RAM budget and hardware test plan.
+- [Embedded reference platform](docs/embedded.md) — Adafruit Feather RP2350, proposed memory budget and hardware checks.
+- [Feather, monitor and IDE roadmap](docs/roadmap.md) — milestones from the first board boot to source debugging over USB.
 - [Debugger](docs/debugger.md) — debug C source and bytecode in a [console view](docs/debugger.md#console-view), inspect devices or [connect to a remote VM](docs/debugger.md#remote-debugging).
 - [Hardware abstraction layer](docs/hal.md) — [board profiles and discovery](docs/hal.md#board-profiles), [event polling](docs/hal.md#native-interrupts-and-guest-events), console routing and typed peripheral drivers.
 - [Benchmarks](docs/benchmarks.md) — measure execution time, bytecode size and peak VM resources, and compare with Python.
