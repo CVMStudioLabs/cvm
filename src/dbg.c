@@ -461,7 +461,7 @@ static int number(const char *s, Word *x) {
 static void usage(void) {
   fputs("usage: cvmdbg [--target vm|sim|sim-f446re|sim-pico2] [--console "
         "stdio|uart] [-x commands] "
-        "[--input bytes] [--tui] [--remote TX RX] "
+        "[--input bytes] [--tui] [--remote TX RX [--timeout MS]] "
         "file.cvm\n",
         stderr);
 }
@@ -513,6 +513,13 @@ int main(int argc, char **argv) {
     if (EQ(argv[i], "--remote") && i + 2 < argc - 1 && !tx) {
       tx = argv[++i];
       rx = argv[++i];
+    } else if (EQ(argv[i], "--timeout") && !remote.timeout) {
+      Word ms;
+      if (!number(argv[++i], &ms) || !ms || ms > 600000) {
+        usage();
+        return 2;
+      }
+      remote.timeout = (int)ms;
     } else if (EQ(argv[i], "--tui"))
       tui = 1;
     else if (EQ(argv[i], "-x"))
@@ -524,8 +531,8 @@ int main(int argc, char **argv) {
       return 2;
     }
   }
-  if ((tx && options.profile) || i != argc - 1 || argv[i][0] == '-' ||
-      (options.uart_console && !options.profile)) {
+  if ((!tx && remote.timeout) || (tx && options.profile) || i != argc - 1 ||
+      argv[i][0] == '-' || (options.uart_console && !options.profile)) {
     usage();
     return 2;
   }
