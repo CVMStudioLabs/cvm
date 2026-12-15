@@ -46,8 +46,9 @@ static void interrupt_guest(int sig) {
   interrupted = 1;
 }
 static void panel(int ansi) {
-  Screen screen;
-  screen_build(&screen, view().pc, selected, state.size, breaks,
+  static Screen screen;
+  View v = view();
+  screen_build(&screen, &v, ansi, breaks,
                state.status == CVM_TRAPPED  ? "trapped"
                : state.status == CVM_HALTED ? "halted"
                                             : "paused");
@@ -94,7 +95,7 @@ typedef struct {
   Word start, size, offset, length;
   char mode;
   int event, filter_kind, filter_source;
-  Word kind, source;
+  Word kind, source, depth, end;
   unsigned char *before;
 } Watch;
 static Watch watches[WATCHES];
@@ -106,7 +107,7 @@ static void unwatch(unsigned slot) {
          !watches[watch_count - 1].event)
     --watch_count;
 }
-static int watch_ram(Word address, Word size, char mode, int append) {
+static int watch_ram(Word address, Word size, char mode, int append, Word end) {
   unsigned char *buf;
   int slot = 0;
   if (!size || address >= vm.memory_size || size > vm.memory_size - address)
@@ -123,6 +124,8 @@ static int watch_ram(Word address, Word size, char mode, int append) {
   watches[slot].start = address;
   watches[slot].size = size;
   watches[slot].mode = mode;
+  watches[slot].depth = state.depth - selected;
+  watches[slot].end = end;
   watches[slot].before = buf;
   if (watch_count <= slot)
     watch_count = slot + 1;
@@ -316,6 +319,18 @@ static int changed_line(Word before, Word after) {
          locations[before].unit != locations[after].unit ||
          strcmp(locations[before].file, locations[after].file);
 }
+static void expire_watches(int restarting) {
+  int i;
+  for (i = 0; i < watch_count; i++) {
+    Watch *w = watches + i;
+    if (w->end &&
+        (restarting || state.status == CVM_HALTED || state.depth < w->depth ||
+         (state.depth == w->depth && state.pc >= w->end))) {
+      fprintf(stderr, "watch #%d left scope\n", i + 1);
+      unwatch(i);
+    }
+  }
+}
 static void resume(enum Mode mode, Word limit) {
   Word origin = state.pc, depth = state.depth, target = state.pc + 1;
   CvmInstruction ins;
@@ -404,6 +419,7 @@ static void resume(enum Mode mode, Word limit) {
       }
       stop = 1;
     }
+    expire_watches(0);
     /* A data stop can coincide with entry to a code breakpoint. Account
        for both before resuming past this PC, including one-shot stops. */
     if (check_break() || stop || mode == STEP)
@@ -422,6 +438,7 @@ static void resume(enum Mode mode, Word limit) {
       break;
     }
   }
+  expire_watches(0);
   fflush(stdout);
   where();
 }
@@ -439,315 +456,7 @@ static int number(const char *s, Word *x) {
   return 1;
 }
 
-static void help(void) {
-  fputs("break|tbreak location [if condition] | info breakpoints | "
-        "enable|disable ID\n"
-        "watch|addwatch|rwatch|cwatch object | info watches | unwatch [ID]\n",
-        stderr);
-  fputs("run | screen | Ctrl-C to interrupt execution\n", stderr);
-  fputs("frame [number] | up | down | args | locals | globals | print "
-        "expression | set object = expression | "
-        "ptype name\n",
-        stderr);
-  fputs("stepi (si) | nexti (ni) | finish | until line|location\n", stderr);
-  fputs("list [location] | info functions | break/delete function|file:line\n",
-        stderr);
-  fputs("step (s) | next (n) [limit] | continue (c) [limit] | restart\n"
-        "break PC | delete PC | disasm [PC [count]] | where | regs | bt\n"
-        "mem offset count | watch offset count | unwatch | help | quit (q)\n"
-        "sim only: devices | gpio mask | watch 0x40020014 4\n"
-        "          event kind source value | events | advance ms\n"
-        "          watch event [kind [source]] | i2c reg [count]\n",
-        stderr);
-}
-
-/* Return 1 to exit, -1 for a command error, 0 to keep reading. */
-static int command(char *line) {
-  const char *sep = " \t\r\n";
-  char *cmd = strtok(line, sep), *a, *b;
-  Word x = state.pc, y = 1, i;
-  if (!cmd || *cmd == '#')
-    return 0;
-  if (EQ(cmd, "print") || EQ(cmd, "p") || EQ(cmd, "ptype") || EQ(cmd, "set")) {
-    View v = view();
-    DValue value;
-    if (!evaluate(&v, strtok(NULL, "\r\n"), EQ(cmd, "set"), &value)) {
-      fputs("invalid expression, unavailable variable or RAM access\n", stderr);
-      return -1;
-    }
-    if (remote.in && EQ(cmd, "set") &&
-        !remote_write(&remote, &vm, value.address, value.type->size)) {
-      disconnected = 1;
-      return -1;
-    }
-    if (EQ(cmd, "ptype"))
-      value_type(value.type);
-    else
-      value_show(&v, value);
-    fputc('\n', stderr);
-    return 0;
-  }
-  a = strtok(NULL, sep);
-  b = strtok(NULL, sep);
-  if (EQ(cmd, "break") || EQ(cmd, "tbreak") || EQ(cmd, "delete")) {
-    unsigned id;
-    char *condition = NULL;
-    if (!a || (b && !EQ(b, "if")) || (b && EQ(cmd, "delete")))
-      return -1;
-    if (b && !(condition = strtok(NULL, "\r\n")))
-      return -1;
-    if (EQ(cmd, "delete") && *a == '#') {
-      if (!number(a + 1, &x) || !x || x >= 256 || breaks[points[x].pc] != x)
-        return -1;
-      x = points[x].pc;
-    } else if (!number(a, &x) && (!locations || !source_find(a, &x)))
-      return -1;
-    if (x >= state.size)
-      return -1;
-    if (EQ(cmd, "delete")) {
-      breaks[x] = 0;
-      return 0;
-    }
-    id = breaks[x];
-    if (!id)
-      for (id = 1; id < 256 && breaks[points[id].pc] == id; ++id) {
-      }
-    if (id == 256)
-      return -1;
-    breaks[x] = (unsigned char)id;
-    points[id].pc = x;
-    points[id].hits = 0;
-    points[id].enabled = 1;
-    points[id].temporary = EQ(cmd, "tbreak");
-    strcpy(points[id].condition, condition ? condition : "");
-    fprintf(stderr, "breakpoint set pc %lu (#%u)\n", U(x), id);
-    source_show(x);
-    return 0;
-  }
-  if (EQ(cmd, "info") && a && !b && EQ(a, "breakpoints")) {
-    for (i = 1; i < 256; i++)
-      if (breaks[points[i].pc] == i)
-        fprintf(stderr, "#%lu %s%s pc %lu hits %lu %s\n", U(i),
-                points[i].enabled ? "enabled" : "disabled",
-                points[i].temporary ? " temporary" : "", U(points[i].pc),
-                U(points[i].hits), points[i].condition);
-    return 0;
-  }
-  if (EQ(cmd, "enable") || EQ(cmd, "disable")) {
-    if (!a || b || !number(a, &x) || !x || x >= 256 ||
-        breaks[points[x].pc] != x)
-      return -1;
-    points[x].enabled = EQ(cmd, "enable");
-    return 0;
-  }
-  if (EQ(cmd, "info") && a && !b && EQ(a, "watches")) {
-    for (i = 0; i < (Word)watch_count; ++i)
-      if (watches[i].event || watches[i].size)
-        fprintf(stderr, "#%lu %c address %lu length %lu\n", U(i + 1),
-                watches[i].event ? 'e' : watches[i].mode, U(watches[i].start),
-                U(watches[i].size));
-    return 0;
-  }
-  if (EQ(cmd, "unwatch")) {
-    if (!a) {
-      while (watch_count)
-        unwatch(watch_count - 1);
-      return 0;
-    }
-    if (b || !number(a, &x) || !x || x > WATCHES)
-      return -1;
-    unwatch(x - 1);
-    return 0;
-  }
-  if (a && !b &&
-      (EQ(cmd, "watch") || EQ(cmd, "rwatch") || EQ(cmd, "cwatch") ||
-       EQ(cmd, "addwatch")) &&
-      !EQ(a, "event")) {
-    View v = view();
-    DValue value;
-    if (!evaluate(&v, a, 0, &value) || !value.address)
-      return -1;
-    return watch_ram(value.address, value.type->size,
-                     EQ(cmd, "addwatch") ? 'w' : *cmd, !EQ(cmd, "watch"));
-  }
-  if (EQ(cmd, "frame") || EQ(cmd, "up") || EQ(cmd, "down")) {
-    if (b || (a && (!EQ(cmd, "frame") || !number(a, &x))))
-      return -1;
-    if (!a)
-      x = EQ(cmd, "up")     ? selected + 1
-          : EQ(cmd, "down") ? selected - 1
-                            : selected;
-    if (x > state.depth)
-      return -1;
-    selected = x;
-    fprintf(stderr, "frame %lu pc %lu\n", U(x), U(view().pc));
-    source_show(view().pc);
-    return 0;
-  }
-  if (locations && !b) {
-    View v = view();
-    if (!a && (EQ(cmd, "args") || EQ(cmd, "locals") || EQ(cmd, "globals"))) {
-      values_list(&v, EQ(cmd, "args") ? 'p' : *cmd);
-      return 0;
-    }
-  }
-  if (locations && EQ(cmd, "until") && a && !b) {
-    if (number(a, &x) && mapped(state.pc)) {
-      Word i;
-      for (i = 1; i < state.size; i++)
-        if (mapped(i) && locations[i].line == x &&
-            locations[i].unit == locations[state.pc].unit &&
-            !strcmp(locations[i].file, locations[state.pc].file))
-          break;
-      if (i == state.size)
-        return -1;
-      until_pc = i;
-    } else if (!source_find(a, &until_pc))
-      return -1;
-    resume(UNTIL, LIMIT);
-    return 0;
-  }
-  if (locations && EQ(cmd, "list") && !b) {
-    if (a && !source_find(a, &x) && (!number(a, &x) || x >= state.size))
-      return -1;
-    source_list(a ? x : view().pc);
-    return 0;
-  }
-  if (locations && EQ(cmd, "info") && a && EQ(a, "functions") && !b) {
-    source_functions();
-    return 0;
-  }
-  if (host && EQ(cmd, "watch") && a && EQ(a, "event")) {
-    char *source = strtok(NULL, sep);
-    if ((b && !number(b, &x)) || (source && !number(source, &y)) ||
-        strtok(NULL, sep))
-      return -1;
-    unwatch(0);
-    if (!watch_count)
-      watch_count = 1;
-    watches[0].event = 1;
-    watches[0].filter_kind = b != NULL;
-    watches[0].filter_source = source != NULL;
-    watches[0].kind = x;
-    watches[0].source = y;
-    fputs("watching event delivery\n", stderr);
-    return 0;
-  }
-  if (host && EQ(cmd, "event")) {
-    CvmEvent event;
-    if (!number(a, &event.kind) || !number(b, &event.source) ||
-        !number(strtok(NULL, sep), &event.value) || strtok(NULL, sep))
-      return -1;
-    event.timestamp_ms = sim.millis;
-    if (!cvm_event_post(&sim.events, &event))
-      fputs("event dropped (queue full)\n", stderr);
-    return 0;
-  }
-  if (strtok(NULL, sep) || (a && !number(a, &x)) || (b && !number(b, &y)))
-    return -1;
-  if (host && EQ(cmd, "devices") && !a) {
-    show_devices();
-  } else if (host && EQ(cmd, "i2c") && a) {
-    if (!y || x >= sizeof sim.i2c || y > sizeof sim.i2c - x)
-      return -1;
-    for (i = 0; i < y; ++i) {
-      if (!(i % 16))
-        fprintf(stderr, "I2C 0x50 reg 0x%02lx:", U(x + i));
-      fprintf(stderr, " %02x", (unsigned)sim.i2c[x + i]);
-      if (i % 16 == 15 || i + 1 == y)
-        fputc('\n', stderr);
-    }
-  } else if (host && EQ(cmd, "advance") && a && !b) {
-    sim.millis += x;
-  } else if (host && EQ(cmd, "events") && !a) {
-    show_events();
-  } else if (host && EQ(cmd, "gpio") && a && !b) {
-    sim.input = x;
-  } else if (host && EQ(cmd, "watch") && b && x == CVM_GPIO_OUTPUT && y == 4) {
-    unwatch(0);
-    if (!watch_count)
-      watch_count = 1;
-    watches[0].mode = 'w';
-    watches[0].start = x;
-    watches[0].size = y;
-    fputs("watching GPIO_OUTPUT\n", stderr);
-  } else if (EQ(cmd, "disasm")) {
-    if (x >= state.size || !y || y > state.size - x)
-      return -1;
-    for (i = 0; i < y; i++)
-      disasm(x + i, 0);
-  } else if (EQ(cmd, "mem") || EQ(cmd, "watch") || EQ(cmd, "rwatch") ||
-             EQ(cmd, "cwatch") || EQ(cmd, "addwatch")) {
-    if (!b || !y || x >= vm.memory_size || y > vm.memory_size - x)
-      return -1;
-    if (EQ(cmd, "mem")) {
-      for (i = 0; i < y; i++) {
-        if (!(i % 16))
-          fprintf(stderr, "data %lu:", U(x + i));
-        fprintf(stderr, " %02x", (unsigned)memory[x + i]);
-        if (i % 16 == 15 || i + 1 == y)
-          fputc('\n', stderr);
-      }
-    } else {
-      return watch_ram(x, y, EQ(cmd, "addwatch") ? 'w' : *cmd,
-                       !EQ(cmd, "watch"));
-    }
-  } else if (EQ(cmd, "continue") || EQ(cmd, "c") || EQ(cmd, "next") ||
-             EQ(cmd, "n") || EQ(cmd, "nexti") || EQ(cmd, "ni")) {
-    if (b || (a && !x))
-      return -1;
-    resume(*cmd != 'n'                         ? RUN
-           : EQ(cmd, "ni") || EQ(cmd, "nexti") ? NEXT
-                                               : OVER,
-           a ? x : LIMIT);
-  } else if (a)
-    return -1;
-  else if (EQ(cmd, "quit") || EQ(cmd, "q"))
-    return 1;
-  else if (EQ(cmd, "step") || EQ(cmd, "s"))
-    resume(LINE, LIMIT);
-  else if (EQ(cmd, "stepi") || EQ(cmd, "si"))
-    resume(STEP, 1);
-  else if (EQ(cmd, "finish"))
-    resume(FINISH, LIMIT);
-  else if (EQ(cmd, "where"))
-    where();
-  else if (EQ(cmd, "bt"))
-    backtrace();
-  else if (EQ(cmd, "help"))
-    help();
-  else if (EQ(cmd, "screen"))
-    panel(0);
-  else if (EQ(cmd, "restart") || EQ(cmd, "run")) {
-    selected = 0;
-    memset(memory, 0, sizeof memory);
-    if (host)
-      sim_reset(&sim);
-    cvm_start_host(&state, &vm, image, length, host);
-    if (remote.in) {
-      Word steps = 0;
-      if (!remote_run(&remote, &state, &steps, NULL, 0)) {
-        disconnected = 1;
-        return -1;
-      }
-    }
-    if (EQ(cmd, "run") && !check_break())
-      resume(RUN, LIMIT);
-    else
-      where();
-  } else if (EQ(cmd, "regs")) {
-    fprintf(stderr, "depth %lu sp %lu pending %lu\n", U(state.depth),
-            U(state.sp), U(state.nargs));
-    for (i = 0; i < state.count; i++)
-      show_reg(i, regs[state.base + i]);
-    if (!state.entering)
-      for (i = 0; i < state.nargs; i++)
-        fprintf(stderr, "arg %lu = 0x%08lx\n", U(i),
-                U(regs[state.base + state.count + i]));
-  } else
-    return -1;
-  return 0;
-}
+#include "debugger/commands.h"
 
 static void usage(void) {
   fputs("usage: cvmdbg [--target vm|sim|sim-f446re|sim-pico2] [--console "
@@ -764,7 +473,8 @@ static int load(const char *path) {
     return 0;
   }
   if (fseek(f, 0, SEEK_END) || (n = ftell(f)) < 16 ||
-      (unsigned long)n > 20UL + MEMORY + 16UL * MAX_CODE || fseek(f, 0, SEEK_SET)) {
+      (unsigned long)n > 20UL + MEMORY + 16UL * MAX_CODE ||
+      fseek(f, 0, SEEK_SET)) {
     fclose(f);
     fprintf(stderr, "invalid image size\n");
     return 0;
@@ -853,8 +563,9 @@ int main(int argc, char **argv) {
   }
   signal(SIGINT, interrupt_guest);
   if (tui) {
-    fputs("\033[?1049h\033[2J\033[13;r\033[13;1H", stderr);
+    fputs("\033[?1049h", stderr);
     active = 1;
+    panel(1);
   }
   fprintf(stderr, "%lu instructions, type help for commands\n", U(state.size));
   where();
@@ -879,7 +590,7 @@ int main(int argc, char **argv) {
       } while (ch != EOF && ch != '\n');
       action = -1;
     } else
-      action = command(line);
+      action = dispatch(line);
     if (disconnected) {
       fputs("lost remote connection or invalid reply\n", stderr);
       rc = 125;

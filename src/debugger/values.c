@@ -275,3 +275,42 @@ void values_list(View *v, char group) {
     fputc('\n', stderr);
   }
 }
+
+/** Emit bounded, single-line previews without recursively walking aggregates.
+ */
+void values_preview(View *v, void (*row)(void *, const char *), void *context) {
+  Variable *s;
+  for (s = variables; s; s = s->next) {
+    DValue x;
+    char line[600], text[64];
+    if (!strchr("plb", s->storage) || !visible(v, s) || lookup(v, s->name) != s)
+      continue;
+    if (s->storage == 'l' && v->pc == s->first)
+      strcpy(text, "<at declaration>");
+    else if (!resolve(v, s, &x))
+      strcpy(text, "<unavailable>");
+    else if (strchr("sa", x.type->kind))
+      sprintf(text, "@0x%08lx", (unsigned long)x.address);
+    else if (x.type->kind == 'p')
+      sprintf(text, "0x%08lx", (unsigned long)x.value);
+    else if (!x.type->uns && x.value >> 31)
+      sprintf(text, "-%lu", (unsigned long)(0u - x.value));
+    else
+      sprintf(text, "%lu", (unsigned long)x.value);
+    sprintf(line, "%s = %s", s->name, text);
+    row(context, line);
+  }
+}
+
+/** Find the lexical end of an automatic object containing this address. */
+Word local_end(View *v, Word address) {
+  Variable *s;
+  for (s = variables; s; s = s->next) {
+    DValue x;
+    if ((s->storage == 'l' || s->storage == 'p') && visible(v, s) &&
+        resolve(v, s, &x) && x.address && address >= x.address &&
+        address - x.address < x.type->size)
+      return s->end;
+  }
+  return 0;
+}
