@@ -30,3 +30,5 @@ with `bin/cvmcc` and `bin/cvm`. Run `make clean` to delete all three directories
 
 In the `scripts/setup` shell, `build` builds the tools and libraries.
 Use `build check` to build and run the [test suite](tests/README.md).
+`build test` is equivalent to `build check` in that shell. See the
+[installation and HTML guide](docs/user-guide.md#install-and-build-the-html-documentation).

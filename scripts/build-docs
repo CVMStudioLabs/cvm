@@ -1,0 +1,25 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+command -v doxygen >/dev/null || { echo 'Install Doxygen to build the HTML guide.' >&2; exit 1; }
+mkdir -p build doc/out
+{
+    cat <<'DEFAULTS'
+PROJECT_NAME = CVM
+INPUT = README.md docs src include tests/README.md
+RECURSIVE = YES
+FILE_PATTERNS = *.md *.h *.c
+MARKDOWN_ID_STYLE = GITHUB
+EXTRACT_ALL = YES
+QUIET = YES
+HAVE_DOT = NO
+GENERATE_LATEX = NO
+DEFAULTS
+    echo "USE_MDFILE_AS_MAINPAGE = \"$PWD/README.md\""
+    if [ -f docs/Doxyfile ]; then cat docs/Doxyfile; echo; fi
+    echo 'OUTPUT_DIRECTORY = doc/out'
+    echo 'GENERATE_HTML = YES'
+    echo 'HTML_OUTPUT = html'
+} >build/Doxyfile
+doxygen build/Doxyfile
+test -f doc/out/html/index.html
