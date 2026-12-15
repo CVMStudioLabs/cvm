@@ -1,6 +1,6 @@
 # Hardware abstraction layer for CVM
 
-**Phase 4 is implemented.** The optional C89 library provides console
+**Phase 5 is implemented.** The optional C89 library provides console
 adapters, peripheral drivers, [board profiles](#board-profiles) and capability
 queries. [Event polling](#native-interrupts-and-guest-events) supports native
 producers and debugger injection. Physical drivers remain future work.
@@ -315,6 +315,12 @@ Stop producers before releasing storage.
   without consuming an event. Either output can be NULL. An empty queue
   leaves `oldest` unchanged. `cvm_events_reset(&queue)` discards pending
   records and clears the loss count.
+- For a longer preview, `cvm_events_snapshot(&queue, &lost, out, capacity)`
+  returns the **total** pending count and copies up to `capacity` records
+  in FIFO order to a separate array. The capacity is in records. Use only
+  the smaller of the return value and capacity when reading the copy.
+  The copy holds one critical section, so keep previews short on hardware.
+  The [debugger](debugger.md#stop-on-delivery) formats records after release.
 - Native producers can keep posting while the debugger is paused. Delivery
   waits until the guest executes another poll. The simulator accepts explicit
   injections and advances time only on request.
@@ -344,7 +350,7 @@ on representative programs. No heap service numbers are assigned.
    between two simultaneous VM instances. Select simulated boards at runtime.
 4. **Events (complete).** Test FIFO order, overflow, invalid guest destinations, wraparound
    and deferred delivery after a debugger pause. Use deterministic injection.
-5. **Debugger.** Inspect devices and pending events without consuming input.
+5. **Debugger (complete).** Inspect devices and pending events without consuming input.
    Test scripted injection, watchpoints and separation of console streams.
 6. **STM32.** Bind the reference board drivers, measure RAM, flash and timing,
    and compare guest-visible behavior with the Linux simulation.

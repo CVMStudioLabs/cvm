@@ -28,6 +28,8 @@ static const CvmHost *host;
 
 static struct {
   Word start, size;
+  int event, filter_kind, filter_source;
+  Word kind, source;
   unsigned char *before;
 } watch;
 
@@ -143,6 +145,46 @@ static Word snapshot(const CvmInstruction *ins, Word *start) {
   return end - *start;
 }
 
+static void show_event(const CvmEvent *event) {
+  fprintf(stderr, "kind %lu source %lu value %lu timestamp_ms %lu\n",
+          U(event->kind), U(event->source), U(event->value),
+          U(event->timestamp_ms));
+}
+
+static void show_events(void) {
+  CvmEvent records[SIM_EVENT_CAPACITY];
+  Word lost;
+  size_t i, count = cvm_events_snapshot(&sim.events, &lost, records,
+                                        SIM_EVENT_CAPACITY);
+  fprintf(stderr, "events pending %lu lost %lu\n", U(count), U(lost));
+  for (i = 0; i < count && i < SIM_EVENT_CAPACITY; ++i) {
+    if (i)
+      fprintf(stderr, "event %lu ", U(i + 1));
+    else
+      fputs("oldest ", stderr);
+    show_event(&records[i]);
+  }
+}
+
+/* Inspect simulator latches only. Device callbacks may consume input. */
+static void show_devices(void) {
+  Word i;
+  fprintf(stderr, "board %s LED %s button %s\n", sim.profile->name,
+          sim.profile->led, sim.profile->button);
+  fprintf(stderr, "GPIO_INPUT 0x%08lx GPIO_OUTPUT 0x%08lx millis %lu\n",
+          U(sim.input), U(sim.output), U(sim.millis));
+  for (i = 0; i < sim.board.count; ++i) {
+    const CvmPin *pin = &sim.board.pins[i];
+    Word bits = pin->service == CVM_GPIO_GET ? sim.input : sim.output;
+    int high = (bits & ((Word)1 << pin->line)) != 0;
+    int active = pin->active_low ? !high : high;
+    if (pin->device == CVM_LED_GREEN)
+      fprintf(stderr, "green LED %s\n", active ? "on" : "off");
+    else if (pin->device == CVM_BUTTON_USER)
+      fprintf(stderr, "user button %s\n", active ? "pressed" : "released");
+  }
+}
+
 enum Mode { STEP, NEXT, RUN };
 static void resume(enum Mode mode, Word limit) {
   Word depth = state.depth, target = state.pc + 1;
@@ -154,10 +196,25 @@ static void resume(enum Mode mode, Word limit) {
   while (state.status == CVM_READY) {
     Word pc = state.pc, start = 0, n = 0, i;
     Word previous = sim.output, writes = sim.writes;
-    if (watch.size && watch.start < MEMORY && !cvm_decode(&state, pc, &ins))
-      n = snapshot(&ins, &start);
+    CvmEvent pending;
+    int match = 0;
+    if ((watch.event || (watch.size && watch.start < MEMORY)) &&
+        !cvm_decode(&state, pc, &ins)) {
+      if (!watch.event)
+        n = snapshot(&ins, &start);
+      /* Only a guest poll can remove the oldest record in this simulator. */
+      else if (ins.op == NATIVE && ins.b == CVM_EVENT_POLL &&
+               cvm_events_inspect(&sim.events, NULL, &pending))
+        match = (!watch.filter_kind || pending.kind == watch.kind) &&
+                (!watch.filter_source || pending.source == watch.source);
+    }
     if (cvm_step(&state) != CVM_READY)
       break;
+    if (match && regs[state.base + ins.a]) {
+      fprintf(stderr, "delivered at pc %lu ", U(pc));
+      show_event(&pending);
+      break;
+    }
     /* Inspect the simulator directly, never re-read a device for display. */
     if (watch.size && watch.start == CVM_GPIO_OUTPUT && writes != sim.writes) {
       fprintf(stderr, "write at pc %lu GPIO_OUTPUT: 0x%08lx -> 0x%08lx\n",
@@ -213,7 +270,8 @@ static void help(void) {
         "break PC | delete PC | disasm [PC [count]] | where | regs | bt\n"
         "mem offset count | watch offset count | unwatch | help | quit (q)\n"
         "sim only: devices | gpio mask | watch 0x40020014 4\n"
-        "          event kind source value | events | advance ms\n",
+        "          event kind source value | events | advance ms\n"
+        "          watch event [kind [source]] | i2c reg [count]\n",
         stderr);
 }
 
@@ -226,6 +284,20 @@ static int command(char *line) {
     return 0;
   a = strtok(NULL, sep);
   b = strtok(NULL, sep);
+  if (host && EQ(cmd, "watch") && a && EQ(a, "event")) {
+    char *source = strtok(NULL, sep);
+    if ((b && !number(b, &x)) || (source && !number(source, &y)) ||
+        strtok(NULL, sep))
+      return -1;
+    watch.size = 0;
+    watch.event = 1;
+    watch.filter_kind = b != NULL;
+    watch.filter_source = source != NULL;
+    watch.kind = x;
+    watch.source = y;
+    fputs("watching event delivery\n", stderr);
+    return 0;
+  }
   if (host && EQ(cmd, "event")) {
     CvmEvent event;
     if (!number(a, &event.kind) || !number(b, &event.source) ||
@@ -239,24 +311,25 @@ static int command(char *line) {
   if (strtok(NULL, sep) || (a && !number(a, &x)) || (b && !number(b, &y)))
     return -1;
   if (host && EQ(cmd, "devices") && !a) {
-    fprintf(stderr, "board %s LED %s button %s\n", sim.profile->name,
-            sim.profile->led, sim.profile->button);
-    fprintf(stderr, "GPIO_INPUT 0x%08lx GPIO_OUTPUT 0x%08lx millis %lu\n",
-            U(sim.input), U(sim.output), U(sim.millis));
+    show_devices();
+  } else if (host && EQ(cmd, "i2c") && a) {
+    if (!y || x >= sizeof sim.i2c || y > sizeof sim.i2c - x)
+      return -1;
+    for (i = 0; i < y; ++i) {
+      if (!(i % 16))
+        fprintf(stderr, "I2C 0x50 reg 0x%02lx:", U(x + i));
+      fprintf(stderr, " %02x", (unsigned)sim.i2c[x + i]);
+      if (i % 16 == 15 || i + 1 == y)
+        fputc('\n', stderr);
+    }
   } else if (host && EQ(cmd, "advance") && a && !b) {
     sim.millis += x;
   } else if (host && EQ(cmd, "events") && !a) {
-    CvmEvent oldest;
-    Word lost;
-    size_t count = cvm_events_inspect(&sim.events, &lost, &oldest);
-    fprintf(stderr, "events pending %lu lost %lu\n", U(count), U(lost));
-    if (count)
-      fprintf(stderr, "oldest kind %lu source %lu value %lu timestamp_ms %lu\n",
-              U(oldest.kind), U(oldest.source), U(oldest.value),
-              U(oldest.timestamp_ms));
+    show_events();
   } else if (host && EQ(cmd, "gpio") && a && !b) {
     sim.input = x;
   } else if (host && EQ(cmd, "watch") && b && x == CVM_GPIO_OUTPUT && y == 4) {
+    watch.event = 0;
     watch.start = x;
     watch.size = y;
     fputs("watching GPIO_OUTPUT\n", stderr);
@@ -287,6 +360,7 @@ static int command(char *line) {
       if (!buf)
         return -1;
       watch.before = buf;
+      watch.event = 0;
       watch.start = x;
       watch.size = y;
       fprintf(stderr, "watching data %lu length %lu\n", U(x), U(y));
@@ -306,9 +380,10 @@ static int command(char *line) {
     where();
   else if (EQ(cmd, "bt"))
     backtrace();
-  else if (EQ(cmd, "unwatch"))
+  else if (EQ(cmd, "unwatch")) {
+    watch.event = 0;
     watch.size = 0;
-  else if (EQ(cmd, "help"))
+  } else if (EQ(cmd, "help"))
     help();
   else if (EQ(cmd, "restart")) {
     memset(memory, 0, sizeof memory);

@@ -208,3 +208,9 @@ foreach(case empty pause overflow restart clock watch invalid isolation)
     COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/hal/events.sh" "${case}")
   set_tests_properties(events.${case} PROPERTIES LABELS "vm;hal;events" TIMEOUT 10)
 endforeach()
+
+foreach(case queue filter zero restart replace pins i2c stdio uart invalid)
+  add_test(NAME hal_debugger.${case}
+    COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/hal/debugger.sh" "${case}")
+  set_tests_properties(hal_debugger.${case} PROPERTIES LABELS "vm;hal;debugger" TIMEOUT 10)
+endforeach()
