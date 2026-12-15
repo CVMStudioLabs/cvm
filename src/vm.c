@@ -1,3 +1,4 @@
+#include "checksum.h"
 #include "cvm.h"
 #include "debug.h"
 #include "names.h"
@@ -57,6 +58,7 @@ static const char *resources(Cvm *vm, const unsigned char *image, size_t length,
         locals = ins.c;
     }
   }
+  printf("checksum %08lx\n", (unsigned long)cvm_checksum(image, length));
   printf("image_bytes %lu\ninitial_ram_bytes %lu\ninstructions %lu\n"
          "largest_local_bytes %lu\nlargest_register_window %lu\n"
          "ram_limit %lu\nregister_limit %lu\nframe_limit %lu\n"
@@ -71,6 +73,9 @@ static const char *resources(Cvm *vm, const unsigned char *image, size_t length,
 }
 
 int main(int argc, char **argv) {
+  Word budget = 0, expected = 0;
+  int require_hash = 0;
+  int verify = 0;
   int inspect = 0, profiling = 0, detail = 0, i;
   HostOptions options = {0};
   Sim sim;
@@ -78,6 +83,7 @@ int main(int argc, char **argv) {
   const char *usage = "usage: cvm [--target vm|sim|sim-f446re|sim-pico2] "
                       "[--console stdio|uart] "
                       "[--ram BYTES] [--registers WORDS] [--frames COUNT] "
+                      "[--expect HEX] [--budget COUNT] [--verify] "
                       "[--resources|--profile|--profile-pc] file.cvm\n";
   CvmProfile profile = {0};
   FILE *f;
@@ -91,7 +97,25 @@ int main(int argc, char **argv) {
     return 0;
   }
   for (i = 1; i < argc - 1; i++) {
-    if (!strcmp(argv[i], "--resources"))
+    if (!strcmp(argv[i], "--expect")) {
+      char *end;
+      unsigned long hash;
+      if (++i >= argc - 1 || argv[i][0] == '-')
+        return 2;
+      errno = 0;
+      hash = strtoul(argv[i], &end, 16);
+      if (errno || end == argv[i] || *end || hash > 4294967295UL)
+        return 2;
+      expected = (Word)hash;
+      require_hash = 1;
+    } else if (!strcmp(argv[i], "--verify"))
+      verify = 1;
+    else if (!strcmp(argv[i], "--budget")) {
+      if (i + 1 >= argc - 1 || !parse_limit(argv[++i], (Word)-1, &budget)) {
+        fputs("invalid instruction budget\n", stderr);
+        return 2;
+      }
+    } else if (!strcmp(argv[i], "--resources"))
       inspect = 1;
     else if (!strcmp(argv[i], "--ram") || !strcmp(argv[i], "--registers") ||
              !strcmp(argv[i], "--frames")) {
@@ -111,7 +135,8 @@ int main(int argc, char **argv) {
       return 2;
     }
   }
-  if ((inspect && profiling) || i != argc - 1 || argv[i][0] == '-' ||
+  if ((budget && (profiling || inspect || verify)) || (verify && profiling) ||
+      (inspect && profiling) || i != argc - 1 || argv[i][0] == '-' ||
       (options.uart_console && !options.profile)) {
     fputs(usage, stderr);
     return 2;
@@ -127,7 +152,8 @@ int main(int argc, char **argv) {
     return 125;
   }
   if (fseek(f, 0, SEEK_END) || (n = ftell(f)) < 16 ||
-      (unsigned long)n > 20UL + MEMORY + 16UL * MAX_CODE || fseek(f, 0, SEEK_SET)) {
+      (unsigned long)n > 20UL + MEMORY + 16UL * MAX_CODE ||
+      fseek(f, 0, SEEK_SET)) {
     fprintf(stderr, "cvm: invalid image size\n");
     fclose(f);
     return 125;
@@ -140,7 +166,27 @@ int main(int argc, char **argv) {
     return 125;
   }
   fclose(f);
-  if (inspect)
+  if (require_hash && expected != cvm_checksum(image, (size_t)n)) {
+    fputs("image checksum mismatch\n", stderr);
+    free(image);
+    return 125;
+  }
+  if (verify || budget) {
+    CvmState session;
+    cvm_start_host(&session, &vm, image, (size_t)n, host);
+    if (verify) {
+      err = cvm_verify(&session);
+      if (!err && inspect)
+        err = resources(&vm, image, (size_t)n, host);
+    } else {
+      CvmStatus status = cvm_slice(&session, budget, NULL);
+      err =
+          status == CVM_READY ? "instruction budget exhausted" : session.error;
+      if (err)
+        fprintf(stderr, "fault pc %lu depth %lu\n", (unsigned long)session.pc,
+                (unsigned long)session.depth);
+    }
+  } else if (inspect)
     err = resources(&vm, image, (size_t)n, host);
   else if (profiling) {
     if (detail) {

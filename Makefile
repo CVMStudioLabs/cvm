@@ -3,7 +3,7 @@ CFLAGS ?= -O2 -Wall -Wextra -pedantic
 CXXFLAGS ?= -O2 -Wall
 
 TOOLS = bin/cvmpp bin/cvmscan bin/cvmparse bin/cvmgen bin/cvmld
-HEADERS = src/promote.h src/common.h src/tree.h src/lex.h src/isa.h src/cvm.h src/opt.h src/alu.h src/profile.h src/debug.h src/names.h
+HEADERS = src/checksum.h src/promote.h src/common.h src/tree.h src/lex.h src/isa.h src/cvm.h src/opt.h src/alu.h src/profile.h src/debug.h src/names.h
 
 .PHONY: all clean test compare llvm
 all: bin/cvm bin/cvmagent bin/cvmdbg bin/cvmcc $(TOOLS) lib

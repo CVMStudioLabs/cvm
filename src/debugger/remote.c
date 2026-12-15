@@ -133,7 +133,7 @@ int remote_open(Remote *r, const char *tx, const char *rx, CvmState *s,
   l->write = write_port;
   l->flush = flush_port;
   if (receive_word(l) != WIRE_VERSION ||
-      receive_word(l) != fingerprint(image, length)) {
+      receive_word(l) != cvm_checksum(image, length)) {
     fputs("remote image or protocol mismatch\n", stderr);
     return 0;
   }

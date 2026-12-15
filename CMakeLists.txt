@@ -96,7 +96,7 @@ install(TARGETS cvm cvmdbg cvmagent cvmpp cvmscan cvmparse cvmgen cvmld
 install(PROGRAMS src/cvmcc.sh DESTINATION bin RENAME cvmcc)
 install(TARGETS cvm_core cvm_hal ARCHIVE DESTINATION lib)
 install(DIRECTORY include/ DESTINATION share/cvm/include)
-install(FILES src/cvm.h src/debug.h src/profile.h src/isa.h include/cvm_devices.h
+install(FILES src/checksum.h src/cvm.h src/debug.h src/profile.h src/isa.h include/cvm_devices.h
         DESTINATION include/cvm)
 install(FILES src/hal/hal.h src/hal/events.h DESTINATION include/cvm/hal)
 install(DIRECTORY docs/ DESTINATION share/doc/cvm FILES_MATCHING PATTERN "*.md")

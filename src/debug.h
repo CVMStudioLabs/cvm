@@ -25,6 +25,12 @@ CvmStatus cvm_start(CvmState *state, Cvm *vm, const unsigned char *image,
 CvmStatus cvm_start_host(CvmState *state, Cvm *vm, const unsigned char *image,
                          size_t length, const CvmHost *host);
 CvmStatus cvm_step(CvmState *state);
+/** Run up to budget instructions. A ready result permits another slice.
+ *  executed may be NULL. An instruction that traps counts as one attempt. */
+CvmStatus cvm_slice(CvmState *state, Word budget, Word *executed);
+/** Inspect a freshly started session before executing guest code.
+ *  Returns NULL on success or a static diagnostic. */
+const char *cvm_verify(const CvmState *state);
 /* NULL on success. Decoding never changes the execution state. */
 const char *cvm_decode(const CvmState *state, Word pc, CvmInstruction *out);
 #endif

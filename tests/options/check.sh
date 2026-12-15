@@ -104,13 +104,30 @@ profile_trap)
     run 125 --profile-pc
     grep -qx 'opcode SDIV 1' "$d/err"
     grep -qx 'cvm: division by zero' "$d/err";;
+budget)
+    bin/cvmcc examples/vm/recursion.c -o "$image"
+    run 125 --budget 10
+    grep -q 'instruction budget exhausted' "$d/err"
+    run 144 --budget 100000
+    run 2 --budget 0;;
+verify)
+    bin/cvmcc examples/hal/board.c -o "$image"
+    run 125 --verify
+    grep -q 'unbound native' "$d/err"
+    run 0 --verify --target sim
+    test ! -s "$d/out";;
 resources)
     bin/cvmcc examples/vm/local_string.c -o "$image"
     run 0 --resources --ram 1024 --registers 128 --frames 8
     grep -qx "image_bytes $(wc -c < "$image")" "$d/out"
+    hash=$(awk '/^checksum / {print $2}' "$d/out")
     grep -qx 'ram_limit 1024' "$d/out"
     grep -qx 'configured_buffer_bytes 1696' "$d/out"
-    if grep -qx bat "$d/out"; then exit 1; fi;;
+    if grep -qx bat "$d/out"; then exit 1; fi
+    run 0 --expect "$hash"
+    printf 'X' >> "$image"
+    run 125 --expect "$hash"
+    grep -q 'checksum mismatch' "$d/err";;
 limits)
     bin/cvmcc examples/vm/recursion.c -o "$image"
     run 125 --frames 2

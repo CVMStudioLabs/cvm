@@ -198,3 +198,30 @@ CASE(arguments_exceed_frame) {
   TRAP("invalid argument count");
   return 0;
 }
+
+CASE(slice_resume) {
+  CvmState s;
+  Word done;
+  ENTER4();
+  IMM_R(0, 42);
+  RET_R(0);
+  CHECK(cvm_start(&s, &vm, image, LENGTH) == CVM_READY);
+  CHECK(!cvm_verify(&s));
+  CHECK(cvm_slice(&s, 0, &done) == CVM_READY && done == 0);
+  CHECK(cvm_slice(&s, 2, &done) == CVM_READY && done == 2);
+  CHECK(cvm_slice(&s, 2, &done) == CVM_HALTED && done == 1 && vm.result == 42);
+  CHECK(cvm_slice(&s, 9, &done) == CVM_HALTED && done == 0);
+  return 0;
+}
+
+CASE(slice_fault) {
+  CvmState s;
+  Word done;
+  ENTER4();
+  emit(JMP, 999, 0, 0);
+  CHECK(cvm_start(&s, &vm, image, LENGTH) == CVM_READY);
+  CHECK(cvm_verify(&s) != NULL);
+  CHECK(cvm_slice(&s, 5, &done) == CVM_TRAPPED && done == 3);
+  CHECK(cvm_slice(&s, 1, &done) == CVM_TRAPPED && done == 0);
+  return 0;
+}
