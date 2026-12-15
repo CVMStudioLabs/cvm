@@ -253,3 +253,15 @@ Select callers with `up`, `down` or `frame N` (zero is current).
 Use `args`, `locals`, `globals`, `print name` and `ptype name`.
 Selection affects source and variable inspection. Execution resets it.
 Locals at a declaration may still contain the previous contents of RAM.
+
+## Inspect and change values
+
+`print` (or `p`) evaluates an expression in the selected frame.
+`ptype` describes the resulting layout. Try `p array[1] + p->b`,
+`p *(&x)`, `p (x & 4) != 0` and `set x = array[2] + 5`.
+The evaluator supports integer arithmetic, shifts, comparisons, bitwise
+and logical operators, parentheses, address-of, dereference, fields,
+indexing and int pointer casts. It uses guest RAM only. Function calls,
+increments, general casts and assignments inside expressions are unsupported.
+Only `set` changes memory. The destination must be a RAM-backed scalar.
+Writes use the destination width and do not execute the guest.
