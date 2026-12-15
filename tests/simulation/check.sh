@@ -11,6 +11,15 @@ trap cleanup EXIT
 img=$d/a.cvm
 trace=examples/simulation/weather.trace
 case "$1" in
+events)
+    bin/cvmcc examples/hal/events.c -o "$img"
+    printf '0 event 1 2 65\n0 event 1 2 66\n' >"$d/input"
+    test "$(bin/cvm --target sim-feather --replay "$d/input" "$img")" = AB;;
+gpio)
+    bin/cvmcc examples/hal/board.c -o "$img"
+    echo '0 gpio 0' >"$d/input"
+    bin/cvm --target sim-f446re --replay "$d/input" "$img" >"$d/out"
+    grep -q 'button pressed' "$d/out";;
 range|transfer|partial|errors)
     bin/cvmcc "tests/simulation/$1.c" -o "$img"
     echo '0 0x4c timeout 1' > "$d/input"
@@ -47,9 +56,10 @@ local|remote)
         dd if="$d/1.pbm" of="$d/last" bs=1034 skip=4 2>/dev/null
         if cmp -s "$d/first" "$d/last"; then exit 1; fi;;
     controls)
-        printf '%s\n' controls 'control 0x4c temperature 53' c display restart c >"$d/cmd"
+        printf '%s\n' controls 'control 0x4c temperature 53' screen c display restart c >"$d/cmd"
         bin/cvmdbg --target sim-feather --ssd1306 --emc2101 0 --replay "$trace" -x "$d/cmd" "$img" >"$d/out" 2>"$d/log"
         grep -Fxq '0x4c temperature 23 degC [-64,127]' "$d/log"
+        grep -q 'temperature 53 degC' "$d/log"
         grep -q '^SSD1306 (' "$d/log"
         test "$(head -1 "$d/out")" = '53 C'
         test "$(sed -n '6p' "$d/out")" = '23 C';;

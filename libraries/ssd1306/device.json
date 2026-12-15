@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "id": "ssd1306",
+  "version": "0.1.0",
+  "name": "SSD1306 monochrome OLED (128 x 64, page mode)",
+  "bus": "i2c",
+  "address": 60,
+  "requires": ["CVM_I2C_SEND"],
+  "header": "displays/ssd1306.h",
+  "library": "peripherals",
+  "model": "CvmSimOled",
+  "inputs": [],
+  "example": "examples/simulation/display.c",
+  "hardware_verified": false
+}

@@ -5,6 +5,8 @@
 #include <stdio.h>
 #define SIM_CHANGES 256
 typedef struct {
+  enum { INPUT_CONTROL, INPUT_GPIO, INPUT_EVENT } kind;
+  CvmEvent event;
   Word time, address;
   const char *name;
   int value;

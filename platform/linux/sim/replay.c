@@ -32,8 +32,32 @@ static int parse_change(Sim *s, char *line) {
     return 0;
   item = &s->trace[s->changes];
   if (!unsigned_field(field, 10, &item->time) ||
-      (s->changes && item->time < item[-1].time) ||
-      !unsigned_field(strtok(NULL, sep), 0, &item->address))
+      (s->changes && item->time < item[-1].time))
+    return 0;
+  field = strtok(NULL, sep);
+  if (!field)
+    return 0;
+  if (!strcmp(field, "event")) {
+    item->kind = INPUT_EVENT;
+    item->event.timestamp_ms = item->time;
+    if (!unsigned_field(strtok(NULL, sep), 0, &item->event.kind) ||
+        !unsigned_field(strtok(NULL, sep), 0, &item->event.source) ||
+        !unsigned_field(strtok(NULL, sep), 0, &item->event.value) ||
+        strtok(NULL, sep))
+      return 0;
+    s->changes++;
+    return 1;
+  }
+  if (!strcmp(field, "gpio")) {
+    item->kind = INPUT_GPIO;
+    if (!unsigned_field(strtok(NULL, sep), 0, &item->address) ||
+        strtok(NULL, sep))
+      return 0;
+    s->changes++;
+    return 1;
+  }
+  item->kind = INPUT_CONTROL;
+  if (!unsigned_field(field, 0, &item->address))
     return 0;
   field = strtok(NULL, sep);
   if (!field)
@@ -87,7 +111,12 @@ void sim_advance(Sim *s, Word delta) {
     SimChange *item = &s->trace[s->next_change];
     if (item->time - s->millis > delta)
       break;
-    cvm_sim_set(&s->bus, item->address, item->name, item->value);
+    if (item->kind == INPUT_EVENT)
+      cvm_event_post(&s->events, &item->event);
+    else if (item->kind == INPUT_GPIO)
+      s->input = item->address;
+    else
+      cvm_sim_set(&s->bus, item->address, item->name, item->value);
     s->next_change++;
   }
   s->millis += delta;

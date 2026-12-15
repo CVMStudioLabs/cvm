@@ -45,6 +45,35 @@ static void interrupt_guest(int sig) {
   (void)sig;
   interrupted = 1;
 }
+static Sim sim;
+static const CvmHost *host;
+static void simulator_panel(Screen *screen) {
+  char line[160];
+  Word address;
+  screen_note(screen, "");
+  sprintf(line, "%s  %lu ms", sim.profile->name, U(sim.millis));
+  screen_note(screen, line);
+  sprintf(line, "Events %lu  Frames %lu/%lu", U(sim.events.count),
+          U(state.depth), U(vm.frame_count));
+  screen_note(screen, line);
+  for (address = 8; address <= 0x77; address++) {
+    const CvmSimDevice *d = cvm_sim_find(&sim.bus, address);
+    const CvmSimOptions *options = &sim.bus.options[address];
+    CvmSimControl c;
+    unsigned i;
+    if (!d)
+      continue;
+    sprintf(line, "%02lx %.48s%s", U(address), d->name,
+            options->offline   ? " offline"
+            : options->timeout ? " timeout"
+                               : "");
+    screen_note(screen, line);
+    for (i = 2; !cvm_sim_control(&sim.bus, address, i, &c); i++) {
+      sprintf(line, " %.32s %d %.16s", c.name, c.value, c.unit);
+      screen_note(screen, line);
+    }
+  }
+}
 static void panel(int ansi) {
   static Screen screen;
   View v = view();
@@ -52,10 +81,10 @@ static void panel(int ansi) {
                state.status == CVM_TRAPPED  ? "trapped"
                : state.status == CVM_HALTED ? "halted"
                                             : "paused");
+  if (host)
+    simulator_panel(&screen);
   screen_render(&screen, stderr, ansi);
 }
-static Sim sim;
-static const CvmHost *host;
 
 typedef struct {
   Word pc, hits;

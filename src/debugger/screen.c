@@ -45,6 +45,10 @@ static void local_row(void *context, const char *text) {
   if (s->next < s->height - 1)
     put(s, s->next++, s->divider + 2, text);
 }
+void screen_note(Screen *s, const char *text) {
+  if (s->divider < s->width)
+    local_row(s, text);
+}
 /** Compose a source window for the selected stack frame. */
 void screen_build(Screen *s, View *v, int ansi, const unsigned char *breaks,
                   const char *status) {

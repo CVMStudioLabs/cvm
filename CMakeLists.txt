@@ -150,3 +150,14 @@ if(NOT CMAKE_CROSSCOMPILING)
   endif()
   install(FILES "${lib_dir}/libguest.cva" "${lib_dir}/libperipherals.cva" DESTINATION lib)
 endif()
+
+# The optional catalog launcher uses Python's standard library only.
+add_custom_target(cvmlab ALL
+  COMMAND "${CMAKE_COMMAND}" -E copy "${PROJECT_SOURCE_DIR}/src/cvmlab.py" "${bin_dir}/cvmlab"
+  COMMAND chmod +x "${bin_dir}/cvmlab"
+  DEPENDS output_dirs src/cvmlab.py VERBATIM)
+if(BUILD_TESTING)
+  add_dependencies(test-binaries cvmlab)
+endif()
+install(PROGRAMS src/cvmlab.py DESTINATION bin RENAME cvmlab)
+install(FILES libraries/ssd1306/device.json DESTINATION share/cvm/libraries/ssd1306)
