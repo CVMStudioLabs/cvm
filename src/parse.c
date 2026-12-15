@@ -3,6 +3,7 @@
 #include <limits.h>
 #include <setjmp.h>
 
+static int debug;
 static int errors, limit = 20, quiet;
 static Node *last_error;
 static jmp_buf *recovery;
@@ -370,7 +371,14 @@ static Node *decl(enum Context mode) {
   need(";");
   return d;
 }
+static Node *statement(void);
 static Node *stmt(void) {
+  Node *start = tok, *n = statement();
+  n->file = start->file;
+  n->source_line = start->source_line;
+  return n;
+}
+static Node *statement(void) {
   Node *n, *saved, **end;
   if (eat("{")) {
     saved = names;
@@ -512,6 +520,8 @@ static Node *guard(enum Context context) {
       result = wrapper;
     }
   }
+  result->file = start->file;
+  result->source_line = start->source_line;
   recovery = outer;
   /* A malformed item must not stall a list. Parameters can be empty
      on failure because their comma or closing parenthesis belongs to the
@@ -523,6 +533,8 @@ static Node *guard(enum Context context) {
 
 static void write_tree(Node *n) {
   for (; n; n = n->next) {
+    if (debug && n->file)
+      printf("@%d %s\n", n->source_line, n->file);
     printf("%d %s %s\n", n->line, n->kind, n->s);
     write_tree(n->a);
     write_tree(n->b);
@@ -569,7 +581,9 @@ int main(int argc, char **argv) {
   if (setting)
     limit = error_limit(setting);
   for (i = 1; i < argc; i++) {
-    if (EQS(argv[i], "--partial"))
+    if (EQS(argv[i], "-g"))
+      debug = 1;
+    else if (EQS(argv[i], "--partial"))
       partial = 1;
     else if (EQS(argv[i], "--max-errors") && i + 1 < argc)
       limit = error_limit(argv[++i]);

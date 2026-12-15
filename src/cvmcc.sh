@@ -6,6 +6,7 @@ usage() {
     cat <<'HELP'
 Usage: cvmcc [options] input.c [more.c file.cvo ...]
   -o FILE             output path (default a.cvm when linking)
+  -g                  emit source metadata (-O0), link a companion .cvmd
   -E                  preprocess one file (default stdout)
   -S                  write one syntax tree (.tree)
   -c                  compile one object (.cvo)
@@ -26,7 +27,7 @@ fail() { echo "cvmcc: $*" >&2; exit 2; }
 stage() { if [ "$verbose" = yes ]; then echo "+ $*" >&2; fi; "$@"; }
 tmp=$(mktemp -d "$root/build/cvmcc.XXXXXXXX")
 trap 'rm -rf "$tmp"' EXIT
-mode=link target=-mcvm2 opt=-O2 output= pending= verbose=no options=yes n=0
+mode=link target=-mcvm2 debug= opt= output= pending= verbose=no options=yes n=0
 # Collect paths and options separately so flags can follow the input files.
 # Read each argument back literally, including spaces and shell metacharacters.
 parse() {
@@ -47,6 +48,7 @@ parse() {
             [ "$mode" = link ] || fail 'choose one stop option'
             mode=$arg;;
         -mcvm1|-mcvm2) target=$arg;;
+        -g) debug=-g;;
         -O) opt=-O1;;
         -O0|-O1|-O2) opt=$arg;;
         -I|-D|-U|-o|-L|-l) pending=$arg;;
@@ -68,6 +70,11 @@ for arg do
 done
 : > "$tmp/ppargs"
 parse "$@"
+if [ "$debug" ]; then
+    [ "${opt:--O0}" = -O0 ] || fail '-g requires -O0'
+    opt=-O0
+fi
+opt=${opt:--O2}
 [ -z "$pending" ] || fail "missing argument for $pending"
 [ "$n" -gt 0 ] || fail 'missing input (try --help)'
 [ "$mode" = link ] || [ "$n" = 1 ] || fail "$mode requires one source"
@@ -91,9 +98,9 @@ while IFS= read -r input; do
         stage "$bin/cvmpp" "$input" "$root/include" "$tmp/locations" "$@" > "$tmp/pre"
         [ "$mode" != -E ] || continue
         stage "$bin/cvmscan" < "$tmp/pre" > "$tmp/tok"
-        stage "$bin/cvmparse" --locations "$tmp/locations" < "$tmp/tok" > "$tmp/tree"
+        stage "$bin/cvmparse" $debug --locations "$tmp/locations" < "$tmp/tok" > "$tmp/tree"
         if [ "$mode" != -S ] && [ "$mode" != -fsyntax-only ]; then
-            stage "$bin/cvmgen" "$opt" "$target" < "$tmp/tree" > "$tmp/$i.cvo"
+            stage "$bin/cvmgen" $debug "$opt" "$target" < "$tmp/tree" > "$tmp/$i.cvo"
         fi;;
     esac
 done < "$tmp/inputs"
@@ -102,7 +109,15 @@ if [ "$mode" = link ]; then
     set --
     i=1
     while [ "$i" -le "$n" ]; do set -- "$@" "$tmp/$i.cvo"; i=$((i+1)); done
+    if [ "$debug" ]; then
+        [ "$output" != - ] || fail '-g requires an output filename'
+        set -- -g "$tmp/map" "$@"
+    fi
     stage "$bin/cvmld" "$target" "$@" > "$tmp/image"
+fi
+if [ "$mode" = link ] && [ "$debug" ]; then
+    case "$output" in -*) output=./$output;; esac
+    cp "$tmp/map" "${output%.cvm}.cvmd"
 fi
 case "$output" in
     -) cat "$tmp/$file";;
