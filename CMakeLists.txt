@@ -42,6 +42,10 @@ add_library(cvm_hal STATIC src/hal/hal.c src/hal/events.c src/hal/console.c src/
 add_dependencies(cvm_hal output_dirs)
 target_include_directories(cvm_hal PUBLIC src)
 
+add_library(cvm_sim STATIC src/sim/i2c.c src/sim/emc2101.c)
+add_dependencies(cvm_sim output_dirs)
+target_include_directories(cvm_sim PUBLIC src)
+
 add_executable(cvmagent src/agent.c src/debugger/agent.c)
 target_link_libraries(cvmagent PRIVATE cvm_core)
 add_executable(cvmdbg src/dbg.c src/debugger/remote.c src/debugger/source.c src/debugger/values.c src/debugger/expr.c src/debugger/screen.c)
@@ -49,7 +53,7 @@ add_executable(cvm src/vm.c)
 foreach(runner cvm cvmdbg)
   target_sources(${runner} PRIVATE platform/linux/sim/sim.c)
   target_include_directories(${runner} PRIVATE platform/linux/sim)
-  target_link_libraries(${runner} PRIVATE cvm_core cvm_hal)
+  target_link_libraries(${runner} PRIVATE cvm_core cvm_hal cvm_sim)
 endforeach()
 foreach(stage pp scan parse gen)
   add_executable(cvm${stage} src/${stage}.c)
@@ -94,8 +98,11 @@ add_custom_target(benchmark-python
 install(TARGETS cvm cvmdbg cvmagent cvmpp cvmscan cvmparse cvmgen cvmld
         RUNTIME DESTINATION bin)
 install(PROGRAMS src/cvmcc.sh DESTINATION bin RENAME cvmcc)
-install(TARGETS cvm_core cvm_hal ARCHIVE DESTINATION lib)
+install(FILES src/sim/i2c.h src/sim/emc2101.h DESTINATION include/cvm/sim)
+install(TARGETS cvm_core cvm_hal cvm_sim ARCHIVE DESTINATION lib)
 install(DIRECTORY include/ DESTINATION share/cvm/include)
+install(FILES libraries/emc2101/device.json DESTINATION share/cvm/libraries/emc2101)
+install(FILES examples/peripherals/temperature.c DESTINATION share/cvm/examples/peripherals)
 install(FILES src/checksum.h src/cvm.h src/debug.h src/profile.h src/isa.h include/cvm_devices.h
         DESTINATION include/cvm)
 install(FILES src/hal/hal.h src/hal/events.h DESTINATION include/cvm/hal)
@@ -128,5 +135,16 @@ if(NOT CMAKE_CROSSCOMPILING)
   if(BUILD_TESTING)
     add_dependencies(test-binaries guest_library)
   endif()
-  install(FILES "${lib_dir}/libguest.cva" DESTINATION lib)
+  add_custom_command(OUTPUT "${lib_dir}/libperipherals.cva"
+    COMMAND sh scripts/peripheral-library
+    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+    DEPENDS cvmcc "${driver}" cvmpp cvmscan cvmparse cvmgen
+            scripts/peripheral-library src/cvmar.sh libraries/emc2101/emc2101.c
+            include/sensors/emc2101.h include/hal/i2c.h include/cvm_devices.h
+    VERBATIM)
+  add_custom_target(peripheral_library ALL DEPENDS "${lib_dir}/libperipherals.cva")
+  if(BUILD_TESTING)
+    add_dependencies(test-binaries peripheral_library)
+  endif()
+  install(FILES "${lib_dir}/libguest.cva" "${lib_dir}/libperipherals.cva" DESTINATION lib)
 endif()

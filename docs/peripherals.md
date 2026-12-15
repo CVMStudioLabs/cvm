@@ -1,0 +1,159 @@
+# Peripheral drivers and simulator extensions
+
+A peripheral has two implementations with different jobs. A **guest driver**
+knows the device protocol and runs inside CVM. A **simulator model** answers
+bus transactions on the desktop. On a board, a native HAL driver sends
+those transactions to the physical part. The guest has no simulation switch.
+
+## Try a temperature sensor
+
+After a normal native build, run these commands from the repository root.
+
+```sh
+bin/cvmcc -g examples/peripherals/temperature.c -lperipherals -o build/temperature.cvm
+bin/cvm --target sim-feather --emc2101 23 build/temperature.cvm
+bin/cvmdbg --target sim-feather --emc2101 23 build/temperature.cvm
+```
+
+The runner prints `23 C`. At the debugger prompt enter the following commands.
+
+```text
+devices
+temperature -5
+continue
+restart
+continue
+quit
+```
+
+The first run prints `-5 C`. Restart restores the configured input, so the
+second prints `23 C`. The input accepts integer Celsius values from −64 to
+127 inclusive. Change it while paused before the guest reads the sample.
+Any local simulator profile can attach the sensor. Without `--emc2101` the
+address is empty. The default `vm` target has no bus.
+
+The [example](../examples/peripherals/temperature.c) links against the
+installed guest archive `lib/libperipherals.cva`. To step into the driver
+itself, compile its source with debug information alongside the example.
+
+```sh
+bin/cvmcc -g examples/peripherals/temperature.c libraries/emc2101/emc2101.c -o build/sensor.cvm
+bin/cvmdbg --target sim-feather --emc2101 17 build/sensor.cvm
+```
+
+Try `break emc2101_temperature`, `c`, `temperature 9` and `c`.
+
+## Reference device
+
+The first driver reads the internal temperature of the
+[Adafruit EMC2101 breakout](https://learn.adafruit.com/emc2101-fan-controller-and-temperature-sensor).
+It exercises a real register protocol within the current one-byte HAL.
+Consult the [device data sheet](https://docs.rs-online.com/7e3c/A700000013416744.pdf)
+for the temperature encoding and the [Adafruit register definitions](https://github.com/adafruit/Adafruit_EMC2101/blob/master/Adafruit_EMC2101.h)
+for part IDs. For future hardware testing use the Feather's
+[STEMMA QT connection](embedded.md#board-connections) on I²C1, SDA GP2 and
+SCL GP3. The physical driver path remains unverified.
+
+| Operation | Guest request at 7-bit address `0x4c` | Model |
+| --- | --- | --- |
+| `emc2101_identify()` | Read product ID at `0xfd`. Accept `0x16` or `0x28`. | Returns `0x16`. |
+| `emc2101_temperature()` | Read `0x00` as signed whole degrees Celsius. | Returns the latest injected sample as an eight-bit two's complement value. |
+
+The model has no conversion delay, external diode, tachometer or fan
+control. Other registers and writes fail. A readable but unexpected ID
+returns zero from identification. An absent address or failed transaction
+traps with `native call failed` under the existing HAL. A service availability
+query reports bus support only. Do not scan arbitrary addresses with trapping
+reads. Recoverable bus errors are a [roadmap item](roadmap.md#peripheral-ecosystem).
+
+## Layer boundaries
+
+| Layer | Responsibility | Example |
+| --- | --- | --- |
+| Application | Decide what to do with a measurement. | [temperature.c](../examples/peripherals/temperature.c) |
+| Guest library | Interpret registers, units and device IDs in the supported C89 subset. | [driver](../libraries/emc2101/emc2101.c), [public header](../include/sensors/emc2101.h) |
+| HAL | Translate guest native calls to the bound bus. | [guest I²C API](../include/hal/i2c.h), [host adapter](../src/hal/i2c.c) |
+| Simulation | Route by address and hold a separate device state per session. | [bus](../src/sim/i2c.c), [sensor](../src/sim/emc2101.c) |
+| Board support | Choose pin mapping, console and available services. | [Linux profiles](../platform/linux/sim/sim.c) |
+| Tools | Choose attachments, inject inputs and inspect state while paused. | [debugger](debugger.md#simulated-devices) |
+
+No new VM opcodes or native service numbers are needed. The existing
+256-byte register bank at `0x50` is also a model on this bus. The debugger
+command `i2c reg [count]` still inspects that bank only. `devices` enumerates
+models without reading registers that might have side effects.
+
+## Native simulator API
+
+Include `<cvm/sim/i2c.h>` in an installed host application. Link the native
+`libcvm_sim.a` and `libcvm_hal.a` libraries. The guest compiler uses its own
+headers and archive. The following complete host example sets up a HAL
+and reads one sample through its bus driver.
+
+```c
+#include <cvm/sim/emc2101.h>
+
+int main(void) {
+  CvmHal hal;
+  CvmSimBus bus;
+  CvmSimEmc2101 sensor;
+  unsigned char sample;
+
+  cvm_hal_init(&hal);
+  cvm_sim_bus_init(&bus);
+  if (cvm_sim_emc2101_init(&sensor, 23) ||
+      cvm_sim_attach(&bus, 0x4c, &sensor.device))
+    return 1;
+  cvm_hal_i2c(&hal, &bus.driver);
+  if (hal.i2c->read(hal.i2c->context, 0x4c, 0, &sample))
+    return 1;
+  return sample != 23;
+}
+```
+
+For guest execution pass `&hal.host` to `cvm_run_host` or `cvm_start_host`.
+See the [extension header](../src/sim/i2c.h) and the independent
+[write-only test device](../tests/peripherals/bus.c).
+
+- Initialize one bus per VM. Keep the bus at a stable address because
+  its HAL driver points back to it. The simulator allocates no heap memory.
+- Fill a `CvmSimDevice` with a nonempty name, context, at least one of
+  `read` and `write`, and an optional `reset`. A successful read must fill
+  its output byte. Return zero on success and nonzero on failure.
+- Attach at an unshifted address from `0x08` through `0x77`. A collision
+  leaves the original mapping in place. Registers range from 0 through 255.
+  The dispatcher checks the full guest words before narrowing them.
+- Keep the descriptor, name and context alive until detached. Use separate
+  mutable contexts for independent devices. Initialize state before attaching.
+  `cvm_sim_find` returns a borrowed descriptor or NULL.
+- Change mappings and injected inputs only while stopped. Callbacks run
+  synchronously. Avoid blocking, recursive VM execution and bus mutation
+  inside a callback. There is no internal locking.
+- `cvm_sim_bus_reset` visits populated addresses in ascending order and
+  invokes each registered reset hook. Detaching removes the mapping without
+  freeing storage. The owner handles cleanup.
+
+## Add a peripheral
+
+1. Specify the required bus operations, register subset, input units and
+   error behavior. Keep electrical wiring out of guest C. Use explicit
+   addresses or per-device state if multiple instances are supported.
+2. Add a target header under `include/` and a driver under `libraries/<id>/`.
+   Build it into the archive with [scripts/peripheral-library](../scripts/peripheral-library).
+   Add the sources and headers to both build systems' dependency lists.
+3. Add a native C89 model with bounded, deterministic state. Register it
+   in the host's simulator setup and add configuration to both tools if
+   users need to select it. The current API uses compiled-in callbacks.
+4. Include a [device description](../libraries/emc2101/device.json), wiring
+   instructions, an example and small tests. Check collision handling,
+   reset, isolated sessions, invalid inputs and normal guest output.
+   Run `build check` in the project shell and filter with `ctest -L peripheral`.
+5. Compare the same guest image against real hardware before claiming
+   hardware support. Record board revision, firmware and observed behavior.
+
+The schema 1 JSON file is a **catalog prototype**. Paths are relative to
+the project root or installed `share/cvm/` tree. Header names are relative
+to its `include/` directory. The library name is the argument to `-l`.
+Addresses are decimal and inputs carry explicit units, bounds and steps.
+The model name identifies compiled code. No runtime code loading, JSON
+parser or network access is involved. The CLI still configures devices
+explicitly. Catalog validation and automatic configuration come later.

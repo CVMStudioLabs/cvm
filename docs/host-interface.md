@@ -45,6 +45,10 @@ Both runners accept `--target NAME` and `--target=NAME` before the image.
 | `sim` | Generic simulated peripherals with OUT5 and IN0. |
 | `sim-f446re` | Simulated PA5 LED and active-low PC13 button. |
 | `sim-pico2` | Simulated GP25 LED without a mapped button. |
+| `sim-feather` | Simulated GP7 LED without a mapped button. |
+
+Use [`--emc2101 C`](peripherals.md) to attach a virtual sensor to any local
+simulator profile at address 0x4c. The register bank at 0x50 stays available.
 
 An unknown target gives a usage error. Running the GPIO image with the
 default target traps on its first native call. An embedded application

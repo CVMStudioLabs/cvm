@@ -297,13 +297,22 @@ static void show_devices(void) {
           sim.profile->led, sim.profile->button);
   fprintf(stderr, "GPIO_INPUT 0x%08lx GPIO_OUTPUT 0x%08lx millis %lu\n",
           U(sim.input), U(sim.output), U(sim.millis));
+  for (i = 8; i <= 0x77; ++i) {
+    const CvmSimDevice *device = cvm_sim_find(&sim.bus, i);
+    if (!device)
+      continue;
+    fprintf(stderr, "I2C 0x%02lx %s", U(i), device->name);
+    if (device == &sim.sensor.device)
+      fprintf(stderr, " %d C", sim.sensor.celsius);
+    fputc('\n', stderr);
+  }
   for (i = 0; i < sim.board.count; ++i) {
     const CvmPin *pin = &sim.board.pins[i];
     Word bits = pin->service == CVM_GPIO_GET ? sim.input : sim.output;
     int high = (bits & ((Word)1 << pin->line)) != 0;
     int active = pin->active_low ? !high : high;
-    if (pin->device == CVM_LED_GREEN)
-      fprintf(stderr, "green LED %s\n", active ? "on" : "off");
+    if (pin->device == CVM_LED_USER)
+      fprintf(stderr, "%s LED %s\n", sim.profile->color, active ? "on" : "off");
     else if (pin->device == CVM_BUTTON_USER)
       fprintf(stderr, "user button %s\n", active ? "pressed" : "released");
   }
@@ -459,7 +468,8 @@ static int number(const char *s, Word *x) {
 #include "debugger/commands.h"
 
 static void usage(void) {
-  fputs("usage: cvmdbg [--target vm|sim|sim-f446re|sim-pico2] [--console "
+  fputs("usage: cvmdbg [--target vm|sim|sim-f446re|sim-pico2|sim-feather] "
+        "[--emc2101 C] [--console "
         "stdio|uart] [-x commands] "
         "[--input bytes] [--tui] [--remote TX RX [--timeout MS]] "
         "file.cvm\n",
@@ -532,7 +542,8 @@ int main(int argc, char **argv) {
     }
   }
   if ((!tx && remote.timeout) || (tx && options.profile) || i != argc - 1 ||
-      argv[i][0] == '-' || (options.uart_console && !options.profile)) {
+      argv[i][0] == '-' ||
+      ((options.uart_console || options.with_sensor) && !options.profile)) {
     usage();
     return 2;
   }

@@ -13,6 +13,8 @@ a read-only image with caller-provided memory and optional byte I/O callbacks.
 - [Virtual machine](docs/vm.md) — execution model, instruction set, image format and embedding API.
 - [Host interface](docs/host-interface.md) — native calls, controlled MMIO and simulated peripherals.
 - [Embedded reference platform](docs/embedded.md) — Adafruit Feather RP2350, proposed memory budget and hardware checks.
+- [Peripheral drivers and simulation](docs/peripherals.md) — run a virtual temperature sensor or add an I²C model.
+- [CVM Studio design](docs/studio.md) — proposed offline IDE and device catalog.
 - [Feather, monitor and IDE roadmap](docs/roadmap.md) — milestones from the first board boot to source debugging over USB.
 - [Debugger](docs/debugger.md) — debug C source and bytecode in a [console view](docs/debugger.md#console-view), inspect devices or [connect to a remote VM](docs/debugger.md#remote-debugging).
 - [Hardware abstraction layer](docs/hal.md) — [board profiles and discovery](docs/hal.md#board-profiles), [event polling](docs/hal.md#native-interrupts-and-guest-events), console routing and typed peripheral drivers.
@@ -26,7 +28,7 @@ core. The [target headers](include) define the available C library interface.
 counter. The [test guide](tests/README.md) explains how to run and extend the
 suite.
 
-Run `make` to create `bin/` for tools, `lib/` for VM, HAL and guest libraries and `build/`
+Run `make` to create `bin/` for tools, `lib/` for VM, HAL, simulator and guest libraries and `build/`
 for intermediate files. Try the [first program](docs/user-guide.md#build-and-run)
 with `bin/cvmcc` and `bin/cvm`. Run `make clean` to delete all three directories.
 

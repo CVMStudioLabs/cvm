@@ -73,7 +73,7 @@ Put options before the image. Use `help` inside the debugger and
   and instruction count. It cannot detect source changes yielding identical
   bytecode. Only open trusted debug maps.
 - `--target vm` is the default. Local simulation also supports `sim`,
-  `sim-f446re` and `sim-pico2`. The UART console requires a simulator.
+  `sim-f446re`, `sim-feather` and `sim-pico2`. The UART console requires a simulator.
   Remote mode uses the plain VM and its standard console.
 - `--input` supplies guest bytes and `-x` reads debugger commands from a file.
   See [stream routing](#scripted-sessions-and-guest-io) for details.
@@ -352,6 +352,11 @@ bits, and `watch 0x40020014 4` to stop on output writes from either a native
 call or STORE. GPIO and event watches occupy the primary slot.
 It inspects simulator state without issuing an extra MMIO read. The `mem`
 command stays within RAM. Restart resets the devices and preserves the watch.
+
+Start with `--target sim-feather --emc2101 23` to attach the
+[virtual temperature sensor](peripherals.md). Use `devices` to list models,
+then `temperature -5` while paused to change the next sample. The range
+is −64 to 127 whole degrees Celsius. Restart restores the launch value.
 
 Use `i2c reg [count]` to inspect the register bank at simulated address
 `0x50`. The default count is one. Registers run from 0 to 255 and a range

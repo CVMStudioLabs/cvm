@@ -1,0 +1,7 @@
+#!/bin/sh
+# Package guest drivers separately from their native simulator models.
+set -eu
+cd "$(dirname "$0")/.."
+mkdir -p build/guest lib
+bin/cvmcc -c libraries/emc2101/emc2101.c -o build/guest/emc2101.cvo
+bin/cvmar lib/libperipherals.cva build/guest/emc2101.cvo

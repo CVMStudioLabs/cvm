@@ -22,7 +22,7 @@ before using library functions or floating-point types.
 | Directory | Contents |
 | --- | --- |
 | `bin/` | The driver, compiler stages, linker, VM and any CMake test executables |
-| `lib/` | Native libraries `libcvm_core.a`, `libcvm_hal.a` and guest archive `libguest.cva` |
+| `lib/` | Native libraries `libcvm_core.a`, `libcvm_hal.a`, `libcvm_sim.a` and guest archives `libguest.cva`, `libperipherals.cva` |
 | `build/` | Object files, temporary compiler files, CMake configuration and test artifacts |
 
 The default `make` creates all three directories. **`make clean` removes all
@@ -147,8 +147,8 @@ normally, so check stderr to distinguish the two.
 
 The default `--target vm` runs without device bindings. Choose `--target sim`
 to run the same image with simulated peripherals. Both `cvm` and `cvmdbg`
-also accept `--target sim-f446re` and `--target sim-pico2` for the
-[board example](hal.md#board-profiles).
+also accept `--target sim-feather`, `--target sim-f446re` and `--target sim-pico2` for the
+[board example](hal.md#board-profiles). See the [temperature example](peripherals.md) for `-lperipherals` and `--emc2101`.
 
 ```sh
 bin/cvmcc examples/vm/gpio.c -o build/gpio.cvm
