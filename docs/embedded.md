@@ -96,3 +96,24 @@ profiler use additional memory.
 3. Record the actual clock rate, compiler version and flags, image size,
    firmware flash and SRAM use, native stack peak and VM resource peaks.
    Compare the measurements with the proposed budget before adjusting it.
+
+## Estimate a guest budget on the host
+
+```sh
+bin/cvmcc examples/vm/recursion.c -o build/fib.cvm
+bin/cvm --resources --ram 8192 --registers 512 --frames 32 build/fib.cvm
+bin/cvm --profile --ram 8192 --registers 512 --frames 32 build/fib.cvm
+```
+
+The first command after compilation decodes the image without running guest
+code. Image bytes are the guest storage cost, excluding the interpreter and
+firmware. Initial RAM includes the data segment and reserved addresses.
+The largest local area and register window describe one function. Add live
+callers and staged parameters when sizing the VM. The configured byte total
+sums the selected RAM, registers and saved frame capacities. It excludes
+host stack, HAL state and image storage. These runner switches restrict
+usable buffers within the compiled maximum. They do not resize host arrays.
+
+The profile measures one input path. The example returns 144. Exercise
+worst-case inputs separately. These figures are estimates for planning,
+not board measurements.

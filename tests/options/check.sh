@@ -104,6 +104,20 @@ profile_trap)
     run 125 --profile-pc
     grep -qx 'opcode SDIV 1' "$d/err"
     grep -qx 'cvm: division by zero' "$d/err";;
+resources)
+    bin/cvmcc examples/vm/local_string.c -o "$image"
+    run 0 --resources --ram 1024 --registers 128 --frames 8
+    grep -qx "image_bytes $(wc -c < "$image")" "$d/out"
+    grep -qx 'ram_limit 1024' "$d/out"
+    grep -qx 'configured_buffer_bytes 1696' "$d/out"
+    if grep -qx bat "$d/out"; then exit 1; fi;;
+limits)
+    bin/cvmcc examples/vm/recursion.c -o "$image"
+    run 125 --frames 2
+    grep -q 'stack exhausted' "$d/err"
+    run 2 --ram 0
+    run 2 --registers 4294967296
+    run 144 --frames 16 --ram 512;;
 profile_totals)
     bin/cvmcc examples/primes.c -o "$image"
     run 0 --profile-pc

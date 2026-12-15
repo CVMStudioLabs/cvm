@@ -1,7 +1,9 @@
 #include "cvm.h"
+#include "debug.h"
 #include "names.h"
 #include "profile.h"
 #include "sim.h"
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -25,14 +27,58 @@ static void report(const CvmProfile *p) {
     if (p->pc_counts[i])
       fprintf(stderr, "pc %lu %lu\n", (unsigned long)i, p->pc_counts[i]);
 }
+static int parse_limit(const char *text, Word ceiling, Word *out) {
+  char *end;
+  unsigned long value;
+  errno = 0;
+  value = strtoul(text, &end, 0);
+  if (errno || *text == '-' || *end || !value || value > ceiling)
+    return 0;
+  *out = (Word)value;
+  return 1;
+}
+
+/* Static bounds for a single activation. Recursive depth depends on input. */
+static const char *resources(Cvm *vm, const unsigned char *image, size_t length,
+                             const CvmHost *host) {
+  CvmState s;
+  CvmInstruction ins;
+  Word i, locals = 0, window = 0;
+  if (cvm_start_host(&s, vm, image, length, host) == CVM_TRAPPED)
+    return s.error;
+  for (i = 0; i < s.size; i++) {
+    const char *err = cvm_decode(&s, i, &ins);
+    if (err)
+      return err;
+    if (ins.op == ENTER) {
+      if (ins.a > window)
+        window = ins.a;
+      if (ins.c > locals)
+        locals = ins.c;
+    }
+  }
+  printf("image_bytes %lu\ninitial_ram_bytes %lu\ninstructions %lu\n"
+         "largest_local_bytes %lu\nlargest_register_window %lu\n"
+         "ram_limit %lu\nregister_limit %lu\nframe_limit %lu\n"
+         "configured_buffer_bytes %lu\n",
+         (unsigned long)length, (unsigned long)s.sp, (unsigned long)s.size,
+         (unsigned long)locals, (unsigned long)window,
+         (unsigned long)vm->memory_size, (unsigned long)vm->register_count,
+         (unsigned long)vm->frame_count,
+         (unsigned long)(vm->memory_size + vm->register_count * sizeof(Word) +
+                         vm->frame_count * sizeof(Frame)));
+  return NULL;
+}
+
 int main(int argc, char **argv) {
-  int profiling = 0, detail = 0, i;
+  int inspect = 0, profiling = 0, detail = 0, i;
   HostOptions options = {0};
   Sim sim;
   const CvmHost *host = NULL;
   const char *usage = "usage: cvm [--target vm|sim|sim-f446re|sim-pico2] "
                       "[--console stdio|uart] "
-                      "[--profile|--profile-pc] file.cvm\n";
+                      "[--ram BYTES] [--registers WORDS] [--frames COUNT] "
+                      "[--resources|--profile|--profile-pc] file.cvm\n";
   CvmProfile profile = {0};
   FILE *f;
   long n;
@@ -45,7 +91,19 @@ int main(int argc, char **argv) {
     return 0;
   }
   for (i = 1; i < argc - 1; i++) {
-    if (!strcmp(argv[i], "--profile") || !strcmp(argv[i], "--profile-pc")) {
+    if (!strcmp(argv[i], "--resources"))
+      inspect = 1;
+    else if (!strcmp(argv[i], "--ram") || !strcmp(argv[i], "--registers") ||
+             !strcmp(argv[i], "--frames")) {
+      Word *field = !strcmp(argv[i], "--ram")      ? &vm.memory_size
+                    : !strcmp(argv[i], "--frames") ? &vm.frame_count
+                                                   : &vm.register_count;
+      if (i + 1 >= argc - 1 || !parse_limit(argv[++i], *field, field)) {
+        fputs("invalid resource limit\n", stderr);
+        return 2;
+      }
+    } else if (!strcmp(argv[i], "--profile") ||
+               !strcmp(argv[i], "--profile-pc")) {
       profiling = 1;
       detail = !strcmp(argv[i], "--profile-pc");
     } else if (!host_option(argv, &i, &options)) {
@@ -53,7 +111,7 @@ int main(int argc, char **argv) {
       return 2;
     }
   }
-  if (i != argc - 1 || argv[i][0] == '-' ||
+  if ((inspect && profiling) || i != argc - 1 || argv[i][0] == '-' ||
       (options.uart_console && !options.profile)) {
     fputs(usage, stderr);
     return 2;
@@ -82,7 +140,9 @@ int main(int argc, char **argv) {
     return 125;
   }
   fclose(f);
-  if (profiling) {
+  if (inspect)
+    err = resources(&vm, image, (size_t)n, host);
+  else if (profiling) {
     if (detail) {
       /* Allocate one counter per instruction, excluding data and wide operands.
        */
