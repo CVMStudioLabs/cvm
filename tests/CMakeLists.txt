@@ -164,7 +164,7 @@ program(dead_division 125 TRAP "division by zero")
 
 foreach(case include_order include_spaces quoted nostdinc macros syntax_only
              library_path library bad_opt fold reuse volatile profile_io
-             profile_trap profile_totals legacy mixed_objects compact_calls wide_target)
+             resources limits profile_trap profile_totals legacy mixed_objects compact_calls wide_target)
   add_test(NAME options.${case} COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/options/check.sh" "${case}")
   set_tests_properties(options.${case} PROPERTIES LABELS "options" TIMEOUT 10)
 endforeach()
