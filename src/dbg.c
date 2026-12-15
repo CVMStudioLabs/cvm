@@ -1,6 +1,7 @@
 /* Hosted instruction debugger. Guest output owns stdout. */
 #include "debug.h"
 #include "debugger/expr.h"
+#include "debugger/remote.h"
 #include "debugger/screen.h"
 #include "debugger/source.h"
 #include "debugger/values.h"
@@ -28,6 +29,8 @@ static Cvm vm = {memory,     MEMORY, regs, MAX_REGS, frames,
 static unsigned char *image, *breaks;
 static size_t length;
 static CvmState state;
+static Remote remote;
+static int disconnected;
 static Word selected;
 static View view(void) {
   View v;
@@ -106,7 +109,7 @@ static void unwatch(unsigned slot) {
 static int watch_ram(Word address, Word size, char mode, int append) {
   unsigned char *buf;
   int slot = 0;
-  if (!size || address >= MEMORY || size > MEMORY - address)
+  if (!size || address >= vm.memory_size || size > vm.memory_size - address)
     return -1;
   if (append)
     for (slot = 1; slot < WATCHES && watches[slot].size; ++slot) {
@@ -344,7 +347,30 @@ static void resume(enum Mode mode, Word limit) {
         match = (!primary->filter_kind || primary->kind == pending.kind) &&
                 (!primary->filter_source || primary->source == pending.source);
     }
-    if (cvm_step(&state) != CVM_READY)
+    if (remote.in) {
+      Word stop_pc[AGENT_STOPS], count = 0, steps = 1, id;
+      /* Batching is safe only when host-side instruction observation is
+         unnecessary. All stop conditions are evaluated on the host. */
+      if (mode == RUN && !watch_count) {
+        steps = limit < BATCH ? limit : BATCH;
+        for (id = 1; id < 256; id++)
+          if (breaks[points[id].pc] == id && points[id].enabled) {
+            if (count == AGENT_STOPS) {
+              steps = 1;
+              count = 0;
+              break;
+            }
+            stop_pc[count++] = points[id].pc;
+          }
+      }
+      if (!remote_run(&remote, &state, &steps, stop_pc, count)) {
+        disconnected = 1;
+        return;
+      }
+      limit -= steps - 1;
+      if (state.status != CVM_READY)
+        break;
+    } else if (cvm_step(&state) != CVM_READY)
       break;
     if (match && regs[state.base + ins.a]) {
       fprintf(stderr, "delivered at pc %lu ", U(pc));
@@ -449,6 +475,11 @@ static int command(char *line) {
     DValue value;
     if (!evaluate(&v, strtok(NULL, "\r\n"), EQ(cmd, "set"), &value)) {
       fputs("invalid expression, unavailable variable or RAM access\n", stderr);
+      return -1;
+    }
+    if (remote.in && EQ(cmd, "set") &&
+        !remote_write(&remote, &vm, value.address, value.type->size)) {
+      disconnected = 1;
       return -1;
     }
     if (EQ(cmd, "ptype"))
@@ -649,7 +680,7 @@ static int command(char *line) {
       disasm(x + i, 0);
   } else if (EQ(cmd, "mem") || EQ(cmd, "watch") || EQ(cmd, "rwatch") ||
              EQ(cmd, "cwatch") || EQ(cmd, "addwatch")) {
-    if (!b || !y || x >= MEMORY || y > MEMORY - x)
+    if (!b || !y || x >= vm.memory_size || y > vm.memory_size - x)
       return -1;
     if (EQ(cmd, "mem")) {
       for (i = 0; i < y; i++) {
@@ -695,6 +726,13 @@ static int command(char *line) {
     if (host)
       sim_reset(&sim);
     cvm_start_host(&state, &vm, image, length, host);
+    if (remote.in) {
+      Word steps = 0;
+      if (!remote_run(&remote, &state, &steps, NULL, 0)) {
+        disconnected = 1;
+        return -1;
+      }
+    }
     if (EQ(cmd, "run") && !check_break())
       resume(RUN, LIMIT);
     else
@@ -716,7 +754,7 @@ static int command(char *line) {
 static void usage(void) {
   fputs("usage: cvmdbg [--target vm|sim|sim-f446re|sim-pico2] [--console "
         "stdio|uart] [-x commands] "
-        "[--input bytes] [--tui] "
+        "[--input bytes] [--tui] [--remote TX RX] "
         "file.cvm\n",
         stderr);
 }
@@ -756,7 +794,7 @@ int main(int argc, char **argv) {
   char line[256];
   HostOptions options = {0};
   FILE *commands = stdin, *guest = NULL;
-  const char *script = NULL, *data = NULL;
+  const char *script = NULL, *data = NULL, *tx = NULL, *rx = NULL;
   int i, rc = 0, tui = 0, active = 0;
   if (argc == 2 && EQ(argv[1], "--help")) {
     usage();
@@ -764,7 +802,10 @@ int main(int argc, char **argv) {
     return 0;
   }
   for (i = 1; i < argc - 1; i++) {
-    if (EQ(argv[i], "--tui"))
+    if (EQ(argv[i], "--remote") && i + 2 < argc - 1 && !tx) {
+      tx = argv[++i];
+      rx = argv[++i];
+    } else if (EQ(argv[i], "--tui"))
       tui = 1;
     else if (EQ(argv[i], "-x"))
       script = argv[++i];
@@ -775,7 +816,7 @@ int main(int argc, char **argv) {
       return 2;
     }
   }
-  if (i != argc - 1 || argv[i][0] == '-' ||
+  if ((tx && options.profile) || i != argc - 1 || argv[i][0] == '-' ||
       (options.uart_console && !options.profile)) {
     usage();
     return 2;
@@ -801,6 +842,16 @@ int main(int argc, char **argv) {
   if (!load(argv[i])) {
     rc = 125;
     goto done;
+  }
+  if (tx) {
+#ifdef SIGPIPE
+    signal(SIGPIPE, SIG_IGN);
+#endif
+    if (!remote_open(&remote, tx, rx, &state, image, length)) {
+      fputs("remote connection failed\n", stderr);
+      rc = 125;
+      goto done;
+    }
   }
   signal(SIGINT, interrupt_guest);
   if (tui) {
@@ -831,6 +882,11 @@ int main(int argc, char **argv) {
       action = -1;
     } else
       action = command(line);
+    if (disconnected) {
+      fputs("lost remote connection or invalid reply\n", stderr);
+      rc = 125;
+      break;
+    }
     if (action == 1)
       break;
     if (action < 0) {
@@ -844,6 +900,7 @@ int main(int argc, char **argv) {
   if (ferror(commands))
     rc = 2;
 done:
+  remote_close(&remote);
   if (active)
     fputs("\033[r\033[?1049l", stderr);
   if (commands != stdin)
