@@ -215,7 +215,7 @@ foreach(case queue filter zero restart replace pins i2c stdio uart invalid)
   set_tests_properties(hal_debugger.${case} PROPERTIES LABELS "vm;hal;debugger" TIMEOUT 10)
 endforeach()
 
-foreach(case map step over finish symbols mismatch object)
+foreach(case map scope frames variables step over finish symbols mismatch object)
   add_test(NAME source.${case}
     COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/debug/source.sh" "${case}")
   set_tests_properties(source.${case} PROPERTIES LABELS "vm;debugger;source" TIMEOUT 15)

@@ -1,6 +1,7 @@
 /* Hosted instruction debugger. Guest output owns stdout. */
 #include "debug.h"
 #include "debugger/source.h"
+#include "debugger/values.h"
 #include "isa.h"
 #include "names.h"
 #include "sim.h"
@@ -24,6 +25,15 @@ static Cvm vm = {memory,     MEMORY, regs, MAX_REGS, frames,
 static unsigned char *image, *breaks;
 static size_t length;
 static CvmState state;
+static Word selected;
+static View view(void) {
+  View v;
+  v.state = &state;
+  v.frame = selected;
+  v.pc = selected ? frames[state.depth - selected].pc - 1 : state.pc;
+  v.sp = selected ? frames[state.depth - selected].sp : state.sp;
+  return v;
+}
 static Sim sim;
 static const CvmHost *host;
 
@@ -127,8 +137,8 @@ static void backtrace(void) {
    validated before addition, even when inspecting a faulting program. */
 static Word snapshot(const CvmInstruction *ins, Word *start) {
   Word *r = regs + state.base, addr, n, end;
-  if (host && ins->op == NATIVE && ins->b == CVM_EVENT_POLL &&
-      ins->c == 1 && state.nargs == 1) {
+  if (host && ins->op == NATIVE && ins->b == CVM_EVENT_POLL && ins->c == 1 &&
+      state.nargs == 1) {
     addr = r[state.count];
     n = CVM_EVENT_BYTES;
   } else if (ins->a >= state.count || ins->b >= state.count)
@@ -206,6 +216,7 @@ static int changed_line(Word before, Word after) {
 static void resume(enum Mode mode, Word limit) {
   Word origin = state.pc, depth = state.depth, target = state.pc + 1;
   CvmInstruction ins;
+  selected = 0;
   if ((mode == LINE || mode == OVER) && !mapped(origin))
     mode = mode == LINE ? STEP : NEXT;
   if (mode == NEXT && state.status == CVM_READY &&
@@ -292,8 +303,12 @@ static int number(const char *s, Word *x) {
 }
 
 static void help(void) {
-  fputs("stepi (si) | nexti (ni) | finish | until line|location\n",stderr);
-  fputs("list [location] | info functions | break/delete function|file:line\n", stderr);
+  fputs("frame [number] | up | down | args | locals | globals | print name | "
+        "ptype name\n",
+        stderr);
+  fputs("stepi (si) | nexti (ni) | finish | until line|location\n", stderr);
+  fputs("list [location] | info functions | break/delete function|file:line\n",
+        stderr);
   fputs("step (s) | next (n) [limit] | continue (c) [limit] | restart\n"
         "break PC | delete PC | disasm [PC [count]] | where | regs | bt\n"
         "mem offset count | watch offset count | unwatch | help | quit (q)\n"
@@ -312,33 +327,69 @@ static int command(char *line) {
     return 0;
   a = strtok(NULL, sep);
   b = strtok(NULL, sep);
-  if (locations && EQ(cmd,"until") && a && !b) {
-    if (number(a,&x) && mapped(state.pc)) {
+  if (EQ(cmd, "frame") || EQ(cmd, "up") || EQ(cmd, "down")) {
+    if (b || (a && (!EQ(cmd, "frame") || !number(a, &x))))
+      return -1;
+    if (!a)
+      x = EQ(cmd, "up")     ? selected + 1
+          : EQ(cmd, "down") ? selected - 1
+                            : selected;
+    if (x > state.depth)
+      return -1;
+    selected = x;
+    fprintf(stderr, "frame %lu pc %lu\n", U(x), U(view().pc));
+    source_show(view().pc);
+    return 0;
+  }
+  if (locations && !b) {
+    View v = view();
+    if (!a && (EQ(cmd, "args") || EQ(cmd, "locals") || EQ(cmd, "globals"))) {
+      values_list(&v, EQ(cmd, "args") ? 'p' : *cmd);
+      return 0;
+    }
+    if (a && (EQ(cmd, "print") || EQ(cmd, "ptype"))) {
+      DValue value;
+      if (!value_lookup(&v, a, &value))
+        return -1;
+      if (EQ(cmd, "ptype"))
+        value_type(value.type);
+      else
+        value_show(&v, value);
+      fputc('\n', stderr);
+      return 0;
+    }
+  }
+  if (locations && EQ(cmd, "until") && a && !b) {
+    if (number(a, &x) && mapped(state.pc)) {
       Word i;
-      for(i=1;i<state.size;i++)
-        if(mapped(i) && locations[i].line==x &&
-           locations[i].unit==locations[state.pc].unit &&
-           !strcmp(locations[i].file,locations[state.pc].file)) break;
-      if(i==state.size) return -1;
-      until_pc=i;
-    } else if (!source_find(a,&until_pc)) return -1;
-    resume(UNTIL,LIMIT);
+      for (i = 1; i < state.size; i++)
+        if (mapped(i) && locations[i].line == x &&
+            locations[i].unit == locations[state.pc].unit &&
+            !strcmp(locations[i].file, locations[state.pc].file))
+          break;
+      if (i == state.size)
+        return -1;
+      until_pc = i;
+    } else if (!source_find(a, &until_pc))
+      return -1;
+    resume(UNTIL, LIMIT);
     return 0;
   }
   if (locations && EQ(cmd, "list") && !b) {
     if (a && !source_find(a, &x) && (!number(a, &x) || x >= state.size))
       return -1;
-    source_list(x);
+    source_list(a ? x : view().pc);
     return 0;
   }
-  if (locations && EQ(cmd, "info") && a && EQ(a,"functions") && !b) {
+  if (locations && EQ(cmd, "info") && a && EQ(a, "functions") && !b) {
     source_functions();
     return 0;
   }
-  if (locations && (EQ(cmd,"break") || EQ(cmd,"delete")) && a && !b &&
-      !number(a,&x)) {
-    if (!source_find(a,&x)) return -1;
-    breaks[x] = (unsigned char)EQ(cmd,"break");
+  if (locations && (EQ(cmd, "break") || EQ(cmd, "delete")) && a && !b &&
+      !number(a, &x)) {
+    if (!source_find(a, &x))
+      return -1;
+    breaks[x] = (unsigned char)EQ(cmd, "break");
     source_show(x);
     return 0;
   }
@@ -424,10 +475,12 @@ static int command(char *line) {
       fprintf(stderr, "watching data %lu length %lu\n", U(x), U(y));
     }
   } else if (EQ(cmd, "continue") || EQ(cmd, "c") || EQ(cmd, "next") ||
-             EQ(cmd, "n") || EQ(cmd,"nexti") || EQ(cmd,"ni")) {
+             EQ(cmd, "n") || EQ(cmd, "nexti") || EQ(cmd, "ni")) {
     if (b || (a && !x))
       return -1;
-    resume(*cmd != 'n' ? RUN : EQ(cmd,"ni") || EQ(cmd,"nexti") ? NEXT : OVER,
+    resume(*cmd != 'n'                         ? RUN
+           : EQ(cmd, "ni") || EQ(cmd, "nexti") ? NEXT
+                                               : OVER,
            a ? x : LIMIT);
   } else if (a)
     return -1;
@@ -435,9 +488,9 @@ static int command(char *line) {
     return 1;
   else if (EQ(cmd, "step") || EQ(cmd, "s"))
     resume(LINE, LIMIT);
-  else if (EQ(cmd,"stepi") || EQ(cmd,"si"))
+  else if (EQ(cmd, "stepi") || EQ(cmd, "si"))
     resume(STEP, 1);
-  else if (EQ(cmd,"finish"))
+  else if (EQ(cmd, "finish"))
     resume(FINISH, LIMIT);
   else if (EQ(cmd, "where"))
     where();
@@ -449,6 +502,7 @@ static int command(char *line) {
   } else if (EQ(cmd, "help"))
     help();
   else if (EQ(cmd, "restart")) {
+    selected = 0;
     memset(memory, 0, sizeof memory);
     if (host)
       sim_reset(&sim);

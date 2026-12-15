@@ -42,7 +42,7 @@ add_library(cvm_hal STATIC src/hal/hal.c src/hal/events.c src/hal/console.c src/
 add_dependencies(cvm_hal output_dirs)
 target_include_directories(cvm_hal PUBLIC src)
 
-add_executable(cvmdbg src/dbg.c src/debugger/source.c)
+add_executable(cvmdbg src/dbg.c src/debugger/source.c src/debugger/values.c)
 add_executable(cvm src/vm.c)
 foreach(runner cvm cvmdbg)
   target_sources(${runner} PRIVATE platform/linux/sim/sim.c)

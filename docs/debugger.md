@@ -248,3 +248,8 @@ over calls. A backward branch can stop on the same line. Use `stepi` and
 `nexti` for individual instructions. `finish` runs through the current
 function return. `until 10` runs to line 10 in the current file.
 `bt` annotates saved call sites with function names and source locations.
+
+Select callers with `up`, `down` or `frame N` (zero is current).
+Use `args`, `locals`, `globals`, `print name` and `ptype name`.
+Selection affects source and variable inspection. Execution resets it.
+Locals at a declaration may still contain the previous contents of RAM.

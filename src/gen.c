@@ -14,6 +14,7 @@ struct Type {
   Type *base;
   Sym *fields;
   Node *params;
+  int debug_id;
 };
 struct Sym {
   char *name, *label;
@@ -21,14 +22,15 @@ struct Sym {
   int offset;
   char kind;
   Sym *next;
+  int debug_id;
 };
 typedef struct {
   int r;
   Type *t;
   int direct;
 } Value;
-static Type integer = {4, 0, 'i', NULL, NULL, NULL},
-            byte = {1, 0, 'i', NULL, NULL, NULL};
+static Type integer = {4, 0, 'i', NULL, NULL, NULL, 0},
+            byte = {1, 0, 'i', NULL, NULL, NULL, 0};
 static Sym *symbols, *addressed;
 static Node *source;
 static int debug;
@@ -48,8 +50,7 @@ static Node *read_tree(void) {
       return head;
     n = alloc_zero(sizeof *n);
     if (*line == '@') {
-      if (sscanf(line, "@%d%n", &n->source_line, &pos) != 1 ||
-          line[pos] != ' ')
+      if (sscanf(line, "@%d%n", &n->source_line, &pos) != 1 || line[pos] != ' ')
         error("invalid location");
       line[strcspn(line, "\n")] = 0;
       n->file = dupstr(line + pos + 1);
@@ -99,6 +100,57 @@ static Record *emit(int op, Word a, Word b, Word c, char *name) {
   return r;
 }
 #define ins(op, a, b, c) emit(op, a, b, c, NULL)
+/* Debug records have no instruction width and are emitted only at -O0. */
+static int next_type, next_variable;
+static int debug_type(Type *t) {
+  Sym *field;
+  int base;
+  if (!t)
+    return 0;
+  if (t->debug_id)
+    return t->debug_id;
+  t->debug_id = ++next_type;
+  base = debug_type(t->base);
+  printf("G T %d %c %d %d %d\n", t->debug_id, t->kind, t->size, t->uns, base);
+  for (field = t->fields; field; field = field->next) {
+    int id = debug_type(field->type);
+    printf("G M %d %d %d %s\n", t->debug_id, id, field->offset, field->name);
+  }
+  return t->debug_id;
+}
+static void variable(Sym *s, char storage, int arg) {
+  char buf[2 * LEN + 128];
+  int id;
+  if (!debug || !*s->name)
+    return;
+  id = debug_type(s->type);
+  s->debug_id = ++next_variable;
+  if (storage == 'g' || storage == 's' || storage == 'b')
+    sprintf(buf, "D %s %c %d %d %s", s->label, storage, id, s->debug_id,
+            s->name);
+  else
+    sprintf(buf, "V %d %c %d %d %s", s->offset, storage, id, s->debug_id,
+            s->name);
+  if (storage == 'g' || storage == 's')
+    printf("G %s\n", buf);
+  else {
+    emit(-4, 0, 0, 0, dupstr(buf));
+    if (storage == 'p') {
+      sprintf(buf, "A %d %d", s->debug_id, arg);
+      emit(-4, 0, 0, 0, dupstr(buf));
+    }
+  }
+}
+static void end_scope(Sym *saved) {
+  Sym *s;
+  if (debug)
+    for (s = symbols; s && s != saved; s = s->next)
+      if (s->debug_id) {
+        char buf[48];
+        sprintf(buf, "E %d", s->debug_id);
+        emit(-4, 0, 0, 0, dupstr(buf));
+      }
+}
 static void mark(char *s) { emit(LABEL, 0, 0, 0, s); }
 static void jump(char *s) {
   if (!s)
@@ -748,6 +800,7 @@ static void function(Sym *s, Node *body) {
       t = ptr(t->base);
 
     arg = automatic(name, t, p->a, NULL, i);
+    variable(arg, 'p', i);
     if (arg->kind != 'r')
       store(location(arg), val(i, t));
     i++;
@@ -758,6 +811,7 @@ static void function(Sym *s, Node *body) {
   enter->c = frame;
   if (level)
     optimize(enter, regno, compact);
+  end_scope(saved);
   symbols = saved;
 }
 /* Scalar initialization is shared by recursive array and record initializers.
@@ -900,10 +954,12 @@ static void declaration(Node *n, int global) {
       if (init)
         string_objects(init);
       printf("D %s %d\n", s->label, t->size);
+      variable(s, global ? (st ? 's' : 'g') : 'b', 0);
       if (init)
         initializer(t, init, -1, 0);
     } else {
       s = automatic(name, t, n->a, init, -1);
+      variable(s, 'l', 0);
       if (!init)
         continue;
       x = location(s);
@@ -958,6 +1014,7 @@ static void statement(Node *n) {
     saved = symbols;
     for (p = n->a; p; p = p->next)
       stmt(p);
+    end_scope(saved);
     symbols = saved;
   } else if (IS(n, "decl"))
     declaration(n, 0);
@@ -1086,6 +1143,10 @@ int main(int argc, char **argv) {
   for (r = first; r; r = r->next) {
     if (r->op == OMIT)
       continue;
+    if (r->op == -4) {
+      printf("G %s\n", r->label);
+      continue;
+    }
     if (debug && r->function)
       printf("G F %s\n", r->function);
     if (debug && r->op >= 0 && r->file)

@@ -41,4 +41,20 @@ over)
 finish)
     run 'break add' c stepi nexti finish
     tail -5 "$d/log" | grep -q 'main at tests/debug/source.c:10';;
+frames)
+    run 'break add' c args up locals down step args
+    grep -qx 'n = 4' "$d/log"
+    grep -qx 'x = 4' "$d/log";;
+variables)
+    run 'break source.c:5' c globals locals 'print value' 'ptype total'
+    grep -qx 'total = 3' "$d/log"
+    grep -qx 'value = 7' "$d/log"
+    grep -qx 'int' "$d/log";;
+scope)
+    bin/cvmcc -g tests/debug/values.c -o "$img"
+    run 'until 9' locals 'ptype pair' 'until 11' locals
+    grep -qx 'x = 7' "$d/log"
+    grep -qx 'x = 1' "$d/log"
+    grep -qx 'pair = {a = 7, b = 9}' "$d/log"
+    grep -qx 'array = {2, 4, 6}' "$d/log";;
 esac
