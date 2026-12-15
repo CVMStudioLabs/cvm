@@ -2,6 +2,7 @@
 #define CVM_SIM_H
 #include "hal/hal.h"
 #include <stdio.h>
+#define SIM_EVENT_CAPACITY 16
 
 typedef struct {
   const char *name, *led, *button;
@@ -17,7 +18,7 @@ typedef struct {
 typedef struct {
   CvmHal hal;
   CvmEventQueue events;
-  CvmEvent records[16];
+  CvmEvent records[SIM_EVENT_CAPACITY];
   const SimProfile *profile;
   CvmBoard board;
   CvmGpio gpio;

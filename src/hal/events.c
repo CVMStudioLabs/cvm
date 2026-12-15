@@ -45,12 +45,20 @@ int cvm_event_post(CvmEventQueue *q, const CvmEvent *event) {
 }
 
 size_t cvm_events_inspect(CvmEventQueue *q, Word *lost, CvmEvent *oldest) {
+  return cvm_events_snapshot(q, lost, oldest, oldest ? 1 : 0);
+}
+
+size_t cvm_events_snapshot(CvmEventQueue *q, Word *lost, CvmEvent *out,
+                           size_t capacity) {
   Word token = enter(q);
-  size_t count = q->count;
+  size_t count = q->count, index = q->head, i;
   if (lost)
     *lost = q->lost;
-  if (oldest && count)
-    *oldest = q->records[q->head];
+  for (i = 0; out && i < capacity && i < count; ++i) {
+    out[i] = q->records[index];
+    if (++index == q->capacity)
+      index = 0;
+  }
   leave(q, token);
   return count;
 }

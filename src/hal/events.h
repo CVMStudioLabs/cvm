@@ -29,5 +29,9 @@ int cvm_event_post(CvmEventQueue *queue, const CvmEvent *event);
 /* Return the pending count and optionally copy the loss count and oldest
    event. The oldest destination stays untouched when empty. */
 size_t cvm_events_inspect(CvmEventQueue *queue, Word *lost, CvmEvent *oldest);
+/* Copy up to capacity records in FIFO order under one critical section.
+   Returns the total pending count, which may exceed the number copied. */
+size_t cvm_events_snapshot(CvmEventQueue *queue, Word *lost, CvmEvent *out,
+                           size_t capacity);
 void cvm_events_reset(CvmEventQueue *queue);
 #endif

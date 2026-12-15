@@ -175,3 +175,41 @@ CASE(invalid_config) {
   CHECK(queue.capacity == 3);
   return 0;
 }
+
+CASE(snapshot_wrap) {
+  CvmEvent e = sample, out[3];
+  Word i, lost;
+  setup();
+  poll_at(16);
+  for (i = 1; i <= 3; ++i) {
+    e.value = i;
+    CHECK(cvm_event_post(&queue, &e));
+  }
+  POLL_RESULT(1);
+  e.value = 4;
+  CHECK(cvm_event_post(&queue, &e));
+  CHECK(!cvm_event_post(&queue, &sample));
+  CHECK(cvm_events_snapshot(&queue, &lost, out, 3) == 3);
+  CHECK(lost == 1);
+  for (i = 0; i < 3; ++i)
+    CHECK(out[i].value == i + 2);
+  POLL_RESULT(1);
+  CHECK(memory[24] == 2 && queue.count == 2);
+  return 0;
+}
+
+CASE(snapshot_limit) {
+  CvmCritical hooks = {&queue, lock, unlock};
+  CvmEvent out[2];
+  setup();
+  CHECK(!cvm_events_init(&queue, records, 3, &hooks));
+  CHECK(cvm_event_post(&queue, &sample));
+  CHECK(cvm_event_post(&queue, &sample));
+  out[0].value = out[1].value = 0;
+  CHECK(cvm_events_snapshot(&queue, NULL, out, 0) == 2);
+  CHECK(!out[0].value);
+  CHECK(cvm_events_snapshot(&queue, NULL, out, 1) == 2);
+  CHECK(out[0].value == sample.value && !out[1].value);
+  CHECK(!locked && calls == 4);
+  return 0;
+}

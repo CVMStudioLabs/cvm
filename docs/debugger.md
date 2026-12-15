@@ -64,9 +64,10 @@ and leading-zero octal.
 | `regs` | Show call depth, stack pointer, active registers and pending arguments. Register values include hex and signed decimal. |
 | `bt` | List the current PC and each caller's call instruction, starting with the nearest caller. |
 | `mem offset count` | Show a bounded range of data bytes in hexadecimal. |
-| `watch offset count` | Set or replace the single watched data range. |
+| `watch offset count` | Watch a data range. Each watch command replaces the previous watch. |
+| `watch event [kind [source]]` | Stop after delivery of a matching event on a simulator. |
 | `unwatch` | Disable the watchpoint. |
-| `restart` | Clear hosted guest memory, reload initial data and return to entry. Breakpoints and the watch range persist. External I/O is not rewound. |
+| `restart` | Clear hosted guest memory, reload initial data and return to entry. Breakpoints and the current watch persist. External I/O is not rewound. |
 | `help`, `quit` or `q` | Show commands or exit. |
 
 Both `next` and `continue` respect breakpoints, watches and traps. Each
@@ -93,7 +94,8 @@ quit
 ```
 
 A watch stops **after** a successful STORE, COPY, FILL or simulated event
-delivery that overlaps the range. Empty polls do not trigger a watch. The report gives the writing PC, the intersection and the first
+delivery that overlaps the range. Empty polls do not trigger a watch.
+The report gives the writing PC, the intersection and the first
 changed byte, or says the bytes were unchanged. The selected PC is now the
 next instruction. Failed writes and zero-length operations do not trigger
 the watch. Use `restart` to repeat a run with a watch set in advance.
@@ -101,16 +103,23 @@ the watch. Use `restart` to repeat a run with a watch set in advance.
 ## Simulated devices
 
 The [board profiles](hal.md#board-profiles) also work with `cvmdbg`.
-Use `devices` to see the selected wiring. On `sim-f446re`, `gpio 0`
+Use `devices` to see the selected wiring and logical LED and button states. On `sim-f446re`, `gpio 0`
 presses the active-low button and `gpio 0x2000` releases it.
 
 Run `bin/cvmdbg --target sim build/gpio.cvm` with the
 [GPIO example](host-interface.md#run-a-simulated-peripheral).
 Use `devices` to inspect GPIO and virtual time, `gpio 0x42` to set input
 bits, and `watch 0x40020014 4` to stop on output writes from either a native
-call or STORE. This exact register watch shares the single RAM watch slot.
+call or STORE. GPIO, event and RAM watches share a single slot.
 It inspects simulator state without issuing an extra MMIO read. The `mem`
 command stays within RAM. Restart resets the devices and preserves the watch.
+
+Use `i2c reg [count]` to inspect the register bank at simulated address
+`0x50`. The default count is one. Registers run from 0 to 255 and a range
+must fit without wrapping. For example, after running the
+[I²C example](../examples/vm/i2c.c), `i2c 6 3` displays `00 2a 00`.
+The debugger reads simulator state directly, so inspection never calls a
+driver or consumes guest input.
 
 ## Inject and inspect events
 
@@ -140,12 +149,38 @@ inspection shows an empty queue. Debugger diagnostics go to stderr.
 | --- | --- |
 | `advance ms` | Advance the same 32-bit virtual clock used by guest delays, without executing instructions. |
 | `event kind source value` | Post a record at the current virtual time. The example prints values for kind 1 from device 2. |
-| `events` | Inspect the pending count, loss count and oldest record without consuming it. |
+| `events` | Inspect the pending count, loss count and every pending record in FIFO order without removing anything. |
 
 All three event fields accept unsigned 32-bit values. Changing GPIO input
 does not automatically inject events. A full queue drops the newest event
 and reports a diagnostic. Restart clears the queue, loss count and clock.
 See the [HAL event contract](hal.md#native-interrupts-and-guest-events).
+
+### Stop on delivery
+
+With the same image loaded, try this sequence.
+
+```text
+restart
+watch event 1 2
+event 3 2 99
+event 1 2 65
+event 1 2 66
+continue
+events
+unwatch
+continue
+```
+
+The guest consumes kind 3 without stopping. The debugger stops after the
+poll for value 65 writes the record to RAM, before the guest prints it.
+Only value 66 remains pending. The last `continue` prints `AB` and halts.
+
+Use `watch event` for any delivery, `watch event 1` for kind 1 from any
+source or `watch event 1 2` to require both fields. Zero matches a literal
+zero. Posting an event, inspecting the queue and polling an empty queue
+do not trigger this watch. Restart preserves the filter. Use `unwatch` or
+set a different watch to replace it.
 
 ## Scripted sessions and guest I/O
 
