@@ -130,6 +130,9 @@ static void simplify(Record *entry, Reg *regs, int compact) {
       dead = 0;
       continue;
     }
+    /* Lexical scope boundaries survive even when a return ends a block. */
+    if (r->op == DEBUG_RECORD)
+      continue;
     if (dead) {
       r->op = OMIT;
       continue;
@@ -255,7 +258,7 @@ static void allocate_slots(Record *entry, Reg *regs, int count) {
       region++;
       continue;
     }
-    if (r->op == OMIT)
+    if (r->op < 0)
       continue;
     n = operands(r, v);
     for (i = 0; i < n; i++) {

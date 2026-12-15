@@ -1,3 +1,6 @@
+/** @file
+ * @brief Expand object macros and track the spelling location of tokens.
+ */
 #include "lex.h"
 typedef struct Macro Macro;
 struct Macro {

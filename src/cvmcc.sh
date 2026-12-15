@@ -6,7 +6,7 @@ usage() {
     cat <<'HELP'
 Usage: cvmcc [options] input.c [more.c file.cvo ...]
   -o FILE             output path (default a.cvm when linking)
-  -g                  emit source metadata (-O0), link a companion .cvmd
+  -g                  emit source metadata (-O0 or -O1), link a companion .cvmd
   -E                  preprocess one file (default stdout)
   -S                  write one syntax tree (.tree)
   -c                  compile one object (.cvo)
@@ -14,6 +14,9 @@ Usage: cvmcc [options] input.c [more.c file.cvo ...]
   -I DIR              add a header directory, searched in order
   -D NAME[=VALUE]     define an object macro (default 1)
   -U NAME             undefine a macro
+  -MD, -MMD [-MF F]   write Make dependencies with -c (MMD skips built-ins)
+  -Wall, -Wshadow     warn about shadowed declarations
+  -Werror             fail on enabled warnings
   -nostdinc           omit CVM's built-in header directory
   -mcvm1, -mcvm2      legacy or compact VM image (default -mcvm2)
   -O0, -O1, -O2       baseline, optimize temporaries, promote locals (default -O2)
@@ -36,7 +39,7 @@ if [ -d "$root/share/cvm/include" ]; then
 fi
 tmp=$(mktemp -d "$scratch/cvmcc.XXXXXXXX")
 trap 'rm -rf "$tmp"' EXIT
-listing= collect= standalone=
+listing= collect= standalone= deps= depfile= shadow= fatal=
 : > "$tmp/dirs"
 : > "$tmp/libs"
 mode=link target=-mcvm2 debug= opt= output= pending= verbose=no options=yes n=0
@@ -63,10 +66,14 @@ parse() {
         -g) debug=-g;;
         -O) opt=-O1;;
         -O0|-O1|-O2) opt=$arg;;
-        -I|-D|-U|-o|-L|-l|-Map) pending=$arg;;
+        -I|-D|-U|-o|-L|-l|-Map|-MF) pending=$arg;;
         -I*|-D*|-U*|-nostdinc) printf '%s\n' "$arg" >> "$tmp/ppargs";;
         -L*) printf '%s\n' "${arg#-L}" >> "$tmp/dirs";;
         -l*) printf '%s\n' "${arg#-l}" >> "$tmp/libs";;
+        -MD|-MMD) deps=$arg;;
+        -MF*) depfile=${arg#-MF};;
+        -Wall|-Wshadow) shadow=-Wshadow;;
+        -Werror) fatal=-Werror;;
         -Map*) listing=${arg#-Map};;
         --gc-sections) collect=--gc-sections;;
         --standalone) standalone=yes;;
@@ -87,9 +94,11 @@ done
 : > "$tmp/ppargs"
 parse "$@"
 if [ "$debug" ]; then
-    [ "${opt:--O0}" = -O0 ] || fail '-g requires -O0'
-    opt=-O0
+    [ "$opt" != -O2 ] || fail '-g requires -O0 or -O1'
+    opt=${opt:--O0}
 fi
+locations=$debug
+if [ "$shadow" ] && [ "$mode" != -S ]; then locations=-g; fi
 opt=${opt:--O2}
 [ -z "$pending" ] || fail "missing argument for $pending"
 [ "$n" -gt 0 ] || fail 'missing input (try --help)'
@@ -104,6 +113,11 @@ case "$mode" in
     -fsyntax-only) [ -z "$output" ] || fail '-o conflicts with -fsyntax-only';;
     link) file=image; output=${output:-a.cvm};;
 esac
+if [ "$deps$depfile" ]; then
+    [ "$deps" ] && [ "$mode" = -c ] && [ "$output" != - ] || fail 'dependencies require -MD or -MMD with -c and a named output'
+    depfile=${depfile:-${output%.*}.d}
+    [ "$depfile" != "$output" ] && [ "$depfile" != "$first" ] || fail 'dependency path conflicts with input or output'
+fi
 i=0
 while IFS= read -r input; do
     i=$((i+1))
@@ -115,9 +129,9 @@ while IFS= read -r input; do
         stage "$bin/cvmpp" "$input" "$headers" "$tmp/locations" "$@" > "$tmp/pre"
         [ "$mode" != -E ] || continue
         stage "$bin/cvmscan" < "$tmp/pre" > "$tmp/tok"
-        stage "$bin/cvmparse" $debug --locations "$tmp/locations" < "$tmp/tok" > "$tmp/tree"
+        stage "$bin/cvmparse" $locations --locations "$tmp/locations" < "$tmp/tok" > "$tmp/tree"
         if [ "$mode" != -S ] && [ "$mode" != -fsyntax-only ]; then
-            stage "$bin/cvmgen" $debug "$opt" "$target" < "$tmp/tree" > "$tmp/$i.cvo"
+            stage "$bin/cvmgen" $debug $shadow $fatal "$opt" "$target" < "$tmp/tree" > "$tmp/$i.cvo"
         fi;;
     esac
 done < "$tmp/inputs"
@@ -158,6 +172,27 @@ case "$output" in
     -) cat "$tmp/$file"; exit 0;;
     -*) output=./$output;;
 esac
+if [ "$deps" ]; then
+    # Consume the actual include trace, including headers with no tokens.
+    TARGET=$output OMIT="$headers/" MODE=$deps awk '
+    function quote_path(s,    i,c,out) {
+        for(i=1;i<=length(s);i++) {
+            c=substr(s,i,1)
+            if(c=="$") out=out "$"
+            if(c==" " || c=="#" || c==":" || c=="\t") out=out "\\"
+            out=out c
+        }
+        return out
+    }
+    BEGIN { printf "%s:", quote_path(ENVIRON["TARGET"]) }
+    /^@/ {
+        path=substr($0,2)
+        if(NR>1 && ENVIRON["MODE"]=="-MMD" && index(path,ENVIRON["OMIT"])==1) next
+        if(!seen[path]++) printf " %s", quote_path(path)
+    }
+    END { print "" }
+    ' "$tmp/locations" > "$depfile"
+fi
 cp "$tmp/$file" "$output"
 if [ "$file" = program ]; then chmod +x "$output"; fi
 if [ "$mode" = link ]; then

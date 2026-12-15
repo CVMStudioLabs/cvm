@@ -1,3 +1,6 @@
+/** @file
+ * @brief Parse the token stream and recover at grammar boundaries.
+ */
 #include "tree.h"
 #include <errno.h>
 #include <limits.h>

@@ -1,3 +1,6 @@
+/** @file
+ * @brief Classify C89 tokens from the preprocessed input stream.
+ */
 #define SCAN_ONLY
 #include "lex.h"
 static const char *kind(char *s) {

@@ -220,7 +220,10 @@ or function signatures across objects.
 
 Use `bin/cvmcc -g file.c -o build/app.cvm` to create a matching
 `build/app.cvmd` beside the executable. Debug builds default to `-O0` and
-reject explicit higher levels. Use `-g` at both compile and link time for
+also accept `-g -O1`. The optimizer preserves scope records but removes
+unused operations. Some lines can disappear from stepping and breakpoint
+resolution. The driver rejects `-g -O2` because promoted locals need
+register location metadata. Use `-g` at both compile and link time for
 separate objects. The target does not need the map.
 
 With debug enabled the parser prefixes located tree nodes with

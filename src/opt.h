@@ -11,6 +11,6 @@ struct Record {
   Record *next;
 };
 /* Internal markers, never serialized as instructions. */
-enum { LABEL = -1, RESIDENT = -2, OMIT = -3 };
+enum { LABEL = -1, RESIDENT = -2, OMIT = -3, DEBUG_RECORD = -4 };
 void optimize(Record *entry, int count, int compact);
 #endif

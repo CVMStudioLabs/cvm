@@ -5,7 +5,7 @@ CXXFLAGS ?= -O2 -Wall
 TOOLS = bin/cvmpp bin/cvmscan bin/cvmparse bin/cvmgen bin/cvmld
 HEADERS = src/checksum.h src/promote.h src/common.h src/tree.h src/lex.h src/isa.h src/cvm.h src/opt.h src/alu.h src/profile.h src/debug.h src/names.h
 
-.PHONY: all clean test compare llvm
+.PHONY: all clean test check compare llvm
 all: lib/libguest.cva bin/cvm bin/cvmagent bin/cvmdbg bin/cvmcc bin/cvmar $(TOOLS) lib
 
 bin lib build/make:
@@ -95,6 +95,8 @@ bin/backend: build/make/backend.o | bin
 
 bin/clang: | bin
 	ln -sf "$$($(LLVM_CONFIG) --bindir)/clang" $@
+
+check: test
 
 test: all
 	CC="$(CC)" sh tests/pipeline.sh

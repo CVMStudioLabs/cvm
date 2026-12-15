@@ -1,3 +1,6 @@
+/** @file
+ * @brief Translate CAST1 declaration trees to relocatable VM objects.
+ */
 #include "cvm.h"
 #include "opt.h"
 #include "promote.h"
@@ -34,7 +37,7 @@ static Type integer = {4, 0, 'i', NULL, NULL, NULL, 0},
             byte = {1, 0, 'i', NULL, NULL, NULL, 0};
 static Sym *symbols, *addressed;
 static Node *source;
-static int debug;
+static int debug, warn_shadow, warnings_fatal;
 static int level = 2, compact = 1;
 static Record *first, **tail = &first;
 static int seq, regno, frame, fn, noemit;
@@ -135,10 +138,10 @@ static void variable(Sym *s, char storage, int arg) {
   if (storage == 'g' || storage == 's')
     printf("G %s\n", buf);
   else {
-    emit(-4, 0, 0, 0, dupstr(buf));
+    emit(DEBUG_RECORD, 0, 0, 0, dupstr(buf));
     if (storage == 'p') {
       sprintf(buf, "A %d %d", s->debug_id, arg);
-      emit(-4, 0, 0, 0, dupstr(buf));
+      emit(DEBUG_RECORD, 0, 0, 0, dupstr(buf));
     }
   }
 }
@@ -149,7 +152,7 @@ static void end_scope(Sym *saved) {
       if (s->debug_id) {
         char buf[48];
         sprintf(buf, "E %d", s->debug_id);
-        emit(-4, 0, 0, 0, dupstr(buf));
+        emit(DEBUG_RECORD, 0, 0, 0, dupstr(buf));
       }
 }
 static void mark(char *s) { emit(LABEL, 0, 0, 0, s); }
@@ -879,8 +882,7 @@ static void initializer(Type *t, Node *n, int dest, int off) {
     return;
   }
   /* A casted integer zero (including stddef.h NULL) needs no relocation. */
-  if (t->kind == 'p' && IS(n, "cast") && IS(n->c, "num") &&
-      constant(n->c) == 0)
+  if (t->kind == 'p' && IS(n, "cast") && IS(n->c, "num") && constant(n->c) == 0)
     n = n->c;
   if (t->kind == 'p' && !IS(n, "num")) {
     if (IS(n, "binary") && EQS(n->s, "+")) {
@@ -947,6 +949,16 @@ static void declaration(Node *n, int global) {
             error("array too large");
           t->size += t->base->size;
         }
+    }
+    if (warn_shadow && !global && !ext && !td && t->kind != 'f' && *name &&
+        lookup(symbols, name)) {
+      fprintf(
+          stderr,
+          "%s:%d: %s: declaration of '%s' shadows another name [-Wshadow]\n",
+          n->file ? n->file : "input", n->file ? n->source_line : n->line,
+          warnings_fatal ? "error" : "warning", name);
+      if (warnings_fatal)
+        exit(1);
     }
     if (td) {
       add(&symbols, name, t, 't');
@@ -1136,17 +1148,21 @@ int main(int argc, char **argv) {
   Record *r;
   int i;
   for (i = 1; i < argc; i++) {
-    if (EQS(argv[i], "-g"))
+    if (EQS(argv[i], "-Wshadow") || EQS(argv[i], "-Wall"))
+      warn_shadow = 1;
+    else if (EQS(argv[i], "-Werror"))
+      warnings_fatal = 1;
+    else if (EQS(argv[i], "-g"))
       debug = 1;
     else if (EQS(argv[i], "-O0") || EQS(argv[i], "-O1") || EQS(argv[i], "-O2"))
       level = argv[i][2] - '0';
     else if (EQS(argv[i], "-mcvm1") || EQS(argv[i], "-mcvm2"))
       compact = EQS(argv[i], "-mcvm2");
     else
-      error("usage: cvmgen [-O0|-O1|-O2] [-mcvm1|-mcvm2]");
+      error("usage: cvmgen [-g] [-Wshadow] [-Werror] [-O0|-O1|-O2] [-mcvm1|-mcvm2]");
   }
-  if (debug && level)
-    error("-g requires -O0");
+  if (debug && level > 1)
+    error("-g requires -O0 or -O1");
   if (!fgets(buf, sizeof buf, stdin) || !EQS(buf, "CAST1\n"))
     error("bad tree header");
   n = read_tree();
@@ -1161,7 +1177,7 @@ int main(int argc, char **argv) {
   for (r = first; r; r = r->next) {
     if (r->op == OMIT)
       continue;
-    if (r->op == -4) {
+    if (r->op == DEBUG_RECORD) {
       printf("G %s\n", r->label);
       continue;
     }

@@ -62,7 +62,9 @@ Put options before the image. Use `help` inside the debugger and
 
 - `-g` selects `-O0` and creates `build/add.cvmd` alongside `build/add.cvm`.
   For an executable without the .cvm suffix the driver appends .cvmd.
-  Explicit `-O1` and `-O2` conflict with `-g`. Normal builds default to `-O2`.
+  Use `-g -O1` to debug with temporary optimization. Removed instructions
+  leave some lines without a breakpoint location. Use the default `-g`
+  for predictable stepping. `-g -O2` is unsupported. Normal builds default to `-O2`.
 - For separate compilation, use `-g` on every compile **and** the link.
   Objects built without locations remain instruction-only. Keep the
   [debug map](compiler.md#debug-builds) and sources on the development host.

@@ -1,9 +1,12 @@
+/** @file
+ * @brief Execution counters for measuring register, stack and frame demand.
+ */
 #ifndef CVM_PROFILE_H
 #define CVM_PROFILE_H
 #include "cvm.h"
 #include "isa.h"
 
-/* Supply a zeroed profile for each run. Optional pc_counts has pc_capacity
+/** Supply a zeroed profile for each run. Optional pc_counts has pc_capacity
    entries. Counters saturate instead of wrapping on long-running programs. */
 typedef struct {
   unsigned long instructions, opcodes[LAST_OPCODE + 1];

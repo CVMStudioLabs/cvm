@@ -162,7 +162,7 @@ program(volatile_word 3)
 program(mutable_copy 81)
 program(dead_division 125 TRAP "division by zero")
 
-foreach(case include_order include_spaces quoted nostdinc macros syntax_only
+foreach(case deps shadow include_order include_spaces quoted nostdinc macros syntax_only
              library_path library bad_opt fold reuse volatile profile_io
              resources limits budget verify profile_trap profile_totals legacy mixed_objects compact_calls wide_target)
   add_test(NAME options.${case} COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/options/check.sh" "${case}")
@@ -220,7 +220,7 @@ foreach(case queue filter zero restart replace pins i2c stdio uart invalid)
   set_tests_properties(hal_debugger.${case} PROPERTIES LABELS "vm;hal;debugger" TIMEOUT 10)
 endforeach()
 
-foreach(case map sidebar recall expires relink coincident promotions screen tui run conditional temporary watches expr assign invalid_expr scope frames variables step over finish symbols mismatch object)
+foreach(case map optimized sidebar recall expires relink coincident promotions screen tui run conditional temporary watches expr assign invalid_expr scope frames variables step over finish symbols mismatch object)
   add_test(NAME source.${case}
     COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/debug/source.sh" "${case}")
   set_tests_properties(source.${case} PROPERTIES LABELS "vm;debugger;source" TIMEOUT 15)

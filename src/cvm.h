@@ -1,3 +1,6 @@
+/** @file
+ * @brief Portable execution API and caller-owned memory buffers.
+ */
 #ifndef CVM_H
 #define CVM_H
 #include <limits.h>
@@ -12,9 +15,16 @@ typedef unsigned long Word;
 #else
 #error CVM requires an unsigned 32-bit integer type
 #endif
+/** Saved caller state. Allocate one entry per supported nested call. */
 typedef struct {
   Word pc, base, count, sp, dest;
 } Frame;
+/** Storage and console callbacks supplied by the embedding application.
+ * Memory sizes count bytes. Register and frame capacities count elements.
+ * Keep buffers disjoint and valid throughout execution. Input returns a
+ * byte or a negative value for EOF. Output returns a negative value on error.
+ * Read result only after a successful halt.
+ */
 typedef struct {
   unsigned char *memory;
   Word memory_size;
@@ -27,7 +37,7 @@ typedef struct {
   void *context;
   Word result;
 } Cvm;
-/* Optional, caller-owned bindings. Native IDs index the table directly.
+/** Optional, caller-owned bindings. Native IDs index the table directly.
    Callbacks return zero on success. Guest addresses are always numeric. */
 typedef struct {
   Word arity;
@@ -35,7 +45,7 @@ typedef struct {
 } CvmNative;
 
 typedef struct {
-  Word first, last; /* Inclusive byte addresses, sorted and disjoint. */
+  Word first, last; /** Inclusive byte addresses, sorted and disjoint. */
   int (*read)(void *context, Word address, Word width, Word *value);
   int (*write)(void *context, Word address, Word width, Word value);
 } CvmRegion;
@@ -48,9 +58,17 @@ typedef struct {
   Word region_count;
 } CvmHost;
 
+/** Run to completion with optional native services and memory regions.
+ * @param vm Private execution buffers and I/O callbacks.
+ * @param image Immutable CVM1 or CVM2 image.
+ * @param length Number of accessible image bytes.
+ * @param host Optional binding table kept valid until the call returns.
+ * @return NULL on success or a static diagnostic on failure.
+ * @see cvm_start_host, cvm_slice
+ */
 const char *cvm_run_host(Cvm *vm, const unsigned char *image, size_t length,
                          const CvmHost *host);
-/* Returns NULL on success, or a static diagnostic. Image remains caller-owned.
+/** Returns NULL on success, or a static diagnostic. Image remains caller-owned.
  */
 const char *cvm_run(Cvm *vm, const unsigned char *image, size_t length);
 #endif
