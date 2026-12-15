@@ -6,7 +6,8 @@ typedef struct Record Record;
 struct Record {
   int op;
   Word a, b, c;
-  char *label;
+  char *label, *file, *function;
+  int line;
   Record *next;
 };
 /* Internal markers, never serialized as instructions. */

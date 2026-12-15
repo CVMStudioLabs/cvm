@@ -1,10 +1,258 @@
-# Debugging CVM bytecode
+# CVM debugger user guide
 
-`bin/cvmdbg` is a hosted, instruction-level debugger for CVM2 and CVM1
-images. It shares the [VM interpreter](../src/core.c) with `cvm`. You can
-inspect existing images without recompiling them or adding debug information.
+Use `cvmdbg` to debug C programs or inspect raw CVM1 and CVM2 images.
+For a local session the debugger executes the same interpreter as `cvm`.
+For a remote session `cvmagent` runs that interpreter and the debugger
+keeps the source, symbols, expressions and terminal on your development host.
+
+[First session](#first-session) · [Console view](#console-view) ·
+[Execution](#execution) · [Breakpoints](#breakpoints) ·
+[Variables](#variables-and-frames) · [Watches](#watchpoints) ·
+[Bytecode](#instruction-debugging) · [Devices](#simulated-devices) ·
+[Events](#inject-and-inspect-events) · [Scripts](#scripted-sessions-and-guest-io) ·
+[Remote debugging](#remote-debugging) · [Troubleshooting](#troubleshooting)
 
 ## First session
+
+From the repository root, run `scripts/setup release`, then enter `build`
+in the project shell. Exit that shell to return to the repository root.
+A Release build of the tools can still compile a guest with debug information.
+
+```sh
+bin/cvmcc -g tests/debug/source.c -o build/add.cvm
+bin/cvmdbg build/add.cvm
+```
+
+The [example](../tests/debug/source.c) passes 4 to a function that adds
+a file-local variable initialized to 3. At the prompt try this sequence.
+
+```text
+list
+break add if n == 4
+continue
+args
+bt
+up
+locals
+down
+until 5
+print value
+set value = value + 1
+finish
+continue
+quit
+```
+
+The first stop is at entry to `add`. The argument `n` is 4 and the caller's
+local `x` is 4. Line 5 is the return statement, so `value` is now 7.
+Changing it to 8 before the return changes the final result to 8.
+`finish` stops in the caller immediately after the call, before the caller
+necessarily stores the return value. The edit affects only this session.
+
+## Build and launch
+
+```text
+cvmdbg [--tui] [--target NAME] [--console stdio|uart]
+       [--input FILE] [-x COMMANDS] [--remote TX RX] IMAGE
+cvmdbg --help
+```
+
+Put options before the image. Use `help` inside the debugger and
+`quit` or `q` to exit. EOF also ends a session.
+
+- `-g` selects `-O0` and creates `build/add.cvmd` alongside `build/add.cvm`.
+  For an executable without the .cvm suffix the driver appends .cvmd.
+  Explicit `-O1` and `-O2` conflict with `-g`. Normal builds default to `-O2`.
+- For separate compilation, use `-g` on every compile **and** the link.
+  Objects built without locations remain instruction-only. Keep the
+  [debug map](compiler.md#debug-builds) and sources on the development host.
+- Launch from the same directory used for compilation. Keep the original
+  paths and source revision. The debugger checks the executable checksum
+  and instruction count. It cannot detect source changes yielding identical
+  bytecode. Only open trusted debug maps.
+- `--target vm` is the default. Local simulation also supports `sim`,
+  `sim-f446re` and `sim-pico2`. The UART console requires a simulator.
+  Remote mode uses the plain VM and its standard console.
+- `--input` supplies guest bytes and `-x` reads debugger commands from a file.
+  See [stream routing](#scripted-sessions-and-guest-io) for details.
+
+```sh
+bin/cvmcc -g -c tests/debug/source.c -o build/add.cvo
+bin/cvmcc -g build/add.cvo -o build/add.cvm
+bin/cvmdbg --tui build/add.cvm
+```
+
+## Console view
+
+`--tui` uses a virtual 78-column, 12-row screen and an ANSI terminal.
+Use at least 80 columns and 24 rows. Source and status occupy the top
+panel. The command prompt and diagnostics scroll below. The interface
+uses the same line commands as plain mode. No curses library is required.
+
+```text
+ CVM   paused     pc 24       frame 0       main
+ tests/debug/source.c
+        8 | int main(void) {
+        9 |   int x = 4;
+*>     10 |   x = add(x);
+       11 |   return x;
+       12 | }
+```
+
+`>` marks the selected line. `*` marks a line with a breakpoint, including
+disabled breakpoints. The panel follows frame selection. It clips long
+lines and substitutes question marks for non-ASCII cells. Use `list` for
+full lines, `screen` for a plain snapshot, or redirect guest stdout to a
+file to keep arbitrary guest output off the terminal. Quit to restore the
+original screen. The [buffer API](../src/debugger/screen.h) separates
+building the view from printing it.
+
+## Execution
+
+The initial stop is before the entry instruction. A PC is an instruction
+index. A RAM address is a byte offset. Numeric command arguments accept
+decimal, hexadecimal with `0x` and octal with a leading zero.
+
+| Command | Action |
+| --- | --- |
+| `where` | Show the active PC, source location when known, instruction, operands and terminal status. |
+| `list [location]` | Show nearby source at the selected frame, function, file:line or PC. A bare number here means PC. |
+| `info functions` | List function entries and mapped locations. |
+| `step`, `s` | Follow a mapped line into calls. Without a mapping, execute one instruction. |
+| `next [limit]`, `n` | Follow a mapped line over calls, or step one instruction over a call without a mapping. |
+| `stepi`, `si` | Execute exactly one VM instruction. |
+| `nexti [limit]`, `ni` | Step one VM instruction, running through a call at the current depth. |
+| `finish` | Run to the caller, or to halt in the outermost function. |
+| `until 10`, `until source.c:10` | Run to the first mapped instruction of that line at this depth or shallower. |
+| `continue [limit]`, `c` | Resume from this PC. A breakpoint at the current PC is skipped once. |
+| `restart` | Clear RAM, restore initial data, reset simulated devices and pause at entry. |
+| `run` | Restart and continue, honoring an entry breakpoint. |
+| Ctrl-C | Request a stop between instructions or remote batches. Blocking I/O can delay it. |
+
+Instructions for one C line may cover several statements. Loops can stop
+again on the same line. Function entry can precede parameter copies.
+Switch to `si` to see exact instruction boundaries. Execution controls
+respect watches, traps and instruction limits. The default budget is
+10,000,000 instructions. Use `c 1000` to bound a suspected infinite loop.
+After a halt or trap use `restart` or `run` to execute again. Both keep
+breakpoints, counters and watches. Neither rewinds external streams.
+
+## Breakpoints
+
+```text
+break main
+break source.c:10
+tbreak add if n == 4
+info breakpoints
+disable 2
+enable 2
+delete #2
+```
+
+Use `break LOCATION [if EXPR]` or its one-shot form `tbreak`. A location
+is a function, an executable file:line or a PC. Use a recorded path to
+disambiguate basenames. Command locations cannot contain whitespace.
+For ambiguous names use `info functions` and the numeric PC.
+
+The debugger assigns IDs 1 through 255. Reusing a PC replaces the stop
+and resets its hit count. A false condition continues without incrementing
+the count. A condition error stops for inspection. A temporary breakpoint
+is removed on its first true hit. `delete #2` selects an ID, while
+`delete 2` selects PC 2. `delete add` resolves a function name.
+
+## Variables and frames
+
+| Command | Meaning |
+| --- | --- |
+| `bt` | Show the active function and each caller at its call site. |
+| `frame [N]` | Report or select a frame. Frame 0 is active. |
+| `up`, `down` | Select the caller or the next younger frame. |
+| `args`, `locals`, `globals` | Display parameters, visible locals or global and current-unit static data. |
+| `print EXPR`, `p EXPR` | Evaluate a value in the selected frame. |
+| `ptype EXPR` | Show the resolved type layout. Typedef aliases and original tag names are not retained. |
+| `set LVALUE = EXPR` | Store a scalar into checked guest RAM using its declared width. |
+
+Frame selection affects source listing and expressions. Execution returns
+selection to frame zero. `where`, `regs` and execution always use the active
+machine. The innermost visible declaration wins. At a declaration a local
+may still contain prior RAM contents. Step past its initializer first.
+At function entry incoming arguments can still reside in registers. Step
+into the body before assigning to them.
+
+### Expressions and aggregate layout
+
+```sh
+bin/cvmcc -g tests/debug/values.c -o build/values.cvm
+bin/cvmdbg build/values.cvm
+```
+
+```text
+until 9
+locals
+ptype pair
+p array[1] + p->b
+p *(&x)
+p (x & 4) != 0
+set x = array[2] + 5
+until 11
+p pair.a
+p x
+continue
+```
+
+In [this example](../tests/debug/values.c), the first sum gives 13.
+The inner `x` is 7. Setting it to 11 changes `pair.a`. At line 11 the
+outer `x` is 1 again and the program returns 12.
+
+The expression language covers integer literals, parentheses, unary
+`+ - ! ~ & *`, arithmetic, shifts, bitwise operations, comparisons,
+short-circuit `&&` and `||`, indexing, `.`, `->` and casts to `int *` or
+`unsigned int *`. Dereferencing reads RAM only. The evaluator rejects
+null, out-of-range and MMIO accesses. Use the device commands for simulated
+peripherals. No function calls, increments, floating point, general casts
+or assignment inside expressions are supported. The evaluator uses VM
+word arithmetic and implements a subset of C conversions. Large or deeply
+nested aggregates are abbreviated. Watches observe guest instructions,
+so a debugger edit itself does not trigger one.
+
+## Watchpoints
+
+Stop after a successful access. A watch reports the instruction responsible,
+the overlapping byte range and, for writes, the first changed byte or that
+the bytes were unchanged. Zero-length accesses and failed writes do not stop.
+
+| Command | Meaning |
+| --- | --- |
+| `watch x` or `watch 16 4` | Replace the primary watch with a RAM write watch. |
+| `addwatch x` | Add another write watch, including writes of the same value. |
+| `rwatch x` | Add a read watch for LOAD, COPY source or PUTS. |
+| `cwatch x` | Add a write watch that stops only when bytes change. |
+| `watch event [kind [source]]` | Replace the primary watch with a simulator delivery filter. |
+| `watch 0x40020014 4` | Replace the primary watch with the simulated GPIO output watch. |
+| `info watches` | Show slot IDs, mode letters (w, r, c, e), addresses and lengths. |
+| `unwatch [ID]` | Clear one slot or all slots when no ID is supplied. |
+
+Each RAM watch accepts an address and byte count or one object expression
+without spaces, such as `pair.a`. Use the primary slot plus up to 15
+additional RAM watches. Object addresses are captured once. Clear a
+local watch when its frame returns to avoid stopping on reused storage.
+For example, open `build/add.cvm` and try the following.
+
+```text
+until 10
+watch x
+rwatch total
+info watches
+continue
+continue
+print x
+unwatch
+continue
+```
+
+The first stop reads `total` inside `add`. The second writes 7 to `x`.
+
+## Instruction debugging
 
 Build the [tools](user-guide.md#build-and-run), then compile the
 [divide-by-zero example](../tests/traps/divide_zero.c) from the project root.
@@ -47,32 +295,11 @@ the outermost RET keeps that instruction selected until `restart`.
 See the [instruction reference](vm.md#instruction-reference) for operand
 meanings. Optimization and image format can change instruction indices.
 
-## Commands
-
-A PC is a zero-based instruction index. A data address is a byte offset
-in guest linear memory. Numeric arguments accept decimal, `0x` hexadecimal
-and leading-zero octal.
-
-| Command | Effect |
-| --- | --- |
-| `where` | Show the selected instruction, its available source registers and any halt or trap. |
-| `disasm [PC [count]]` | Decode instructions without executing them. Defaults to one instruction at the selected PC. |
-| `step` or `s` | Execute one instruction, entering calls. |
-| `next [limit]` or `n` | Step over CALL, CALLD or CALL1 until the return PC at the original depth. Other instructions take one step. |
-| `continue [limit]` or `c` | Resume until a stop. The current breakpoint is skipped once and remains active on loop re-entry. |
-| `break PC`, `delete PC` | Set or remove a breakpoint before the specified instruction. The image remains read-only. |
-| `regs` | Show call depth, stack pointer, active registers and pending arguments. Register values include hex and signed decimal. |
-| `bt` | List the current PC and each caller's call instruction, starting with the nearest caller. |
-| `mem offset count` | Show a bounded range of data bytes in hexadecimal. |
-| `watch offset count` | Set or replace the single watched data range. |
-| `unwatch` | Disable the watchpoint. |
-| `restart` | Clear hosted guest memory, reload initial data and return to entry. Breakpoints and the watch range persist. External I/O is not rewound. |
-| `help`, `quit` or `q` | Show commands or exit. |
-
-Both `next` and `continue` respect breakpoints, watches and traps. Each
-defaults to 10,000,000 instructions. Use `continue 1000` to stop sooner.
-The limit bounds VM instructions. A blocking host input callback can still
-wait for a byte.
+Use `disasm [PC [count]]` to decode instructions without executing them.
+`regs` reports depth, stack pointer, live registers and staged arguments.
+`mem offset count` displays raw RAM in hex. Decode multi-byte words
+little-endian. The PC on a trap identifies the failing instruction.
+Mapped traps also display a symbolic backtrace.
 
 ### Find a writer
 
@@ -92,8 +319,9 @@ mem 16 4
 quit
 ```
 
-A watch stops **after** a successful STORE, COPY or FILL that overlaps the
-range. The report gives the writing PC, the intersection and the first
+A watch stops **after** a successful STORE, COPY, FILL or simulated event
+delivery that overlaps the range. Empty polls do not trigger a watch.
+The report gives the writing PC, the intersection and the first
 changed byte, or says the bytes were unchanged. The selected PC is now the
 next instruction. Failed writes and zero-length operations do not trigger
 the watch. Use `restart` to repeat a run with a watch set in advance.
@@ -101,16 +329,84 @@ the watch. Use `restart` to repeat a run with a watch set in advance.
 ## Simulated devices
 
 The [board profiles](hal.md#board-profiles) also work with `cvmdbg`.
-Use `devices` to see the selected wiring. On `sim-f446re`, `gpio 0`
+Use `devices` to see the selected wiring and logical LED and button states. On `sim-f446re`, `gpio 0`
 presses the active-low button and `gpio 0x2000` releases it.
 
 Run `bin/cvmdbg --target sim build/gpio.cvm` with the
 [GPIO example](host-interface.md#run-a-simulated-peripheral).
 Use `devices` to inspect GPIO and virtual time, `gpio 0x42` to set input
 bits, and `watch 0x40020014 4` to stop on output writes from either a native
-call or STORE. This exact register watch shares the single RAM watch slot.
+call or STORE. GPIO and event watches occupy the primary slot.
 It inspects simulator state without issuing an extra MMIO read. The `mem`
 command stays within RAM. Restart resets the devices and preserves the watch.
+
+Use `i2c reg [count]` to inspect the register bank at simulated address
+`0x50`. The default count is one. Registers run from 0 to 255 and a range
+must fit without wrapping. For example, after running the
+[I²C example](../examples/vm/i2c.c), `i2c 6 3` displays `00 2a 00`.
+The debugger reads simulator state directly, so inspection never calls a
+driver or consumes guest input.
+
+## Inject and inspect events
+
+Compile the [event example](../examples/hal/events.c) and start a simulator.
+
+```sh
+bin/cvmcc examples/hal/events.c -o build/events.cvm
+bin/cvmdbg --target sim-f446re build/events.cvm
+```
+
+Enter these commands while the program is paused.
+
+```text
+advance 25
+event 1 2 65
+event 1 2 66
+events
+continue
+events
+```
+
+The first inspection shows two pending records, zero losses and the oldest
+record at 25 ms. The guest prints `AB` on stdout when resumed. The final
+inspection shows an empty queue. Debugger diagnostics go to stderr.
+
+| Simulator command | Effect |
+| --- | --- |
+| `advance ms` | Advance the same 32-bit virtual clock used by guest delays, without executing instructions. |
+| `event kind source value` | Post a record at the current virtual time. The example prints values for kind 1 from device 2. |
+| `events` | Inspect the pending count, loss count and every pending record in FIFO order without removing anything. |
+
+All three event fields accept unsigned 32-bit values. Changing GPIO input
+does not automatically inject events. A full queue drops the newest event
+and reports a diagnostic. Restart clears the queue, loss count and clock.
+See the [HAL event contract](hal.md#native-interrupts-and-guest-events).
+
+### Stop on delivery
+
+With the same image loaded, try this sequence.
+
+```text
+restart
+watch event 1 2
+event 3 2 99
+event 1 2 65
+event 1 2 66
+continue
+events
+unwatch
+continue
+```
+
+The guest consumes kind 3 without stopping. The debugger stops after the
+poll for value 65 writes the record to RAM, before the guest prints it.
+Only value 66 remains pending. The last `continue` prints `AB` and halts.
+
+Use `watch event` for any delivery, `watch event 1` for kind 1 from any
+source or `watch event 1 2` to require both fields. Zero matches a literal
+zero. Posting an event, inspecting the queue and polling an empty queue
+do not trigger this watch. Restart preserves the filter. Use `unwatch` or
+set a different watch to replace it.
 
 ## Scripted sessions and guest I/O
 
@@ -131,6 +427,79 @@ Use one command per line. Blank lines and lines beginning with `#` are
 ignored. A normal debugger exit returns zero, including after inspecting a
 guest trap. Invalid scripts or arguments return 2. An image load failure
 returns 125. See the [scripted tests](../tests/debug/check.sh) for examples.
+
+## Remote debugging
+
+The first transport uses separate binary streams between two processes.
+The target owns execution. The development host owns source files, the
+matching image and map, the command parser and the console view. Both
+sides must load the same image. Only the host needs the map.
+
+### Try a session on Linux
+
+Run these commands from the repository root in one shell. Redirection
+order matters because opening a named pipe waits for its peer.
+
+```sh
+bin/cvmcc -g tests/debug/source.c -o build/add.cvm
+pipes=$(mktemp -d build/debug.XXXXXXXX)
+mkfifo "$pipes/tx" "$pipes/rx"
+bin/cvmagent build/add.cvm <"$pipes/tx" >"$pipes/rx" &
+agent=$!
+bin/cvmdbg --remote "$pipes/tx" "$pipes/rx" build/add.cvm
+```
+
+At the debugger prompt enter the following commands.
+
+```text
+until 10
+set x = 9
+watch x
+continue
+print x
+unwatch
+continue
+quit
+```
+
+The remote guest passes 9 to `add`, stores 12 and returns 12. After
+quitting, finish in the same shell.
+
+```sh
+wait "$agent"
+rm "$pipes/tx" "$pipes/rx"
+rmdir "$pipes"
+```
+
+`TX` carries requests from the debugger to the agent. `RX` carries replies.
+Use dedicated binary endpoints. Never use source, image or log files as
+transport paths. The agent uses stdin and stdout exclusively for protocol
+traffic. Guest I/O travels inside the protocol, keeping `--input`, `-x`
+and debugger stdout behavior consistent with local mode. You can also add
+`--tui` to the debugger command.
+
+The current agent supports plain VM images. Local simulator commands and
+device services are unavailable remotely. The transport assumes a trusted,
+ordered, reliable link. It has no authentication, retries, device discovery,
+timeouts or firmware loader. Do not expose it to untrusted peers. Real
+UART or USB adapters and board timing still need hardware validation.
+
+### How execution stays synchronized
+
+The client validates the protocol version and image checksum and checks
+the target RAM, register and frame limits against its local capacity.
+The agent reports changed RAM ranges, active registers, frames, PC and
+status. A scalar edit reaches the target before execution resumes.
+Continue sends at most 256 instructions and 32 enabled breakpoint PCs
+per batch. A breakpoint returns control for host-side condition evaluation.
+Watches, stepping and larger breakpoint sets use single-instruction
+requests. Ctrl-C can therefore take a batch and transport latency to stop.
+
+The portable [agent API](../src/debugger/agent.h) accepts a caller-owned
+VM, image and byte-stream callbacks for read, write and flush. It has no
+filesystem or heap dependency. The [hosted launcher](../src/agent.c)
+loads a file and adapts standard streams. See the
+[wire protocol](debug-protocol.md) when writing a board adapter.
 
 ## Stepping API and embedded use
 
@@ -153,14 +522,24 @@ When compiling the core directly, define `CVM_STEP` for the stepping object
 and compile the regular object separately if both APIs are needed. The host
 owns the command parser, breakpoint table and watch snapshots.
 
-## Future work
+## Troubleshooting
 
-The [STM32 port](embedded.md) could expose the same execution state over
-a serial connection while keeping command parsing on the development host.
-Serial transport and on-board testing are pending.
+| Symptom | What to check |
+| --- | --- |
+| Only PCs appear | Rebuild every object and link with `-g`. Keep the companion beside the exact executable. |
+| Source unavailable | Check your working directory and the recorded file path. Use `info functions` and `disasm` to continue. |
+| Cannot set a line breakpoint | Pick an executable line. A comment, brace or unused declaration may have no instructions. |
+| Variable unavailable or unexpected | Check `frame`, lexical scope and whether the initializer has executed. Use `args` for incoming values. |
+| An image traps on a native call | Launch locally with the appropriate simulator profile. The plain VM has no peripheral bindings. |
+| Instruction limit reached | Inspect `bt` and `where`, then use `c` with a larger budget if appropriate. |
+| No guest input | Use `--input` or put commands in a file with `-x`. Restart does not rewind guest input. |
+| Terminal shows escape sequences | Omit `--tui` and use `screen`. Restore an interrupted terminal with the shell's `reset` utility if needed. |
+| Remote session blocks at startup | Confirm both FIFO endpoints, redirection order and agent process. If the link fails, restart both sides. |
+| Invalid script | Check the first failing command on stderr. Use one command per line, under 255 bytes. |
 
-Source stepping needs original source locations in the serialized syntax
-tree, instruction ranges from the generator and a linker-produced map tied
-to the exact image. Instruction debugging should remain available when a map
-is absent or mismatched. Named variables also need location and lifetime
-information for optimized code.
+## Regression tests
+
+The [source sessions](../tests/debug/source.sh), [remote sessions](../tests/debug/remote.sh)
+and [simulator sessions](../tests/hal/debugger.sh) are runnable examples.
+After a project build run `ctest --test-dir build -L debugger --output-on-failure`
+from the repository root. The `source` and `remote` labels select smaller suites.

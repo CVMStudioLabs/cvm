@@ -3,7 +3,7 @@ typedef struct Node Node;
 struct Node {
   char *kind, *s;
   int line;
-  /* Only scanner tokens need the original location for syntax diagnostics. */
+  /* Original token or statement location, also used by debug builds. */
   char *file;
   int source_line, column;
   Node *a, *b, *c, *next;

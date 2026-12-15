@@ -14,6 +14,7 @@ struct Type {
   Type *base;
   Sym *fields;
   Node *params;
+  int debug_id;
 };
 struct Sym {
   char *name, *label;
@@ -21,15 +22,18 @@ struct Sym {
   int offset;
   char kind;
   Sym *next;
+  int debug_id;
 };
 typedef struct {
   int r;
   Type *t;
   int direct;
 } Value;
-static Type integer = {4, 0, 'i', NULL, NULL, NULL},
-            byte = {1, 0, 'i', NULL, NULL, NULL};
+static Type integer = {4, 0, 'i', NULL, NULL, NULL, 0},
+            byte = {1, 0, 'i', NULL, NULL, NULL, 0};
 static Sym *symbols, *addressed;
+static Node *source;
+static int debug;
 static int level = 2, compact = 1;
 static Record *first, **tail = &first;
 static int seq, regno, frame, fn, noemit;
@@ -37,17 +41,25 @@ static char *brk, *cont;
 static Type *ret_type;
 static Node *read_tree(void) {
   Node *head = NULL, **end = &head, *n;
-  char line[LEN + 64], kind[20];
+  char line[8192], kind[20];
   int pos;
   for (;;) {
     if (!fgets(line, sizeof line, stdin))
       error("truncated tree");
     if (EQS(line, "0\n"))
       return head;
+    n = alloc_zero(sizeof *n);
+    if (*line == '@') {
+      if (sscanf(line, "@%d%n", &n->source_line, &pos) != 1 || line[pos] != ' ')
+        error("invalid location");
+      line[strcspn(line, "\n")] = 0;
+      n->file = dupstr(line + pos + 1);
+      if (!fgets(line, sizeof line, stdin))
+        error("truncated location");
+    }
     if (sscanf(line, "%d %19s %n", &line_no, kind, &pos) != 2)
       error("invalid tree");
     line[strcspn(line, "\n")] = 0;
-    n = alloc_zero(sizeof *n);
     n->s = dupstr(line + pos);
     n->kind = dupstr(kind);
     n->line = line_no;
@@ -72,6 +84,10 @@ static char *userlabel(char *name) {
 }
 static Record *emit(int op, Word a, Word b, Word c, char *name) {
   Record *r = alloc_zero(sizeof *r);
+  if (debug && source) {
+    r->file = source->file;
+    r->line = source->source_line;
+  }
   r->op = op;
   r->a = a;
   r->b = b;
@@ -84,6 +100,57 @@ static Record *emit(int op, Word a, Word b, Word c, char *name) {
   return r;
 }
 #define ins(op, a, b, c) emit(op, a, b, c, NULL)
+/* Debug records have no instruction width and are emitted only at -O0. */
+static int next_type, next_variable;
+static int debug_type(Type *t) {
+  Sym *field;
+  int base;
+  if (!t)
+    return 0;
+  if (t->debug_id)
+    return t->debug_id;
+  t->debug_id = ++next_type;
+  base = debug_type(t->base);
+  printf("G T %d %c %d %d %d\n", t->debug_id, t->kind, t->size, t->uns, base);
+  for (field = t->fields; field; field = field->next) {
+    int id = debug_type(field->type);
+    printf("G M %d %d %d %s\n", t->debug_id, id, field->offset, field->name);
+  }
+  return t->debug_id;
+}
+static void variable(Sym *s, char storage, int arg) {
+  char buf[2 * LEN + 128];
+  int id;
+  if (!debug || !*s->name)
+    return;
+  id = debug_type(s->type);
+  s->debug_id = ++next_variable;
+  if (storage == 'g' || storage == 's' || storage == 'b')
+    sprintf(buf, "D %s %c %d %d %s", s->label, storage, id, s->debug_id,
+            s->name);
+  else
+    sprintf(buf, "V %d %c %d %d %s", s->offset, storage, id, s->debug_id,
+            s->name);
+  if (storage == 'g' || storage == 's')
+    printf("G %s\n", buf);
+  else {
+    emit(-4, 0, 0, 0, dupstr(buf));
+    if (storage == 'p') {
+      sprintf(buf, "A %d %d", s->debug_id, arg);
+      emit(-4, 0, 0, 0, dupstr(buf));
+    }
+  }
+}
+static void end_scope(Sym *saved) {
+  Sym *s;
+  if (debug)
+    for (s = symbols; s && s != saved; s = s->next)
+      if (s->debug_id) {
+        char buf[48];
+        sprintf(buf, "E %d", s->debug_id);
+        emit(-4, 0, 0, 0, dupstr(buf));
+      }
+}
 static void mark(char *s) { emit(LABEL, 0, 0, 0, s); }
 static void jump(char *s) {
   if (!s)
@@ -724,6 +791,7 @@ static void function(Sym *s, Node *body) {
   regno = k;
   mark(s->label);
   enter = ins(ENTER, 0, k, 0);
+  enter->function = s->name;
   for (p = s->type->params; p; p = p->next) {
     if (IS(p->b, "empty") && has(p->a, "void"))
       continue;
@@ -732,6 +800,7 @@ static void function(Sym *s, Node *body) {
       t = ptr(t->base);
 
     arg = automatic(name, t, p->a, NULL, i);
+    variable(arg, 'p', i);
     if (arg->kind != 'r')
       store(location(arg), val(i, t));
     i++;
@@ -742,6 +811,7 @@ static void function(Sym *s, Node *body) {
   enter->c = frame;
   if (level)
     optimize(enter, regno, compact);
+  end_scope(saved);
   symbols = saved;
 }
 /* Scalar initialization is shared by recursive array and record initializers.
@@ -884,10 +954,12 @@ static void declaration(Node *n, int global) {
       if (init)
         string_objects(init);
       printf("D %s %d\n", s->label, t->size);
+      variable(s, global ? (st ? 's' : 'g') : 'b', 0);
       if (init)
         initializer(t, init, -1, 0);
     } else {
       s = automatic(name, t, n->a, init, -1);
+      variable(s, 'l', 0);
       if (!init)
         continue;
       x = location(s);
@@ -922,7 +994,14 @@ static void scalar_return(Node *n) {
     ins(RET, narrow(r, ret_type), 0, 0);
   }
 }
+static void statement(Node *n);
 static void stmt(Node *n) {
+  Node *saved = source;
+  source = n;
+  statement(n);
+  source = saved;
+}
+static void statement(Node *n) {
   Node *p;
   Sym *saved;
   char *a, *b, *oldb = brk, *oldc = cont, *def = NULL;
@@ -935,6 +1014,7 @@ static void stmt(Node *n) {
     saved = symbols;
     for (p = n->a; p; p = p->next)
       stmt(p);
+    end_scope(saved);
     symbols = saved;
   } else if (IS(n, "decl"))
     declaration(n, 0);
@@ -1038,13 +1118,17 @@ int main(int argc, char **argv) {
   Record *r;
   int i;
   for (i = 1; i < argc; i++) {
-    if (EQS(argv[i], "-O0") || EQS(argv[i], "-O1") || EQS(argv[i], "-O2"))
+    if (EQS(argv[i], "-g"))
+      debug = 1;
+    else if (EQS(argv[i], "-O0") || EQS(argv[i], "-O1") || EQS(argv[i], "-O2"))
       level = argv[i][2] - '0';
     else if (EQS(argv[i], "-mcvm1") || EQS(argv[i], "-mcvm2"))
       compact = EQS(argv[i], "-mcvm2");
     else
       error("usage: cvmgen [-O0|-O1|-O2] [-mcvm1|-mcvm2]");
   }
+  if (debug && level)
+    error("-g requires -O0");
   if (!fgets(buf, sizeof buf, stdin) || !EQS(buf, "CAST1\n"))
     error("bad tree header");
   n = read_tree();
@@ -1053,11 +1137,20 @@ int main(int argc, char **argv) {
     line_no = n->line;
     if (!IS(n, "decl"))
       error("expected declaration");
+    source = n;
     declaration(n, 1);
   }
   for (r = first; r; r = r->next) {
     if (r->op == OMIT)
       continue;
+    if (r->op == -4) {
+      printf("G %s\n", r->label);
+      continue;
+    }
+    if (debug && r->function)
+      printf("G F %s\n", r->function);
+    if (debug && r->op >= 0 && r->file)
+      printf("G S %d %s\n", r->line, r->file);
     if (r->op == LABEL)
       printf("L %s\n", r->label);
     else

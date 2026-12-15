@@ -1,0 +1,277 @@
+#include "values.h"
+#include "source.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+typedef struct Variable Variable;
+struct Variable {
+  char name[512], storage;
+  Word unit, id, offset, first, end, arg;
+  DType *type;
+  Variable *next;
+};
+static Variable *variables;
+static DType *types;
+static void *create(size_t n) {
+  void *p = calloc(1, n);
+  if (!p) {
+    fputs("out of memory\n", stderr);
+    exit(125);
+  }
+  return p;
+}
+static DType *type_id(Word u, Word id) {
+  DType *t;
+  if (!id)
+    return NULL;
+  for (t = types; t; t = t->next)
+    if (t->unit == u && t->id == id)
+      return t;
+  t = create(sizeof *t);
+  t->unit = u;
+  t->id = id;
+  t->next = types;
+  types = t;
+  return t;
+}
+void values_free(void) {
+  while (variables) {
+    Variable *v = variables;
+    variables = v->next;
+    free(v);
+  }
+  while (types) {
+    DType *t = types;
+    types = t->next;
+    while (t->fields) {
+      Member *m = t->fields;
+      t->fields = m->next;
+      free(m);
+    }
+    free(t);
+  }
+}
+int value_record(Word pc, Word u, char k, char *text) {
+  unsigned long a, b, c, d;
+  char kind, name[512];
+  DType *t;
+  Variable *v;
+  if (k == 'T' &&
+      sscanf(text, "%lu %c %lu %lu %lu", &a, &kind, &b, &c, &d) == 5) {
+    t = type_id(u, (Word)a);
+    if (!t || t->kind)
+      return 0;
+    t->kind = kind;
+    t->size = (Word)b;
+    t->uns = (Word)c;
+    t->base = type_id(u, (Word)d);
+    return 1;
+  }
+  if (k == 'M' && sscanf(text, "%lu %lu %lu %511s", &a, &b, &c, name) == 4) {
+    Member *m;
+    t = type_id(u, (Word)a);
+    if (!t || !(Word)b)
+      return 0;
+    m = create(sizeof *m);
+    strcpy(m->name, name);
+    m->offset = (Word)c;
+    m->type = type_id(u, (Word)b);
+    m->next = t->fields;
+    t->fields = m;
+    return 1;
+  }
+  if (k == 'V' &&
+      sscanf(text, "%lu %c %lu %lu %511s", &a, &kind, &b, &c, name) == 5 &&
+      (Word)b) {
+    v = create(sizeof *v);
+    v->unit = u;
+    v->offset = (Word)a;
+    v->storage = kind;
+    v->type = type_id(u, (Word)b);
+    v->id = (Word)c;
+    strcpy(v->name, name);
+    v->first = pc;
+    v->end = (Word)-1;
+    v->next = variables;
+    variables = v;
+    return 1;
+  }
+  if ((k == 'A' || k == 'E') &&
+      sscanf(text, "%lu %lu", &a, &b) == (k == 'A' ? 2 : 1)) {
+    for (v = variables; v; v = v->next)
+      if (v->unit == u && v->id == a) {
+        if (k == 'E')
+          v->end = pc;
+        else
+          v->arg = (Word)b;
+        return 1;
+      }
+  }
+  return 0;
+}
+int value_read(View *v, DValue *x) {
+  Word n, i;
+  Cvm *vm = v->state->vm;
+  if (!x->type || !x->address)
+    return 0;
+  n = x->type->size;
+  if (!n || x->address >= vm->memory_size || n > vm->memory_size - x->address)
+    return 0;
+  x->value = 0;
+  if (x->type->kind == 's' || x->type->kind == 'a')
+    return 1;
+  if (n > 4)
+    return 0;
+  for (i = 0; i < n; ++i)
+    x->value |= (Word)vm->memory[x->address + i] << (8 * i);
+  if (n < 4 && !x->type->uns && (x->value & ((Word)1 << (8 * n - 1))))
+    x->value |= (Word)-1 << (8 * n);
+  return 1;
+}
+static int visible(View *v, Variable *s) {
+  if (s->storage == 'g')
+    return 1;
+  if (!locations || v->pc >= v->state->size || locations[v->pc].unit != s->unit)
+    return 0;
+  if (s->storage == 's')
+    return 1;
+  if (s->storage == 'p' && s->first < v->state->size &&
+      locations[s->first].entry == locations[v->pc].entry)
+    return 1;
+  return s->first <= v->pc && v->pc < s->end;
+}
+static int resolve(View *v, Variable *s, DValue *x) {
+  CvmState *st = v->state;
+  x->type = s->type;
+  if (s->storage == 'p' && !v->frame &&
+      locations[v->pc].line == locations[locations[v->pc].entry].line &&
+      s->arg < st->count && v->pc <= s->first + 1) {
+    x->address = 0;
+    x->value = st->vm->regs[st->base + s->arg];
+    if (x->type->kind == 's') {
+      x->address = x->value;
+      return value_read(v, x);
+    }
+    return 1;
+  }
+  if (s->storage == 'l' || s->storage == 'p') {
+    if (s->offset > v->sp || (!v->frame && st->entering))
+      return 0;
+    x->address = v->sp - s->offset;
+  } else
+    x->address = s->offset;
+  return value_read(v, x);
+}
+static Variable *lookup(View *v, const char *name) {
+  Variable *s, *global = NULL;
+  for (s = variables; s; s = s->next)
+    if (!strcmp(name, s->name) && visible(v, s)) {
+      if (s->storage == 'g') {
+        if (!global)
+          global = s;
+      } else if (s->storage == 's')
+        global = s;
+      else
+        return s;
+    }
+  return global;
+}
+int value_lookup(View *v, const char *name, DValue *out) {
+  Variable *s = lookup(v, name);
+  return s && resolve(v, s, out);
+}
+static void print_type(DType *t, int depth) {
+  if (!t || depth > 12) {
+    fputs("?", stderr);
+    return;
+  }
+  if (t->kind == 'p' || t->kind == 'a') {
+    print_type(t->base, depth + 1);
+    if (t->kind == 'p')
+      fputs(" *", stderr);
+    else
+      fprintf(stderr, "[%lu]",
+              (unsigned long)(t->base && t->base->size ? t->size / t->base->size
+                                                       : 0));
+  } else if (t->kind == 's')
+    fputs("record", stderr);
+  else if (t->kind == 'v')
+    fputs("void", stderr);
+  else if (t->kind == 'f')
+    fputs("function", stderr);
+  else
+    fprintf(stderr, "%s%s", t->uns ? "unsigned " : "",
+            t->size == 1   ? "char"
+            : t->size == 2 ? "short"
+                           : "int");
+}
+void value_type(DType *t) {
+  Member *m;
+  print_type(t, 0);
+  if (t && t->kind == 's') {
+    fputs(" { ", stderr);
+    for (m = t->fields; m; m = m->next) {
+      print_type(m->type, 0);
+      fprintf(stderr, " %s; ", m->name);
+    }
+    fputc('}', stderr);
+  }
+}
+static void show(View *v, DValue x, int depth, int *budget) {
+  DType *t = x.type;
+  if (--*budget < 0 || depth > 5) {
+    fputs("...", stderr);
+    return;
+  }
+  if (t->kind == 's' || t->kind == 'a') {
+    Member *m = t->fields;
+    Word off = 0;
+    fputc('{', stderr);
+    while (*budget > 0 && (t->kind == 's' ? m != NULL : off < t->size)) {
+      DValue child;
+      if (t->kind == 's') {
+        fprintf(stderr, "%s = ", m->name);
+        off = m->offset;
+        child.type = m->type;
+        m = m->next;
+      } else
+        child.type = t->base;
+      if (!child.type || !child.type->size || off > t->size ||
+          child.type->size > t->size - off)
+        break;
+      child.address = x.address + off;
+      if (!value_read(v, &child))
+        break;
+      show(v, child, depth + 1, budget);
+      off += child.type->size;
+      if (t->kind == 's' ? m != NULL : off < t->size)
+        fputs(*budget > 0 ? ", " : ", ...", stderr);
+    }
+    fputc('}', stderr);
+  } else if (t->kind == 'p')
+    fprintf(stderr, "0x%08lx", (unsigned long)x.value);
+  else if (!t->uns && (x.value >> 31))
+    fprintf(stderr, "-%lu", (unsigned long)(0u - x.value));
+  else
+    fprintf(stderr, "%lu", (unsigned long)x.value);
+}
+void value_show(View *v, DValue x) {
+  int budget = 64;
+  show(v, x, 0, &budget);
+}
+void values_list(View *v, char group) {
+  Variable *s;
+  for (s = variables; s; s = s->next) {
+    DValue x;
+    char k = s->storage == 's' ? 'g' : s->storage == 'b' ? 'l' : s->storage;
+    if (k != group || !visible(v, s) ||
+        (group != 'g' && lookup(v, s->name) != s))
+      continue;
+    fprintf(stderr, "%s = ", s->name);
+    if (resolve(v, s, &x))
+      value_show(v, x);
+    else
+      fputs("<unavailable>", stderr);
+    fputc('\n', stderr);
+  }
+}

@@ -62,7 +62,8 @@ supported initializer forms. See [globals.c](../examples/vm/globals.c).
   Direct calls to these functions become VM I/O instructions.
 - The [HAL headers](../include/hal/) expose individual drivers through
   `<hal/gpio.h>`, `<hal/uart.h>`, `<hal/spi.h>`, `<hal/timer.h>` and
-  `<hal/i2c.h>`. Use `<hal/board.h>` for discovery and logical GPIO. Console calls still use `<stdio.h>`.
+  `<hal/i2c.h>`. Use `<hal/board.h>` for discovery and logical GPIO. Include
+  `<hal/events.h>` for event polling. Console calls still use `<stdio.h>`.
 - [gpio.h](../include/gpio.h) and [cvm_io.h](../include/cvm_io.h) wrap the
   [native call interface](host-interface.md) for CVM2. The compiler extension
   `__cvm_native(id, ...)` takes a constant ID and scalar arguments and returns
@@ -211,3 +212,28 @@ assigns addresses, then patches data references, then writes the relocated
 instructions. It requires a global code symbol named `main` and rejects
 duplicate definitions and unresolved references. It does not compare C types
 or function signatures across objects.
+
+## Debug builds
+
+Use `bin/cvmcc -g file.c -o build/app.cvm` to create a matching
+`build/app.cvmd` beside the executable. Debug builds default to `-O0` and
+reject explicit higher levels. Use `-g` at both compile and link time for
+separate objects. The target does not need the map.
+
+With debug enabled the parser prefixes located tree nodes with
+`@line path`. The generator emits optional G records in the object.
+The linker discards those records on a regular link. With `cvmld -mcvm2
+-g path.cvmd objects...` it writes a CVMD1 text file. Records start with
+the final instruction index, one-based object number and record kind.
+F names a function and S carries the original statement line and path.
+The END record carries the instruction count and a 32-bit FNV-1a checksum
+of the complete executable. This detects accidental mismatches. It does
+not authenticate files. Use trusted maps and matching source checkouts.
+
+Additional debug records use object-local IDs. T describes a type and M
+a member with its byte offset. V identifies a variable, its storage class,
+type and location. A records the incoming argument register and E closes
+the lexical lifetime. The linker resolves D debug references into V
+records with absolute RAM offsets. Frame offsets count down from the VM
+stack pointer. Record types describe layout, including overlapping union
+members, without retaining typedef aliases.

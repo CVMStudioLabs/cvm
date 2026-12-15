@@ -8,6 +8,13 @@ struct Symbol {
   Word addr;
   Symbol *next;
 };
+static FILE *map;
+static Word hash = 2166136261UL;
+static void output(unsigned char byte) {
+  if (map)
+    hash = (hash ^ byte) * (Word)16777619;
+  putchar(byte);
+}
 static Symbol *symbols;
 static int unit, compact = 1;
 static Word *table, wide, capacity;
@@ -40,7 +47,7 @@ static Symbol *find(char *name, int define, int code) {
 static void word(Word w) {
   int i;
   for (i = 0; i < 4; i++) {
-    putchar((int)(w & 255));
+    output((unsigned char)w);
     w >>= 8;
   }
 }
@@ -73,7 +80,7 @@ static Word number(char *s) {
 }
 static void process(char *path, int pass) {
   FILE *f = fopen(path, "r");
-  char buf[2048], name[LEN], arg[LEN], extra;
+  char buf[8192], name[LEN], arg[LEN], extra;
   unsigned long a, b, c, op;
   Word start = 0, len = 0, off;
   Symbol *sym;
@@ -90,7 +97,18 @@ static void process(char *path, int pass) {
     error("bad object header");
   while (fgets(buf, sizeof buf, f)) {
     line_no++;
-    if (*buf == 'L' && sscanf(buf, "L %511s %c", name, &extra) == 1) {
+    if (!strncmp(buf, "G ", 2)) {
+      if (!strchr(buf, '\n'))
+        error("unterminated debug record");
+      if (pass == 2 && map && !strncmp(buf, "G D ", 4)) {
+        int pos;
+        if (sscanf(buf + 4, "%511s %n", name, &pos) != 1)
+          error("invalid debug object");
+        fprintf(map, "%lu %d V %lu %s", (unsigned long)pc, unit,
+                (unsigned long)find(name, 0, 0)->addr, buf + 4 + pos);
+      } else if (pass == 2 && map)
+        fprintf(map, "%lu %d %s", (unsigned long)pc, unit, buf + 2);
+    } else if (*buf == 'L' && sscanf(buf, "L %511s %c", name, &extra) == 1) {
       if (!pass)
         find(name, 1, 1);
     } else if (*buf == 'D' &&
@@ -158,6 +176,14 @@ int main(int argc, char **argv) {
     argc--;
     argv++;
   }
+  if (argc >= 4 && EQS(argv[1], "-g")) {
+    map = fopen(argv[2], "w");
+    if (!map)
+      error("cannot create debug map");
+    fputs("CVMD1\n", map);
+    argc -= 2;
+    argv += 2;
+  }
   if (argc < 2)
     error("usage: cvmld [-mcvm1|-mcvm2] file.cvo ...");
   for (pass = 0; pass < 3; pass++) {
@@ -169,11 +195,13 @@ int main(int argc, char **argv) {
       main_sym = find("main", 0, 0);
       if (!main_sym->code)
         error("main is not code");
-      fwrite(compact ? COMPACT_MAGIC : MAGIC, 1, 4, stdout);
+      for (i = 0; i < 4; ++i)
+        output((compact ? COMPACT_MAGIC : MAGIC)[i]);
       word(main_sym->addr);
       word(used);
       word(pc);
-      fwrite(data, 1, used, stdout);
+      for (i = 0; i < used; ++i)
+        output(data[i]);
       capacity = pc;
       if (compact)
         table = alloc_zero(3 * capacity * sizeof *table);
@@ -185,6 +213,11 @@ int main(int argc, char **argv) {
       word(table[i]);
     word(wide);
     free(table);
+  }
+  if (map) {
+    fprintf(map, "END %lu %08lx\n", (unsigned long)pc, (unsigned long)hash);
+    if (ferror(map) || fclose(map))
+      error("cannot write debug map");
   }
   return ferror(stdout) != 0;
 }

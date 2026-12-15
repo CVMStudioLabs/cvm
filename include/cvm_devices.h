@@ -12,7 +12,9 @@
 #define CVM_I2C_READ 8
 #define CVM_HAL_VERSION 9
 #define CVM_HAL_AVAILABLE 10
-/* 11 and 12 are reserved for readiness and event polling. */
+/* 11 is reserved for console readiness. */
+#define CVM_EVENT_POLL 12
+#define CVM_EVENT_BYTES 16
 #define CVM_GPIO_TOGGLE 13
 #define CVM_GPIO_GET 14
 

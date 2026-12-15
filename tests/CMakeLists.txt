@@ -1,5 +1,5 @@
 # Generate one dispatcher per group from the named C cases. No test framework.
-foreach(group alu compact memory control image io host hal board)
+foreach(group alu compact memory control image io host hal board events)
   set(source "${CMAKE_CURRENT_SOURCE_DIR}/unit/${group}.c")
   set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${source}")
   set(target "unit_${group}")
@@ -200,4 +200,29 @@ foreach(case portable isolation profile debug watch legacy_mask plain)
   add_test(NAME board.${case}
     COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/hal/boards.sh" "${case}")
   set_tests_properties(board.${case} PROPERTIES LABELS "vm;hal;board" TIMEOUT 10)
+endforeach()
+
+target_link_libraries(unit_events PRIVATE cvm_hal)
+foreach(case empty pause overflow restart clock watch invalid isolation)
+  add_test(NAME events.${case}
+    COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/hal/events.sh" "${case}")
+  set_tests_properties(events.${case} PROPERTIES LABELS "vm;hal;events" TIMEOUT 10)
+endforeach()
+
+foreach(case queue filter zero restart replace pins i2c stdio uart invalid)
+  add_test(NAME hal_debugger.${case}
+    COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/hal/debugger.sh" "${case}")
+  set_tests_properties(hal_debugger.${case} PROPERTIES LABELS "vm;hal;debugger" TIMEOUT 10)
+endforeach()
+
+foreach(case map screen tui run conditional temporary watches expr assign invalid_expr scope frames variables step over finish symbols mismatch object)
+  add_test(NAME source.${case}
+    COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/debug/source.sh" "${case}")
+  set_tests_properties(source.${case} PROPERTIES LABELS "vm;debugger;source" TIMEOUT 15)
+endforeach()
+
+foreach(case frames write echo aggregate trap mismatch units legacy truncated)
+  add_test(NAME remote.${case}
+    COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/debug/remote.sh" "${case}")
+  set_tests_properties(remote.${case} PROPERTIES LABELS "vm;debugger;remote" TIMEOUT 15)
 endforeach()

@@ -38,21 +38,29 @@ static int start(Session *s, char *target, const unsigned char *image,
          cvm_start_host(&s->state, &s->vm, image, size, host) == CVM_READY;
 }
 
-static int matches(Session *s, const char *expected, Word output) {
+static int matches(Session *s, const char *expected, Word output, Word writes) {
   return s->state.status == CVM_HALTED && s->vm.result == 0 &&
-         s->sim.output == output && s->sim.writes == 1 &&
+         s->sim.output == output && s->sim.writes == writes &&
          s->console.used == strlen(expected) &&
          !memcmp(s->output, expected, s->console.used);
 }
 
-int main(void) {
+int main(int argc, char **argv) {
   static Session a, b;
   unsigned char image[4096];
   size_t size = fread(image, 1, sizeof image, stdin);
-  int i;
+  int i, events = argc == 2 && !strcmp(argv[1], "events");
+  CvmEvent e = {1, CVM_BUTTON_USER, 'A', 10};
   if (ferror(stdin) || !feof(stdin) || !start(&a, "sim-f446re", image, size) ||
       !start(&b, "sim-pico2", image, size))
     return 1;
+  if (events) {
+    if (!cvm_event_post(&a.sim.events, &e))
+      return 1;
+    e.value = 'B';
+    if (!cvm_event_post(&b.sim.events, &e))
+      return 1;
+  }
   a.sim.input = 0;
   for (i = 0;
        i < 1000 && (a.state.status == CVM_READY || b.state.status == CVM_READY);
@@ -60,6 +68,8 @@ int main(void) {
     cvm_step(&a.state);
     cvm_step(&b.state);
   }
-  return !(matches(&a, "LED on\nbutton pressed\n", 0x20) &&
-           matches(&b, "LED on\nno button\n", 0x02000000U));
+  if (events)
+    return !(matches(&a, "A", 0, 0) && matches(&b, "B", 0, 0));
+  return !(matches(&a, "LED on\nbutton pressed\n", 0x20, 1) &&
+           matches(&b, "LED on\nno button\n", 0x02000000U, 1));
 }

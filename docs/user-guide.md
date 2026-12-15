@@ -67,6 +67,7 @@ joined or separate arguments, such as `-Iinclude` and `-I include`.
 | `-nostdinc` | Skip the built-in CVM include directory. |
 | `-D NAME[=VALUE]`, `-U NAME` | Define or undefine an object macro. A definition without a value means 1. |
 | `-mcvm2`, `-mcvm1` | Choose compact CVM2 (default) or legacy CVM1. Use `-mcvm1` for every compile and link step when targeting an older interpreter. |
+| `-g` | Generate an unoptimized image with a separate .cvmd source map. |
 | `-O0`, `-O1`, `-O2` | Select baseline, temporary optimization or additional register promotion. The default is `-O2`. |
 | `-E`, `-S`, `-c` | Stop after preprocessing, parsing or object generation. Defaults are stdout, a sibling .tree file or a sibling .cvo file. |
 | `-fsyntax-only` | Check preprocessing and syntax only. A successful parse does not guarantee code generation. |
@@ -121,6 +122,9 @@ bin/cvmdbg --target sim build/gpio.cvm
 The [host interface guide](host-interface.md) describes the device model,
 guest headers and C89 embedding API.
 
+To try a native event without hardware, follow the
+[debugger walkthrough](debugger.md#inject-and-inspect-events).
+
 ### Choose a console
 
 Both runners default to `--console stdio`. Use `--target sim --console uart`
@@ -136,13 +140,14 @@ The [HAL guide](hal.md) covers the console adapters and driver registration.
 ## Debug a program
 
 ```sh
-bin/cvmcc tests/traps/divide_zero.c -o build/div.cvm
+bin/cvmcc -g tests/traps/divide_zero.c -o build/div.cvm
 bin/cvmdbg build/div.cvm
 ```
 
 Enter `continue` to reach the trap, then `regs` and `bt` to inspect the
 registers and callers. Type `quit` to exit. The [debugger guide](debugger.md)
-covers stepping, breakpoints, memory watches and command files.
+covers stepping, breakpoints, memory watches, the optional `--tui` console
+view and remote sessions with `bin/cvmagent`.
 
 ## Measure a program
 

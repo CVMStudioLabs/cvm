@@ -37,12 +37,14 @@ target_sources(cvm_core PRIVATE $<TARGET_OBJECTS:cvm_profile>)
 add_library(cvm_step OBJECT src/core.c)
 target_compile_definitions(cvm_step PRIVATE CVM_STEP)
 target_sources(cvm_core PRIVATE $<TARGET_OBJECTS:cvm_step>)
-add_library(cvm_hal STATIC src/hal/hal.c src/hal/console.c src/hal/buffer.c
+add_library(cvm_hal STATIC src/hal/hal.c src/hal/events.c src/hal/console.c src/hal/buffer.c
   src/hal/gpio.c src/hal/uart.c src/hal/timer.c src/hal/spi.c src/hal/i2c.c)
 add_dependencies(cvm_hal output_dirs)
 target_include_directories(cvm_hal PUBLIC src)
 
-add_executable(cvmdbg src/dbg.c)
+add_executable(cvmagent src/agent.c src/debugger/agent.c)
+target_link_libraries(cvmagent PRIVATE cvm_core)
+add_executable(cvmdbg src/dbg.c src/debugger/remote.c src/debugger/source.c src/debugger/values.c src/debugger/expr.c src/debugger/screen.c)
 add_executable(cvm src/vm.c)
 foreach(runner cvm cvmdbg)
   target_sources(${runner} PRIVATE platform/linux/sim/sim.c)
