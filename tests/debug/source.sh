@@ -85,4 +85,17 @@ watches)
     grep -q '^read at pc' "$d/log"
     test "$(grep -c '^write at pc' "$d/log")" = 2
     grep -q 'halted result 7' "$d/log";;
+screen)
+    run 'break source.c:10' screen c screen
+    grep -Fq "*>     10 |   x = add(x)" "$d/log"
+    grep -q 'CVM   paused' "$d/log";;
+tui)
+    printf '%s\n' step next c > "$d/cmd"
+    bin/cvmdbg --tui -x "$d/cmd" "$img" >"$d/out" 2>"$d/log"
+    grep -Fq '[?1049l' "$d/log"
+    grep -q 'CVM   halted' "$d/log"
+    test ! -s "$d/out";;
+run)
+    run 'break main' run 'delete main' c run
+    test "$(grep -c 'halted result 7' "$d/log")" = 2;;
 esac
