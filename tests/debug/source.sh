@@ -31,4 +31,14 @@ mismatch)
     run where c
     grep -q 'mismatched debug map' "$d/log"
     grep -q 'halted result 0' "$d/log";;
+step)
+    run step next step bt
+    grep -q 'add at tests/debug/source.c:3' "$d/log"
+    grep -A1 '#1 caller' "$d/log" | grep -q 'main at tests/debug/source.c:10';;
+over)
+    run 'until 10' next
+    grep -q 'main at tests/debug/source.c:11' "$d/log";;
+finish)
+    run 'break add' c stepi nexti finish
+    tail -5 "$d/log" | grep -q 'main at tests/debug/source.c:10';;
 esac

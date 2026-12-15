@@ -242,3 +242,9 @@ Use `info functions`, `list`, `break add` or `break source.c:5`. Paths
 are resolved from the build working directory. Use a full recorded path
 when basenames conflict. An absent or mismatched map leaves PC commands
 available. Source files must still correspond to the build.
+
+With a mapped PC, `step` follows a source line into calls and `next` steps
+over calls. A backward branch can stop on the same line. Use `stepi` and
+`nexti` for individual instructions. `finish` runs through the current
+function return. `until 10` runs to line 10 in the current file.
+`bt` annotates saved call sites with function names and source locations.
