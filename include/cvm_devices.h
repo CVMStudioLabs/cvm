@@ -18,6 +18,16 @@
 #define CVM_GPIO_TOGGLE 13
 #define CVM_GPIO_GET 14
 
+#define CVM_I2C_RECEIVE 15
+#define CVM_I2C_SEND 16
+#define CVM_I2C_MAX 128
+#define CVM_I2C_OK 0
+#define CVM_I2C_UNAVAILABLE 1
+#define CVM_I2C_ABSENT 2
+#define CVM_I2C_REJECTED 3
+#define CVM_I2C_TIMEOUT 4
+#define CVM_I2C_RANGE 5
+
 /* Logical device IDs, independent of GPIO masks and native IDs. */
 #define CVM_DEFAULT_DEVICE 0
 #define CVM_LED_USER 1

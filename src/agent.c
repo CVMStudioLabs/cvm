@@ -1,6 +1,7 @@
 /* Hosted adapter. The transport uses stdin/stdout exclusively. */
 #include "debugger/agent.h"
 #include "isa.h"
+#include "sim.h"
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -22,6 +23,7 @@ static int flush(void *ctx) {
   (void)ctx;
   return fflush(stdout);
 }
+static void reset(void *ctx) { sim_reset(ctx); }
 int main(int argc, char **argv) {
   FILE *f;
   long n;
@@ -30,19 +32,36 @@ int main(int argc, char **argv) {
   Cvm vm = {ram,        MEMORY, regs, MAX_REGS, frames,
             CVM_FRAMES, NULL,   NULL, NULL,     0};
   CvmLink link = {NULL, input, output, flush, 0};
-  if (argc != 2) {
-    fputs("usage: cvmagent image.cvm\n", stderr);
+  HostOptions options = {0};
+  int i;
+  Sim sim;
+  const CvmHost *host = NULL;
+  for (i = 1; i < argc - 1; ++i)
+    if (!host_option(argv, &i, &options))
+      return 2;
+  if (i != argc - 1 || options.uart_console || (i > 1 && !options.profile)) {
+    fputs("usage: cvmagent [--target sim-feather] [--emc2101 C] [--ssd1306] "
+          "[--replay FILE] image.cvm\n",
+          stderr);
     return 2;
   }
   /* The debugger handles Ctrl-C between batches. */
   signal(SIGINT, SIG_IGN);
-  f = fopen(argv[1], "rb");
+  if (options.profile) {
+    host = hosted_init(&sim, &vm, &options, NULL);
+    if (!host)
+      return 125;
+    /* Protocol stdout cannot be shared with raw UART output. */
+    cvm_hal_uart(&sim.hal, NULL);
+  }
+  f = fopen(argv[i], "rb");
   if (!f) {
-    perror(argv[1]);
+    perror(argv[i]);
     return 2;
   }
   if (fseek(f, 0, SEEK_END) || (n = ftell(f)) < 16 ||
-      (unsigned long)n > 20UL + MEMORY + 16UL * MAX_CODE || fseek(f, 0, SEEK_SET)) {
+      (unsigned long)n > 20UL + MEMORY + 16UL * MAX_CODE ||
+      fseek(f, 0, SEEK_SET)) {
     fclose(f);
     return 125;
   }
@@ -53,7 +72,8 @@ int main(int argc, char **argv) {
     return 125;
   }
   fclose(f);
-  rc = cvm_agent(&link, &vm, image, (size_t)n);
+  rc = cvm_agent_host(&link, &vm, image, (size_t)n, host, host ? reset : NULL,
+                      &sim);
   free(image);
   return rc ? 125 : 0;
 }

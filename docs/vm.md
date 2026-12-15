@@ -220,7 +220,7 @@ To try a smaller hosted configuration after `make`, run
 
 ```sh
 cc -std=c89 -pedantic-errors -DMEMORY=4096 -DMAX_REGS=512 -DCVM_FRAMES=16 \
-   -Isrc -Iplatform/linux/sim src/vm.c platform/linux/sim/sim.c \
+   -Isrc -Iplatform/linux/sim src/vm.c platform/linux/sim/sim.c platform/linux/sim/replay.c \
    lib/libcvm_sim.a lib/libcvm_hal.a lib/libcvm_core.a -o bin/small
 bin/small build/counter.cvm
 ```

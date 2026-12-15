@@ -15,4 +15,5 @@ typedef struct {
 void screen_build(Screen *screen, View *view, int ansi,
                   const unsigned char *breaks, const char *status);
 void screen_render(const Screen *screen, FILE *output, int ansi);
+void screen_note(Screen *screen, const char *text);
 #endif

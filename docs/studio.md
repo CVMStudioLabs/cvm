@@ -3,8 +3,9 @@
 CVM Studio is the proposed portable IDE. The first user should be able to
 try a sensor example without purchasing hardware, then deploy the same
 compiled application to a compatible board. The existing command-line
-tools and [console debugger](debugger.md) are usable today. An integrated
-editor, device catalog and physical deployment are planned.
+tools and [console debugger](debugger.md) are usable today. The [offline simulation lab](simulation.md) provides an initial
+catalog, simulator and debug launcher. An integrated editor, graphical
+catalog and physical deployment are planned.
 
 ## First project
 
@@ -65,8 +66,8 @@ simulated inputs, limitations and an example that builds offline. Flag
 pin and address conflicts before starting. Prefer explicit selection over
 guessing a part from its I²C address.
 
-The first milestone uses a numeric sensor control. A later display model
-can expose a framebuffer to either a terminal preview or graphical widget.
+The lab exposes numeric sensor controls and an OLED framebuffer
+with a terminal preview. A graphical widget can consume the same pixels.
 Use virtual time and scripted input sequences to replay a demonstration in
 CTest. Keep the runtime and headless tests free of graphical dependencies.
 

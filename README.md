@@ -13,6 +13,7 @@ a read-only image with caller-provided memory and optional byte I/O callbacks.
 - [Virtual machine](docs/vm.md) — execution model, instruction set, image format and embedding API.
 - [Host interface](docs/host-interface.md) — native calls, controlled MMIO and simulated peripherals.
 - [Embedded reference platform](docs/embedded.md) — Adafruit Feather RP2350, proposed memory budget and hardware checks.
+- [Simulation lab](docs/simulation.md) — run `bin/cvmlab show weather` after building to replay a sensor disconnect and view the virtual OLED.
 - [Peripheral drivers and simulation](docs/peripherals.md) — run a virtual temperature sensor or add an I²C model.
 - [CVM Studio design](docs/studio.md) — proposed offline IDE and device catalog.
 - [Feather, monitor and IDE roadmap](docs/roadmap.md) — milestones from the first board boot to source debugging over USB.

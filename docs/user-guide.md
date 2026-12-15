@@ -143,6 +143,11 @@ The hosted VM returns the low byte of the program's result. A VM trap prints
 a diagnostic on stderr and returns 125. A program can also return 125
 normally, so check stderr to distinguish the two.
 
+## Run the simulation lab
+
+After building, run `bin/cvmlab show weather` or `bin/cvmlab debug weather`.
+See the [lab guide](simulation.md) for direct C tool commands without Python.
+
 ## Choose a runtime target
 
 The default `--target vm` runs without device bindings. Choose `--target sim`

@@ -14,3 +14,11 @@ int emc2101_temperature(void) {
   int sample = i2c_read(EMC2101_ADDRESS, INTERNAL_TEMP);
   return sample >= 128 ? sample - 256 : sample;
 }
+
+int emc2101_sample(int *degrees) {
+  unsigned char raw;
+  int status = i2c_status(i2c_receive(EMC2101_ADDRESS, INTERNAL_TEMP, &raw, 1));
+  if (!status)
+    *degrees = raw >= 128 ? (int)raw - 256 : raw;
+  return status;
+}

@@ -14,4 +14,5 @@ typedef struct {
 int cvm_sim_emc2101_init(CvmSimEmc2101 *sensor, int celsius);
 /** Change the next sample while paused. Reset restores the initial sample. */
 int cvm_sim_emc2101_set(CvmSimEmc2101 *sensor, int celsius);
+int cvm_sim_emc2101_attach(CvmSimBus *bus, CvmSimEmc2101 *sensor);
 #endif

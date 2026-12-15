@@ -55,7 +55,9 @@ static int millis(void *ctx, Word *result) {
 }
 static int delay_ms(void *ctx, Word duration, Word *result) {
   Sim *s = ctx;
-  s->millis += duration;
+  if (s->capture && !sim_frame(s, s->capture))
+    return -1;
+  sim_advance(s, duration);
   *result = s->millis;
   return 0;
 }
@@ -107,6 +109,8 @@ void sim_reset(Sim *s) {
     }
   }
   cvm_sim_bus_reset(&s->bus);
+  s->next_change = 0;
+  sim_advance(s, 0);
 }
 
 static int terminal_input(void *ctx) { return getc((FILE *)ctx); }
@@ -166,9 +170,15 @@ const CvmHost *hosted_init(Sim *s, Cvm *vm, const HostOptions *options,
     return NULL;
   if (options->with_sensor &&
       (cvm_sim_emc2101_init(&s->sensor, options->celsius) ||
-       cvm_sim_attach(&s->bus, 0x4c, &s->sensor.device)))
+       cvm_sim_emc2101_attach(&s->bus, &s->sensor)))
     return NULL;
 
+  s->capture = NULL;
+  s->changes = 0;
+  if (options->with_oled && cvm_sim_oled_attach(&s->bus, &s->display))
+    return NULL;
+  if (options->trace && !sim_load_trace(s, options->trace))
+    return NULL;
   cvm_hal_init(&s->hal);
   if (cvm_hal_board(&s->hal, &s->board))
     return NULL;
@@ -185,6 +195,7 @@ const CvmHost *hosted_init(Sim *s, Cvm *vm, const HostOptions *options,
   cvm_hal_timer(&s->hal, &s->timer);
   cvm_hal_spi(&s->hal, &s->spi);
   cvm_hal_i2c(&s->hal, &s->bus.driver);
+  cvm_hal_transfers(&s->hal, vm, cvm_sim_transfer);
   s->hal.host.regions = &gpio;
   s->hal.host.region_count = 1;
   if (options->uart_console)
@@ -209,13 +220,26 @@ int host_option(char **argv, int *index, HostOptions *options) {
   const char *arg = argv[*index], *value;
   int target = !strcmp(arg, "--target") || !strncmp(arg, "--target=", 9);
   int sensor = !strcmp(arg, "--emc2101") || !strncmp(arg, "--emc2101=", 10);
-  if (!sensor && !target && strcmp(arg, "--console") &&
+  int trace = !strcmp(arg, "--replay") || !strncmp(arg, "--replay=", 9);
+  if (!strcmp(arg, "--ssd1306")) {
+    if (options->with_oled)
+      return 0;
+    options->with_oled = 1;
+    return 1;
+  }
+  if (!trace && !sensor && !target && strcmp(arg, "--console") &&
       strncmp(arg, "--console=", 10))
     return 0;
   value = strchr(arg, '=');
   value = value ? value + 1 : argv[++*index];
   if (!value)
     return 0;
+  if (trace) {
+    if (options->trace || !*value)
+      return 0;
+    options->trace = value;
+    return 1;
+  }
   if (sensor) {
     if (options->with_sensor ||
         !sim_parse_temperature(value, &options->celsius))

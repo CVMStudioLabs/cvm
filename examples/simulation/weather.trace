@@ -1,0 +1,7 @@
+# time_ms  I2C_address  input        value
+0          0x4c         temperature  23
+1000       0x4c         temperature  -5
+2000       0x4c         online       0
+3000       0x4c         online       1
+3000       0x4c         temperature  12
+4000       0x4c         temperature  27

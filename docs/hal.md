@@ -180,6 +180,11 @@ must never silently replace a mask in an existing call.
 | 12 | Event poll | guest RAM offset, returns 1 on delivery or 0 when empty |
 | 13 | Logical GPIO toggle | device ID, returns new logical level |
 | 14 | Logical GPIO read | device ID, returns logical input level |
+| 15 | I²C receive | address, register, RAM offset, count |
+| 16 | I²C send | address, register, RAM offset, count |
+
+See [recoverable transfers](peripherals.md#recoverable-transfers) for the
+two optional services and their packed status and byte count.
 
 ID 11 is reserved for console readiness.
 Guests using discovery need a host with services 9 and 10. Calling

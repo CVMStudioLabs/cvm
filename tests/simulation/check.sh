@@ -1,0 +1,74 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/../.."
+d=$(mktemp -d build/lab.XXXXXXXX)
+pid=
+cleanup() {
+    if [ "$pid" ]; then kill "$pid" 2>/dev/null || :; fi
+    rm -rf "$d"
+}
+trap cleanup EXIT
+img=$d/a.cvm
+trace=examples/simulation/weather.trace
+case "$1" in
+events)
+    bin/cvmcc examples/hal/events.c -o "$img"
+    printf '0 event 1 2 65\n0 event 1 2 66\n' >"$d/input"
+    test "$(bin/cvm --target sim-feather --replay "$d/input" "$img")" = AB;;
+gpio)
+    bin/cvmcc examples/hal/board.c -o "$img"
+    echo '0 gpio 0' >"$d/input"
+    bin/cvm --target sim-f446re --replay "$d/input" "$img" >"$d/out"
+    grep -q 'button pressed' "$d/out";;
+range|transfer|partial|errors)
+    bin/cvmcc "tests/simulation/$1.c" -o "$img"
+    echo '0 0x4c timeout 1' > "$d/input"
+    bin/cvm --target sim-feather --emc2101 23 --replay "$d/input" "$img";;
+local|remote)
+    bin/cvmcc -g tests/simulation/watch.c -o "$img"
+    printf '%s\n' 'watch sample' c 'p sample' c > "$d/cmd"
+    if [ "$1" = remote ]; then
+        mkfifo "$d/tx" "$d/rx"
+        bin/cvmagent --target sim-feather --emc2101 23 "$img" <"$d/tx" >"$d/rx" &
+        pid=$!
+        bin/cvmdbg --remote "$d/tx" "$d/rx" -x "$d/cmd" "$img" 2>"$d/log" || { cat "$d/log"; exit 1; }
+        wait "$pid"
+        pid=
+    else
+        bin/cvmdbg --target sim-feather --emc2101 23 -x "$d/cmd" "$img" 2>"$d/log" || { cat "$d/log"; exit 1; }
+    fi
+    grep -qx '{23, 0}' "$d/log"
+    grep -q 'write at pc .*length 1' "$d/log"
+    grep -q 'halted result 0' "$d/log";;
+*)
+    bin/cvmcc -g examples/simulation/weather.c -lperipherals -o "$img"
+    simulate() { bin/cvm --target sim-feather --emc2101 0 --ssd1306 "$@" "$img"; }
+    case "$1" in
+    replay)
+        printf '%s\n' '23 C' '-5 C' 'sensor unavailable' '12 C' '27 C' >"$d/expected"
+        for i in 1 2; do
+            simulate --replay "$trace" --capture "$d/$i.pbm" >"$d/out"
+            cmp "$d/expected" "$d/out"
+        done
+        cmp "$d/1.pbm" "$d/2.pbm"
+        test "$(wc -c <"$d/1.pbm")" -eq 5170
+        dd if="$d/1.pbm" of="$d/first" bs=1034 count=1 2>/dev/null
+        dd if="$d/1.pbm" of="$d/last" bs=1034 skip=4 2>/dev/null
+        if cmp -s "$d/first" "$d/last"; then exit 1; fi;;
+    controls)
+        printf '%s\n' controls 'control 0x4c temperature 53' screen c display restart c >"$d/cmd"
+        bin/cvmdbg --target sim-feather --ssd1306 --emc2101 0 --replay "$trace" -x "$d/cmd" "$img" >"$d/out" 2>"$d/log"
+        grep -Fxq '0x4c temperature 23 degC [-64,127]' "$d/log"
+        grep -q 'temperature 53 degC' "$d/log"
+        grep -q '^SSD1306 (' "$d/log"
+        test "$(head -1 "$d/out")" = '53 C'
+        test "$(sed -n '6p' "$d/out")" = '23 C';;
+    invalid)
+        for bad in '0 0x4c temperature 128' '5 0x4c online -1' '1 0x4c missing 0' '1 0x4d timeout 1' '1 0x4c timeout 1' 'bad'; do
+            printf '%s\n' '2 0x4c online 1' "$bad" > "$d/bad"
+            if simulate --replay "$d/bad" >"$d/out" 2>"$d/log"; then exit 1; fi
+            test ! -s "$d/out"
+            grep -q 'invalid simulation input' "$d/log"
+        done;;
+    esac;;
+esac
