@@ -22,7 +22,7 @@ before using library functions or floating-point types.
 | Directory | Contents |
 | --- | --- |
 | `bin/` | The driver, compiler stages, linker, VM and any CMake test executables |
-| `lib/` | Static libraries `libcvm_core.a` and `libcvm_hal.a` |
+| `lib/` | Native libraries `libcvm_core.a`, `libcvm_hal.a` and guest archive `libguest.cva` |
 | `build/` | Object files, temporary compiler files, CMake configuration and test artifacts |
 
 The default `make` creates all three directories. **`make clean` removes all
@@ -67,7 +67,9 @@ joined or separate arguments, such as `-Iinclude` and `-I include`.
 | `-nostdinc` | Skip the built-in CVM include directory. |
 | `-D NAME[=VALUE]`, `-U NAME` | Define or undefine an object macro. A definition without a value means 1. |
 | `-mcvm2`, `-mcvm1` | Choose compact CVM2 (default) or legacy CVM1. Use `-mcvm1` for every compile and link step when targeting an older interpreter. |
-| `-g` | Generate an unoptimized image with a separate .cvmd source map. |
+| `-g` | Create a .cvmd source map. Defaults to `-O0` and also accepts `-O1`. |
+| `-MD`, `-MMD`, `-MF FILE` | With `-c`, write Make prerequisites to a sibling .d file or FILE. MMD excludes bundled headers. |
+| `-Wall`, `-Wshadow`, `-Werror` | Wall currently enables shadow warnings only. Werror makes enabled warnings fatal during code generation. |
 | `-O0`, `-O1`, `-O2` | Select baseline, temporary optimization or additional register promotion. The default is `-O2`. |
 | `-E`, `-S`, `-c` | Stop after preprocessing, parsing or object generation. Defaults are stdout, a sibling .tree file or a sibling .cvo file. |
 | `-fsyntax-only` | Check preprocessing and syntax only. A successful parse does not guarantee code generation. |
@@ -80,6 +82,10 @@ For example, this command finds config.h in the first supplied directory.
 bin/cvmcc -I tests/options/first -I tests/options/second tests/options/search.c -o build/search.cvm
 bin/cvmcc -DENABLED -D 'BASE=6 * 7' tests/options/macros.c -o build/macros.cvm
 ```
+
+For an incremental build, run `bin/cvmcc -c -MMD -Wall -Werror examples/counter/main.c -o build/main.cvo`.
+Add `-include build/main.d` to a GNU Make file with a rule for that object.
+The dependency list follows the headers actually opened during preprocessing.
 
 ## Libraries and standalone applications
 

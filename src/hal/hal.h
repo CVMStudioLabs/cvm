@@ -1,10 +1,13 @@
+/** @file
+ * @brief Bind board services to the native call interface.
+ */
 #ifndef CVM_HAL_H
 #define CVM_HAL_H
 #include "../cvm_devices.h"
 #include "../cvm.h"
 #include "events.h"
 
-/* Console callbacks follow the existing Cvm convention. The device
+/** Console callbacks follow the existing Cvm convention. The device
    callbacks below return zero on success and nonzero on failure. */
 typedef struct {
   void *context;
@@ -53,7 +56,7 @@ typedef struct {
   int (*read)(void *, Word address, Word reg, unsigned char *byte);
 } CvmI2c;
 
-/* The board interprets line identifiers. Drivers return physical levels.
+/** The board interprets line identifiers. Drivers return physical levels.
    The HAL converts these to logical 0 or 1 using the mapping polarity. */
 typedef struct {
   Word device, service, line;
@@ -68,7 +71,7 @@ typedef struct {
   int (*get)(void *, Word line, Word *level);
 } CvmBoard;
 
-/* Initialize in place. Keep the HAL and registered drivers alive and
+/** Initialize in place. Keep the HAL and registered drivers alive and
    unchanged while running. Register only the services the guest may use. */
 typedef struct {
   CvmHost host;
@@ -83,11 +86,12 @@ typedef struct {
   const CvmI2c *i2c;
 } CvmHal;
 
+/** Clear the bindings before registering any devices. */
 void cvm_hal_init(CvmHal *hal);
-/* Bind to this VM only. A NULL queue disables guest polling. */
+/** Bind to this VM only. A NULL queue disables guest polling. */
 int cvm_hal_events(CvmHal *hal, const Cvm *vm, CvmEventQueue *queue);
 int cvm_hal_available(const CvmHal *hal, Word service, Word device);
-/* NULL detaches the board. Invalid maps return -1 without changing bindings. */
+/** NULL detaches the board. Invalid maps return -1 without changing bindings. */
 int cvm_hal_board(CvmHal *hal, const CvmBoard *board);
 void cvm_hal_gpio(CvmHal *hal, const CvmGpio *gpio);
 void cvm_hal_uart(CvmHal *hal, const CvmUart *uart);

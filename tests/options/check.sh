@@ -17,6 +17,18 @@ reject() {
     test "$rc" -ne 0 && test ! -e "$image" || exit 1
 }
 case "$1" in
+deps)
+    bin/cvmcc -c -MD examples/vm/static_null.c -o "$d/test.cvo"
+    grep -q 'include/stddef.h' "$d/test.d"
+    bin/cvmcc -c -MMD -MF "$d/file.d" examples/vm/static_null.c -o "$d/test file.cvo"
+    grep -Fxq "$d/test\ file.cvo: examples/vm/static_null.c" "$d/file.d"
+    bin/cvmcc -c -MMD -Itests/options/first tests/options/search.c -o "$d/file.cvo"
+    grep -q 'first/config.h' "$d/file.d";;
+shadow)
+    bin/cvmcc -Wall tests/options/shadow.c -o "$d/ok" 2>"$d/warn"
+    grep -q "tests/options/shadow.c:3: warning: declaration of 'x'" "$d/warn"
+    reject -Werror -Wshadow tests/options/shadow.c
+    grep -q "error: declaration of 'x'" "$d/err";;
 legacy)
     bin/cvmcc -mcvm1 examples/vm/direct_calls.c -o "$image"
     test "$(head -c 4 "$image")" = CVM1

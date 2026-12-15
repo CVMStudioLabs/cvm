@@ -1,3 +1,6 @@
+/** @file
+ * @brief Build and render the debugger virtual screen.
+ */
 #ifndef CVM_SCREEN_H
 #define CVM_SCREEN_H
 #include "source.h"

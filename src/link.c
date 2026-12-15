@@ -1,3 +1,6 @@
+/** @file
+ * @brief Resolve object symbols and write a linked guest image.
+ */
 #include "common.h"
 #include "cvm.h"
 #include "isa.h"

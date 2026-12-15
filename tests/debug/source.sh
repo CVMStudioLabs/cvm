@@ -11,6 +11,12 @@ run() {
     bin/cvmdbg -x "$d/cmd" "$img" > "$d/out" 2> "$d/log" || { cat "$d/log"; exit 1; }
 }
 case "$1" in
+optimized)
+    bin/cvmcc -O1 -g "$src" -o "$img"
+    run 'break add' c args up locals down finish c
+    grep -qx 'n = 4' "$d/log"
+    grep -qx 'x = 4' "$d/log"
+    grep -q 'halted result 7' "$d/log";;
 sidebar)
     COLUMNS=132 LINES=42
     export COLUMNS LINES

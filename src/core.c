@@ -1,3 +1,6 @@
+/** @file
+ * @brief Shared interpreter for continuous, stepping and profiling builds.
+ */
 #include "cvm.h"
 #include "isa.h"
 
