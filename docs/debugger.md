@@ -541,5 +541,5 @@ owns the command parser, breakpoint table and watch snapshots.
 
 The [source sessions](../tests/debug/source.sh), [remote sessions](../tests/debug/remote.sh)
 and [simulator sessions](../tests/hal/debugger.sh) are runnable examples.
-After a project build run `ctest --test-dir build -L debugger --output-on-failure`
-from the repository root. The `source` and `remote` labels select smaller suites.
+In the project shell, run `build test-binaries` followed by
+`ctest -L debugger --output-on-failure`. The `source` and `remote` labels select smaller suites.
