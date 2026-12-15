@@ -265,3 +265,18 @@ indexing and int pointer casts. It uses guest RAM only. Function calls,
 increments, general casts and assignments inside expressions are unsupported.
 Only `set` changes memory. The destination must be a RAM-backed scalar.
 Writes use the destination width and do not execute the guest.
+
+## Managing stops
+
+Use `break add if n == 4` or `tbreak source.c:11` for a one-shot stop.
+`info breakpoints` lists IDs, enabled state, PCs, successful hit counts and
+conditions. Use `disable 1`, `enable 1` and `delete #1`. Bare numbers in
+`delete` still mean PCs. Repeating a location replaces its condition.
+There are 255 numbered breakpoints. A condition error stops execution.
+
+`watch x` sets the primary slot. Use `addwatch x`, `rwatch x` and
+`cwatch x` for additional write, read and change watches. Each accepts a
+RAM object expression without spaces or an offset and length. `rwatch`
+covers LOAD, COPY source and PUTS. Use `info watches`, `unwatch 2` or
+`unwatch` to clear all. The 15 extra slots coexist with the primary
+RAM, event or GPIO watch. Addresses stay fixed even when a frame returns.

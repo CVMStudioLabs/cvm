@@ -72,4 +72,17 @@ invalid_expr)
         if bin/cvmdbg -x "$d/cmd" "$img" 2>"$d/log"; then exit 1; fi
         grep -q 'invalid expression' "$d/log"
     done;;
+conditional)
+    run 'break add if n == 4' c 'info breakpoints' 'disable 1' 'info breakpoints' 'enable 1' 'delete #1' c
+    grep -q '#1 enabled pc .* hits 1 n == 4' "$d/log"
+    grep -q '#1 disabled pc' "$d/log";;
+temporary)
+    run 'break add if n > 5' 'tbreak source.c:11' c 'info breakpoints' restart c
+    test "$(grep -c 'breakpoint at pc' "$d/log")" = 1
+    grep -q 'halted result 7' "$d/log";;
+watches)
+    run 'until 10' 'watch x' 'rwatch total' 'cwatch x' 'info watches' c c 'unwatch 2' c
+    grep -q '^read at pc' "$d/log"
+    test "$(grep -c '^write at pc' "$d/log")" = 2
+    grep -q 'halted result 7' "$d/log";;
 esac
