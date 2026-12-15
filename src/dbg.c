@@ -1,12 +1,14 @@
 /* Hosted instruction debugger. Guest output owns stdout. */
 #include "debug.h"
 #include "debugger/expr.h"
+#include "debugger/screen.h"
 #include "debugger/source.h"
 #include "debugger/values.h"
 #include "isa.h"
 #include "names.h"
 #include "sim.h"
 #include <errno.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -34,6 +36,19 @@ static View view(void) {
   v.pc = selected ? frames[state.depth - selected].pc - 1 : state.pc;
   v.sp = selected ? frames[state.depth - selected].sp : state.sp;
   return v;
+}
+static volatile sig_atomic_t interrupted;
+static void interrupt_guest(int sig) {
+  (void)sig;
+  interrupted = 1;
+}
+static void panel(int ansi) {
+  Screen screen;
+  screen_build(&screen, view().pc, selected, state.size, breaks,
+               state.status == CVM_TRAPPED  ? "trapped"
+               : state.status == CVM_HALTED ? "halted"
+                                            : "paused");
+  screen_render(&screen, stderr, ansi);
 }
 static Sim sim;
 static const CvmHost *host;
@@ -313,6 +328,11 @@ static void resume(enum Mode mode, Word limit) {
     int slot, stop = 0, match = 0;
     Watch *primary = watches;
     CvmEvent pending;
+    if (interrupted) {
+      interrupted = 0;
+      fputs("execution interrupted\n", stderr);
+      break;
+    }
     if (watch_count && !cvm_decode(&state, pc, &ins)) {
       for (slot = 0; slot < watch_count; slot++) {
         Watch *w = watches + slot;
@@ -400,6 +420,7 @@ static void help(void) {
         "enable|disable ID\n"
         "watch|addwatch|rwatch|cwatch object | info watches | unwatch [ID]\n",
         stderr);
+  fputs("run | screen | Ctrl-C to interrupt execution\n", stderr);
   fputs("frame [number] | up | down | args | locals | globals | print "
         "expression | set object = expression | "
         "ptype name\n",
@@ -666,13 +687,18 @@ static int command(char *line) {
     backtrace();
   else if (EQ(cmd, "help"))
     help();
-  else if (EQ(cmd, "restart")) {
+  else if (EQ(cmd, "screen"))
+    panel(0);
+  else if (EQ(cmd, "restart") || EQ(cmd, "run")) {
     selected = 0;
     memset(memory, 0, sizeof memory);
     if (host)
       sim_reset(&sim);
     cvm_start_host(&state, &vm, image, length, host);
-    where();
+    if (EQ(cmd, "run") && !check_break())
+      resume(RUN, LIMIT);
+    else
+      where();
   } else if (EQ(cmd, "regs")) {
     fprintf(stderr, "depth %lu sp %lu pending %lu\n", U(state.depth),
             U(state.sp), U(state.nargs));
@@ -690,7 +716,7 @@ static int command(char *line) {
 static void usage(void) {
   fputs("usage: cvmdbg [--target vm|sim|sim-f446re|sim-pico2] [--console "
         "stdio|uart] [-x commands] "
-        "[--input bytes] "
+        "[--input bytes] [--tui] "
         "file.cvm\n",
         stderr);
 }
@@ -731,14 +757,16 @@ int main(int argc, char **argv) {
   HostOptions options = {0};
   FILE *commands = stdin, *guest = NULL;
   const char *script = NULL, *data = NULL;
-  int i, rc = 0;
+  int i, rc = 0, tui = 0, active = 0;
   if (argc == 2 && EQ(argv[1], "--help")) {
     usage();
     help();
     return 0;
   }
   for (i = 1; i < argc - 1; i++) {
-    if (EQ(argv[i], "-x"))
+    if (EQ(argv[i], "--tui"))
+      tui = 1;
+    else if (EQ(argv[i], "-x"))
       script = argv[++i];
     else if (EQ(argv[i], "--input"))
       data = argv[++i];
@@ -774,14 +802,27 @@ int main(int argc, char **argv) {
     rc = 125;
     goto done;
   }
+  signal(SIGINT, interrupt_guest);
+  if (tui) {
+    fputs("\033[?1049h\033[2J\033[13;r\033[13;1H", stderr);
+    active = 1;
+  }
   fprintf(stderr, "%lu instructions, type help for commands\n", U(state.size));
   where();
   for (;;) {
     int action;
+    interrupted = 0;
+    if (tui)
+      panel(1);
     if (!script)
       fputs("cvmdbg> ", stderr);
-    if (!fgets(line, sizeof line, commands))
+    if (!fgets(line, sizeof line, commands)) {
+      if (interrupted) {
+        clearerr(commands);
+        continue;
+      }
       break;
+    }
     if (!strchr(line, '\n') && !feof(commands)) {
       int ch;
       do {
@@ -803,6 +844,8 @@ int main(int argc, char **argv) {
   if (ferror(commands))
     rc = 2;
 done:
+  if (active)
+    fputs("\033[r\033[?1049l", stderr);
   if (commands != stdin)
     fclose(commands);
   if (guest)

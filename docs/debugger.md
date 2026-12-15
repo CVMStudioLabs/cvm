@@ -280,3 +280,13 @@ RAM object expression without spaces or an offset and length. `rwatch`
 covers LOAD, COPY source and PUTS. Use `info watches`, `unwatch 2` or
 `unwatch` to clear all. The 15 extra slots coexist with the primary
 RAM, event or GPIO watch. Addresses stay fixed even when a frame returns.
+
+## Console view
+
+Start `bin/cvmdbg --tui build/app.cvm` on an ANSI terminal at least
+80 columns by 24 rows. A virtual 78 by 12 cell buffer pins source,
+breakpoint markers, the selected frame and status above a scrolling
+command area. Enter the same commands as at the normal prompt. Use
+`screen` for a plain snapshot. `run` restarts and continues. Ctrl-C
+interrupts execution at a VM instruction boundary. It cannot guarantee
+that a blocking host callback will return. Quit with `q`.
