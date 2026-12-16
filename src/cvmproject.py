@@ -1,0 +1,173 @@
+"""Project loading and argument construction shared by Studio and the lab."""
+from dataclasses import dataclass
+import json
+from pathlib import Path
+import re
+
+BIN = Path(__file__).resolve().parent
+ROOT = BIN.parent
+SDK = ROOT / 'share/cvm'
+if not SDK.is_dir():
+    SDK = ROOT
+
+# Only the host can select executable models and switches. Manifests are data.
+MODELS = {
+    'emc2101': ('CvmSimEmc2101', 0x4c, 'sensors/emc2101.h', ['CVM_I2C_READ'],
+                ['--emc2101', '23']),
+    'ssd1306': ('CvmSimOled', 0x3c, 'displays/ssd1306.h', ['CVM_I2C_SEND'],
+                ['--ssd1306']),
+}
+BOARDS = {'sim': {0, 5}, 'sim-feather': {2, 3, 7}, 'sim-pico2': {25},
+          'sim-f446re': {5, 13}}
+SERVICES = {'CVM_' + name for name in (
+    'I2C_READ I2C_WRITE I2C_RECEIVE I2C_SEND GPIO_READ GPIO_CLEAR GPIO_SET '
+    'GPIO_TOGGLE UART_WRITE MILLIS DELAY_MS SPI_TRANSFER EVENT_POLL '
+    'HAL_VERSION HAL_AVAILABLE').split()}
+TEMPERATURE = dict(id='temperature', unit='degC', min=-64, max=127, step=1)
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def unique(pairs):
+    result = {}
+    for name, value in pairs:
+        require(name not in result, 'duplicate field ' + name)
+        result[name] = value
+    return result
+
+
+def read(path, fields, optional=()):
+    require(path.stat().st_size <= 16384, 'description too large')
+    data = json.loads(path.read_text(encoding='utf-8'), object_pairs_hook=unique)
+    require(isinstance(data, dict) and set(data).difference(optional) == set(fields.split()),
+            'unexpected or missing fields in ' + str(path))
+    require(type(data['schema']) is int and data['schema'] == 1, 'unsupported schema')
+    return data
+
+
+def inside(root, name, suffix):
+    require(isinstance(name, str) and name.endswith(suffix) and
+            not Path(name).is_absolute() and '..' not in Path(name).parts and
+            not any(ord(c) < 32 for c in name), 'unsafe path')
+    path = (root / name).resolve()
+    require(root.resolve() in path.parents and path.is_file(), 'invalid file ' + name)
+    return path
+
+
+def catalog(root):
+    entries = {}
+    for path in sorted((root / 'libraries').glob('*/device.json')):
+        item = read(inside(root, str(path.relative_to(root)), '.json'),
+                    'schema id version name bus address requires header library '
+                    'model inputs example hardware_verified')
+        key = item['id']
+        require(key in MODELS and path.parent.name == key and key not in entries,
+                'unknown or duplicate model')
+        model, address, header, services, _ = MODELS[key]
+        require(item['model'] == model and item['bus'] == 'i2c' and
+                type(item['address']) is int and item['address'] == address,
+                'unsupported model or address for ' + key)
+        require(item['version'] == '0.1.0' and item['requires'] == services and
+                item['library'] == 'peripherals' and item['header'] == header,
+                'unsupported driver, service or version for ' + key)
+        require(item['hardware_verified'] is False and isinstance(item['name'], str)
+                and item['name'].isprintable(), 'invalid device metadata')
+        require(item['inputs'] == ([TEMPERATURE] if key == 'emc2101' else []),
+                'incompatible controls')
+        inside(root / 'include', header, '.h')
+        inside(root, item['example'], '.c')
+        entries[key] = item
+    require(entries, 'empty device catalog')
+    return entries
+
+
+def project(name, entries, catalog_root=SDK):
+    if name in entries:
+        item = entries[name]
+        base = catalog_root
+        config = dict(board='sim-feather', source=item['example'], pins=[],
+                      devices={name: item['version']}, requires=item['requires'], trace=None)
+    else:
+        path = SDK / 'examples/simulation/weather.json' if name == 'weather' else Path(name)
+        base = path.resolve().parent
+        config = read(path, 'schema board source devices requires pins trace', ('build',))
+    board = config['board']
+    require(board in BOARDS, 'unknown simulation target')
+    pins = set(BOARDS[board])
+    require(isinstance(config['pins'], list), 'pins must be a list')
+    for pin in config['pins']:
+        require(type(pin) is int and 0 <= pin <= 31 and pin not in pins,
+                'invalid or conflicting pin')
+        pins.add(pin)
+    available = SERVICES.copy()
+    if board in ('sim', 'sim-f446re'):
+        available.add('CVM_GPIO_GET')
+    require(isinstance(config['requires'], list) and
+            set(config['requires']) <= available, 'unavailable HAL service')
+    options = ['--target', board]
+    addresses = {0x50}
+    require(isinstance(config['devices'], dict), 'devices must pin driver versions')
+    for key, version in config['devices'].items():
+        require(key in entries and version == entries[key]['version'],
+                'missing device or incompatible version for ' + key)
+        address = entries[key]['address']
+        require(address not in addresses, 'I2C address conflict')
+        addresses.add(address)
+        options.extend(MODELS[key][-1])
+    if config['trace'] is not None:
+        options.extend(['--replay', str(inside(base, config['trace'], '.trace'))])
+    build = config.get('build', {})
+    require(isinstance(build, dict) and set(build) <= {
+        'sources', 'headers', 'includes', 'library_paths', 'libraries', 'flags'
+    }, 'invalid build fields')
+    for values in build.values():
+        require(isinstance(values, list) and all(isinstance(v, str) for v in values),
+                'build fields must be lists of strings')
+    sources = [inside(base, config['source'], '.c')]
+    sources.extend(inside(base, name, '.c') for name in build.get('sources', []))
+    headers = [inside(base, name, '.h') for name in build.get('headers', [])]
+    require(len(set(sources + headers)) == len(sources + headers), 'duplicate project file')
+    flags = list(build.get('flags', []))
+    for flag in flags:
+        require(flag in ('-O0', '-O1', '-Wall', '-Wshadow', '-Werror', '-std=c89',
+                         '-mcvm1', '-mcvm2', '--gc-sections'), 'unsupported flag ' + flag)
+    for key, prefix in [('includes', '-I'), ('library_paths', '-L')]:
+        for name in build.get(key, []):
+            directory = (base / name).resolve()
+            require(name and name.isprintable() and not Path(name).is_absolute()
+                    and '..' not in Path(name).parts and directory.is_dir()
+                    and (base == directory or base in directory.parents), 'unsafe directory')
+            flags.append(prefix + str(directory))
+    libraries = build.get('libraries', ['peripherals'])
+    require(all(re.fullmatch('[A-Za-z0-9_]+', lib) for lib in libraries),
+            'invalid library name')
+    return Project(sources, headers, flags, libraries, options, list(config['devices']))
+
+
+@dataclass
+class Project:
+    sources: list
+    headers: list
+    flags: list
+    libraries: list
+    options: list
+    devices: list
+
+    def compile(self, image):
+        return [BIN/'cvmcc', '-g', *self.flags, *self.sources,
+                *('-l' + lib for lib in self.libraries), '-o', image]
+
+
+def render_oled(pixels):
+    """Crop a 128 by 64 monochrome frame to its lit pixels."""
+    rows = [''.join('#' if byte & (128 >> bit) else ' '
+                    for byte in pixels[y:y+16] for bit in range(8))
+            for y in range(0, 1024, 16)]
+    lit = [i for i, row in enumerate(rows) if '#' in row]
+    if not lit:
+        return '(blank)'
+    start = min(row.index('#') for row in rows if '#' in row)
+    return '\n'.join(row[start:].rstrip() for row in rows[lit[0]:lit[-1]+1])

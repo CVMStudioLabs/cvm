@@ -154,10 +154,17 @@ endif()
 # The optional catalog launcher uses Python's standard library only.
 add_custom_target(cvmlab ALL
   COMMAND "${CMAKE_COMMAND}" -E copy "${PROJECT_SOURCE_DIR}/src/cvmlab.py" "${bin_dir}/cvmlab"
-  COMMAND chmod +x "${bin_dir}/cvmlab"
-  DEPENDS output_dirs src/cvmlab.py VERBATIM)
+  COMMAND "${CMAKE_COMMAND}" -E copy "${PROJECT_SOURCE_DIR}/src/cvmstudio.py" "${bin_dir}/cvmstudio"
+  COMMAND "${CMAKE_COMMAND}" -E copy "${PROJECT_SOURCE_DIR}/src/cvmproject.py"
+    "${PROJECT_SOURCE_DIR}/src/studio_session.py" "${bin_dir}"
+  COMMAND chmod +x "${bin_dir}/cvmlab" "${bin_dir}/cvmstudio"
+  DEPENDS output_dirs src/cvmlab.py src/cvmstudio.py src/cvmproject.py src/studio_session.py VERBATIM)
 if(BUILD_TESTING)
   add_dependencies(test-binaries cvmlab)
 endif()
 install(PROGRAMS src/cvmlab.py DESTINATION bin RENAME cvmlab)
 install(FILES libraries/ssd1306/device.json DESTINATION share/cvm/libraries/ssd1306)
+install(PROGRAMS src/cvmstudio.py DESTINATION bin RENAME cvmstudio)
+install(FILES src/cvmproject.py src/studio_session.py DESTINATION bin)
+install(DIRECTORY examples/counter DESTINATION share/cvm/examples)
+install(FILES examples/hal/events.c DESTINATION share/cvm/examples/hal)

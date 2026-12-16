@@ -1,13 +1,122 @@
-# CVM Studio design
+# CVM Studio
 
-CVM Studio is the proposed portable IDE. The first user should be able to
-try a sensor example without purchasing hardware, then deploy the same
-compiled application to a compatible board. The existing command-line
-tools and [console debugger](debugger.md) are usable today. The [offline simulation lab](simulation.md) provides an initial
-catalog, simulator and debug launcher. An integrated editor, graphical
-catalog and physical deployment are planned.
+Studio is an offline Linux terminal IDE for the CVM simulator. It uses
+Python 3.8 or newer with the standard-library curses module. The compiler,
+VM and debugger still run independently without Python. No board is needed.
 
-## First project
+## First session
+
+After [building the SDK](user-guide.md), run `bin/cvmstudio` in a terminal.
+Use the arrow keys and Enter to choose an example. Studio creates a working
+copy under `~/CVM/<name>/` the first time. Selecting it again opens your
+saved copy. Quit with Ctrl-Q and relaunch to switch projects.
+
+1. Choose **weather** and press **Ctrl-R**. The Console should show 23 C,
+   -5 C, a disconnected sensor, 12 C and 27 C.
+2. Press **Ctrl-L** for the last OLED frame. Use **Ctrl-P** and **Ctrl-V**
+   to scroll. Run `bin/cvmlab show ~/CVM/weather/project.json` in a shell
+   to see every frame.
+3. Press **Ctrl-D** to enter the full-screen [debugger](debugger.md).
+   Try the commands below on a fresh copy. They pause before the first
+   sensor read, change its value and resume through the recorded inputs.
+   The line number assumes the original source.
+
+```text
+break weather.c:34
+c
+locals
+controls
+control 0x4c temperature 31
+delete #1
+c
+display
+q
+```
+
+You return to the same cursor with guest output in Console. Look for
+31 C on the first line. The trace still drives the remaining samples.
+For another exercise, open **events**, press Ctrl-D and type
+`event 1 2 65`, `c`, then `q`. The guest prints A.
+
+## Edit and rebuild
+
+Try **counter** for a multi-file project. Press Ctrl-N to reach
+`counter.c`, insert `return + ;` inside `advance` and press Ctrl-R.
+Studio selects the first recognized source diagnostic. Press Ctrl-E to
+cycle through any others. Delete the bad statement and press Ctrl-R again.
+The expected output is `counter ok`.
+
+| Keys | Action |
+| --- | --- |
+| Ctrl-H or F1 | Show keyboard help |
+| Ctrl-N | Cycle through sources and declared headers |
+| Arrows, Home, End, Page Up/Down | Move around the file |
+| Tab, Enter | Insert two spaces or a newline with matching indentation |
+| Ctrl-Z | Undo an edit, up to 100 per file |
+| Ctrl-F, Ctrl-G | Find text or go to a line |
+| Ctrl-S | Save all files |
+| Ctrl-B, Ctrl-R, Ctrl-D | Save all files, then build, run or debug |
+| Ctrl-E | Select the next compiler diagnostic |
+| Ctrl-L | Cycle through Build, Console, OLED and VM diagnostics |
+| Ctrl-P, Ctrl-V | Scroll output up or down one row |
+| Ctrl-Q | Quit, with a discard prompt for unsaved edits |
+
+Use at least 36 columns and 10 rows. At 80 by 24 the shortcuts and
+debugger side panel fit comfortably. Use UTF-8 files with single-column
+characters for accurate cursor placement. Studio checks open files for
+external changes before saving. Reopen if another editor changed a file.
+
+Each build uses a new temporary directory, compiles with debug information
+and verifies the image against the selected simulator. Build shows the
+checksum and hosted VM limits. A failed build blocks Run and Debug.
+Editing clears previous results. Run supplies EOF on stdin and stops after
+one million instructions to bound loops. Use the [direct tools](simulation.md#direct-tool-workflow)
+for larger runs or redirected input. Debug hands the terminal to
+`cvmdbg --tui` and retains the last 64 KiB of guest stdout on return.
+Use `display` inside the debugger for live OLED inspection.
+
+## Work outside the example picker
+
+Choose a new directory for a fresh copy. Studio refuses to overwrite an
+existing directory. You can also open an existing simulation project by path.
+Only open trusted projects. Building and running use the local SDK.
+
+```sh
+bin/cvmstudio --new counter "my counter"
+bin/cvmstudio "my counter/project.json"
+bin/cvmlab check "my counter/project.json"
+bin/cvmlab run "my counter/project.json"
+```
+
+Use `bin/cvmstudio --help` for starter names. Project files follow the
+[lab schema](simulation.md#offline-projects-and-catalog). The optional
+`build` object accepts arrays of strings. For example, the counter adds
+the following field to its project.
+
+```json
+"build": {
+  "sources": ["counter.c"],
+  "headers": ["counter.h"],
+  "includes": ["."],
+  "library_paths": [],
+  "libraries": ["peripherals"],
+  "flags": ["-O0", "-Wall"]
+}
+```
+
+The top-level `source` is compiled first, followed by `sources`. List
+editable headers in `headers`. Paths must stay inside the project.
+The include and library search directories correspond to `-I` and `-L`.
+Library names contain letters, digits and underscores. When omitted, the
+library list defaults to `peripherals`. All other lists default to empty.
+Supported flags are `-O0`, `-O1`, `-Wall`, `-Wshadow`, `-Werror`,
+`-std=c89`, `-mcvm1`, `-mcvm2` and `--gc-sections`. Modify the JSON
+outside Studio and reopen the project to pick up new settings.
+
+## Planned hardware workflow
+
+The current workspace targets local simulation. Board discovery, physical
+deployment and a graphical frontend are future milestones.
 
 1. Open the bundled [temperature example](peripherals.md#try-a-temperature-sensor).
    The project names its driver, board profile and expected sensor address.

@@ -127,6 +127,10 @@ Schema 1 uses the following required keys.
 | `requires` | Array of required HAL service names |
 | `pins` | Additional exclusive virtual line numbers, 0 through 31 |
 
+The optional [Studio build settings](studio.md#work-outside-the-example-picker)
+add multi-file builds, search directories, libraries and flags to this schema.
+Both launchers use the same project reader.
+
 The launcher rejects duplicate fields, unknown models, incompatible
 versions, invalid addresses, missing services, overlapping declared lines
 and paths escaping the project. The Feather profile reserves GP2, GP3 and

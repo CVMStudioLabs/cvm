@@ -23,8 +23,9 @@ Today [cvmcc](user-guide.md) builds guest images, [cvm](vm.md) runs them
 and [cvmdbg](debugger.md) provides console source debugging. The
 [HAL](hal.md) has Linux simulations and the [debug agent](debug-protocol.md)
 can control a plain VM over a byte stream. The [simulation lab](simulation.md) now supports a virtual Feather, sensor,
-display, scheduled inputs and an offline catalog. Physical Feather
-firmware, the application loader and [CVM Studio](studio.md) are planned.
+display, scheduled inputs and an offline catalog. [CVM Studio](studio.md)
+provides a Linux editor and simulator workspace. Physical Feather
+firmware and the application loader are planned.
 
 Prioritize the peripheral contract and repeatable headless examples before
 graphical UI work. The console workspace can use the same inputs and
@@ -89,7 +90,7 @@ runs. Reset and run a second independent session without shared state.
 [cvmlab](simulation.md#offline-projects-and-catalog) checks the two bundled
 models, pinned versions, paths, addresses, requested HAL services and
 virtual line conflicts before execution. The SDK installs the examples
-and descriptions. Reuse the same data in Studio when the editor is ready.
+and descriptions. Studio uses the same project reader and model descriptions.
 Extend the model registry as additional parts are selected.
 
 **Acceptance.** Build each bundled example offline and reject conflicting
@@ -234,6 +235,11 @@ end the session, report the fault and reconnect without replaying a write.
 
 ### I1 — Console workspace
 
+**Available on Linux.** The [workspace](studio.md) implements the counter
+exercise, editable example copies, shared project settings and diagnostics.
+The editor hands off to the debugger. A structured debugger session API
+remains open for inline inspection.
+
 Extend the existing terminal workflow first. Keep the virtual screen
 renderer separate from a session API that exposes structured diagnostics,
 locations, frames and values. Avoid parsing terminal escapes or duplicating
@@ -250,8 +256,10 @@ silently launch a previous image. Exercise paths containing spaces.
 ### I2 — Simulator and source debugging
 
 The standalone [simulation lab](simulation.md) already exercises source
-breakpoints, control edits, pending events and display inspection. Editor
-integration, project management and a graphical frontend remain open.
+breakpoints, control edits, pending events and display inspection. Studio now launches
+the same debugger from the editor, collects guest output on return and
+previews the final OLED frame after Run. Inline breakpoints, simultaneous
+editing and inspection, and a graphical frontend remain open.
 
 Reuse `cvmdbg` commands and source mapping for breakpoints, stepping,
 locals, watches and the call stack. Show the selected board, memory limits,
