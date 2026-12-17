@@ -51,6 +51,8 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
         except ValueError:
             continue
         raise AssertionError('invalid theme accepted')
+    import studio_workspace as workspace
+    workspace.user_directory = lambda: base/'private'
     root = tk.Tk()
     root.report_callback_exception = lambda typ, exc, tb: sys.exit(str(exc))
     app = Desktop(root, load_theme(SDK/'themes/dark.json'))
@@ -172,4 +174,17 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     app.refresh_files()
     root.update()
     assert len(app.editors) == 3 and helper.exists()
+    app.editors[1].points = {4}
+    app.editors[1].text.mark_set('insert','5.1')
+    app.tabs.select(1)
+    workspace.remember(app)
+    assert workspace.window_state(root)[0] == app.session.path
+    app.load(desktop)
+    app.load(base/'counter/project.json')
+    assert app.editors[1].points == {4}
+    assert app.editors[1].text.index('insert') == '5.1'
+    prefs = workspace.Preferences(app)
+    prefs.values['indent'].set(4)
+    prefs.save()
+    assert workspace.preferences()['indent'] == 4
     root.destroy()

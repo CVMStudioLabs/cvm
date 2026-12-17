@@ -108,7 +108,7 @@ always compile and verify a fresh image before launching it.
   files. Removal keeps the disk copy. The primary source can be renamed
   and must remain in the project. Update any affected include directives
   after renaming headers.
-- **Recent** switches among the last ten projects opened in this window.
+- **Recent** switches among the last ten projects opened on this computer.
   **Open** accepts a project JSON path.
 - **Project → Project settings** opens a resizable dialog. **General**
   sets the target and build type. **Compiler** controls warnings, debug
@@ -354,3 +354,17 @@ Use virtual time and scripted input sequences to replay a demonstration in
 CTest. Keep the runtime and headless tests free of graphical dependencies.
 
 See the [delivery roadmap](roadmap.md) for sequencing and acceptance tests.
+
+## Preferences and workspace restoration
+
+Choose **File → Preferences** for the editor font, theme, indentation,
+startup behavior and shortcuts. Size zero uses the theme. Personal uses
+your theme file. Restore defaults resets these preferences when you save.
+Restart Studio to apply the saved choices. Each shortcut must be unique.
+
+Studio stores preferences and recent paths in the user configuration
+directory. Window geometry is restored when it fits the current display.
+Reopening the last project is opt-in. When you switch projects or close
+Studio, the selected tab, editor divider, cursor positions and breakpoints
+are saved under the project's .cvmbench directory. Cursor and breakpoint
+positions are restored only when the source content still matches.

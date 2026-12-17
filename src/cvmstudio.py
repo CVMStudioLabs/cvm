@@ -4,7 +4,6 @@ import argparse
 from pathlib import Path
 import sys
 
-from cvmproject import user_directory
 from studio_session import EXAMPLES, create, new_project
 
 
@@ -25,12 +24,12 @@ def main():
     try:
         import tkinter as tk
         from studio_desktop import Desktop
+        from studio_workspace import personal_theme
         from studio_settings import load_theme
     except ImportError as error:
         parser.error('Studio requires Python with Tk: ' + str(error))
-    personal = user_directory()/'theme.json'
     try:
-        theme = load_theme(args.theme or (personal if personal.is_file() else None))
+        theme = load_theme(args.theme) if args.theme else personal_theme()
     except (ValueError, RecursionError, OSError) as error:
         if args.theme:
             parser.error(str(error))
@@ -43,6 +42,8 @@ def main():
     app = Desktop(root, theme, fixed_theme=bool(args.theme))
     if args.project:
         app.load(args.project)
+    elif app.prefs['reopen'] and app.paths and app.paths[0].is_file():
+        app.load(app.paths[0])
     root.mainloop()
 
 
