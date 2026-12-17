@@ -400,3 +400,22 @@ receipt and removes only matching outputs for the selected configuration.
 Move older builds without receipts or modified outputs aside first. Rebuild
 cleans then compiles. Run and Debug always compile fresh temporary images.
 Double-click a Problems row to navigate. Stop cancels the active tool.
+
+### Desktop console
+
+Run streams output to Console and diagnostics to Stderr. The Console menu
+loads a UTF-8 input fixture, copies or saves the selected output pane, and
+clears it. The display retains recent output (up to 128 Ki characters and
+about 2,000 lines). Build reports elapsed guest process time.
+
+By default the input box supplies all stdin, then EOF. Enable Interactive Run
+to keep stdin open. Type lines below the output and press Enter, or use
+Console → Send EOF. Stop terminates a blocked guest. Debug uses fixed stdin
+because the command channel belongs to the debugger.
+
+For Run and Debug the arguments field accepts shell-style quoting without
+shell expansion. Studio generates a temporary `<cvm_args.h>` with
+`CVM_ARGC` and string macros `CVM_ARG_0`, `CVM_ARG_1`, etc. See
+[arguments.c](../examples/desktop/arguments.c). This preserves the VM's
+`int main(void)` entry point. Arguments become embedded constants in
+temporary bytecode. Build always uses zero arguments.

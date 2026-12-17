@@ -40,6 +40,10 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     for name in ('counter', 'led', 'events', 'timer', 'hello', 'ssd1306', 'emc2101'):
         session = Session(create(name, base/name))
         assert session.execute('run') == 'Guest exit 0', (name, session.build, session.runtime)
+    args = Session(create("desktop", base/"args"))
+    args.buffers[0].text = (SDK/"examples/desktop/arguments.c").read_text()
+    assert args.execute("run", arguments='"two words"') == "Guest exit 0", args.build
+    assert args.console.strip() == "two words"
     theme = base/'theme.json'
     theme.write_text('{"keyword":"#102030", "font_size":12}')
     assert load_theme(theme)['keyword'] == '#102030'
@@ -127,6 +131,14 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     editor.text.delete('1.0', 'end')
     editor.text.insert('1.0', (SDK/'examples/desktop/input.c').read_text())
     root.update()
+    app.live_mode.set(True)
+    app.start('run')
+    wait(lambda: app.live)
+    app.entry.insert(0, 'R')
+    app.command(None)
+    wait(lambda: not app.job)
+    assert app.views['Console'].get('1.0', 'end-1c') == 'R'
+    app.live_mode.set(False)
     app.stdin.insert('1.0', 'Q')
     run('run')
     assert app.session.console == 'Q', app.session.build

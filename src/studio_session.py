@@ -6,6 +6,8 @@ import os
 from pathlib import Path
 import re
 import shutil
+import shlex
+import time
 import subprocess
 import tempfile
 
@@ -329,7 +331,7 @@ class Session:
                     path.unlink()
         return image, receipt
 
-    def execute(self, action, debug=None, run=subprocess.run, input_data=b''):
+    def execute(self, action, debug=None, run=subprocess.run, input_data=b'', arguments=''):
         """Build every time. Only a freshly verified image reaches either runner."""
         self.reset()
         require(self.load() == self.plan, 'Project changed. Reopen before building.')
@@ -345,7 +347,18 @@ class Session:
         with tempfile.TemporaryDirectory(prefix='cvmstudio-') as folder:
             image = Path(folder) / (Path(self.plan.output).name + '.cvm')
             vm = [BIN/'cvm', *self.plan.options]
-            for command in (self.plan.compile(image), vm + ['--verify', '--resources', image]):
+            build = self.plan.compile(image)
+            if self.plan.desktop:
+                args = shlex.split(arguments) if action in ('run', 'debug') else []
+                require(len(args) <= 64 and len(arguments.encode()) <= 2048,
+                        'Use up to 64 arguments and 2048 bytes')
+                header = ['#define CVM_ARGC %d' % len(args)]
+                for i, arg in enumerate(args):
+                    literal = ''.join('\\%03o' % byte for byte in arg.encode())
+                    header.append('#define CVM_ARG_%d "%s"' % (i, literal))
+                (image.parent/'cvm_args.h').write_text('\n'.join(header) + '\n', encoding='ascii')
+                build.insert(build.index(self.plan.sources[0]), '-I' + str(image.parent))
+            for command in (build, vm + ['--verify', '--resources', image]):
                 result = run(command, capture_output=True, stdin=subprocess.DEVNULL)
                 self.build += decode(result.stderr)
                 if result.returncode:
@@ -382,8 +395,10 @@ class Session:
             capture = Path(folder) / 'frames.pbm'
             if 'ssd1306' in self.plan.devices:
                 vm.extend(['--capture', capture])
+            started = time.monotonic()
             result = run(vm + ['--budget', str(self.plan.budget), image],
                          input=input_data, capture_output=True)
+            self.build += 'Run time %.3f s\n' % (time.monotonic() - started)
             self.console = decode(result.stdout)
             self.runtime = decode(result.stderr)
             if not self.runtime and capture.exists():
