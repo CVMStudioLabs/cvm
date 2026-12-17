@@ -85,6 +85,10 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     app.temperature()
     wait(lambda: app.ready)
     assert app.temp.get() == '31'
+    assert len(app.instruments.table.get_children()) >= 3
+    assert app.instruments.rows[-1].endswith('0x4c temperature 31')
+    command('gpio 0x20')
+    assert app.instruments.rows[-1].endswith('gpio 0x20')
     command('delete #1')
     command('c')
     app.send('q')
