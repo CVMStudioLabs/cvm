@@ -41,7 +41,7 @@ Both runners accept `--target NAME` and `--target=NAME` before the image.
 
 | Target | Behavior |
 | --- | --- |
-| `vm` (default) | Standard VM and console I/O. Native calls and device addresses trap. |
+| `vm` (default) | Standard VM and console I/O. Peripheral calls and device addresses trap. |
 | `sim` | Generic simulated peripherals with OUT5 and IN0. |
 | `sim-f446re` | Simulated PA5 LED and active-low PC13 button. |
 | `sim-pico2` | Simulated GP25 LED without a mapped button. |

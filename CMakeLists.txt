@@ -116,7 +116,7 @@ install(DIRECTORY examples/simulation/ DESTINATION share/cvm/examples/simulation
 install(FILES libraries/emc2101/device.json DESTINATION share/cvm/libraries/emc2101)
 install(FILES libraries/tmp102/device.json DESTINATION share/cvm/libraries/tmp102)
 install(FILES examples/peripherals/temperature.c examples/peripherals/tmp102.c DESTINATION share/cvm/examples/peripherals)
-install(FILES src/checksum.h src/cvm.h src/debug.h src/profile.h src/isa.h include/cvm_version.h include/cvm_devices.h
+install(FILES src/checksum.h src/cvm.h src/debug.h src/profile.h src/isa.h include/cvm_version.h include/cvm_stream.h include/cvm_devices.h
         DESTINATION include/cvm)
 install(FILES src/hal/hal.h src/hal/events.h DESTINATION include/cvm/hal)
 install(DIRECTORY docs/ DESTINATION share/doc/cvm FILES_MATCHING PATTERN "*.md")
@@ -127,11 +127,13 @@ add_custom_target(docs
   WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
   VERBATIM)
 
+file(GLOB guest_sources CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/src/runtime/*.c")
+file(GLOB guest_headers CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/include/*.h")
 if(WIN32)
   # Studio builds from native stages and needs no POSIX command interpreter.
   foreach(name guest peripherals)
     if(name STREQUAL "guest")
-      set(units src/runtime/string.c src/runtime/ctype.c src/runtime/guest_version.c)
+      set(units ${guest_sources})
     else()
       set(units libraries/tmp102/tmp102.c libraries/emc2101/emc2101.c libraries/peripherals_version.c libraries/ssd1306/ssd1306.c)
     endif()
@@ -156,7 +158,7 @@ else()
       COMMAND sh scripts/guest-library
       WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
       DEPENDS cvmcc "${driver}" cvmpp cvmscan cvmparse cvmgen
-              scripts/guest-library include/cvm_version.h include/cvm_libraries.h src/cvmar.sh src/runtime/ctype.c src/runtime/guest_version.c src/runtime/string.c
+              scripts/guest-library src/cvmar.sh ${guest_sources} ${guest_headers}
               include/ctype.h include/string.h include/stddef.h
       VERBATIM)
     add_custom_target(guest_library ALL DEPENDS "${lib_dir}/libguest.cva")

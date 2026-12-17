@@ -245,7 +245,15 @@ static int prec(char *s) {
 static Node *prefix(void) {
   Node *n, *a, *b, **end;
   char *op;
-  if (eat("__builtin_offsetof")) {
+  if (eat("__cvm_va_arg")) {
+    need("(");
+    n = expr(2);
+    need(",");
+    a = specs();
+    b = declarator(1);
+    need(")");
+    n = node("va-arg", "-", n, a, b);
+  } else if (eat("__builtin_offsetof")) {
     need("(");
     a = specs();
     need(",");
@@ -253,7 +261,7 @@ static Node *prefix(void) {
     need(")");
     return node("offset", op, a, NULL, NULL);
   }
-  if (eat("sizeof")) {
+  else if (eat("sizeof")) {
     if (at("(")) {
       Node *save = take();
       if (spec()) {
@@ -267,12 +275,12 @@ static Node *prefix(void) {
     }
     return node("unary", "sizeof", prefix(), NULL, NULL);
   }
-  if (at("+") || at("-") || at("!") || at("~") || at("*") || at("&") ||
+  else if (at("+") || at("-") || at("!") || at("~") || at("*") || at("&") ||
       at("++") || at("--")) {
     op = take()->s;
     return node("unary", op, prefix(), NULL, NULL);
   }
-  if (eat("(")) {
+  else if (eat("(")) {
     if (spec()) {
       a = specs();
       b = declarator(1);

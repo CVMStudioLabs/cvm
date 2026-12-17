@@ -1,9 +1,13 @@
 #!/bin/sh
-# Build guest objects separately from the host's native static libraries.
+# Keep each translation unit independently selectable by the guest linker.
 set -eu
 cd "$(dirname "$0")/.."
 mkdir -p build/guest lib
-for unit in string ctype guest_version; do
-    bin/cvmcc -c "src/runtime/$unit.c" -o "build/guest/$unit.cvo"
+set --
+for source in src/runtime/*.c; do
+    unit=${source##*/}
+    obj=build/guest/${unit%.c}.cvo
+    bin/cvmcc -c "$source" -o "$obj"
+    set -- "$@" "$obj"
 done
-bin/cvmar lib/libguest.cva build/guest/string.cvo build/guest/ctype.cvo build/guest/guest_version.cvo
+bin/cvmar lib/libguest.cva "$@"

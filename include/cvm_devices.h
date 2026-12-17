@@ -1,5 +1,6 @@
 #ifndef CVM_DEVICES_H
 #define CVM_DEVICES_H
+#include "cvm_stream.h"
 /* Shared guest/host ABI. IDs are stable across host implementations. */
 #define CVM_GPIO_SET 0
 #define CVM_GPIO_CLEAR 1

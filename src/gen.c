@@ -536,6 +536,30 @@ static Value binary(char *s, Value x, Value y) {
   }
   return val(i >= 14 ? op2(op, y.r, x.r) : op2(op, x.r, y.r), t);
 }
+/* Keep the VM calling convention fixed. A variadic prototype replaces its
+   trailing arguments with one pointer to words in the caller's frame. */
+static int pack_args(Type *function, int *argv, int count) {
+  Node *p;
+  int fixed = 0, i, base;
+  for (p = function->params; p; p = p->next) {
+    if (IS(p, "ellipsis")) {
+      if (!fixed || fixed > count || fixed >= 128)
+        error("bad variadic arguments");
+      base = 0;
+      if (count > fixed) {
+        base = location(local("", type('a', 4 * (count - fixed), &integer))).r;
+        for (i = fixed; i < count; i++)
+          ins(STORE, argv[i], op2(ADD, base, imm(4 * (i - fixed))), 4);
+      }
+      argv[fixed] = count > fixed ? base : imm(0);
+      return fixed + 1;
+    }
+    fixed++;
+  }
+  return count;
+}
+static int va_register;
+static char *va_last;
 static Value eval(Node *n) {
   Value x, y;
   char *s, *a, *b, *name, op[8];
@@ -586,9 +610,29 @@ static Value eval(Node *n) {
     x = eval(n->c);
     return val(narrow(x.r, t), t);
   }
+  if (IS(n, "va-arg")) {
+    t = shape(n->c, base_type(n->b), &name);
+    if ((t->kind != 'i' && t->kind != 'p') || t->size != 4)
+      error("va_arg requires a promoted word or pointer");
+    x = place(n->a);
+    y = load(x);
+    store(x, num(op2(ADD, y.r, imm(4))));
+    return load(val(y.r, t));
+  }
   if (IS(n, "call")) {
     int native = IS(n->a, "id") && EQS(n->a->s, "__cvm_native");
     p = n->b;
+    if (IS(n->a, "id") && EQS(n->a->s, "__cvm_va_start")) {
+      if (!va_last || !p || !p->next || p->next->next ||
+          !IS(p->next, "id") || !EQS(va_last, p->next->s))
+        error("va_start requires the last named parameter");
+      return store(place(p), num(va_register));
+    }
+    if (IS(n->a, "id") && EQS(n->a->s, "__cvm_va_end")) {
+      if (!p || p->next)
+        error("expected va_list");
+      return store(place(p), num(imm(0)));
+    }
     if (native) {
       if (!compact)
         error("native calls require CVM2");
@@ -628,6 +672,7 @@ static Value eval(Node *n) {
       }
       if (compact && level && sym && sym->label && sym->type->kind == 'f' &&
           sym->type->base->kind != 's') {
+        k = pack_args(sym->type, argv, k);
         if (k == 1)
           emit(CALL1, r, 0, argv[0], sym->label);
         else {
@@ -641,6 +686,7 @@ static Value eval(Node *n) {
     x = eval(n->a);
     if (x.t->kind != 'p' || x.t->base->kind != 'f')
       error("expected function");
+    k = pack_args(x.t->base, argv, k);
     if (x.t->base->base->kind == 's') {
       y = location(local("", x.t->base->base));
       ins(PUSH, y.r, 0, 0);
@@ -797,8 +843,7 @@ static void function(Sym *s, Node *body) {
   if (ret_type->kind == 's')
     k = i = 1;
   for (p = s->type->params; p; p = p->next) {
-    if (IS(p, "ellipsis"))
-      error("variadic definition unsupported");
+
     if (IS(p->b, "empty") && has(p->a, "void"))
       continue;
     k++;
@@ -810,9 +855,18 @@ static void function(Sym *s, Node *body) {
   mark(s->label);
   enter = ins(ENTER, 0, k, 0);
   enter->function = s->name;
+  va_last = NULL;
+  name = NULL;
   for (p = s->type->params; p; p = p->next) {
     if (IS(p->b, "empty") && has(p->a, "void"))
       continue;
+    if (IS(p, "ellipsis")) {
+      if (!name)
+        error("expected named parameter before ellipsis");
+      va_last = name;
+      va_register = i;
+      break;
+    }
     t = shape(p->b, base_type(p->a), &name);
     if (t->kind == 'a')
       t = ptr(t->base);
