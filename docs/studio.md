@@ -439,3 +439,18 @@ Add expression displays up to 16 values in Watches at each stop. Watch writes
 instead stops execution on a write. Registers, Memory, Disassemble and Globals
 write to the Debugger transcript. Restart resets guest execution. Stop closes
 the session. See [the command reference](debugger.md) for expression syntax.
+
+### Checking and navigating unsaved code
+
+After an idle edit, Studio checks a temporary copy of the project's sources
+and headers with the SDK preprocessor, scanner, parser and code generator.
+Open Check for messages or choose Source → Check buffers. Changes made while
+a check runs invalidate its results. Use Build for linker diagnostics,
+optimization settings, warnings and a verified image.
+
+Put the cursor inside a name. F12 looks up a function using compiler source
+records, then tries a source declaration and finally lists matches.
+Source → Show signature includes an adjacent Doxygen block. Ctrl+Space
+completes a prefix from project words. Find references lists whole-word
+matches including comments and names in other scopes. Double-click one to
+jump. These text searches do not resolve C scopes or macro expansion.

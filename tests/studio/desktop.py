@@ -93,6 +93,9 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     app.load(base/'counter/project.json')
     root.update()
     editor = app.editors[1]
+    app.code.start()
+    wait(lambda: not app.code.busy)
+    assert "advance" in app.code.symbols, app.views["Check"].get("1.0", "end")
     editor.text.insert('6.0', 'return + ;')
     root.update()
     run('run')

@@ -12,6 +12,7 @@ import studio_editing as editing
 from studio_editor import Editor
 from studio_job import Job
 from studio_debug import Inspector
+from studio_code import Code
 from studio_session import EXAMPLES, Session, create, new_project
 from studio_settings import Wizard, Settings, TARGETS, load_theme, target_name
 
@@ -153,7 +154,7 @@ class Desktop:
         self.logs = ttk.Notebook(lower)
         self.logs.pack(fill='both', expand=True)
         self.views = {}
-        for name in ('Console', 'Build', 'Debugger', 'Stderr'):
+        for name in ('Console', 'Build', 'Debugger', 'Stderr', 'Check'):
             view = tk.Text(self.logs, height=8, width=40, state='disabled', wrap='word',
                            bg=self.theme['console'], fg=self.theme['console_text'], relief='flat', font=self.mono,
                            padx=10, pady=6)
@@ -210,6 +211,7 @@ class Desktop:
         source.add_command(label='Reload from disk',command=lambda:editing.reload_file(self))
         source.add_command(label='Toggle bookmark',command=lambda:self.bookmark(True))
         source.add_command(label='Next bookmark',command=lambda:self.bookmark(False))
+        self.code = Code(self, source)
         files = tk.Menu(menu, tearoff=False)
         menu.add_cascade(label='Files', menu=files)
         for label, action in [('New file…', 'create'), ('Add existing file…', 'add'),
@@ -464,6 +466,7 @@ class Desktop:
         self.settings()
 
     def refresh_files(self):
+        self.code.schedule()
         kept = {e.buf: e for e in self.editors}
         for editor in self.editors:
             self.tabs.forget(editor.frame)
@@ -738,6 +741,8 @@ class Desktop:
                         workspace.remember(self)
                         self.root.destroy()
                         return
+            elif key == "analysis":
+                self.code.receive(*value)
             elif self.job.cancelled.is_set():
                 continue
             elif key == 'running':
