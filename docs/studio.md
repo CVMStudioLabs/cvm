@@ -76,7 +76,7 @@ Input stays in the window until another project is opened.
 ## Targets and build types
 
 Use the **Target** and **Build type** selectors in the top bar.
-They save immediately to the open project's JSON. The console IDE uses
+They save immediately to the [local settings file](#configuration-locations). The console IDE uses
 Ctrl-T for the target ID and Ctrl-Y to switch build type. The CLI reads
 the same values. Stop execution before changing settings.
 
@@ -123,6 +123,58 @@ that calls device services. The verifier checks actual bytecode before
 execution. The quick target selector preserves the previous settings
 if they are incompatible with a requested target.
 
+## Configuration locations
+
+Studio keeps two editable settings directories. Both use UTF-8 JSON.
+The user directory depends on the operating system.
+
+| Operating system | New project defaults |
+| --- | --- |
+| Linux | `~/.config/cvmbench/` |
+| Windows | `%APPDATA%\cvmbench` |
+| macOS | `~/Library/Application Support/cvmbench/` |
+
+**User defaults.** Choose **File → New project from defaults** or use
+`bin/cvmstudio --new project "my program"`. On first use Studio creates
+`settings.json` in the user directory. This initial configuration selects
+a debug build for the desktop VM.
+
+```json
+{
+  "board": "vm",
+  "build_type": "Debug",
+  "build": {
+    "flags": ["-Wall"]
+  }
+}
+```
+
+Change this file directly or use **Save as new project defaults** in
+Project Settings. This separate action writes the selected target,
+build type and compiler flags immediately after confirmation. It leaves
+the open project alone. Keep project-specific paths out of the user file.
+The explicit New Desktop VM and New simulator actions override the starting
+target. Bundled example copies retain their own known working configurations.
+
+**Current project.** New projects copy the defaults to
+`.cvmbench/settings.json` beside `project.json`. Changing user defaults
+later has no effect on existing builds. The target and build type selectors,
+the settings dialog and the console editor update this local file.
+The CLI reads it too. A manifest with a different name such as
+`weather.json` uses `.cvmbench/weather.json.settings.json` so multiple
+projects in one directory stay independent.
+
+`project.json` remains the shared project definition. It owns the primary
+source, additional sources and headers. It supplies the original project
+values when local settings are absent. Local keys override matching
+project values. Inside `build`, individual lists are replaced as a unit.
+Use the Files menu or edit the shared JSON for source membership.
+Local settings never change the source list. The project stays usable
+when copied without the hidden directory. To reproduce local overrides
+elsewhere, copy the local settings too or put the desired values in the
+shared project definition. Studio checks both files for external changes
+and asks you to reopen before it writes over any edits.
+
 ### Editing project JSON
 
 Here is a complete desktop project for a directory containing `main.c`.
@@ -152,8 +204,11 @@ for the optional build lists.
 ## Appearance
 
 The Tk desktop reads [light.json](../themes/light.json) as its default
-palette. Override individual keys in `~/CVM/theme.json` (the CVM folder in
-your home directory) and restart Studio. A minimal example follows.
+palette. Add `theme.json` to the [user directory](#configuration-locations)
+and restart Studio. On Linux this is `~/.config/cvmbench/theme.json`.
+A project can override individual colors in `.cvmbench/theme.json`.
+Reopen the project to pick up local theme changes. Returning to a
+different project restores its palette. A minimal example follows.
 
 ```json
 {
@@ -166,7 +221,7 @@ your home directory) and restart Studio. A minimal example follows.
 Colors use `#RRGGBB`. Font size is an integer from 8 to 24 points.
 Theme files are limited to 16 KiB. An invalid personal theme produces
 a warning and falls back to light. An explicit `--theme` overrides the
-personal file for one launch. To try the [dark palette](../themes/dark.json)
+user and local files for one launch. To try the [dark palette](../themes/dark.json)
 from a checkout, run `bin/cvmdesk --theme themes/dark.json` or on Windows
 `python bin/cvmdesk --theme themes/dark.json`. Installed themes live
 under `share/cvm/themes`. Personal preferences stay outside project files.

@@ -8,7 +8,9 @@ import shutil
 import subprocess
 import tempfile
 
-from cvmproject import BIN, SDK, catalog, project, render_oled, require
+from cvmproject import (BIN, SDK, catalog, local_settings, merge_settings, project,
+                        project_data, read_settings, render_oled, require, user_directory,
+                        validate_project)
 
 EXAMPLES = {
     'weather': ('Sensor, disconnect and OLED', 'simulation/weather.c'),
@@ -21,6 +23,45 @@ EXAMPLES = {
     'ssd1306': ('OLED greeting', 'simulation/display.c'),
     'desktop': ('Desktop VM program', 'desktop/main.c'),
 }
+
+
+def save_json(path, data):
+    text = json.dumps(data, indent=2, ensure_ascii=False) + '\n'
+    require(len(text.encode()) <= 16384, 'Settings file too large')
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as output:
+        temp = Path(output.name)
+    try:
+        temp.write_bytes(text.encode())
+        os.replace(temp, path)
+    finally:
+        if temp.exists():
+            temp.unlink()
+
+
+def defaults():
+    path = user_directory()/'settings.json'
+    if not path.exists():
+        save_json(path, dict(board='vm', build_type='Debug', build=dict(flags=['-Wall'])))
+    return read_settings(path)
+
+
+def new_project(folder, target=None):
+    """Snapshot user defaults. A requested starting target takes precedence."""
+    settings = defaults()
+    if target:
+        settings['board'] = target
+    board = settings.get('board', 'vm')
+    template = 'desktop' if board == 'vm' else 'hello'
+    # Stage the project so malformed defaults cannot leave a partial project.
+    require(not folder.exists(), 'Choose a new project directory')
+    folder.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=folder.parent) as work:
+        path = create(template, Path(work)/'project')
+        save_json(local_settings(path), settings)
+        project(str(path), catalog(SDK))
+        path.parent.rename(folder)
+    return folder/'project.json'
 
 
 def create(name, folder):
@@ -131,39 +172,59 @@ def decode(output):
 class Session:
     def __init__(self, path):
         self.path = path.resolve()
-        self.plan = project(str(self.path), catalog(SDK))
+        self.local = local_settings(self.path)
+        self.original_settings = self.settings_bytes()
+        self.data = project_data(self.path)
+        self.plan = validate_project(self.path.parent, self.data, catalog(SDK))
         self.manifest = Buffer(self.path)
         self.buffers = [Buffer(p) for p in self.plan.sources + self.plan.headers]
         self.active = 0
         self.reset()
 
-    def load(self):
+    def settings_bytes(self):
+        return self.local.read_bytes() if self.local.exists() else None
+
+    def check_settings(self):
         self.manifest.check()
+        require(self.settings_bytes() == self.original_settings,
+                'Local settings changed on disk. Reopen the project.')
+
+    def load(self):
+        self.check_settings()
         return project(str(self.path), catalog(SDK))
 
     def update(self, data):
-        """Validate before atomically publishing a new project description."""
-        text = json.dumps(data, indent=2) + '\n'
-        with tempfile.NamedTemporaryFile(dir=self.path.parent, delete=False) as output:
-            temp = Path(output.name)
-        try:
-            temp.write_text(text, encoding='utf-8')
-            plan = project(str(temp), catalog(SDK))
-            self.manifest.text = text
-            self.manifest.save()
-        finally:
-            temp.unlink()
-        self.plan = plan
+        self.check_settings()
+        plan = validate_project(self.path.parent, data, catalog(SDK))
+        settings = {k: v for k, v in data.items() if k not in ('source', 'schema', 'build')}
+        build = {k: v for k, v in data.get('build', {}).items() if k not in ('sources', 'headers')}
+        # Explicit defaults must override any library list in the shared manifest.
+        if 'libraries' in json.loads(self.manifest.saved).get('build', {}) and 'libraries' not in build:
+            build['libraries'] = plan.libraries
+        settings['build'] = build
+        require(not self.local.parent.is_symlink(), 'Choose a regular .cvmbench directory')
+        save_json(self.local, settings)
+        self.original_settings = self.settings_bytes()
+        self.data, self.plan = data, plan
         self.reset()
 
     def configure(self, build_type, board):
-        data = json.loads(self.manifest.saved)
-        data.update(build_type=build_type, board=board)
-        self.update(data)
+        self.update(dict(self.data, build_type=build_type, board=board))
+
+    def update_membership(self, data):
+        self.check_settings()
+        current = merge_settings(data, read_settings(self.local)) if self.local.exists() else data
+        plan = validate_project(self.path.parent, current, catalog(SDK))
+        text = json.dumps(data, indent=2, ensure_ascii=False) + '\n'
+        require(len(text.encode()) <= 16384, 'Project file too large')
+        self.manifest.text = text
+        self.manifest.save()
+        self.data, self.plan = current, plan
+        self.reset()
 
     def change_file(self, action, path, destination=None):
         """Change membership without deleting a removed file from disk."""
-        self.manifest.check()
+        self.check_settings()
         root = self.path.parent
         old = path.resolve()
         new = destination.resolve() if destination else old
@@ -202,7 +263,7 @@ class Session:
         try:
             if action == 'add':
                 old.read_text(encoding='utf-8')
-            self.update(data)
+            self.update_membership(data)
         except Exception:
             if action == 'create':
                 old.unlink()

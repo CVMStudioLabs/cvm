@@ -132,7 +132,7 @@ For a [Desktop VM project](studio.md#desktop-vm-projects), use empty
 device, service and pin collections with a null trace.
 The optional [Studio build settings](studio.md#work-outside-the-example-picker)
 add multi-file builds, search directories, libraries and flags to this schema.
-Both launchers use the same project reader.
+Both launchers use the same project reader and honor [local settings](studio.md#configuration-locations).
 
 The launcher rejects duplicate fields, unknown models, incompatible
 versions, invalid addresses, missing services, overlapping declared lines

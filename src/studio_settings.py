@@ -5,15 +5,16 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 from pathlib import Path
 
-from cvmproject import SDK, catalog, unique, require
+from cvmproject import SDK, catalog, unique, require, user_directory, read_settings
+from studio_session import save_json
 
 TARGETS = {'Desktop VM': 'vm', 'Feather RP2350': 'sim-feather', 'Pico 2': 'sim-pico2',
            'STM32 F446RE': 'sim-f446re', 'Generic simulator': 'sim'}
 
 
-def load_theme(path=None):
+def load_theme(path=None, base=None):
     """Merge a small, data-only override with the SDK palette."""
-    palette = json.loads((SDK/'themes/light.json').read_text(encoding='utf-8'))
+    palette = dict(base) if base else json.loads((SDK/'themes/light.json').read_text(encoding='utf-8'))
     if path is not None:
         require(path.stat().st_size <= 16384, 'Theme file is too large')
         overrides = json.loads(path.read_text(encoding='utf-8'), object_pairs_hook=unique)
@@ -43,7 +44,7 @@ class Settings(tk.Toplevel):
         self.geometry('760x550')
         self.minsize(620, 470)
         self.bind('<Escape>', lambda event: self.destroy())
-        self.config_data = data = json.loads(self.session.manifest.saved)
+        self.config_data = data = self.session.data
         build = data.get('build', {})
         flags = build.get('flags', [])
         self.inputs = {}
@@ -53,10 +54,12 @@ class Settings(tk.Toplevel):
         ttk.Button(buttons, text='Save settings', command=self.apply,
                    style='Run.TButton').pack(side='right')
         ttk.Button(buttons, text='Cancel', command=self.destroy).pack(side='right', padx=8)
+        ttk.Button(buttons, text='Save as new project defaults',
+                   command=self.save_defaults).pack(side='left')
         self.tabs = ttk.Notebook(self)
         self.tabs.pack(fill='both', expand=True, padx=12, pady=(12, 0))
         general = self.page('General')
-        ttk.Label(general, text=str(self.session.path), wraplength=540).pack(anchor='w', pady=10)
+        ttk.Label(general, text='Current settings: ' + str(self.session.local), wraplength=540).pack(anchor='w', pady=10)
         self.target = self.select(general, 'Execution target', list(TARGETS),
                                   target_name(data['board']))
         self.mode = self.select(general, 'Build type', ['Debug', 'Release'],
@@ -159,14 +162,31 @@ class Settings(tk.Toplevel):
     def entries(self, key):
         return [s.strip() for s in self.inputs[key].get('1.0', 'end').splitlines() if s.strip()]
 
+    def save_defaults(self):
+        path = user_directory()/'settings.json'
+        if not messagebox.askyesno('New project defaults',
+                'Save target, build type and compiler flags for new projects?\n' + str(path),
+                parent=self):
+            return
+        try:
+            settings = read_settings(path) if path.exists() else {}
+            settings.update(board=TARGETS[self.target.get()], build_type=self.mode.get())
+            settings.setdefault('build', {})['flags'] = self.selected_flags()
+            save_json(path, settings)
+        except (ValueError, OSError) as error:
+            messagebox.showerror('New project defaults', str(error), parent=self)
+
+    def selected_flags(self):
+        flags = [self.optimization.get(), self.image.get()]
+        if '-std=c89' in self.config_data.get('build', {}).get('flags', []):
+            flags.append('-std=c89')
+        flags.extend(name for name, var in self.flags.items() if var.get())
+        return flags
+
     def apply(self):
         data = self.config_data.copy()
         build = data.get('build', {}).copy()
-        flags = [self.optimization.get(), self.image.get()]
-        if '-std=c89' in build.get('flags', []):
-            flags.append('-std=c89')
-        flags.extend(name for name, var in self.flags.items() if var.get())
-        build.update(flags=flags, includes=self.entries('includes'),
+        build.update(flags=self.selected_flags(), includes=self.entries('includes'),
                      library_paths=self.entries('library_paths'))
         if self.defaults.get():
             build.pop('libraries', None)

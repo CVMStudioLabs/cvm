@@ -11,7 +11,8 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog, ttk
 from tkinter import font as tkfont
 
-from studio_session import EXAMPLES, Session, create, decode
+from cvmproject import user_directory
+from studio_session import EXAMPLES, Session, create, decode, new_project
 from studio_settings import Settings, TARGETS, load_theme, target_name
 
 TOKENS = re.compile(
@@ -187,8 +188,11 @@ class Editor:
 
 
 class Desktop:
-    def __init__(self, root, theme=None):
-        self.theme = theme or load_theme()
+    def __init__(self, root, theme=None, fixed_theme=False):
+        self.base_theme = theme or load_theme()
+        self.fixed_theme = fixed_theme
+        self.theme = self.base_theme
+        self.paths = []
         self.root = root
         self.session = self.job = None
         self.editors = []
@@ -207,8 +211,13 @@ class Desktop:
         root.geometry('%dx%d' % (min(1150, root.winfo_screenwidth()-30),
                                  min(750, root.winfo_screenheight()-80)))
         root.minsize(850, 560)
-        root.configure(bg=self.theme['border'])
         root.protocol('WM_DELETE_WINDOW', self.close)
+        self.widgets()
+        root.after(30, self.poll)
+
+    def widgets(self):
+        root = self.root
+        root.configure(bg=self.theme['border'])
         style = ttk.Style()
         style.theme_use('clam')
         style.configure('.', background=self.theme['background'], foreground=self.theme['text'])
@@ -322,7 +331,8 @@ class Desktop:
         self.search = ''
         menu = tk.Menu(root)
         root.configure(menu=menu)
-        for group, items in [('File', [('New Desktop VM project…', lambda: self.new('desktop')),
+        for group, items in [('File', [('New project from defaults…', self.new),
+                                       ('New Desktop VM project…', lambda: self.new('desktop')),
                                        ('New simulator project…', lambda: self.new('hello')), ('Open…', self.open),
                                        ('Save all', self.buttons['Save'].invoke),
                                        ('Quit', self.close)]),
@@ -349,14 +359,12 @@ class Desktop:
         files.add_command(label='Previous file    Ctrl+Shift+Tab', command=lambda: self.cycle(-1))
         self.recent = tk.Menu(menu, tearoff=False)
         menu.add_cascade(label='Recent', menu=self.recent)
-        self.paths = []
         examples = tk.Menu(menu, tearoff=False)
         menu.add_cascade(label='Examples', menu=examples)
         for name, (description, _) in EXAMPLES.items():
             examples.add_command(label=name + '    ' + description,
                                  command=lambda n=name: self.example(n))
         self.controls()
-        root.after(30, self.poll)
 
     def heading(self, parent, text):
         ttk.Label(parent, text=text, foreground=self.theme['muted'], font=('TkDefaultFont', 9, 'bold')
@@ -435,15 +443,16 @@ class Desktop:
         choice = messagebox.askyesnocancel('CVM Studio', 'Save changes before continuing?')
         return choice is False or (choice is True and self.save())
 
-    def new(self, kind):
+    def new(self, kind=None):
         if self.job:
             return
         name = filedialog.asksaveasfilename(title='Choose a new project directory',
                                             initialfile='hello')
         if name:
             try:
-                self.load(create(kind, Path(name)))
-            except OSError as error:
+                target = {'desktop': 'vm', 'hello': 'sim-feather'}.get(kind)
+                self.load(new_project(Path(name), target))
+            except (ValueError, OSError, TypeError, RecursionError) as error:
                 messagebox.showerror('Cannot create project', str(error))
 
     def edit(self, action):
@@ -502,6 +511,25 @@ class Desktop:
         except (OSError, ValueError, TypeError, RecursionError) as error:
             messagebox.showerror('Cannot open project', str(error))
             return
+        palette = self.base_theme
+        local = session.local.parent/'theme.json'
+        if not self.fixed_theme and local.is_file():
+            try:
+                palette = load_theme(local, self.base_theme)
+            except (ValueError, RecursionError, OSError) as error:
+                messagebox.showwarning('Ignoring local theme', str(error))
+        if palette != self.theme:
+            # Rebuild only between projects, after the unsaved edits check.
+            for editor in self.editors:
+                if editor.pending:
+                    editor.text.after_cancel(editor.pending)
+            self.editors.clear()
+            self.root.configure(menu='')
+            for child in self.root.winfo_children():
+                child.destroy()
+            self.theme = palette
+            self.mono.configure(size=palette['font_size'])
+            self.widgets()
         self.session = session
         self.stdin.delete('1.0', 'end')
         self.paths = [session.path] + [p for p in self.paths if p != session.path][:9]
@@ -819,7 +847,7 @@ def main():
     parser.add_argument('project', nargs='?', type=Path)
     parser.add_argument('--theme', type=Path, help='JSON appearance overrides')
     args = parser.parse_args()
-    personal = Path.home()/'CVM/theme.json'
+    personal = user_directory()/'theme.json'
     try:
         theme = load_theme(args.theme or (personal if personal.is_file() else None))
     except (ValueError, RecursionError, OSError) as error:
@@ -828,7 +856,7 @@ def main():
         print('Ignoring personal theme:', error, file=sys.stderr)
         theme = load_theme()
     root = tk.Tk()
-    app = Desktop(root, theme)
+    app = Desktop(root, theme, fixed_theme=bool(args.theme))
     if args.project:
         app.load(args.project)
     root.mainloop()

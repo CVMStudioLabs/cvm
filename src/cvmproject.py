@@ -1,6 +1,7 @@
 """Project loading and argument construction shared by Studio and the lab."""
 from dataclasses import dataclass
 import json
+import os
 from pathlib import Path
 import re
 import sys
@@ -85,6 +86,48 @@ def catalog(root):
     return entries
 
 
+def user_directory():
+    if sys.platform == 'win32':
+        return Path(os.environ.get('APPDATA') or Path.home()/'AppData/Roaming')/'cvmbench'
+    if sys.platform == 'darwin':
+        return Path.home()/'Library/Application Support/cvmbench'
+    return Path.home()/'.config/cvmbench'
+
+
+def local_settings(path):
+    # Arbitrary manifest names can share a directory with project.json.
+    name = 'settings.json' if path.name == 'project.json' else path.name + '.settings.json'
+    return path.parent/'.cvmbench'/name
+
+
+def read_settings(path):
+    require(path.stat().st_size <= 16384, 'Settings file too large')
+    data = json.loads(path.read_text(encoding='utf-8'), object_pairs_hook=unique)
+    require(isinstance(data, dict) and set(data) <= {
+        'board', 'build_type', 'build', 'devices', 'pins', 'requires', 'trace'
+    }, 'Invalid settings in ' + str(path))
+    build = data.get('build', {})
+    require(isinstance(build, dict) and not {'sources', 'headers'}.intersection(build),
+            'Project files belong in the project description')
+    return data
+
+
+def merge_settings(config, settings):
+    result = {**config, **settings}
+    if 'build' in settings:
+        require(isinstance(config.get('build', {}), dict), 'Invalid build fields')
+        result['build'] = {**config.get('build', {}), **settings['build']}
+    return result
+
+
+def project_data(path):
+    data = read(path, 'schema board source devices requires pins trace', ('build', 'build_type'))
+    local = local_settings(path)
+    if local.exists():
+        data = merge_settings(data, read_settings(local))
+    return data
+
+
 def project(name, entries, catalog_root=SDK):
     if name in entries:
         item = entries[name]
@@ -94,7 +137,11 @@ def project(name, entries, catalog_root=SDK):
     else:
         path = SDK / 'examples/simulation/weather.json' if name == 'weather' else Path(name)
         base = path.resolve().parent
-        config = read(path, 'schema board source devices requires pins trace', ('build', 'build_type'))
+        config = project_data(path.resolve())
+    return validate_project(base, config, entries)
+
+
+def validate_project(base, config, entries):
     board = config['board']
     if board == 'vm':
         require(config['pins'] == [] and config['devices'] == {} and

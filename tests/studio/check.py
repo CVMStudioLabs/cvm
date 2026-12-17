@@ -35,7 +35,29 @@ def check(case, root):
     path = create('counter', folder)
     studio = Session(path)
     main, other, header = studio.buffers
-    if case == 'targets':
+    if case == 'layers':
+        from unittest.mock import patch
+        from studio_session import new_project
+        home = root/'home'
+        with patch('pathlib.Path.home', return_value=home), patch('sys.platform', 'linux'):
+            first = Session(new_project(root/'first'))
+            defaults = home/'.config/cvmbench/settings.json'
+            assert first.plan.desktop and defaults.is_file()
+            assert first.local == root/'first/.cvmbench/settings.json'
+            defaults.write_text('{"build_type":"Release","board":"sim-pico2"}')
+            second = Session(new_project(root/'second'))
+            assert second.plan.build_type == 'Release'
+            assert second.plan.options == ['--target', 'sim-pico2']
+            assert Session(first.path).plan == first.plan
+            original = second.path.read_bytes()
+            second.configure('Debug', 'vm')
+            assert second.path.read_bytes() == original
+            assert Session(second.path).plan.desktop
+            assert json.loads(defaults.read_text())['board'] == 'sim-pico2'
+            second.local.write_text('{}')
+            rejected(lambda: second.configure('Debug', 'sim'))
+            rejected(lambda: second.execute('run'))
+    elif case == 'targets':
         for target in ('sim', 'sim-pico2', 'sim-f446re', 'sim-feather', 'vm'):
             studio.configure('Debug', target)
             assert Session(path).plan.options == ['--target', target]

@@ -9,7 +9,7 @@ import tkinter as tk
 BIN = Path(sys.argv[1]).resolve()
 sys.path.insert(0, str(BIN))
 Desktop = runpy.run_path(str(BIN/'cvmdesk'))['Desktop']
-from studio_session import Session, create
+from studio_session import Session, create, new_project
 from studio_settings import Settings, load_theme
 from cvmproject import SDK
 
@@ -113,10 +113,14 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     assert app.led.cget('text').endswith('on')
     app.stop()
     wait(lambda: not app.job)
-    desktop = create('desktop', base/'my program')
+    from unittest.mock import patch
+    with patch('studio_session.user_directory', return_value=base/'user config'):
+        desktop = new_project(base/'my program')
+    (desktop.parent/'.cvmbench/theme.json').write_text('{"background":"#132432"}')
     app.load(desktop)
     root.update()
     assert app.board.get() == 'Desktop VM'
+    assert app.theme['background'] == '#132432'
     assert app.host.winfo_ismapped() and not app.sim.winfo_ismapped()
     editor = app.editors[0]
     editor.text.delete('1.0', 'end')
@@ -152,6 +156,7 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     app.configure()
     app.load(base/'counter/project.json')
     root.update()
+    assert app.theme == app.base_theme
     app.cycle(1)
     root.update()
     assert app.tabs.index('current') == 1 and app.files.curselection() == (1,)

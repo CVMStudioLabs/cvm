@@ -7,7 +7,7 @@ import signal
 import subprocess
 import sys
 
-from studio_session import EXAMPLES, Session, create
+from studio_session import EXAMPLES, Session, create, new_project
 
 PANES = ('Build', 'Console', 'OLED', 'VM')
 HELP = [
@@ -291,12 +291,12 @@ def interactive(screen, path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('project', nargs='?', type=Path, help='project JSON or new directory')
-    parser.add_argument('--new', choices=EXAMPLES, help='copy an example and exit')
+    parser.add_argument('--new', choices=[*EXAMPLES, 'project'], help='copy an example and exit')
     args = parser.parse_args()
     if args.new:
         if not args.project:
             parser.error('--new needs a destination directory')
-        print(create(args.new, args.project))
+        print(new_project(args.project) if args.new == 'project' else create(args.new, args.project))
         return
     if not sys.stdin.isatty() or not sys.stdout.isatty():
         parser.error('open Studio in a terminal')
