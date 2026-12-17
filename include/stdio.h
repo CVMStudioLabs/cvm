@@ -58,4 +58,10 @@ int fgetpos(FILE *, fpos_t *);
 int fsetpos(FILE *, const fpos_t *);
 int setvbuf(FILE *, char *, int, size_t);
 void setbuf(FILE *, char *);
+int scanf(const char *, ...);
+int sscanf(const char *, const char *, ...);
+int fscanf(FILE *, const char *, ...);
+int vscanf(const char *, va_list);
+int vsscanf(const char *, const char *, va_list);
+int vfscanf(FILE *, const char *, va_list);
 #endif

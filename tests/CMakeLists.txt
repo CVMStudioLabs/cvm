@@ -347,7 +347,7 @@ if(Python3_Interpreter_FOUND AND NOT CMAKE_CROSSCOMPILING)
 endif()
 
 if(UNIX AND NOT CMAKE_CROSSCOMPILING)
-  foreach(case varargs format precision truncate streams files positions file_bounds denied)
+  foreach(case varargs format precision truncate streams files positions file_bounds denied scan_file scan_console scan_text scan_numbers heap exhaust)
     add_test(NAME libc.${case} COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/library/libc.sh" ${case})
     set_tests_properties(libc.${case} PROPERTIES LABELS "vm;libc" TIMEOUT 30)
   endforeach()
