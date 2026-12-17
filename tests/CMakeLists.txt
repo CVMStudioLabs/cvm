@@ -303,15 +303,7 @@ if(Python3_Interpreter_FOUND AND NOT CMAKE_CROSSCOMPILING)
       "${CMAKE_CURRENT_SOURCE_DIR}/studio/check.py" "${case}")
     set_tests_properties(studio.${case} PROPERTIES LABELS "simulation;studio" TIMEOUT 30)
   endforeach()
-  if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    execute_process(COMMAND "${Python3_EXECUTABLE}" -c "import curses; curses.setupterm('xterm', 1)"
-                    RESULT_VARIABLE studio_curses ERROR_QUIET)
-    if(studio_curses EQUAL 0)
-      add_test(NAME studio.terminal COMMAND "${Python3_EXECUTABLE}"
-        "${CMAKE_CURRENT_SOURCE_DIR}/studio/terminal.py")
-      set_tests_properties(studio.terminal PROPERTIES LABELS "simulation;studio" TIMEOUT 45)
-    endif()
-  endif()
+
 endif()
 
 if(Python3_Interpreter_FOUND AND NOT CMAKE_CROSSCOMPILING AND CMAKE_SYSTEM_NAME STREQUAL "Linux")

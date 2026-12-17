@@ -1,6 +1,5 @@
 """Exercise the installed desktop using the real native SDK and disposable copies."""
 from pathlib import Path
-import runpy
 import sys
 import tempfile
 import time
@@ -8,7 +7,7 @@ import tkinter as tk
 
 BIN = Path(sys.argv[1]).resolve()
 sys.path.insert(0, str(BIN))
-Desktop = runpy.run_path(str(BIN/'cvmdesk'))['Desktop']
+from studio_desktop import Desktop
 from studio_session import Session, create, new_project
 from studio_settings import Settings, load_theme
 from cvmproject import SDK

@@ -145,8 +145,7 @@ normally, so check stderr to distinguish the two.
 
 ## Run the simulation lab
 
-Open [CVM Studio](studio.md) with `bin/cvmdesk` for Tk or `bin/cvmstudio`
-for the console. See [desktop setup](studio.md#desktop-setup) for
+Open [CVM Studio](studio.md) with `bin/cvmstudio`. See [desktop setup](studio.md#desktop-setup) for
 Windows, Linux and macOS.
 For the command line, run `bin/cvmlab show weather` or `bin/cvmlab debug weather`.
 See the [lab guide](simulation.md) for direct C tool commands without Python.

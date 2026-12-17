@@ -135,9 +135,7 @@ and branch reports for the normal VM interpreter in build/coverage.
 
 Run `ctest --test-dir build -L studio --output-on-failure` with Python 3.8+
 available at configure time. The session tests use disposable project
-copies. On Linux with curses and xterm terminfo, a pseudo-terminal test
-also drives the picker, editor, simulator, debugger and unsaved-edit prompt.
-It uses a temporary home directory and requires no display or board.
+copies. Project creation runs without importing Tk.
 
 ### Tk desktop
 

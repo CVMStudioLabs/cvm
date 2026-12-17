@@ -24,11 +24,11 @@ and [cvmdbg](debugger.md) provides console source debugging. The
 [HAL](hal.md) has Linux simulations and the [debug agent](debug-protocol.md)
 can control a plain VM over a byte stream. The [simulation lab](simulation.md) now supports a virtual Feather, sensor,
 display, scheduled inputs and an offline catalog. [CVM Studio](studio.md)
-offers a Tk desktop and a Linux console editor. Physical Feather
+offers a Tk desktop. Physical Feather
 firmware and the application loader are planned.
 
 Prioritize the peripheral contract and repeatable headless examples before
-graphical UI work. The console workspace can use the same inputs and
+graphical UI work. The graphical workspace can use the same inputs and
 debugger sessions. Hardware bring-up can progress independently.
 
 | Milestone | Depends on | What a user can demonstrate |
@@ -233,14 +233,14 @@ end the session, report the fault and reconnect without replaying a write.
 
 ## Integrated development environment
 
-### I1 — Console workspace
+### I1 — Studio workspace
 
-**Available on Linux.** The [workspace](studio.md) implements the counter
+**Available on Windows, Linux and macOS.** The [workspace](studio.md) implements the counter
 exercise, editable example copies, shared project settings and diagnostics.
 The editor hands off to the debugger. The Tk desktop uses structured debugger snapshots
 for inline inspection.
 
-Extend the existing terminal workflow first. Keep the virtual screen
+Keep the virtual screen
 renderer separate from a session API that exposes structured diagnostics,
 locations, frames and values. Avoid parsing terminal escapes or duplicating
 the interpreter. Provide a source editor, example picker, build log,
@@ -257,7 +257,7 @@ silently launch a previous image. Exercise paths containing spaces.
 
 The [Tk desktop](studio.md#desktop-quick-start) supports gutter breakpoints,
 source stepping, locals, device input, events and OLED inspection. The
-console editor launches the full debugger TUI. Dedicated watch and stack
+standalone debugger retains its TUI. Dedicated watch and stack
 panels remain open. Use debugger commands for these today.
 
 Reuse `cvmdbg` commands and source mapping for breakpoints, stepping,
