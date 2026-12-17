@@ -88,6 +88,7 @@ def restore(app):
             e.text.see(cursor)
         if isinstance(row.get('points'), list):
             e.points = {i for i in row['points'] if type(i) is int and 0 < i <= e.buf.text.count('\n')+1}
+            e.anchor_points()
             e.lines()
     n = data.get('active')
     if type(n) is int and 0 <= n < len(app.editors):

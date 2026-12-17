@@ -209,6 +209,7 @@ def reload_file(app):
         return messagebox.showerror('Reload',str(error))
     e.buf.__dict__.update(vars(fresh))
     e.points.clear()
+    e.anchor_points()
     replace(e.text,'1.0','end-1c',fresh.text)
     e.text.edit_reset()
     app.labels()

@@ -54,6 +54,7 @@ class Editor:
         t.edit_modified(False)
         self.pending = None
         self.points = set()
+        self.point_marks = []
         self.highlight()
         t.bind('<<Modified>>', self.changed)
         t.bind('<Configure>', self.lines)
@@ -111,8 +112,18 @@ class Editor:
             return
         line = int(self.text.index('@0,%d' % event.y).split('.')[0])
         self.points.symmetric_difference_update({line})
+        self.anchor_points()
         self.lines()
         self.app.status.set('Breakpoints apply on Debug')
+
+    def anchor_points(self):
+        for name in self.point_marks:
+            self.text.mark_unset(name)
+        self.point_marks = []
+        for line in self.points:
+            name = 'break%d' % line
+            self.text.mark_set(name, '%d.0' % line)
+            self.point_marks.append(name)
 
     def highlight(self):
         self.pending = None
@@ -127,6 +138,8 @@ class Editor:
         if not t.edit_modified():
             return
         t.edit_modified(False)
+        if self.point_marks:
+            self.points = {int(t.index(mark).split('.')[0]) for mark in self.point_marks}
         self.buf.text = t.get('1.0', 'end-1c')
         self.app.labels()
         self.app.session.issues = []

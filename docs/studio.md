@@ -419,3 +419,23 @@ shell expansion. Studio generates a temporary `<cvm_args.h>` with
 [arguments.c](../examples/desktop/arguments.c). This preserves the VM's
 `int main(void)` entry point. Arguments become embedded constants in
 temporary bytecode. Build always uses zero arguments.
+
+### Source debugging
+
+Choose Debug as the build type and click a line number. Gutter marks follow
+line insertions until the next reload. Start Debug and check the Breakpoints
+tab for accepted PCs, conditions and hit counts. The Debug menu adds session
+conditions at the cursor. Use `delete #1` in the command bar to remove the
+first active point. Gutter changes apply to the next launch.
+
+Continue runs in 250,000-instruction intervals. Debug → Pause stops after
+the current interval. Explicit commands such as `c 500` retain their own
+limits. Step enters calls, Next steps over, Step out returns to the caller,
+and Run to cursor advances within the current call or a shallower frame.
+Double-click a Stack row to inspect that frame. Double-click a local to set
+a value. The debugger validates the assignment against the selected frame.
+
+Add expression displays up to 16 values in Watches at each stop. Watch writes
+instead stops execution on a write. Registers, Memory, Disassemble and Globals
+write to the Debugger transcript. Restart resets guest execution. Stop closes
+the session. See [the command reference](debugger.md) for expression syntax.
