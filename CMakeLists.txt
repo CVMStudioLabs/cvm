@@ -127,13 +127,16 @@ add_custom_target(docs
   WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
   VERBATIM)
 
+file(GLOB fixed_sources CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/libraries/fixed/*.c")
 file(GLOB guest_sources CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/src/runtime/*.c")
 file(GLOB guest_headers CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/include/*.h")
 if(WIN32)
   # Studio builds from native stages and needs no POSIX command interpreter.
-  foreach(name guest peripherals)
+  foreach(name guest fixed peripherals)
     if(name STREQUAL "guest")
       set(units ${guest_sources})
+    elseif(name STREQUAL "fixed")
+      set(units ${fixed_sources})
     else()
       set(units libraries/tmp102/tmp102.c libraries/emc2101/emc2101.c libraries/peripherals_version.c libraries/ssd1306/ssd1306.c)
     endif()
@@ -154,6 +157,18 @@ else()
 
   # Execute the just-built compiler only on hosts that can run it.
   if(NOT CMAKE_CROSSCOMPILING)
+    add_custom_command(OUTPUT "${lib_dir}/libfixed.cva"
+      COMMAND sh scripts/fixed-library
+      WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+      DEPENDS cvmcc "${driver}" cvmpp cvmscan cvmparse cvmgen cvmar
+              scripts/fixed-library src/cvmar.sh ${fixed_sources} ${guest_headers}
+              libraries/fixed/internal.h
+      VERBATIM)
+    add_custom_target(fixed_library ALL DEPENDS "${lib_dir}/libfixed.cva")
+    if(BUILD_TESTING)
+      add_dependencies(test-binaries fixed_library)
+    endif()
+    install(FILES "${lib_dir}/libfixed.cva" DESTINATION lib)
     add_custom_command(OUTPUT "${lib_dir}/libguest.cva"
       COMMAND sh scripts/guest-library
       WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
@@ -198,6 +213,6 @@ install(PROGRAMS src/cvmlab.py DESTINATION bin RENAME cvmlab)
 install(FILES libraries/ssd1306/device.json DESTINATION share/cvm/libraries/ssd1306)
 install(PROGRAMS src/cvmstudio.py DESTINATION bin RENAME cvmstudio)
 install(FILES ${studio_modules} DESTINATION bin)
-install(DIRECTORY examples/counter examples/desktop examples/libc DESTINATION share/cvm/examples)
+install(DIRECTORY examples/counter examples/desktop examples/libc examples/fixed DESTINATION share/cvm/examples)
 install(FILES examples/hal/events.c DESTINATION share/cvm/examples/hal)
 install(DIRECTORY themes DESTINATION share/cvm)
