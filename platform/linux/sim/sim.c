@@ -129,6 +129,22 @@ static int uart_transmit(void *ctx, unsigned char byte) {
   return terminal_output(byte, ctx) == EOF;
 }
 
+static int stream_call(void *context, const Word *args, Word *result) {
+  (void)context;
+  *result = (Word)-1;
+  if (args[0] == CVM_PUTC && args[1] == 2)
+    *result = fputc((unsigned char)args[2], stderr);
+  if (args[0] == CVM_FLUSH) {
+    if (args[1] == 1)
+      *result = fflush(stdout);
+    else if (args[1] == 2)
+      *result = fflush(stderr);
+    else if (args[1] == (Word)-1)
+      *result = fflush(NULL);
+  }
+  return 0;
+}
+
 const CvmHost *hosted_init(Sim *s, Cvm *vm, const HostOptions *options,
                            FILE *input) {
   static const CvmRegion gpio = {CVM_GPIO_INPUT, CVM_GPIO_OUTPUT + 3, read_gpio,
@@ -139,8 +155,15 @@ const CvmHost *hosted_init(Sim *s, Cvm *vm, const HostOptions *options,
   terminal.input = input ? terminal_input : NULL;
   terminal.output = terminal_output;
   cvm_console_attach(vm, &terminal);
-  if (!options->profile)
-    return NULL;
+  if (!options->profile) {
+    memset(&s->hal, 0, sizeof s->hal);
+    s->hal.host.natives = s->hal.services;
+    s->hal.host.native_count = CVM_FILE + 1;
+    s->hal.host.context = &s->hal;
+    s->hal.services[CVM_FILE].arity = 4;
+    s->hal.services[CVM_FILE].call = stream_call;
+    return &s->hal.host;
+  }
 
   s->profile = options->profile;
   s->board.context = s;
@@ -184,6 +207,8 @@ const CvmHost *hosted_init(Sim *s, Cvm *vm, const HostOptions *options,
   if (options->trace && !sim_load_trace(s, options->trace))
     return NULL;
   cvm_hal_init(&s->hal);
+  s->hal.services[CVM_FILE].arity = 4;
+  s->hal.services[CVM_FILE].call = stream_call;
   if (cvm_hal_board(&s->hal, &s->board))
     return NULL;
   for (i = 0; i < s->board.count; ++i)

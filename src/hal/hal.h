@@ -84,7 +84,7 @@ typedef struct {
    unchanged while running. Register only the services the guest may use. */
 typedef struct {
   CvmHost host;
-  CvmNative services[CVM_I2C_SEND + 1];
+  CvmNative services[CVM_FILE + 1];
   const CvmBoard *board;
   CvmEventQueue *events;
   const Cvm *event_vm;

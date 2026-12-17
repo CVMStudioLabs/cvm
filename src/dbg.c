@@ -82,7 +82,7 @@ static void panel(int ansi) {
                state.status == CVM_TRAPPED  ? "trapped"
                : state.status == CVM_HALTED ? "halted"
                                             : "paused");
-  if (host)
+  if (sim.profile)
     simulator_panel(&screen);
   screen_render(&screen, stderr, ansi);
 }
@@ -279,7 +279,7 @@ static Word snapshot(Watch *w, const CvmInstruction *ins, Word *start) {
         ++n;
     } else
       return 0;
-  } else if ((host || remote.in) && ins->op == NATIVE &&
+  } else if ((sim.profile || remote.in) && ins->op == NATIVE &&
              ins->b == CVM_EVENT_POLL && ins->c == 1 && state.nargs == 1) {
     addr = r[state.count];
     n = CVM_EVENT_BYTES;

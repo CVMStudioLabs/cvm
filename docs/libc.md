@@ -23,3 +23,15 @@ Supported conversions are d, i, u, o, x, X, c, s, p, n and % with integer
 flags, width, precision, dynamic * fields and h, l or z sizes. Guest pointers
 print as hexadecimal offsets. Unsupported conversions return a negative value.
 See [format](../examples/libc/format.c) and [truncation](../examples/libc/truncate.c).
+
+## Standard streams
+
+Use stdin, stdout and stderr with fgetc/getc, fputc/putc, ungetc, fgets,
+fputs, fread, fwrite, fflush, fprintf and vfprintf. Each FILE tracks end of
+input and errors separately. Use feof, ferror and clearerr to inspect and
+reset these flags. One byte of pushback is supported. The original getchar,
+putchar and puts intrinsics bypass FILE state. Use stream calls consistently
+when relying on pushback or status. Console buffering belongs to the host.
+Studio Run displays stderr separately. Debugger diagnostics also use stderr.
+The hosted CVM2 adapter binds service 17 for stderr and flushing. The
+interpreter itself remains independent of host stdio.

@@ -9,7 +9,7 @@ typedef struct {
   char *buffer;
   unsigned capacity;
   int count;
-  int console;
+  FILE *stream;
 } Output;
 
 static void emit(Output *out, int c) {
@@ -19,8 +19,8 @@ static void emit(Output *out, int c) {
     out->count = -1;
     return;
   }
-  if (out->console) {
-    if (putchar(c) == EOF) {
+  if (out->stream) {
+    if (fputc(c, out->stream) == EOF) {
       out->count = -1;
       return;
     }
@@ -31,7 +31,7 @@ static void emit(Output *out, int c) {
 
 static void repeat(Output *out, int c, int count) {
   while (count > 0 && out->count >= 0) {
-    if (!out->console && (unsigned)out->count + 1 >= out->capacity) {
+    if (!out->stream && (unsigned)out->count + 1 >= out->capacity) {
       if (count > INT_MAX - out->count)
         out->count = -1;
       else
@@ -190,7 +190,7 @@ int vsnprintf(char *s, size_t size, const char *fmt, va_list args) {
   out.buffer = s;
   out.capacity = size;
   out.count = 0;
-  out.console = 0;
+  out.stream = NULL;
   n = format(&out, fmt, args);
   if (size)
     s[(unsigned)out.count < size ? out.count : size - 1] = 0;
@@ -201,10 +201,10 @@ int vsprintf(char *s, const char *fmt, va_list args) {
   return vsnprintf(s, UINT_MAX, fmt, args);
 }
 
-int vprintf(const char *fmt, va_list args) {
+int vfprintf(FILE *stream, const char *fmt, va_list args) {
   Output out;
   out.count = 0;
-  out.console = 1;
+  out.stream = stream;
   return format(&out, fmt, args);
 }
 
@@ -231,6 +231,19 @@ int printf(const char *fmt, ...) {
   int n;
   va_start(args, fmt);
   n = vprintf(fmt, args);
+  va_end(args);
+  return n;
+}
+
+int vprintf(const char *fmt, va_list args) {
+  return vfprintf(stdout, fmt, args);
+}
+
+int fprintf(FILE *stream, const char *fmt, ...) {
+  va_list args;
+  int n;
+  va_start(args, fmt);
+  n = vfprintf(stream, fmt, args);
   va_end(args);
   return n;
 }

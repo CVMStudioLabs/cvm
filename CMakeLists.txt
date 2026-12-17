@@ -116,7 +116,7 @@ install(DIRECTORY examples/simulation/ DESTINATION share/cvm/examples/simulation
 install(FILES libraries/emc2101/device.json DESTINATION share/cvm/libraries/emc2101)
 install(FILES libraries/tmp102/device.json DESTINATION share/cvm/libraries/tmp102)
 install(FILES examples/peripherals/temperature.c examples/peripherals/tmp102.c DESTINATION share/cvm/examples/peripherals)
-install(FILES src/checksum.h src/cvm.h src/debug.h src/profile.h src/isa.h include/cvm_version.h include/cvm_devices.h
+install(FILES src/checksum.h src/cvm.h src/debug.h src/profile.h src/isa.h include/cvm_version.h include/cvm_stream.h include/cvm_devices.h
         DESTINATION include/cvm)
 install(FILES src/hal/hal.h src/hal/events.h DESTINATION include/cvm/hal)
 install(DIRECTORY docs/ DESTINATION share/doc/cvm FILES_MATCHING PATTERN "*.md")

@@ -186,7 +186,7 @@ static int command(char *line) {
     source_functions();
     return 0;
   }
-  if (host && EQ(cmd, "watch") && a && EQ(a, "event")) {
+  if (sim.profile && EQ(cmd, "watch") && a && EQ(a, "event")) {
     char *source = strtok(NULL, sep);
     if ((b && !number(b, &x)) || (source && !number(source, &y)) ||
         strtok(NULL, sep))
@@ -202,15 +202,15 @@ static int command(char *line) {
     fputs("watching event delivery\n", stderr);
     return 0;
   }
-  if (host && EQ(cmd, "display") && !a && cvm_sim_find(&sim.bus, sim.oled_address)) {
+  if (sim.profile && EQ(cmd, "display") && !a && cvm_sim_find(&sim.bus, sim.oled_address)) {
     sim_preview(&sim, stderr);
     return 0;
   }
-  if (host && EQ(cmd, "controls") && !a) {
+  if (sim.profile && EQ(cmd, "controls") && !a) {
     show_controls();
     return 0;
   }
-  if (host && EQ(cmd, "control")) {
+  if (sim.profile && EQ(cmd, "control")) {
     char *value = strtok(NULL, sep), *end;
     long n;
     if (!number(a, &x) || !b || !value || strtok(NULL, sep))
@@ -221,7 +221,7 @@ static int command(char *line) {
       return -1;
     return cvm_sim_set(&sim.bus, x, b, (int)n);
   }
-  if (host && EQ(cmd, "temperature")) {
+  if (sim.profile && EQ(cmd, "temperature")) {
     int celsius;
     if (b || !sim_parse_temperature(a, &celsius))
       return -1;
@@ -229,7 +229,7 @@ static int command(char *line) {
       return cvm_sim_set(&sim.bus, 0x48, "temperature16", celsius * 16);
     return cvm_sim_set(&sim.bus, 0x4c, "temperature", celsius);
   }
-  if (host && EQ(cmd, "event")) {
+  if (sim.profile && EQ(cmd, "event")) {
     CvmEvent event;
     if (!number(a, &event.kind) || !number(b, &event.source) ||
         !number(strtok(NULL, sep), &event.value) || strtok(NULL, sep))
@@ -241,9 +241,9 @@ static int command(char *line) {
   }
   if (strtok(NULL, sep) || (a && !number(a, &x)) || (b && !number(b, &y)))
     return -1;
-  if (host && EQ(cmd, "devices") && !a) {
+  if (sim.profile && EQ(cmd, "devices") && !a) {
     show_devices();
-  } else if (host && EQ(cmd, "i2c") && a) {
+  } else if (sim.profile && EQ(cmd, "i2c") && a) {
     if (!y || x >= sizeof sim.i2c || y > sizeof sim.i2c - x)
       return -1;
     for (i = 0; i < y; ++i) {
@@ -253,13 +253,13 @@ static int command(char *line) {
       if (i % 16 == 15 || i + 1 == y)
         fputc('\n', stderr);
     }
-  } else if (host && EQ(cmd, "advance") && a && !b) {
+  } else if (sim.profile && EQ(cmd, "advance") && a && !b) {
     sim_advance(&sim, x);
-  } else if (host && EQ(cmd, "events") && !a) {
+  } else if (sim.profile && EQ(cmd, "events") && !a) {
     show_events();
-  } else if (host && EQ(cmd, "gpio") && a && !b) {
+  } else if (sim.profile && EQ(cmd, "gpio") && a && !b) {
     sim.input = x;
-  } else if (host && EQ(cmd, "watch") && b && x == CVM_GPIO_OUTPUT && y == 4) {
+  } else if (sim.profile && EQ(cmd, "watch") && b && x == CVM_GPIO_OUTPUT && y == 4) {
     unwatch(0);
     if (!watch_count)
       watch_count = 1;
@@ -318,7 +318,7 @@ static int command(char *line) {
     expire_watches(1);
     selected = 0;
     memset(memory, 0, sizeof memory);
-    if (host)
+    if (sim.profile)
       sim_reset(&sim);
     cvm_start_host(&state, &vm, image, length, host);
     if (remote.in) {
