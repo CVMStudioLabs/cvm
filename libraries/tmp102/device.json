@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "id": "tmp102",
+  "version": "0.1.0",
+  "name": "Texas Instruments TMP102",
+  "bus": "i2c",
+  "address": 72,
+  "requires": ["CVM_I2C_RECEIVE"],
+  "header": "sensors/tmp102.h",
+  "library": "peripherals",
+  "model": "CvmSimTmp102",
+  "inputs": [
+    {"id": "temperature16", "unit": "1/16degC", "min": -640, "max": 2000, "step": 1}
+  ],
+  "example": "examples/peripherals/tmp102.c",
+  "hardware_verified": false
+}

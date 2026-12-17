@@ -357,6 +357,11 @@ See the [simulation lab](simulation.md) for `controls`,
 `control ADDRESS NAME VALUE`, `display`, replay and screen capture.
 The source sidebar includes simulation state when space permits.
 
+Start the thermometer with `--target sim-pico2 --tmp102 23 --ssd1306=0x3d`.
+Use `temperature -5` for whole degrees or `control 0x48 temperature16 -81`
+for −5.0625 °C. The shortcut selects TMP102 when both sensors are attached.
+Use explicit controls to select the other sensor.
+
 Start with `--target sim-feather --emc2101 23` to attach the
 [virtual temperature sensor](peripherals.md). Use `devices` to list models,
 then `temperature -5` while paused to change the next sample. The range
@@ -606,7 +611,7 @@ lines starting with ASCII record separator (0x1e), followed by these fields.
 | `local` | One argument or local preview per line |
 | `led` | Logical board LED state, on or off |
 | `board` | Virtual milliseconds, pending event count and GPIO output word in decimal |
-| `temperature` | Signed sensor reading in degrees Celsius |
+| `temperature` | EMC2101 whole degrees Celsius. TMP102 uses the input record for temperature16 |
 | `oled` | 2048 hex digits, row-major visible pixels, most significant bit first |
 | `ready` | paused, halted or trapped |
 

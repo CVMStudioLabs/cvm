@@ -27,11 +27,11 @@ build/make/step.o: src/core.c $(HEADERS) | build/make
 HAL_OBJECTS = $(addprefix build/make/hal/,$(addsuffix .o,hal events console buffer gpio uart timer spi i2c))
 HAL_HEADERS = src/hal/hal.h src/hal/events.h src/cvm.h include/cvm_devices.h
 SIM_DIR = platform/linux/sim
-SIM_HEADERS = src/sim/i2c.h src/sim/emc2101.h src/sim/ssd1306.h
+SIM_HEADERS = src/sim/tmp102.h src/sim/i2c.h src/sim/emc2101.h src/sim/ssd1306.h
 build/make/sim_%.o: src/sim/%.c $(SIM_HEADERS) $(HAL_HEADERS) | build/make
 	$(CC) $(CPPFLAGS) $(CFLAGS) -std=c89 -pedantic-errors -c $< -o $@
 
-lib/libcvm_sim.a: build/make/sim_i2c.o build/make/sim_emc2101.o build/make/sim_ssd1306.o | lib
+lib/libcvm_sim.a: build/make/sim_tmp102.o build/make/sim_i2c.o build/make/sim_emc2101.o build/make/sim_ssd1306.o | lib
 	$(AR) rcs build/make/libcvm_sim.a $^
 	mv build/make/libcvm_sim.a $@
 
@@ -135,7 +135,7 @@ benchmark-python: all bin/cvmbench
 lib/libguest.cva: scripts/guest-library src/runtime/string.c src/runtime/ctype.c include/string.h include/ctype.h include/stddef.h bin/cvmcc bin/cvmar $(TOOLS) | lib
 	sh scripts/guest-library
 
-lib/libperipherals.cva: scripts/peripheral-library libraries/emc2101/emc2101.c libraries/ssd1306/ssd1306.c include/displays/ssd1306.h include/sensors/emc2101.h include/hal/i2c.h include/cvm_devices.h bin/cvmcc bin/cvmar $(TOOLS) | lib
+lib/libperipherals.cva: libraries/tmp102/tmp102.c include/sensors/tmp102.h scripts/peripheral-library libraries/emc2101/emc2101.c libraries/ssd1306/ssd1306.c include/displays/ssd1306.h include/sensors/emc2101.h include/hal/i2c.h include/cvm_devices.h bin/cvmcc bin/cvmar $(TOOLS) | lib
 	sh scripts/peripheral-library
 
 STUDIO_MODULES = $(filter-out src/studio_build.py,$(wildcard src/studio_*.py))

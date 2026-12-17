@@ -104,8 +104,14 @@ class Settings(tk.Toplevel):
         self.devices = {}
         for name, model in self.models.items():
             self.devices[name] = tk.BooleanVar(self, name in data['devices'])
-            ttk.Checkbutton(sim, text='%s    0x%02x' % (model['name'], model['address']),
+            label = model['name']
+            if name != 'ssd1306':
+                label += '    0x%02x' % model['address']
+            ttk.Checkbutton(sim, text=label,
                             variable=self.devices[name]).pack(anchor='w')
+        default_address = 0x3c if 'ssd1306' in data['devices'] else 0x3d
+        self.oled = self.select(sim, 'OLED address', ['0x3c', '0x3d'],
+                                hex(data.get('oled_address') or default_address))
         self.trace = tk.StringVar(self, data['trace'] or '')
         row = ttk.Frame(sim)
         row.pack(fill='x', pady=10)
@@ -213,6 +219,7 @@ class Settings(tk.Toplevel):
                         trace=self.trace.get().strip() or None, requires=self.entries('requires'),
                         devices={k: self.models[k]['version'] for k, v in self.devices.items()
                                  if v.get()})
+            data['oled_address'] = int(self.oled.get(), 16) if 'ssd1306' in data['devices'] else None
             self.session.update(data)
         except (ValueError, TypeError, OSError) as error:
             messagebox.showerror('Cannot save project', str(error), parent=self)

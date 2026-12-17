@@ -1,17 +1,17 @@
-# CVM roadmap for peripherals, Feather, resident monitor and IDE
+# CVM roadmap for peripherals, Pico 2, resident monitor and IDE
 
 The first release should let a user open a C example, run it on Linux,
-connect a [Feather RP2350](embedded.md) over USB, upload the **same image**
+connect a [Raspberry Pi Pico 2](embedded.md) over USB, upload the **same image**
 and stop at a source breakpoint. After a one-time firmware installation,
 changing a guest program should require only a new application upload.
 
-**Hardware remains a release requirement.** Purchases are deferred.
+**Hardware remains a release requirement.**
 Continue host work independently. Keep P2–P4, physical USB, flash recovery
 and hardware debugging open until measured on the target. Simulator passes
-cannot close those checks. No purchase date is assumed.
+cannot close those checks.
 
-The EMC2101 and SSD1306 exercise the interfaces. Revisit the first supported
-peripheral list when Adafruit feedback is available. Track demand, driver
+The first project uses a TMP102 at `0x48` and an SSD1306 at `0x3d`.
+Keep the Feather and EMC2101 example as a portability check. Track demand, driver
 scope, bus requirements and the ability to verify each device on hardware.
 
 This is a development plan. The identifiers below name proposed review
@@ -22,9 +22,9 @@ units. They are independent of GitHub PR numbers.
 Today [cvmcc](user-guide.md) builds guest images, [cvm](vm.md) runs them
 and [cvmdbg](debugger.md) provides console source debugging. The
 [HAL](hal.md) has Linux simulations and the [debug agent](debug-protocol.md)
-can control a plain VM over a byte stream. The [simulation lab](simulation.md) now supports a virtual Feather, sensor,
+can control a plain VM over a byte stream. The [simulation lab](simulation.md) now supports a virtual Pico 2, sensor,
 display, scheduled inputs and an offline catalog. [CVM Studio](studio.md)
-offers a Tk desktop. Physical Feather
+offers a Tk desktop. Physical Pico 2
 firmware and the application loader are planned.
 
 Prioritize the peripheral contract and repeatable headless examples before
@@ -33,7 +33,7 @@ debugger sessions. Hardware bring-up can progress independently.
 
 | Milestone | Depends on | What a user can demonstrate |
 | --- | --- | --- |
-| D1 and P1 (host implementation available) | Existing HAL | Run a guest driver on a virtual Feather and change a sensor input |
+| D1 and P1 (host implementation available) | Existing HAL | Run a guest driver on a virtual Pico 2 and change a sensor input |
 | D2–D3 (host implementation available) | D1 | Handle missing parts and replay a sensor and display project |
 | D4 (initial CLI available) | D2–D3 | Validate a project against an offline device catalog |
 | P2–P3 | P1, D1, hardware | Run an embedded image and use real peripherals on Arm |
@@ -76,7 +76,7 @@ limits and value through the generic interface.
 
 ### D3 — Second driver and replayable simulation (available)
 
-The [weather project](../examples/simulation/weather.json) combines a
+The [thermometer project](../examples/simulation/thermometer.json) combines a
 temperature sensor with a page-mode SSD1306 model. The virtual clock
 drives input changes, disconnects, timeouts, GPIO and posted events.
 Compare PBM frames or inspect the display in the debugger.
@@ -97,24 +97,24 @@ Extend the model registry as additional parts are selected.
 addresses, unsupported versions, unsafe paths and unavailable services
 before launch. Document how to add a third-party driver and model.
 
-## Feather port
+## Pico 2 port
 
 ### P1 — Board contract and simulation (available)
 
-Both the runner and debugger accept `--target sim-feather`. The profile
-uses [GP7 for the user LED](embedded.md#board-connections) and has no
+Both the runner and debugger accept `--target sim-pico2`. The profile
+uses [GP25 for the user LED](embedded.md#board-connections) and has no
 mapped user button. Optional I²C inputs are deterministic. Board timing
 and native firmware remain outside this simulation.
 
 **Acceptance.** Compile [board.c](../examples/hal/board.c) once. On a fresh
-Feather simulation expect `LED on` and `no button`. Check a second toggle,
+Pico 2 simulation expect `LED on` and `no button`. Check a second toggle,
 unavailable services, event overflow and independence of two VM instances.
-Run the existing Pico 2 and F446RE profile tests unchanged.
+Run the existing Feather and F446RE profile tests unchanged.
 
 ### P2 — First Arm firmware
 
 Create a separate native firmware build using the [Pico C/C++ SDK](https://github.com/raspberrypi/pico-sdk)
-and its Feather board definition. Record the SDK revision, compiler and
+and its `pico2` board definition. Record the SDK revision, compiler and
 linker flags. Generate a flashable UF2, ELF with native symbols and linker
 map. Build the portable interpreter as C89. Keep startup, SDK code, clocks
 and serial callbacks in the platform layer. Run on one Cortex-M33 core
@@ -129,8 +129,8 @@ the existing Cortex-M4 object compile check.
 
 ### P3 — HAL and peripheral examples
 
-Register the LED, timer and console first. Add I²C using a documented
-EMC2101 STEMMA QT breakout using D1 and D2, then SPI loopback and
+Register the LED, timer and console first. Add I²C on GP4 and GP5 for
+the TMP102 and SSD1306 thermometer, then SPI loopback and
 UART. Keep interrupt handlers native and post bounded events to the HAL
 queue. Define pin ownership, timeouts and reset behavior in each driver.
 Use short guest C examples shared by simulation and hardware.
@@ -279,7 +279,7 @@ client used by the CLI. Show the selected device identity before upload.
 Keep firmware installation separate from routine application deployment.
 Offer a clear recovery path on version mismatch, cable loss or a bad image.
 
-**Acceptance.** Run a program in simulation, select the Feather, upload
+**Acceptance.** Run a program in simulation, select the Pico 2, upload
 the exact same image, stop at the same breakpoint and inspect a local.
 Reconnect after unplugging the board. Confirm the active image before
 continuing. A first-time user should complete this exercise without an

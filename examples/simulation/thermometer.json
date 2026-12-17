@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "board": "sim-pico2",
+  "source": "thermometer.c",
+  "devices": {"tmp102": "0.1.0", "ssd1306": "0.1.0"},
+  "oled_address": 61,
+  "requires": ["CVM_DELAY_MS", "CVM_I2C_RECEIVE", "CVM_I2C_SEND"],
+  "pins": [],
+  "trace": "thermometer.trace"
+}

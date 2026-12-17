@@ -202,7 +202,7 @@ static int command(char *line) {
     fputs("watching event delivery\n", stderr);
     return 0;
   }
-  if (host && EQ(cmd, "display") && !a && cvm_sim_find(&sim.bus, 0x3c)) {
+  if (host && EQ(cmd, "display") && !a && cvm_sim_find(&sim.bus, sim.oled_address)) {
     sim_preview(&sim, stderr);
     return 0;
   }
@@ -223,9 +223,10 @@ static int command(char *line) {
   }
   if (host && EQ(cmd, "temperature")) {
     int celsius;
-    if (b || cvm_sim_find(&sim.bus, 0x4c) != &sim.sensor.device ||
-        !sim_parse_temperature(a, &celsius))
+    if (b || !sim_parse_temperature(a, &celsius))
       return -1;
+    if (cvm_sim_find(&sim.bus, 0x48) == &sim.tmp102.device)
+      return cvm_sim_set(&sim.bus, 0x48, "temperature16", celsius * 16);
     return cvm_sim_set(&sim.bus, 0x4c, "temperature", celsius);
   }
   if (host && EQ(cmd, "event")) {

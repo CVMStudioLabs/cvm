@@ -5,4 +5,5 @@ cd "$(dirname "$0")/.."
 mkdir -p build/guest lib
 bin/cvmcc -c libraries/emc2101/emc2101.c -o build/guest/emc2101.cvo
 bin/cvmcc -c libraries/ssd1306/ssd1306.c -o build/guest/ssd1306.cvo
-bin/cvmar lib/libperipherals.cva build/guest/emc2101.cvo build/guest/ssd1306.cvo
+bin/cvmcc -c libraries/tmp102/tmp102.c -o build/guest/tmp102.cvo
+bin/cvmar lib/libperipherals.cva build/guest/tmp102.cvo build/guest/emc2101.cvo build/guest/ssd1306.cvo

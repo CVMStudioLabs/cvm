@@ -27,16 +27,17 @@ def show(path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=['list', 'check', 'run', 'debug', 'show'])
-    parser.add_argument('project', nargs='?', default='weather',
-                        help='weather, a device ID, or a local project JSON file')
+    parser.add_argument('project', nargs='?', default='thermometer',
+                        help='thermometer, weather, a device ID, or a local project JSON file')
     parser.add_argument('--catalog', type=Path, default=SDK, help='SDK data directory')
     args = parser.parse_args()
     args.catalog = args.catalog.resolve()
     entries = catalog(args.catalog)
     if args.action == 'list':
         for key, item in entries.items():
-            print('%s %s  0x%02x  %s  [simulation only]' %
-                  (key, item['version'], item['address'], item['name']))
+            address = '0x3d or 0x3c' if key == 'ssd1306' else hex(item['address'])
+            print('%s %s  %s  %s  [simulation only]' %
+                  (key, item['version'], address, item['name']))
         return 0
     plan = project(args.project, entries, args.catalog)
     require(args.action != 'debug' or plan.debuggable, 'Select a Debug build first')
@@ -51,7 +52,7 @@ def main():
             return subprocess.call([BIN/'cvmdbg', '--tui', *plan.options, image])
         frames = Path(work) / 'frames.pbm'
         if args.action == 'show':
-            require('--ssd1306' in plan.options, 'project has no display')
+            require('ssd1306' in plan.devices, 'project has no display')
             cmd.extend(['--capture', str(frames)])
         status = subprocess.call(cmd + [image])
         if not status and args.action == 'show':

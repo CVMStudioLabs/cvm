@@ -26,7 +26,7 @@ static void number(int n) {
 }
 int main(void) {
   int sample, degrees, status, i;
-  if (oled_enable())
+  if (oled_begin(CVM_OLED_ADDRESS))
     return 1;
   for (sample = 0; sample < 5; sample++) {
     cursor = 0;

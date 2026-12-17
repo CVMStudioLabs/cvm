@@ -1,6 +1,7 @@
 #ifndef CVM_SIM_H
 #define CVM_SIM_H
 #include "sim/emc2101.h"
+#include "sim/tmp102.h"
 #include "sim/ssd1306.h"
 #include <stdio.h>
 #define SIM_CHANGES 256
@@ -24,6 +25,8 @@ typedef struct {
   const SimProfile *profile;
   int uart_console, with_sensor, celsius, with_oled;
   const char *trace;
+  int with_tmp102, tmp_celsius;
+  Word oled_address;
 } HostOptions;
 
 typedef struct {
@@ -39,7 +42,9 @@ typedef struct {
   CvmSimBus bus;
   CvmSimDevice bank;
   CvmSimEmc2101 sensor;
+  CvmSimTmp102 tmp102;
   CvmSimOled display;
+  Word oled_address;
   SimChange trace[SIM_CHANGES];
   unsigned changes, next_change;
   FILE *capture;

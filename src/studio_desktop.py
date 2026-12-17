@@ -117,7 +117,7 @@ class Desktop:
         self.files.bind('<<ListboxSelect>>', self.switch_file)
         ttk.Button(side, text='Project settings…', command=self.preferences).pack(fill='x', pady=3)
         self.heading(side, 'EXAMPLES')
-        for name in ('desktop', 'weather', 'counter', 'hello', 'led', 'timer'):
+        for name in ('desktop', 'thermometer', 'counter', 'hello', 'led', 'timer'):
             ttk.Button(side, text=name, command=lambda n=name: self.example(n)).pack(
                 fill='x', pady=1)
         self.simulator()
@@ -147,8 +147,8 @@ class Desktop:
                   'Use Open to load an existing project JSON file.').pack(anchor='w')
         ttk.Button(self.welcome, text='New Desktop VM project', command=lambda: self.new('desktop')
                    ).pack(anchor='w', pady=(12, 0))
-        ttk.Button(self.welcome, text='Open weather example', style='Run.TButton',
-                   command=lambda: self.example('weather')).pack(anchor='w', pady=18)
+        ttk.Button(self.welcome, text='Open Pico 2 thermometer', style='Run.TButton',
+                   command=lambda: self.example('thermometer')).pack(anchor='w', pady=18)
         ttk.Label(self.welcome, text='F5   Run      F6   Debug      F10   Next      F11   Step\n'
                   'Click a line number to set a breakpoint before Debug.', foreground=self.theme['muted']
                   ).pack(anchor='w', pady=8)
@@ -281,7 +281,7 @@ class Desktop:
         row = ttk.Frame(panel)
         row.pack(fill='x', pady=5)
         ttk.Label(row, text='Temp °C').pack(side='left')
-        self.spin = ttk.Spinbox(row, from_=-64, to=127, width=5, textvariable=self.temp)
+        self.spin = ttk.Spinbox(row, from_=-64, to=127, width=9, textvariable=self.temp)
         self.spin.pack(side='left', padx=6)
         self.apply = ttk.Button(row, text='Apply', width=6, command=self.temperature)
         self.apply.pack(side='left')
@@ -323,7 +323,7 @@ class Desktop:
             button.configure(state='normal' if enabled else 'disabled')
         for widget in (self.spin, self.apply):
             widget.configure(state='normal' if self.ready and
-                             'emc2101' in self.session.plan.devices else 'disabled')
+                             {'tmp102', 'emc2101'}.intersection(self.session.plan.devices) else 'disabled')
         self.entry.configure(state='normal' if self.ready or self.live else 'disabled')
         for widget in (self.event,):
             widget.configure(state='normal' if self.ready else 'disabled')
@@ -344,7 +344,7 @@ class Desktop:
                                             initialfile='hello')
         if name:
             try:
-                target = {'desktop': 'vm', 'hello': 'sim-feather'}.get(kind)
+                target = {'desktop': 'vm', 'hello': 'sim-pico2'}.get(kind)
                 self.load(new_project(Path(name), target))
             except (ValueError, OSError, TypeError, RecursionError) as error:
                 messagebox.showerror('Cannot create project', str(error))
@@ -469,6 +469,10 @@ class Desktop:
         plan = self.session.plan
         self.board.set(target_name(plan.options[1]))
         self.mode.set(plan.build_type)
+        if 'tmp102' in plan.devices:
+            self.spin.configure(from_=-40, to=125, increment=0.0625, format='%.4f')
+        else:
+            self.spin.configure(from_=-64, to=127, increment=1, format='%.0f')
         self.devices.configure(text='  +  '.join(plan.devices) or 'Board only')
         self.host.pack_forget()
         self.sim.pack_forget()
@@ -688,6 +692,16 @@ class Desktop:
             self.job.stop()
 
     def temperature(self):
+        if 'tmp102' in self.session.plan.devices:
+            try:
+                counts = float(self.temp.get()) * 16
+                if counts.is_integer() and -640 <= counts <= 2000:
+                    self.send('control 0x48 temperature16 %d' % int(counts))
+                    return
+            except ValueError:
+                pass
+            self.status.set('Enter -40 to 125 °C in 0.0625 °C steps')
+            return
         try:
             value = int(self.temp.get())
             if -64 <= value <= 127:
@@ -794,6 +808,8 @@ class Desktop:
                 self.instruments.record(value)
             elif key == 'input':
                 self.instruments.update(value)
+                if value.startswith('0x48 temperature16 '):
+                    self.temp.set('%.8g' % (int(value.split()[2]) / 16))
             elif key == 'at':
                 table = self.instruments.table
                 table.delete(*table.get_children())
@@ -804,7 +820,7 @@ class Desktop:
                 self.locate(Path(path), int(row))
             elif key == 'local':
                 self.locals.append(value)
-            elif key == 'temperature':
+            elif key == 'temperature' and 'tmp102' not in self.session.plan.devices:
                 self.temp.set(value)
             elif key == 'oled':
                 self.pixels(bytes.fromhex(value))

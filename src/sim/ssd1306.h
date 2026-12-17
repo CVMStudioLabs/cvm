@@ -11,6 +11,8 @@ typedef struct {
   int enabled, inverse;
 } CvmSimOled;
 
+/** Attach a panel at either supported seven-bit address (0x3c or 0x3d). */
+int cvm_sim_oled_attach_at(CvmSimBus *bus, CvmSimOled *display, Word address);
 int cvm_sim_oled_attach(CvmSimBus *bus, CvmSimOled *display);
 /** Visible pixels account for blanking and inversion without advancing RAM. */
 int cvm_sim_pixel(const CvmSimOled *display, unsigned x, unsigned y);

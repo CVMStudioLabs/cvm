@@ -32,22 +32,41 @@ static unsigned stream(void *ctx, int sending, Word address, Word reg,
   (void)address;
   if (!sending)
     return CVM_I2C_REJECTED;
-  for (*done = 0; *done < n; ++*done)
-    if (panel_byte(ctx, (unsigned char)reg, data[*done]))
+  for (*done = 0; *done < n; ++*done) {
+    unsigned char cmd = data[*done];
+    /* Consume page-mode and charge-pump parameters as part of the
+       command packet. Electrical timing and voltage are not simulated. */
+    if (!reg && (cmd == 0x20 || cmd == 0x8d || cmd == 0xda || cmd == 0xa8)) {
+      unsigned char expected = cmd == 0x20   ? 2
+                               : cmd == 0x8d ? 0x14
+                               : cmd == 0xda ? 0x12
+                                             : 0x3f;
+      if (*done + 1 == n || data[*done + 1] != expected)
+        return CVM_I2C_REJECTED;
+      ++*done;
+    } else if (!reg && (cmd == 0xa1 || cmd == 0xc8 || cmd == 0xa4)) {
+      /* Fixed panel orientation and RAM display mode. */
+      continue;
+    } else if (panel_byte(ctx, (unsigned char)reg, cmd))
       return CVM_I2C_REJECTED;
+  }
   return CVM_I2C_OK;
 }
 int cvm_sim_oled_attach(CvmSimBus *bus, CvmSimOled *d) {
-  if (!d)
+  return cvm_sim_oled_attach_at(bus, d, 0x3c);
+}
+
+int cvm_sim_oled_attach_at(CvmSimBus *bus, CvmSimOled *d, Word address) {
+  if (!d || (address != 0x3c && address != 0x3d))
     return -1;
   d->device.name = "SSD1306";
   d->device.context = d;
   d->device.read = NULL;
   d->device.write = panel_byte;
   d->device.reset = clear_panel;
-  if (cvm_sim_attach(bus, 0x3c, &d->device))
+  if (cvm_sim_attach(bus, address, &d->device))
     return -1;
-  bus->options[0x3c].transfer = stream;
+  bus->options[address].transfer = stream;
   clear_panel(d);
   return 0;
 }

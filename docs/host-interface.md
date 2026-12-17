@@ -47,7 +47,9 @@ Both runners accept `--target NAME` and `--target=NAME` before the image.
 | `sim-pico2` | Simulated GP25 LED without a mapped button. |
 | `sim-feather` | Simulated GP7 LED without a mapped button. |
 
-Use [`--emc2101 C`](peripherals.md) to attach a virtual sensor to any local
+Use [`--tmp102 C`](peripherals.md) for a TMP102 at 0x48 and
+`--ssd1306=0x3d` for the first project's OLED. Bare `--ssd1306` preserves
+the legacy 0x3c address. Use [`--emc2101 C`](peripherals.md) to attach a virtual sensor to any local
 simulator profile at address 0x4c. The register bank at 0x50 stays available.
 
 An unknown target gives a usage error. Running the GPIO image with the

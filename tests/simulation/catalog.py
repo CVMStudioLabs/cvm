@@ -21,9 +21,11 @@ def run(*args, reject=False):
 def check(case, folder):
     project = ROOT / "examples/simulation"
     if case == "examples":
-        for name in ("emc2101", "ssd1306", "weather"):
+        for name in ("emc2101", "ssd1306", "weather", "thermometer", "tmp102"):
             run("check", name)
-        assert "27 C" in run("run")
+        assert "-5.0625 C" in run("run")
+        assert "27 C" in run("run", "weather")
+        assert "23.0000 C" in run("run", "tmp102")
         assert "Frame 5" in run("show")
         assert "#" in run("show", "ssd1306")
         return

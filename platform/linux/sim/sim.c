@@ -173,9 +173,13 @@ const CvmHost *hosted_init(Sim *s, Cvm *vm, const HostOptions *options,
        cvm_sim_emc2101_attach(&s->bus, &s->sensor)))
     return NULL;
 
+  if (options->with_tmp102 &&
+      cvm_sim_tmp102_attach(&s->bus, &s->tmp102, options->tmp_celsius * 16))
+    return NULL;
   s->capture = NULL;
   s->changes = 0;
-  if (options->with_oled && cvm_sim_oled_attach(&s->bus, &s->display))
+  s->oled_address = options->oled_address ? options->oled_address : 0x3c;
+  if (options->with_oled && cvm_sim_oled_attach_at(&s->bus, &s->display, s->oled_address))
     return NULL;
   if (options->trace && !sim_load_trace(s, options->trace))
     return NULL;
@@ -220,14 +224,17 @@ int host_option(char **argv, int *index, HostOptions *options) {
   const char *arg = argv[*index], *value;
   int target = !strcmp(arg, "--target") || !strncmp(arg, "--target=", 9);
   int sensor = !strcmp(arg, "--emc2101") || !strncmp(arg, "--emc2101=", 10);
+  int tmp = !strcmp(arg, "--tmp102") || !strncmp(arg, "--tmp102=", 9);
   int trace = !strcmp(arg, "--replay") || !strncmp(arg, "--replay=", 9);
-  if (!strcmp(arg, "--ssd1306")) {
+  if (!strcmp(arg, "--ssd1306") || !strcmp(arg, "--ssd1306=0x3c") ||
+      !strcmp(arg, "--ssd1306=0x3d")) {
     if (options->with_oled)
       return 0;
+    options->oled_address = !strcmp(arg, "--ssd1306=0x3d") ? 0x3d : 0x3c;
     options->with_oled = 1;
     return 1;
   }
-  if (!trace && !sensor && !target && strcmp(arg, "--console") &&
+  if (!trace && !tmp && !sensor && !target && strcmp(arg, "--console") &&
       strncmp(arg, "--console=", 10))
     return 0;
   value = strchr(arg, '=');
@@ -238,6 +245,14 @@ int host_option(char **argv, int *index, HostOptions *options) {
     if (options->trace || !*value)
       return 0;
     options->trace = value;
+    return 1;
+  }
+  if (tmp) {
+    if (options->with_tmp102 ||
+        !sim_parse_temperature(value, &options->tmp_celsius) ||
+        options->tmp_celsius < -40 || options->tmp_celsius > 125)
+      return 0;
+    options->with_tmp102 = 1;
     return 1;
   }
   if (sensor) {
