@@ -528,7 +528,7 @@ static void usage(void) {
   fputs("usage: cvmdbg [--target vm|sim|sim-f446re|sim-pico2|sim-feather] "
         "[--emc2101 C] [--ssd1306] [--replay FILE] [--console "
         "stdio|uart] [-x commands] "
-        "[--input bytes] [--tui] [--remote TX RX [--timeout MS]] "
+        "[--input bytes] [--tui|--studio] [--remote TX RX [--timeout MS]] "
         "file.cvm\n",
         stderr);
 }
@@ -565,12 +565,57 @@ static int load(const char *path) {
   return breaks != NULL;
 }
 
+/* Studio reads record-prefixed lines on stderr. Guest bytes stay on stdout. */
+static void studio_local(void *context, const char *text) {
+  (void)context;
+  fprintf(stderr, "\036local %s\n", text);
+}
+
+static void studio_snapshot(void) {
+  View v = view();
+  Location *l = locations && v.pc < state.size ? &locations[v.pc] : NULL;
+  unsigned x, y;
+  fflush(stdout);
+  fprintf(stderr, "\036at %lu %lu %s\n", U(v.pc), l ? U(l->line) : 0UL,
+          l && l->file ? l->file : "");
+  if (l && l->file && state.status == CVM_READY)
+    values_preview(&v, studio_local, NULL);
+  if (sim.profile) {
+    Word pin;
+    for (pin = 0; pin < sim.board.count; pin++) {
+      const CvmPin *led = &sim.board.pins[pin];
+      if (led->device == CVM_LED_USER) {
+        int high = (sim.output & ((Word)1 << led->line)) != 0;
+        fprintf(stderr, "\036led %s\n", high != led->active_low ? "on" : "off");
+      }
+    }
+    fprintf(stderr, "\036board %lu %lu %lu\n", U(sim.millis),
+            U(sim.events.count), U(sim.output));
+    if (cvm_sim_find(&sim.bus, 0x4c))
+      fprintf(stderr, "\036temperature %d\n", sim.sensor.celsius);
+    if (cvm_sim_find(&sim.bus, 0x3c)) {
+      fputs("\036oled ", stderr);
+      for (y = 0; y < 64; y++)
+        for (x = 0; x < 128; x += 4) {
+          unsigned i, bits = 0;
+          for (i = 0; i < 4; i++)
+            bits = bits * 2 + cvm_sim_pixel(&sim.display, x + i, y);
+          fputc("0123456789abcdef"[bits], stderr);
+        }
+      fputc('\n', stderr);
+    }
+  }
+  fprintf(stderr, "\036ready %s\n", state.status == CVM_READY ? "paused" :
+          state.status == CVM_HALTED ? "halted" : "trapped");
+  fflush(stderr);
+}
+
 int main(int argc, char **argv) {
   char line[256];
   HostOptions options = {0};
   FILE *commands = stdin, *guest = NULL;
   const char *script = NULL, *data = NULL, *tx = NULL, *rx = NULL;
-  int i, rc = 0, tui = 0, active = 0;
+  int i, rc = 0, tui = 0, studio = 0, active = 0;
   if (argc == 2 && EQ(argv[1], "--help")) {
     usage();
     help();
@@ -589,6 +634,8 @@ int main(int argc, char **argv) {
       remote.timeout = (int)ms;
     } else if (EQ(argv[i], "--tui"))
       tui = 1;
+    else if (EQ(argv[i], "--studio"))
+      studio = 1;
     else if (EQ(argv[i], "-x"))
       script = argv[++i];
     else if (EQ(argv[i], "--input"))
@@ -598,7 +645,7 @@ int main(int argc, char **argv) {
       return 2;
     }
   }
-  if ((!tx && remote.timeout) || (tx && options.profile) || i != argc - 1 ||
+  if ((studio && (tui || script || tx)) || (!tx && remote.timeout) || (tx && options.profile) || i != argc - 1 ||
       argv[i][0] == '-' ||
       ((options.uart_console || options.with_sensor || options.with_oled ||
         options.trace) &&
@@ -651,7 +698,9 @@ int main(int argc, char **argv) {
     interrupted = 0;
     if (tui)
       panel(1);
-    if (!script)
+    if (studio)
+      studio_snapshot();
+    else if (!script)
       fputs("cvmdbg> ", stderr);
     if (!fgets(line, sizeof line, commands)) {
       if (interrupted) {

@@ -24,7 +24,7 @@ and [cvmdbg](debugger.md) provides console source debugging. The
 [HAL](hal.md) has Linux simulations and the [debug agent](debug-protocol.md)
 can control a plain VM over a byte stream. The [simulation lab](simulation.md) now supports a virtual Feather, sensor,
 display, scheduled inputs and an offline catalog. [CVM Studio](studio.md)
-provides a Linux editor and simulator workspace. Physical Feather
+offers a Tk desktop and a Linux console editor. Physical Feather
 firmware and the application loader are planned.
 
 Prioritize the peripheral contract and repeatable headless examples before
@@ -40,7 +40,7 @@ debugger sessions. Hardware bring-up can progress independently.
 | P4 | P2–P3 | Repeat with identical bytecode on RISC-V |
 | M1–M2 | Host tests can start immediately. USB needs P2. | Identify the board and run a RAM upload |
 | M3–M4 | M2 and P3 | Recover from a failed update and debug on hardware |
-| I1–I2 | Host tools, then P1 and D1–D3 | Edit, build, run and debug on Linux |
+| I1–I2 | Host tools, then P1 and D1–D3 | Edit, build, run and debug in simulation |
 | I3 | I2 and M4 | Switch between simulation and the board from the IDE |
 | I4 | I3 and D4 | Open a catalog example offline on each supported desktop OS |
 
@@ -237,8 +237,8 @@ end the session, report the fault and reconnect without replaying a write.
 
 **Available on Linux.** The [workspace](studio.md) implements the counter
 exercise, editable example copies, shared project settings and diagnostics.
-The editor hands off to the debugger. A structured debugger session API
-remains open for inline inspection.
+The editor hands off to the debugger. The Tk desktop uses structured debugger snapshots
+for inline inspection.
 
 Extend the existing terminal workflow first. Keep the virtual screen
 renderer separate from a session API that exposes structured diagnostics,
@@ -255,11 +255,10 @@ silently launch a previous image. Exercise paths containing spaces.
 
 ### I2 — Simulator and source debugging
 
-The standalone [simulation lab](simulation.md) already exercises source
-breakpoints, control edits, pending events and display inspection. Studio now launches
-the same debugger from the editor, collects guest output on return and
-previews the final OLED frame after Run. Inline breakpoints, simultaneous
-editing and inspection, and a graphical frontend remain open.
+The [Tk desktop](studio.md#desktop-quick-start) supports gutter breakpoints,
+source stepping, locals, device input, events and OLED inspection. The
+console editor launches the full debugger TUI. Dedicated watch and stack
+panels remain open. Use debugger commands for these today.
 
 Reuse `cvmdbg` commands and source mapping for breakpoints, stepping,
 locals, watches and the call stack. Show the selected board, memory limits,
@@ -290,7 +289,8 @@ external debug probe.
 Package the CLI, guest libraries, local help, device catalog and console
 workspace together. Test Linux first, then macOS and Windows. Resolve
 shell, path and serial transport differences at the host boundary.
-Prototype a graphical frontend using the proven session and model APIs.
+The Tk workspace has installed SDK tests for all three platforms.
+Self-contained installers and serial transport still need release tests.
 
 **Acceptance.** On each supported OS, start offline on a clean machine,
 open an example from a path containing spaces, build, simulate, inspect a

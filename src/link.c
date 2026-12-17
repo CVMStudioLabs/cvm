@@ -5,6 +5,10 @@
 #include "cvm.h"
 #include "isa.h"
 #include "objects.h"
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
 typedef struct Symbol Symbol;
 struct Symbol {
   char *name;
@@ -180,6 +184,11 @@ int main(int argc, char **argv) {
   int pass;
   Symbol *main_sym;
   Word i;
+#ifdef _WIN32
+  /* The image is arbitrary bytes. Never expand LF to CRLF. */
+  if (_setmode(_fileno(stdout), _O_BINARY) == -1)
+    error("cannot switch image output to binary mode");
+#endif
   if (argc > 1 && (EQS(argv[1], "-mcvm1") || EQS(argv[1], "-mcvm2"))) {
     compact = EQS(argv[1], "-mcvm2");
     argc--;

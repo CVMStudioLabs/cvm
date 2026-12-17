@@ -138,3 +138,13 @@ available at configure time. The session tests use disposable project
 copies. On Linux with curses and xterm terminfo, a pseudo-terminal test
 also drives the picker, editor, simulator, debugger and unsaved-edit prompt.
 It uses a temporary home directory and requires no display or board.
+
+### Tk desktop
+
+With Tk, xvfb-run and xauth on Linux, `studio.desktop` exercises the Tk
+interface under a virtual display. The desktop CI matrix also installs
+into a directory with spaces and runs `python tests/studio/desktop.py "build/Studio SDK/bin"`
+on Windows, macOS and Linux. Run the same command from a desktop or
+prefix it with `xvfb-run -a` on headless Linux. This covers all starter
+programs, debug records, variable and sensor edits, events, LED and OLED
+state, stopping, compile errors and recovery. It requires no physical board.
