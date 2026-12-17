@@ -18,6 +18,7 @@ a read-only image with caller-provided memory and optional byte I/O callbacks.
 - [Peripheral drivers and simulation](docs/peripherals.md) — run a virtual temperature sensor or add an I²C model.
 - [CVM Studio](docs/studio.md) — open the [Tk desktop](docs/studio.md#desktop-quick-start) with `bin/cvmstudio` (Windows uses `python bin/cvmstudio`).
 - [Desktop C library](docs/libc.md) — guest headers, examples and limits.
+- [Fixed-point math](docs/fixed.md) — integer-only arithmetic for embedded guests.
 - [Offline Studio packages](docs/packaging.md) — installers, archives and self-tests.
 - [Versions and releases](docs/releases.md) — identify builds, publish tags and verify downloads.
 - [Pico 2, monitor and IDE roadmap](docs/roadmap.md) — milestones from the first board boot to source debugging over USB.
