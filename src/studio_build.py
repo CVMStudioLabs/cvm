@@ -18,6 +18,7 @@ def compile_unit(source, flags, folder, debug):
     # Forward slashes keep the same include and source-map paths on every host.
     locations = (folder/'locations').as_posix()
     include = ['-I' + Path(s[2:]).as_posix() for s in flags if s.startswith('-I')]
+    include.extend(s for s in flags if s.startswith('-D'))
     source_text = stage('cvmpp', [source.as_posix(), (SDK/'include').as_posix(),
                                   locations, *include])
     tokens = stage('cvmscan', [], source_text)

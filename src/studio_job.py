@@ -21,8 +21,16 @@ class Job:
     def run(self, command, **kwargs):
         if self.cancelled.is_set():
             raise InterruptedError()
-        if '--budget' not in command:
-            return subprocess.run(command, **kwargs)
+        if "--budget" not in command:
+            with subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                  stderr=subprocess.PIPE) as child:
+                self.child = child
+                if self.cancelled.is_set():
+                    self.stop()
+                out, err = child.communicate()
+                if self.cancelled.is_set():
+                    raise InterruptedError()
+                return subprocess.CompletedProcess(command, child.returncode, out, err)
         with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                               stderr=subprocess.PIPE) as child:
             self.child = child
