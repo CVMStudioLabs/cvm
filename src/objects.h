@@ -117,12 +117,20 @@ static int activate(Input *from, const char *name) {
 
 /* Resolve transitive member dependencies until no further symbols are
    requested. Internal control-flow labels stay in their parent function. */
+static char *entry_name = "main";
 static void select_objects(void) {
   int changed;
   Input *obj;
   activate(NULL, "main");
   do {
+    Section *section;
     changed = 0;
+    /* Only a selected startup unit (atexit) wraps the main call. */
+    for (section = sections; section; section = section->next)
+      if (section->owner->selected && EQS(section->name, "__cvm_start")) {
+        entry_name = "__cvm_start";
+        changed |= activate(NULL, entry_name);
+      }
     for (obj = inputs; obj; obj = obj->next) {
       Line *line;
       if (!obj->selected)

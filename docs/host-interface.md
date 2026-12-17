@@ -148,7 +148,8 @@ zero-based indices. Leave unimplemented slots null to keep other IDs stable.
 The callback receives the host context, a borrowed read-only argument array
 and a result pointer. Read only the declared number of words. Return zero
 for success. The VM commits the result and consumes the pending arguments
-only on success. A nonzero callback status traps. External effects cannot
+only on success. CVM_NATIVE_HALT ends execution with the returned word as the guest result.
+Other nonzero callback statuses trap. External effects cannot
 be undone. A guest pointer is a numeric address. For a guest buffer, check
 that its offset is nonzero and within RAM and its length fits in
 `memory_size - offset` before forming a pointer into the host's VM buffer.
@@ -175,3 +176,20 @@ validate widths, values and permissions before touching hardware. Keep
 vendor headers in the board implementation. The core never converts a
 guest address into a physical pointer. As with other VM programs, run
 trusted code and expose only the devices it needs.
+
+## Hosted runtime services
+
+The hosted adapter reserves 17 for [stream operations](libc.md#desktop-files),
+18 for guest termination (one status argument), and 19 for time (one
+selector, zero for Unix seconds and one for clock milliseconds).
+CVM_NATIVE_HALT is a callback status used by service 18. The normal runner,
+profiler and debugger finish the guest and retain its result without calling
+the host process exit function. Custom host tables should reserve this
+status for intentional termination.
+
+To expose another native C library, compile a typed adapter for each host.
+Assign a service ID and arity, translate guest words, bounds-check buffer
+ranges and pass opaque handle indices for resources. Never cast a guest
+word directly to a host address. A shared library loader would also need
+signature metadata, calling convention support, ownership rules and a trust
+policy. Loading native code gives that code the host process's privileges.

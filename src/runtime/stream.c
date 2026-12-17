@@ -3,6 +3,7 @@
  */
 #include <cvm_stream.h>
 #include <stdio.h>
+#include <errno.h>
 
 FILE __cvm_in = {0, 0, 0, EOF};
 FILE __cvm_out = {1, 0, 0, EOF};
@@ -17,6 +18,7 @@ int feof(FILE *f) { return f->end; }
 int ferror(FILE *f) { return f->error; }
 
 static int failed(FILE *f) {
+  errno = EIO;
   f->error = 1;
   return EOF;
 }
@@ -26,6 +28,7 @@ int fflush(FILE *f) {
   if (f)
     handle = f->handle;
   if (__cvm_native(CVM_FILE, CVM_FLUSH, handle, 0, 0)) {
+    errno = EIO;
     if (f)
       f->error = 1;
     return EOF;

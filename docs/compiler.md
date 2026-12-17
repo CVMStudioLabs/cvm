@@ -56,13 +56,16 @@ supported initializer forms. See [globals.c](../examples/vm/globals.c).
 ### Target headers and library
 
 - [string.h](../include/string.h) and [ctype.h](../include/ctype.h) declare
-  a small set of guest functions. Link with `-lguest` as in the
+  the C89 byte string and character families. Link with `-lguest` as in the
   [scanner bootstrap](bootstrap.md).
 - [limits.h](../include/limits.h) supplies integer ranges and character limits.
 - [stddef.h](../include/stddef.h) defines `size_t`, `ptrdiff_t`, `wchar_t`,
   `NULL` and a simple member form of `offsetof`.
 - [stdio.h](../include/stdio.h) provides `EOF`, `getchar`, `putchar` and `puts`.
-  Direct calls to these functions become VM I/O instructions.
+  Direct calls to these functions become VM I/O instructions. Link the
+  [desktop library](libc.md) for streams, formatted input and output, file
+  operations, allocation, time and additional standard utilities. Include
+  [stdarg.h](../include/stdarg.h) to define your own variadic functions.
 - The [HAL headers](../include/hal/) expose individual drivers through
   `<hal/gpio.h>`, `<hal/uart.h>`, `<hal/spi.h>`, `<hal/timer.h>` and
   `<hal/i2c.h>`. Use `<hal/board.h>` for discovery and logical GPIO. Include
@@ -72,7 +75,7 @@ supported initializer forms. See [globals.c](../examples/vm/globals.c).
   `__cvm_native(id, ...)` takes a constant ID and scalar arguments and returns
   an unsigned word. Only services bound by the host are callable.
 
-There is no general host library binding, allocator, formatted I/O or file API.
+Host services are explicitly registered. Arbitrary host library imports are unsupported.
 Use the [preprocessor reference](preprocessor.md) for header search rules.
 
 ### Limits and incomplete checks

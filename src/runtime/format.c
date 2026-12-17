@@ -157,10 +157,10 @@ static int format(Output *out, const char *fmt, va_list args) {
           value /= base;
         } while (value);
       text = digits + 34 - n;
-      if (alt && base == 8 && (!n || *text != '0') && precision <= n)
-        precision = n + 1;
       if (precision > n)
         zeros = precision - n;
+      else if (alt && base == 8 && (!n || *text != '0'))
+        zeros = 1;
       if (zero && !left && precision < 0 && width > n + !!sign + 2 * prefix)
         zeros = width - n - !!sign - 2 * prefix;
     }

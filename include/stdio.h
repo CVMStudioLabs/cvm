@@ -32,6 +32,7 @@ size_t fread(void *, size_t, size_t, FILE *);
 size_t fwrite(const void *, size_t, size_t, FILE *);
 int feof(FILE *);
 int ferror(FILE *);
+void perror(const char *);
 void clearerr(FILE *);
 int fflush(FILE *);
 int fprintf(FILE *, const char *, ...);

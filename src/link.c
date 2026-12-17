@@ -233,7 +233,7 @@ int main(int argc, char **argv) {
         process(obj, pass);
       }
     if (pass == 1) {
-      main_sym = find("main", 0, 0);
+      main_sym = find(entry_name, 0, 0);
       if (!main_sym->code)
         error("main is not code");
       for (i = 0; i < 4; ++i)

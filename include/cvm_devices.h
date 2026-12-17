@@ -21,6 +21,8 @@
 
 #define CVM_I2C_RECEIVE 15
 #define CVM_I2C_SEND 16
+#define CVM_EXIT 18
+#define CVM_TIME 19
 #define CVM_I2C_MAX 128
 #define CVM_I2C_OK 0
 #define CVM_I2C_UNAVAILABLE 1

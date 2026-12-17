@@ -1,5 +1,6 @@
 #include "sim.h"
 #include <stdlib.h>
+#include <time.h>
 #include <string.h>
 
 /* Driver line numbers select bits in separate virtual input/output words.
@@ -131,6 +132,34 @@ static int uart_transmit(void *ctx, unsigned char byte) {
 
 #include "streams.h"
 
+static int guest_exit(void *context, const Word *args, Word *result) {
+  (void)context;
+  *result = args[0];
+  return CVM_NATIVE_HALT;
+}
+
+static int guest_time(void *context, const Word *args, Word *result) {
+  (void)context;
+  if (args[0]) {
+    clock_t ticks = clock();
+    double ms = (double)ticks * 1000.0 / CLOCKS_PER_SEC;
+    *result = ticks == (clock_t)-1 || ms < 0 || ms >= 4294967295.0
+                  ? (Word)-1 : (Word)ms;
+  } else {
+    *result = (Word)time(NULL);
+  }
+  return 0;
+}
+
+static void runtime_services(CvmHal *hal) {
+  hal->services[CVM_FILE].arity = 4;
+  hal->services[CVM_FILE].call = stream_call;
+  hal->services[CVM_EXIT].arity = 1;
+  hal->services[CVM_EXIT].call = guest_exit;
+  hal->services[CVM_TIME].arity = 1;
+  hal->services[CVM_TIME].call = guest_time;
+}
+
 const CvmHost *hosted_init(Sim *s, Cvm *vm, const HostOptions *options,
                            FILE *input) {
   static const CvmRegion gpio = {CVM_GPIO_INPUT, CVM_GPIO_OUTPUT + 3, read_gpio,
@@ -148,10 +177,9 @@ const CvmHost *hosted_init(Sim *s, Cvm *vm, const HostOptions *options,
   if (!options->profile) {
     memset(&s->hal, 0, sizeof s->hal);
     s->hal.host.natives = s->hal.services;
-    s->hal.host.native_count = CVM_FILE + 1;
+    s->hal.host.native_count = CVM_TIME + 1;
     s->hal.host.context = &s->hal;
-    s->hal.services[CVM_FILE].arity = 4;
-    s->hal.services[CVM_FILE].call = stream_call;
+    runtime_services(&s->hal);
     return &s->hal.host;
   }
 
@@ -197,8 +225,7 @@ const CvmHost *hosted_init(Sim *s, Cvm *vm, const HostOptions *options,
   if (options->trace && !sim_load_trace(s, options->trace))
     return NULL;
   cvm_hal_init(&s->hal);
-  s->hal.services[CVM_FILE].arity = 4;
-  s->hal.services[CVM_FILE].call = stream_call;
+  runtime_services(&s->hal);
   if (cvm_hal_board(&s->hal, &s->board))
     return NULL;
   for (i = 0; i < s->board.count; ++i)

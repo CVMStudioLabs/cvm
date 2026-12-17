@@ -53,6 +53,16 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     args.buffers[0].text = (SDK/"examples/desktop/arguments.c").read_text()
     assert args.execute("run", arguments='"two words"') == "Guest exit 0", args.build
     assert args.console.strip() == "two words"
+    # Exercise the same archive on all desktop hosts, including the Windows bridge.
+    for name in ('words', 'heap', 'scan_numbers', 'sort', 'calendar', 'terminate'):
+        sample = Session(create('desktop', base/('runtime-' + name)))
+        sample.buffers[0].text = (SDK/'examples/libc'/f'{name}.c').read_text()
+        result = sample.execute('run', input_data=b'one two\nthree')
+        assert result == 'Guest exit 0', (name, result, sample.build, sample.runtime)
+        if name == 'words':
+            assert sample.console.strip() == 'lines=1 words=3 bytes=13', sample.console
+        if name == 'terminate':
+            assert sample.console == 'BA', sample.console
     theme = base/'theme.json'
     theme.write_text('{"keyword":"#102030", "font_size":12}')
     assert load_theme(theme)['keyword'] == '#102030'

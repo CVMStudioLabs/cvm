@@ -90,3 +90,68 @@ images. Guest pointers are four-byte aligned. Zero-size allocation returns
 NULL and realloc(p, 0) frees p. Allocation failure sets errno to ENOMEM
 and leaves an existing allocation valid. Only free live allocation bases
 or NULL. This allocator assumes valid guest memory and single-threaded use.
+
+## Strings, characters and general utilities
+
+The C89 string.h and ctype.h families use single-byte characters and the
+C locale. Comparison of raw memory uses unsigned bytes. memmove supports
+overlap. strtok retains one cursor, so nested tokenization needs a different
+approach. strcoll and strxfrm use byte order.
+
+stdlib.h includes abs, labs, div, ldiv, atoi, atol, strtol, strtoul, rand,
+srand, qsort and bsearch. The sort is iterative heapsort with constant extra
+storage. Comparators are guest functions. The random sequence is predictable
+and unsuitable for secrets. Reset errno to zero before checking for range
+errors from strtol or strtoul. errno.h provides EDOM, ERANGE, ENOMEM, EIO
+and EINVAL. strerror describes these portable codes.
+
+## Locale, time and process services
+
+* locale.h supports the C locale. The multibyte functions in stdlib.h use
+  one byte per character, with wchar_t values from 0 through 255.
+* time.h uses unsigned 32-bit Unix seconds, UTC for localtime and gmtime,
+  and host clock ticks scaled to milliseconds. It provides time, clock,
+  mktime, gmtime, localtime, strftime, asctime and ctime. The supported
+  calendar runs from 1970 into February 2106. Use a copy of the returned
+  struct tm when retaining two dates. A calendar operation may reuse it.
+* assert.h checks a condition and reports failure on stderr. Define NDEBUG
+  before inclusion to suppress evaluation. Diagnostics omit expression text.
+* exit stops the guest with a status. A selected termination unit supplies
+  a reserved entry wrapper, __cvm_start, so returning from main also runs
+  up to 32 atexit handlers in reverse registration order. abort terminates
+  with failure and skips these handlers. Forced stops and VM traps skip them.
+* signal.h supports synchronous raise with guest handlers for SIGABRT,
+  SIGFPE, SIGILL, SIGINT, SIGSEGV and SIGTERM. Handlers reset to SIG_DFL
+  before dispatch. Ignored signals return successfully. VM faults and host
+  OS signals are independent. No asynchronous guest callbacks are installed.
+* perror uses the guest errno codes. Opening an unavailable file and stream
+  transfer failures report EIO. Host-specific error numbers are not exposed.
+
+## Desktop walkthrough
+
+1. Create a **Desktop VM** project in Studio. Keep the default guest library
+   and choose Debug. Copy [words.c](../examples/libc/words.c) into main.c.
+   Installed examples live under `share/cvm/examples/libc`.
+2. In Program input, enter `one two`, one newline and `three` without a final
+   newline. Leave Interactive Run and file access off. Run the program.
+   The expected output is `lines=1 words=3 bytes=13`.
+3. Set a breakpoint on the line incrementing the word count. Debug, continue
+   to the breakpoint, inspect c and in_word, then step over the increment.
+   Continue through the remaining words. Try changing the whitespace.
+4. Open **Help → Desktop C library** for this guide. To run from the shell
+   use the following commands from a built checkout.
+
+```sh
+bin/cvmcc -g examples/libc/words.c -lguest -o build/words.cvm
+printf 'one two\nthree' | bin/cvm build/words.cvm
+```
+
+## Compatibility limits
+
+This is a C89-oriented library for CVM2. It does not claim full ISO C
+conformance. Floating point, math.h, float.h, atof, strtod, difftime,
+setjmp/longjmp, host environment access and command execution are absent.
+No gets or tmpnam is provided. Use fgets and tmpfile. There is no general
+dynamic loader. Native libraries need explicit bindings. The embedded core
+does not require these hosted services or a heap. An embedding that verifies
+an image must bind all native services retained by the linker.
