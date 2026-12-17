@@ -1,0 +1,159 @@
+"""Machine preferences and disposable per-project editor state."""
+import hashlib
+import json
+from pathlib import Path
+import re
+import tkinter as tk
+from tkinter import font, messagebox, ttk
+
+from cvmproject import SDK, user_directory
+from studio_session import save_json
+from studio_settings import load_theme
+
+KEYS = {'Run': 'F5', 'Debug': 'F6', 'Build': 'F7', 'Next error': 'F8',
+        'Next': 'F10', 'Step': 'F11', 'Stop': 'Escape'}
+DEFAULTS = dict(family='', size=0, palette='Personal', indent=2, tabs=False,
+                reopen=False, keys=KEYS)
+
+
+def read_state(path):
+    try:
+        if path.stat().st_size <= 16384:
+            value = json.loads(path.read_text(encoding='utf-8'))
+            if isinstance(value, dict):
+                return value
+    except (OSError, ValueError, RecursionError):
+        pass
+    return {}
+
+
+def preferences():
+    data = {**DEFAULTS, **read_state(user_directory()/'preferences.json')}
+    keys = data['keys']
+    if (not isinstance(keys, dict) or keys.keys() != KEYS.keys() or
+            not all(isinstance(k, str) and re.fullmatch(r'F(?:[1-9]|1[0-2])|Escape', k)
+                    for k in keys.values()) or len(set(keys.values())) != len(KEYS) or
+            not isinstance(data['family'], str) or data['palette'] not in ('Personal', 'Light', 'Dark')
+            or type(data['size']) is not int or data['size'] not in (0, *range(8, 25))
+            or type(data['indent']) is not int or not 1 <= data['indent'] <= 8
+            or type(data['tabs']) is not bool or type(data['reopen']) is not bool):
+        return DEFAULTS.copy()
+    return data
+
+
+def personal_theme():
+    palette = preferences()['palette']
+    if palette == 'Personal':
+        path = user_directory()/'theme.json'
+        return load_theme(path if path.is_file() else None)
+    return load_theme(SDK/'themes'/('%s.json' % palette.lower()))
+
+
+def state_file(session):
+    return session.local.with_name(session.local.name.replace('settings.json', 'workspace.json'))
+
+
+def fingerprint(buf):
+    return hashlib.sha256(buf.text.encode()).hexdigest()
+
+
+def remember(app):
+    try:
+        save_json(user_directory()/'windows.json',
+                  dict(geometry=app.root.geometry(), paths=list(map(str, app.paths))))
+        if not app.session or app.session.local.parent.is_symlink():
+            return
+        files = {}
+        for e in app.editors:
+            name = e.buf.path.relative_to(app.session.path.parent).as_posix()
+            files[name] = dict(cursor=e.text.index('insert'), points=sorted(e.points),
+                               digest=fingerprint(e.buf))
+        save_json(state_file(app.session), dict(active=app.tabs.index('current'),
+                  divider=app.center.sashpos(0), files=files))
+    except (OSError, ValueError, tk.TclError):
+        app.status.set('Unable to write workspace state')
+
+
+def restore(app):
+    data = read_state(state_file(app.session))
+    if not isinstance(data.get('files'), dict):
+        return
+    for e in app.editors:
+        row = data['files'].get(e.buf.path.relative_to(app.session.path.parent).as_posix())
+        if not isinstance(row, dict) or row.get('digest') != fingerprint(e.buf):
+            continue
+        cursor = row.get('cursor')
+        if isinstance(cursor, str) and re.fullmatch(r'\d{1,8}\.\d{1,8}', cursor):
+            e.text.mark_set('insert', cursor)
+            e.text.see(cursor)
+        if isinstance(row.get('points'), list):
+            e.points = {i for i in row['points'] if type(i) is int and 0 < i <= e.buf.text.count('\n')+1}
+            e.lines()
+    n = data.get('active')
+    if type(n) is int and 0 <= n < len(app.editors):
+        app.tabs.select(n)
+    pos = data.get('divider')
+    if type(pos) is int and pos > 60:
+        app.center.sashpos(0, min(pos, max(90, app.center.winfo_height()-95)))
+
+
+def window_state(root):
+    state = read_state(user_directory()/'windows.json')
+    dims = re.fullmatch(r'(\d{3,4})x(\d{3,4})\+(\d{1,4})\+(\d{1,4})', str(state.get('geometry')))
+    if dims:
+        w, h, x, y = map(int, dims.groups())
+        if w+x <= root.winfo_screenwidth() and h+y <= root.winfo_screenheight():
+            root.geometry(dims.group())
+    paths = state.get('paths')
+    return [Path(p) for p in paths[:10] if isinstance(p, str) and Path(p).is_absolute()] if isinstance(paths, list) else []
+
+
+class Preferences(tk.Toplevel):
+    def __init__(self, app):
+        super().__init__(app.root)
+        self.transient(app.root)
+        self.title('Studio preferences')
+        self.app = app
+        pages = ttk.Notebook(self)
+        pages.pack(fill='both', expand=True, padx=10, pady=10)
+        self.values = {}
+        for title, fields in [('Editor', [('family', 'Font', ['', *sorted(font.families())]),
+                                          ('size', 'Size (0 uses theme)', [0, *range(8,25)]),
+                                          ('palette', 'Theme', ['Personal', 'Light', 'Dark']),
+                                          ('indent', 'Indent width', list(range(1,9)))]),
+                              ('Shortcuts', [(k,k, ['Escape', *['F%d'%i for i in range(1,13)]]) for k in KEYS])]:
+            page = ttk.Frame(pages, padding=15)
+            pages.add(page, text=title)
+            for i, (name, label, options) in enumerate(fields):
+                var = self.values[name] = tk.StringVar(self)
+                ttk.Label(page, text=label).grid(row=i, column=0, sticky='w', padx=6)
+                ttk.Combobox(page, textvariable=var, state='readonly', values=options,
+                             width=27).grid(row=i, column=1, pady=5)
+            if title == 'Editor':
+                for key, label in [('tabs', 'Insert literal tabs'), ('reopen', 'Reopen last project on startup')]:
+                    var = self.values[key] = tk.BooleanVar(self)
+                    ttk.Checkbutton(page, text=label, variable=var).grid(columnspan=2, sticky='w', pady=4)
+        self.fill(app.prefs)
+        ttk.Label(self, text='Restart Studio to apply changes.').pack()
+        buttons = ttk.Frame(self, padding=10)
+        buttons.pack(fill='x')
+        for name, action in [('Restore defaults', lambda: self.fill(DEFAULTS)), ('Cancel', self.destroy), ('Save', self.save)]:
+            ttk.Button(buttons, text=name, command=action).pack(side='left', padx=4)
+        self.grab_set()
+
+    def fill(self, data):
+        for name, var in self.values.items():
+            var.set(data['keys'][name] if name in KEYS else data[name])
+
+    def save(self):
+        data = {name: var.get() for name,var in self.values.items()}
+        data['keys'] = {k:data.pop(k) for k in KEYS}
+        if len(set(data['keys'].values())) != len(KEYS):
+            return messagebox.showerror('Preferences', 'Each shortcut must be unique.', parent=self)
+        for key in ('size', 'indent'):
+            data[key] = int(data[key])
+        try:
+            save_json(user_directory()/'preferences.json', data)
+        except OSError as error:
+            return messagebox.showerror('Preferences', str(error), parent=self)
+        self.destroy()

@@ -16,6 +16,7 @@ class Editor:
     def __init__(self, app, buf):
         self.app, self.buf = app, buf
         self.theme = app.theme
+        self.unit = '\t' if app.prefs['tabs'] else ' ' * app.prefs['indent']
         self.frame = ttk.Frame(app.tabs)
         self.gutter = tk.Canvas(self.frame, width=55, bg=self.theme['gutter'], highlightthickness=0)
         self.gutter.pack(side='left', fill='y')
@@ -25,7 +26,7 @@ class Editor:
                                 relief='flat', padx=10, pady=6, width=42, height=12,
                                 bg=self.theme['background'], fg=self.theme['text'], insertbackground=self.theme['accent'], font=app.mono,
                                 selectbackground=self.theme['selection'], selectforeground=self.theme['text'],
-                                tabs=(app.mono.measure('    '),))
+                                tabs=(app.mono.measure(' ' * app.prefs['indent']),))
         horizontal = ttk.Scrollbar(self.frame, orient='horizontal', command=t.xview)
         horizontal.pack(side='bottom', fill='x')
         t.configure(xscrollcommand=horizontal.set)
@@ -61,13 +62,13 @@ class Editor:
                 self.text.delete('sel.first', 'sel.last')
             line = self.text.get('insert linestart', 'insert')
             spaces = re.match(r'[ \t]*', line).group()
-            self.text.insert('insert', '\n' + spaces + ('  ' if line.rstrip().endswith('{') else ''))
+            self.text.insert('insert', '\n' + spaces + (self.unit if line.rstrip().endswith('{') else ''))
             self.text.see('insert')
         return 'break'
 
     def indent(self, event):
         if not self.app.job:
-            self.text.insert('insert', '  ')
+            self.text.insert('insert', self.unit)
         return 'break'
 
     def lines(self, event=None):

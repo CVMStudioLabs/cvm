@@ -7,6 +7,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog, ttk
 from tkinter import font as tkfont
 
+import studio_workspace as workspace
 from studio_editor import Editor
 from studio_job import Job
 from studio_session import EXAMPLES, Session, create, new_project
@@ -15,6 +16,7 @@ from studio_settings import Settings, TARGETS, load_theme, target_name
 
 class Desktop:
     def __init__(self, root, theme=None, fixed_theme=False):
+        self.prefs = workspace.preferences()
         self.base_theme = theme or load_theme()
         self.fixed_theme = fixed_theme
         self.theme = self.base_theme
@@ -32,13 +34,17 @@ class Desktop:
         self.project = tk.StringVar(value='No project open')
         self.temp = tk.StringVar(value='23')
         self.mono = tkfont.nametofont('TkFixedFont').copy()
-        self.mono.configure(size=self.theme['font_size'])
+        if self.prefs['family']:
+            self.mono.configure(family=self.prefs['family'])
+        self.mono.configure(size=self.prefs['size'] or self.theme['font_size'])
         root.title('CVM Studio')
         root.geometry('%dx%d' % (min(1150, root.winfo_screenwidth()-30),
                                  min(750, root.winfo_screenheight()-80)))
         root.minsize(850, 560)
         root.protocol('WM_DELETE_WINDOW', self.close)
+        self.paths = workspace.window_state(root)
         self.widgets()
+        self.recent_menu()
         root.after(30, self.poll)
 
     def widgets(self):
@@ -112,7 +118,7 @@ class Desktop:
         self.stdin.pack(fill='x', pady=6)
         ttk.Label(self.host, text='Used on Run and Debug.\nEmpty input sends EOF.',
                   foreground=self.theme['muted']).pack(anchor='w', pady=5)
-        center = ttk.Panedwindow(root, orient='vertical')
+        self.center = center = ttk.Panedwindow(root, orient='vertical')
         center.pack(fill='both', expand=True, padx=1, pady=1)
         self.tabs = ttk.Notebook(center)
         center.add(self.tabs, weight=4)
@@ -145,13 +151,13 @@ class Desktop:
             self.logs.add(view, text=name)
             self.views[name] = view
         self.views['Build'].bind('<Double-1>', self.next_error)
-        for key, name in [('F5', 'Run'), ('F6', 'Debug'), ('F10', 'Next'), ('F11', 'Step'),
-                          ('Escape', 'Stop'), ('F7', 'Build')]:
-            root.bind('<%s>' % key, lambda e, n=name: self.buttons[n].invoke())
+        keys = self.prefs['keys']
+        for name, key in keys.items():
+            action = self.next_error if name == 'Next error' else self.buttons[name].invoke
+            root.bind('<%s>' % key, lambda e, action=action: action())
         mod = 'Command' if sys.platform == 'darwin' else 'Control'
         root.bind('<%s-s>' % mod, lambda e: self.buttons['Save'].invoke())
         root.bind('<%s-o>' % mod, lambda e: self.buttons['Open'].invoke())
-        root.bind('<F8>', self.next_error)
         root.bind('<%s-f>' % mod, self.find)
         root.bind('<%s-g>' % mod, self.goto)
         self.search = ''
@@ -161,16 +167,16 @@ class Desktop:
                                        ('New Desktop VM project…', lambda: self.new('desktop')),
                                        ('New simulator project…', lambda: self.new('hello')), ('Open…', self.open),
                                        ('Save all', self.buttons['Save'].invoke),
-                                       ('Quit', self.close)]),
+                                       ('Preferences…', lambda: workspace.Preferences(self)), ('Quit', self.close)]),
                              ('Edit', [('Undo', lambda: self.edit('Undo')),
                                        ('Redo', lambda: self.edit('Redo')),
                                        ('Find…', self.find), ('Go to line…', self.goto)]),
                              ('Project', [('Project settings…', self.preferences),
-                                          ('Build  F7', self.buttons['Build'].invoke),
-                                          ('Next diagnostic  F8', self.next_error),
-                                          ('Run  F5', self.buttons['Run'].invoke),
-                                          ('Debug  F6', self.buttons['Debug'].invoke),
-                                          ('Stop  Esc', self.stop)])]:
+                                          ('Build  ' + keys['Build'], self.buttons['Build'].invoke),
+                                          ('Next diagnostic  ' + keys['Next error'], self.next_error),
+                                          ('Run  ' + keys['Run'], self.buttons['Run'].invoke),
+                                          ('Debug  ' + keys['Debug'], self.buttons['Debug'].invoke),
+                                          ('Stop  ' + keys['Stop'], self.stop)])]:
             sub = tk.Menu(menu, tearoff=False)
             menu.add_cascade(label=group, menu=sub)
             for label, action in items:
@@ -337,6 +343,7 @@ class Desktop:
         except (OSError, ValueError, TypeError, RecursionError) as error:
             messagebox.showerror('Cannot open project', str(error))
             return
+        workspace.remember(self)
         palette = self.base_theme
         local = session.local.parent/'theme.json'
         if not self.fixed_theme and local.is_file():
@@ -354,18 +361,23 @@ class Desktop:
             for child in self.root.winfo_children():
                 child.destroy()
             self.theme = palette
-            self.mono.configure(size=palette['font_size'])
+            self.mono.configure(size=self.prefs['size'] or palette['font_size'])
             self.widgets()
         self.session = session
         self.stdin.delete('1.0', 'end')
         self.paths = [session.path] + [p for p in self.paths if p != session.path][:9]
-        self.recent.delete(0, 'end')
-        for item in self.paths:
-            self.recent.add_command(label=str(item), command=lambda p=item: self.load(p))
+        self.recent_menu()
         self.project.set(session.path.parent.name)
         self.refresh_files()
         self.settings()
+        self.root.update_idletasks()
+        workspace.restore(self)
         self.status.set(str(session.path))
+
+    def recent_menu(self):
+        self.recent.delete(0, 'end')
+        for item in self.paths:
+            self.recent.add_command(label=str(item), command=lambda p=item: self.load(p))
 
     def settings(self):
         plan = self.session.plan
@@ -594,6 +606,7 @@ class Desktop:
                 if self.closing:
                     self.closing = False
                     if self.confirm():
+                        workspace.remember(self)
                         self.root.destroy()
                         return
             elif self.job.cancelled.is_set():
@@ -665,4 +678,5 @@ class Desktop:
             self.closing = True
             self.stop()
         elif self.confirm():
+            workspace.remember(self)
             self.root.destroy()
