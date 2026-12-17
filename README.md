@@ -13,6 +13,7 @@ a read-only image with caller-provided memory and optional byte I/O callbacks.
 - [Virtual machine](docs/vm.md) — execution model, instruction set, image format and embedding API.
 - [Host interface](docs/host-interface.md) — native calls, controlled MMIO and simulated peripherals.
 - [Embedded reference platform](docs/embedded.md) — Adafruit Feather RP2350, proposed memory budget and hardware checks.
+- [Desktop VM projects](docs/studio.md#desktop-vm-projects) — choose a target and build type, run local programs and [customize the editor](docs/studio.md#appearance).
 - [Simulation lab](docs/simulation.md) — run `bin/cvmlab show weather` after building to replay a sensor disconnect and view the virtual OLED.
 - [Peripheral drivers and simulation](docs/peripherals.md) — run a virtual temperature sensor or add an I²C model.
 - [CVM Studio](docs/studio.md) — open the [Tk desktop](docs/studio.md#desktop-quick-start) with `bin/cvmdesk` (Windows uses `python bin/cvmdesk`) or the Linux console editor with `bin/cvmstudio`.
