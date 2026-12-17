@@ -1,6 +1,9 @@
 #!/bin/sh
 set -eu
 root=$(CDPATH='' cd "$(dirname "$0")/.." && pwd)
+if [ "$#" = 1 ] && [ "$1" = --version ]; then
+    exec "$root/bin/backend" --version
+fi
 if [ "$#" != 3 ] || [ "$2" != -o ]; then
     echo 'usage: cvmcc-llvm input.c -o output.cvm' >&2
     exit 2

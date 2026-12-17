@@ -1,4 +1,5 @@
 /* C89 hosted benchmark. Keep image loading and profiling outside the timer. */
+#include "tool_version.h"
 #include "profile.h"
 #include <errno.h>
 #include <stdio.h>
@@ -32,6 +33,8 @@ int main(int argc, char **argv) {
   char *end;
   double samples[5], ms;
   clock_t start, stop;
+  if (version_requested(argc, argv))
+    return 0;
   if (argc != 3)
     fail("usage: cvmbench image.cvm expected-word");
   errno = 0;

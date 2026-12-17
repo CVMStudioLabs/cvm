@@ -1,6 +1,7 @@
 /** @file
  * @brief Parse the token stream and recover at grammar boundaries.
  */
+#include "tool_version.h"
 #include "tree.h"
 #include <errno.h>
 #include <limits.h>
@@ -581,6 +582,8 @@ int main(int argc, char **argv) {
   Node **tail = &tok, *root = NULL, *prev = NULL;
   FILE *map = NULL;
   const char *setting = getenv("CVM_MAX_ERRORS");
+  if (version_requested(argc, argv))
+    return 0;
   if (setting)
     limit = error_limit(setting);
   for (i = 1; i < argc; i++) {

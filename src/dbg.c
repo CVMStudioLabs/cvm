@@ -1,4 +1,5 @@
 /* Hosted instruction debugger. Guest output owns stdout. */
+#include "tool_version.h"
 #include "debug.h"
 #include "debugger/expr.h"
 #include "debugger/remote.h"
@@ -652,6 +653,8 @@ int main(int argc, char **argv) {
   FILE *commands = stdin, *guest = NULL;
   const char *script = NULL, *data = NULL, *tx = NULL, *rx = NULL;
   int i, rc = 0, tui = 0, studio = 0, active = 0;
+  if (version_requested(argc, argv))
+    return 0;
   if (argc == 2 && EQ(argv[1], "--help")) {
     usage();
     help();

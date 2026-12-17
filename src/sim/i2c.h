@@ -5,6 +5,9 @@
 #define CVM_SIM_I2C_H
 #include "../hal/hal.h"
 
+/** SDK release of the linked library. */
+const char *cvm_sim_version(void);
+
 /** Callbacks return zero for success. Omit unsupported operations.
  * Reads may have side effects. Reset restores the configured initial state.
  */

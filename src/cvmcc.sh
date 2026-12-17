@@ -1,6 +1,9 @@
 #!/bin/sh
 set -eu
 root=$(CDPATH='' cd "$(dirname "$0")/.." && pwd)
+if [ "$#" = 1 ] && [ "$1" = --version ]; then
+    exec "$root/bin/cvmpp" --version
+fi
 bin=${CVM_BINDIR:-$root/bin}
 usage() {
     cat <<'HELP'
@@ -22,6 +25,7 @@ Usage: cvmcc [options] input.c [more.c file.cvo ...]
   -O0, -O1, -O2       baseline, optimize temporaries, promote locals (default -O2)
   -std=c89            select the supported C dialect
   -v                  print stages on stderr
+  --version           print the SDK version
   -h, --help          show this help
   -L DIR, -l NAME     search DIR for libNAME.cva
   -Map FILE           write a linker symbol and resource report

@@ -1,3 +1,4 @@
+#include "tool_version.h"
 #include "isa.h"
 #include <fstream>
 #include <llvm/IR/Instructions.h>
@@ -373,6 +374,8 @@ struct Backend {
   }
 };
 int main(int argc, char **argv) {
+  if (version_requested(argc, argv))
+    return 0;
   if (argc != 3)
     return 2;
   LLVMContext ctx;

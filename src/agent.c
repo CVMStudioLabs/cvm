@@ -1,4 +1,5 @@
 /* Hosted adapter. The transport uses stdin/stdout exclusively. */
+#include "tool_version.h"
 #include "debugger/agent.h"
 #include "isa.h"
 #include "sim.h"
@@ -36,6 +37,8 @@ int main(int argc, char **argv) {
   int i;
   Sim sim;
   const CvmHost *host = NULL;
+  if (version_requested(argc, argv))
+    return 0;
   for (i = 1; i < argc - 1; ++i)
     if (!host_option(argv, &i, &options))
       return 2;

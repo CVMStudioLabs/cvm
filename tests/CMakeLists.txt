@@ -330,3 +330,18 @@ foreach(case encoding invalid reset)
   add_test(NAME tmp102.${case} COMMAND sim_tmp102 ${case})
   set_tests_properties(tmp102.${case} PROPERTIES LABELS "simulation;peripheral;vm" TIMEOUT 5)
 endforeach()
+
+add_executable(native_versions version.c)
+target_link_libraries(native_versions PRIVATE cvm_core cvm_sim cvm_hal)
+add_test(NAME sdk.native_versions COMMAND native_versions)
+if(TARGET cvmcc AND NOT WIN32 AND NOT CMAKE_CROSSCOMPILING)
+  add_test(NAME sdk.guest_versions COMMAND sh -ec
+    "bin/cvmcc examples/vm/library_versions.c -lguest -lperipherals -o build/versions.cvm && bin/cvm build/versions.cvm")
+  set_tests_properties(sdk.guest_versions PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+endif()
+if(Python3_Interpreter_FOUND AND NOT CMAKE_CROSSCOMPILING)
+  foreach(case header tag packages stable prerelease)
+    add_test(NAME release.${case} COMMAND "${Python3_EXECUTABLE}" -B
+      "${CMAKE_CURRENT_SOURCE_DIR}/release_checks.py" Release.test_${case})
+  endforeach()
+endif()

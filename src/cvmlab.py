@@ -6,7 +6,7 @@ import subprocess
 import sys
 import tempfile
 
-from cvmproject import BIN, SDK, catalog, project, render_oled, require
+from cvmproject import BIN, SDK, VERSION, catalog, project, render_oled, require
 
 
 def show(path):
@@ -26,6 +26,7 @@ def show(path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--version', action='version', version='CVM ' + VERSION)
     parser.add_argument('action', choices=['list', 'check', 'run', 'debug', 'show'])
     parser.add_argument('project', nargs='?', default='thermometer',
                         help='thermometer, weather, a device ID, or a local project JSON file')

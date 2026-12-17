@@ -1,6 +1,7 @@
 /** @file
  * @brief Resolve object symbols and write a linked guest image.
  */
+#include "tool_version.h"
 #include "common.h"
 #include "cvm.h"
 #include "isa.h"
@@ -184,6 +185,8 @@ int main(int argc, char **argv) {
   int pass;
   Symbol *main_sym;
   Word i;
+  if (version_requested(argc, argv))
+    return 0;
 #ifdef _WIN32
   /* The image is arbitrary bytes. Never expand LF to CRLF. */
   if (_setmode(_fileno(stdout), _O_BINARY) == -1)

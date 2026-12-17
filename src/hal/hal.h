@@ -7,6 +7,9 @@
 #include "../cvm_devices.h"
 #include "events.h"
 
+/** SDK release of the linked library. */
+const char *cvm_hal_version(void);
+
 /** Console callbacks follow the existing Cvm convention. The device
    callbacks below return zero on success and nonzero on failure. */
 typedef struct {

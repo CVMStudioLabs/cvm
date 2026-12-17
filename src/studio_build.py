@@ -62,6 +62,10 @@ def build(args, folder):
 
 
 def main():
+    if sys.argv[1:] == ['--version']:
+        from cvmproject import VERSION
+        print('CVM ' + VERSION)
+        return
     try:
         with tempfile.TemporaryDirectory() as scratch:
             build(sys.argv[1:], Path(scratch))

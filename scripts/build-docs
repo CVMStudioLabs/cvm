@@ -17,6 +17,7 @@ GENERATE_LATEX = NO
 DEFAULTS
     echo "USE_MDFILE_AS_MAINPAGE = \"$PWD/README.md\""
     if [ -f docs/Doxyfile ]; then cat docs/Doxyfile; echo; fi
+    sed -n 's/^#define CVM_VERSION /PROJECT_NUMBER = /p' include/cvm_version.h
     echo 'OUTPUT_DIRECTORY = doc/out'
     echo 'GENERATE_HTML = YES'
     echo 'HTML_OUTPUT = html'

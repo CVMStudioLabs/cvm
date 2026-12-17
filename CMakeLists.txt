@@ -116,7 +116,7 @@ install(DIRECTORY examples/simulation/ DESTINATION share/cvm/examples/simulation
 install(FILES libraries/emc2101/device.json DESTINATION share/cvm/libraries/emc2101)
 install(FILES libraries/tmp102/device.json DESTINATION share/cvm/libraries/tmp102)
 install(FILES examples/peripherals/temperature.c examples/peripherals/tmp102.c DESTINATION share/cvm/examples/peripherals)
-install(FILES src/checksum.h src/cvm.h src/debug.h src/profile.h src/isa.h include/cvm_devices.h
+install(FILES src/checksum.h src/cvm.h src/debug.h src/profile.h src/isa.h include/cvm_version.h include/cvm_devices.h
         DESTINATION include/cvm)
 install(FILES src/hal/hal.h src/hal/events.h DESTINATION include/cvm/hal)
 install(DIRECTORY docs/ DESTINATION share/doc/cvm FILES_MATCHING PATTERN "*.md")
@@ -131,9 +131,9 @@ if(WIN32)
   # Studio builds from native stages and needs no POSIX command interpreter.
   foreach(name guest peripherals)
     if(name STREQUAL "guest")
-      set(units src/runtime/string.c src/runtime/ctype.c)
+      set(units src/runtime/string.c src/runtime/ctype.c src/runtime/guest_version.c)
     else()
-      set(units libraries/tmp102/tmp102.c libraries/emc2101/emc2101.c libraries/ssd1306/ssd1306.c)
+      set(units libraries/tmp102/tmp102.c libraries/emc2101/emc2101.c libraries/peripherals_version.c libraries/ssd1306/ssd1306.c)
     endif()
     add_custom_target(${name}_library ALL
       COMMAND "${Python3_EXECUTABLE}" "${driver}" --archive "${lib_dir}/lib${name}.cva" ${units}
@@ -156,7 +156,7 @@ else()
       COMMAND sh scripts/guest-library
       WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
       DEPENDS cvmcc "${driver}" cvmpp cvmscan cvmparse cvmgen
-              scripts/guest-library src/cvmar.sh src/runtime/ctype.c src/runtime/string.c
+              scripts/guest-library include/cvm_version.h include/cvm_libraries.h src/cvmar.sh src/runtime/ctype.c src/runtime/guest_version.c src/runtime/string.c
               include/ctype.h include/string.h include/stddef.h
       VERBATIM)
     add_custom_target(guest_library ALL DEPENDS "${lib_dir}/libguest.cva")
@@ -167,7 +167,7 @@ else()
       COMMAND sh scripts/peripheral-library
       WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
       DEPENDS cvmcc "${driver}" cvmpp cvmscan cvmparse cvmgen
-              scripts/peripheral-library src/cvmar.sh libraries/emc2101/emc2101.c
+              scripts/peripheral-library include/cvm_version.h include/cvm_libraries.h src/cvmar.sh libraries/emc2101/emc2101.c libraries/peripherals_version.c
               libraries/ssd1306/ssd1306.c include/displays/ssd1306.h
               libraries/tmp102/tmp102.c include/sensors/tmp102.h
               include/sensors/emc2101.h include/hal/i2c.h include/cvm_devices.h

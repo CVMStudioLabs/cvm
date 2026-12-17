@@ -32,12 +32,19 @@ static const char *kind(char *s) {
   return "op";
 }
 #ifndef CVM_BOOTSTRAP
+#include "tool_version.h"
 static void emit_token(int row, int col, const char *kind, const char *token) {
   printf("%d:%d %s %s\n", row, col, kind, token);
 }
-#endif
+int main(int argc, char **argv) {
+#else
 int main(void) {
+#endif
   char line[8192], s[LEN], *p;
+#ifndef CVM_BOOTSTRAP
+  if (version_requested(argc, argv))
+    return 0;
+#endif
   while (read_line(stdin, line)) {
     p = line;
     while ((p = lex(p, s)) != NULL) {

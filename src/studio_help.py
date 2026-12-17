@@ -3,7 +3,7 @@ import sys
 import tkinter as tk
 from tkinter import messagebox, ttk
 
-from cvmproject import ROOT
+from cvmproject import ROOT, VERSION
 
 
 def manuals():
@@ -75,8 +75,8 @@ def install(app, menu):
                          ('Simulator', 'simulation'), ('Compiler', 'compiler')]:
         help_menu.add_command(label=label, command=lambda t=topic: manual(app, t))
     help_menu.add_command(label='About', command=lambda: messagebox.showinfo(
-        'CVM Studio', 'CVM Studio\nANSI C compiler and VM\nPython %s · Tk %s' %
-        (sys.version.split()[0], app.root.tk.call('info', 'patchlevel'))))
+        'CVM Studio', 'CVM Studio %s\nANSI C compiler and VM\nPython %s · Tk %s' %
+        (VERSION, sys.version.split()[0], app.root.tk.call('info', 'patchlevel'))))
     used = app.prefs['keys'].values()
     if 'F1' not in used:
         app.root.bind('<F1>', lambda event: manual(app, 'debugger' if app.ready else 'studio'))
