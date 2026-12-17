@@ -13,3 +13,13 @@ pointer. The VM instruction set and calling convention remain unchanged.
 Read promoted integers, long values or pointers. A list can be copied by
 assignment and must not outlive the call. Aggregates and floating point
 are unsupported. Reading past the end or using a mismatched type is undefined.
+
+## Formatted output
+
+`<stdio.h>` provides printf, sprintf, snprintf and their v-prefixed forms.
+Use snprintf for bounded buffers. Its return value excludes the terminator
+and counts all characters that would have been written, even with size zero.
+Supported conversions are d, i, u, o, x, X, c, s, p, n and % with integer
+flags, width, precision, dynamic * fields and h, l or z sizes. Guest pointers
+print as hexadecimal offsets. Unsupported conversions return a negative value.
+See [format](../examples/libc/format.c) and [truncation](../examples/libc/truncate.c).

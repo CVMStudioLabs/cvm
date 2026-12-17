@@ -132,7 +132,7 @@ bin/cvmbench: build/make/runner.o lib/libcvm_core.a | bin
 benchmark-python: all bin/cvmbench
 	python3 benchmarks/compare_python.py
 
-lib/libguest.cva: scripts/guest-library include/cvm_version.h include/cvm_libraries.h src/runtime/string.c src/runtime/ctype.c src/runtime/guest_version.c include/string.h include/ctype.h include/stddef.h bin/cvmcc bin/cvmar $(TOOLS) | lib
+lib/libguest.cva: scripts/guest-library $(wildcard src/runtime/*.c include/*.h) bin/cvmcc bin/cvmar $(TOOLS) | lib
 	sh scripts/guest-library
 
 lib/libperipherals.cva: libraries/tmp102/tmp102.c include/sensors/tmp102.h scripts/peripheral-library include/cvm_version.h include/cvm_libraries.h libraries/emc2101/emc2101.c libraries/peripherals_version.c libraries/ssd1306/ssd1306.c include/displays/ssd1306.h include/sensors/emc2101.h include/hal/i2c.h include/cvm_devices.h bin/cvmcc bin/cvmar $(TOOLS) | lib
