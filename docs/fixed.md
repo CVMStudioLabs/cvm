@@ -31,3 +31,13 @@ before a sequence and check after it. FX_OVERFLOW means the rounded value
 exceeded the signed range. Saturation selects the nearest endpoint, checked
 mode returns zero and wrapping keeps the low word. All modes record errors.
 Other flags are FX_DIVZERO, FX_DOMAIN, FX_INVALID and FX_BUFFER.
+
+## Intermediate precision
+
+The private arithmetic in libraries/fixed/wide.c uses two unsigned words.
+Multiplication combines four 16-bit products. Division returns a two-word
+quotient and the exact remainder, including when the dividend exceeds 32
+bits. The divisor must be nonzero. Scaling accepts shifts from 0 to 31.
+Results round to nearest with midpoint ties away from zero. Sign is applied
+after rounding so the magnitude of INT_MIN is representable throughout.
+No long long, host callbacks or floating-point instructions are required.
