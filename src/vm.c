@@ -98,6 +98,9 @@ int main(int argc, char **argv) {
   const char *err;
   Cvm vm = {memory,     MEMORY, regs, MAX_REGS, frames,
             CVM_FRAMES, NULL,   NULL, NULL,     0};
+  /* A guest can prompt for input without first writing a newline. */
+  if (getenv("CVM_STUDIO_CONSOLE"))
+    setvbuf(stdout, NULL, _IONBF, 0);
   if (argc == 2 && !strcmp(argv[1], "--help")) {
     fputs(usage, stdout);
     return 0;

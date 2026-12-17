@@ -1,4 +1,7 @@
 """Process ownership and asynchronous debugger transport."""
+import codecs
+import os
+import queue
 import subprocess
 import threading
 
@@ -12,6 +15,9 @@ class Job:
         self.session, self.action, self.messages = session, action, messages
         self.cancelled = threading.Event()
         self.child = None
+        self.arguments = ''
+        self.interactive = False
+        self.lines = queue.Queue(32)
 
     def stop(self):
         self.cancelled.set()
@@ -32,12 +38,53 @@ class Job:
                     raise InterruptedError()
                 return subprocess.CompletedProcess(command, child.returncode, out, err)
         with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                              stderr=subprocess.PIPE) as child:
+                              stderr=subprocess.PIPE,
+                              env=dict(os.environ, CVM_STUDIO_CONSOLE='1')) as child:
             self.child = child
             if self.cancelled.is_set():
                 self.stop()
-            out, err = child.communicate(kwargs['input'])
-            return subprocess.CompletedProcess(command, child.returncode, out, err)
+            self.messages.put(('running', self.interactive))
+            buffers = [bytearray(), bytearray()]
+            readers = [threading.Thread(target=self.stream, args=args) for args in
+                       [(child.stdout, 'guest', buffers[0]), (child.stderr, 'stderr', buffers[1])]]
+            for reader in readers:
+                reader.start()
+            writer = threading.Thread(target=self.feed, args=(child,))
+            writer.start()
+            child.wait()
+            writer.join()
+            for reader in readers:
+                reader.join()
+            return subprocess.CompletedProcess(command, child.returncode, *buffers)
+
+    def feed(self, child):
+        try:
+            with child.stdin as pipe:
+                pipe.write(self.input_data)
+                pipe.flush()
+                while self.interactive and child.poll() is None:
+                    try:
+                        line = self.lines.get(timeout=0.1)
+                    except queue.Empty:
+                        continue
+                    if line is None:
+                        break
+                    pipe.write(line)
+                    pipe.flush()
+        except OSError:
+            pass  # The program can exit without consuming all its input.
+
+    def stream(self, pipe, key, tail):
+        decoder = codecs.getincrementaldecoder('utf-8')('replace')
+        while True:
+            data = pipe.read1(8192)
+            tail.extend(data)
+            del tail[:-131072]
+            text = decoder.decode(data, final=not data)
+            if text:
+                self.messages.put((key, text))
+            if not data:
+                return
 
     def guest_output(self, stream):
         while True:
@@ -66,7 +113,7 @@ class Job:
 
     def work(self):
         try:
-            status = self.session.execute(self.action, self.debug, self.run, self.input_data)
+            status = self.session.execute(self.action, self.debug, self.run, self.input_data, self.arguments)
         except Exception as error:
             status = 'Action failed: ' + str(error)
         self.messages.put(('done', 'Stopped' if self.cancelled.is_set() else status))

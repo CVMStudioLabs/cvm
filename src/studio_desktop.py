@@ -27,6 +27,7 @@ class Desktop:
         self.editors = []
         self.messages = queue.Queue(maxsize=256)
         self.closing = self.ready = False
+        self.live = False
         self.locals = []
         self.status = tk.StringVar(value='Choose an example or open a project')
         self.board = tk.StringVar()
@@ -120,6 +121,11 @@ class Desktop:
         self.stdin.pack(fill='x', pady=6)
         ttk.Label(self.host, text='Used on Run and Debug.\nEmpty input sends EOF.',
                   foreground=self.theme['muted']).pack(anchor='w', pady=5)
+        self.live_mode = tk.BooleanVar()
+        ttk.Checkbutton(self.host, text='Interactive Run', variable=self.live_mode).pack(anchor='w')
+        ttk.Label(self.host, text='Program arguments').pack(anchor='w')
+        self.arguments = ttk.Entry(self.host)
+        self.arguments.pack(fill='x')
         self.center = center = ttk.Panedwindow(root, orient='vertical')
         center.pack(fill='both', expand=True, padx=1, pady=1)
         self.tabs = ttk.Notebook(center)
@@ -146,7 +152,7 @@ class Desktop:
         self.logs = ttk.Notebook(lower)
         self.logs.pack(fill='both', expand=True)
         self.views = {}
-        for name in ('Console', 'Build', 'Debugger'):
+        for name in ('Console', 'Build', 'Debugger', 'Stderr'):
             view = tk.Text(self.logs, height=8, width=40, state='disabled', wrap='word',
                            bg=self.theme['console'], fg=self.theme['console_text'], relief='flat', font=self.mono,
                            padx=10, pady=6)
@@ -211,6 +217,11 @@ class Desktop:
         files.add_separator()
         files.add_command(label='Next file    Ctrl+Tab', command=lambda: self.cycle(1))
         files.add_command(label='Previous file    Ctrl+Shift+Tab', command=lambda: self.cycle(-1))
+        console = tk.Menu(menu, tearoff=False)
+        menu.add_cascade(label='Console', menu=console)
+        for label, action in [('Load stdin…', 'load'), ('Send EOF', 'eof'),
+                              ('Clear', 'clear'), ('Copy', 'copy'), ('Save as…', 'save')]:
+            console.add_command(label=label, command=lambda a=action: self.console_action(a))
         self.recent = tk.Menu(menu, tearoff=False)
         menu.add_cascade(label='Recent', menu=self.recent)
         examples = tk.Menu(menu, tearoff=False)
@@ -285,7 +296,8 @@ class Desktop:
         for widget in (self.spin, self.apply):
             widget.configure(state='normal' if self.ready and
                              'emc2101' in self.session.plan.devices else 'disabled')
-        for widget in (self.entry, self.event):
+        self.entry.configure(state='normal' if self.ready or self.live else 'disabled')
+        for widget in (self.event,):
             widget.configure(state='normal' if self.ready else 'disabled')
 
     def confirm(self):
@@ -406,6 +418,8 @@ class Desktop:
             self.widgets()
         self.session = session
         self.stdin.delete('1.0', 'end')
+        self.arguments.delete(0, "end")
+        self.live_mode.set(False)
         self.paths = [session.path] + [p for p in self.paths if p != session.path][:9]
         self.recent_menu()
         self.project.set(session.path.parent.name)
@@ -627,6 +641,9 @@ class Desktop:
                 self.pending.append('break %s:%d' % (editor.buf.path.name, line))
         data = self.stdin.get('1.0', 'end-1c').encode() if self.session.plan.desktop else b''
         self.job = Job(self.session, action, self.messages, data)
+        if self.session.plan.desktop:
+            self.job.interactive = self.live_mode.get()
+            self.job.arguments = self.arguments.get()
         self.controls()
         threading.Thread(target=self.job.work, daemon=True).start()
 
@@ -647,7 +664,40 @@ class Desktop:
             pass
         self.status.set('Enter a temperature from -64 to 127 °C')
 
+    def console_action(self, action):
+        view = self.views['Stderr' if self.logs.select() == str(self.views['Stderr']) else 'Console']
+        data = view.get('1.0', 'end-1c')
+        try:
+            if action == 'load' and not self.job:
+                name = filedialog.askopenfilename()
+                if name:
+                    text = Path(name).read_text(encoding='utf-8')
+                    self.stdin.delete('1.0', 'end')
+                    self.stdin.insert('1.0', text)
+            elif action == 'eof' and self.live:
+                self.job.lines.put_nowait(None)
+                self.live = False
+                self.controls()
+            elif action == 'clear':
+                self.log('Stderr' if view is self.views['Stderr'] else 'Console', '', True)
+            elif action == 'copy':
+                self.root.clipboard_clear()
+                self.root.clipboard_append(data)
+            elif action == 'save':
+                name = filedialog.asksaveasfilename()
+                if name:
+                    Path(name).write_text(data, encoding='utf-8')
+        except (OSError, ValueError, queue.Full) as error:
+            self.status.set('Console I/O failed ' + str(error))
+
     def command(self, event):
+        if self.live:
+            try:
+                self.job.lines.put_nowait((self.entry.get() + '\n').encode())
+                self.entry.delete(0, 'end')
+            except queue.Full:
+                self.status.set('Input busy. Try again.')
+            return
         command = self.entry.get().strip()
         self.entry.delete(0, 'end')
         if command:
@@ -687,6 +737,15 @@ class Desktop:
                         return
             elif self.job.cancelled.is_set():
                 continue
+            elif key == 'running':
+                self.live = value
+                self.status.set('Running · enter input below' if value else 'Running')
+                self.logs.select(self.views['Console'])
+                self.controls()
+                if value:
+                    self.entry.focus_set()
+            elif key == 'stderr':
+                self.log('Stderr', value)
             elif key == 'guest':
                 self.log('Console', value)
             elif key == 'debug':
@@ -726,6 +785,7 @@ class Desktop:
         self.root.after(30, self.poll)
 
     def finish(self, status):
+        self.live = False
         action = self.job.action
         self.job = None
         self.ready = False
@@ -744,7 +804,6 @@ class Desktop:
             self.logs.select(self.views['Build'])
             self.next_error()
         elif action == 'run' and s.resources:
-            self.log('Console', s.console)
             self.log('Build', s.runtime)
             self.logs.select(self.views['Build' if s.runtime else 'Console'])
             self.pixels(s.pixels)
