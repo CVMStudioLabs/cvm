@@ -298,7 +298,7 @@ if(Python3_Interpreter_FOUND AND NOT CMAKE_CROSSCOMPILING)
 endif()
 
 if(Python3_Interpreter_FOUND AND NOT CMAKE_CROSSCOMPILING)
-  foreach(case examples recovery external budget paths invalid create targets modes membership manifest layers)
+  foreach(case examples recovery external budget paths invalid create targets modes membership manifest layers cleanup limits macros arguments manuals)
     add_test(NAME studio.${case} COMMAND "${Python3_EXECUTABLE}"
       "${CMAKE_CURRENT_SOURCE_DIR}/studio/check.py" "${case}")
     set_tests_properties(studio.${case} PROPERTIES LABELS "simulation;studio" TIMEOUT 30)
@@ -316,4 +316,10 @@ if(Python3_Interpreter_FOUND AND NOT CMAKE_CROSSCOMPILING AND CMAKE_SYSTEM_NAME 
       "${CMAKE_CURRENT_SOURCE_DIR}/studio/desktop.py" "${bin_dir}")
     set_tests_properties(studio.desktop PROPERTIES LABELS "simulation;studio" TIMEOUT 90)
   endif()
+endif()
+
+if(TEST studio.desktop)
+  add_test(NAME studio.stress COMMAND "${XVFB_RUN}" -a "${Python3_EXECUTABLE}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/studio/stress.py" "${bin_dir}")
+  set_tests_properties(studio.stress PROPERTIES LABELS "studio;qualification" TIMEOUT 90)
 endif()

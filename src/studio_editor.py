@@ -1,4 +1,6 @@
 """C source buffer view with highlighting and breakpoint gutter."""
+from bisect import bisect_right
+
 import studio_editing as editing
 import re
 import tkinter as tk
@@ -129,9 +131,20 @@ class Editor:
         self.pending = None
         for tag in TOKENS.groupindex:
             self.text.tag_remove(tag, '1.0', 'end')
+        # Absolute character offsets force Tk to walk from the beginning
+        # for every token. Translate offsets once and submit tags in batches.
+        starts = [0] + [m.end() for m in re.finditer('\n', self.buf.text)]
+        spans = {tag: [] for tag in TOKENS.groupindex}
+
+        def index(offset):
+            row = bisect_right(starts, offset)
+            return '%d.%d' % (row, offset - starts[row-1])
+
         for match in TOKENS.finditer(self.buf.text):
-            self.text.tag_add(match.lastgroup, '1.0+%dc' % match.start(),
-                              '1.0+%dc' % match.end())
+            spans[match.lastgroup].extend((index(match.start()), index(match.end())))
+        for tag, ranges in spans.items():
+            for start in range(0, len(ranges), 512):
+                self.text.tag_add(tag, *ranges[start:start+512])
 
     def changed(self, event):
         t = self.text

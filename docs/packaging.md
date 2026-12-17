@@ -42,3 +42,34 @@ python scripts/package-studio.py build/sdk
 Outputs go to `build/packages`. The package builder launches the staged
 executable before archiving. On headless Linux prefix the packaging command
 with `xvfb-run -a`. CI stores artifacts without creating a public release.
+
+## Qualification
+
+Use a separate testing build on the development machine. From a fresh
+checkout run the following commands with Python, Tk and Xvfb installed.
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+cmake --build build --target test-binaries --parallel
+ctest --test-dir build -L studio --output-on-failure
+ctest --test-dir build -R studio.stress -V
+ctest --test-dir build --output-on-failure
+cmake --build build --target docs
+```
+
+The stress case loads 65 files including 10,000 comment lines, checks
+highlighting at the end, moves a breakpoint with an insertion, restores
+a recovery copy and checks the source on disk. It reports Tk initialization
+through first update and a single insertion through the next update. The
+second number excludes the delayed syntax refresh. Compare repeated runs
+on the same host and display. Timings are diagnostic. The tests also cover
+modified build outputs, VM limits, definitions, argument quoting, local
+manual links and the normal editing and debugging workflows.
+
+Before distribution, test each artifact on a clean target host without
+development tools. Extract or install it, disconnect the network, run
+the self-test and follow the [Studio quick start](studio.md#desktop-quick-start).
+Check console input, stopping a waiting program, reopening a project,
+editing a watched variable and replaying a trace. Verify uninstall leaves
+projects intact. Record OS, architecture and artifact checksum with the
+results. CI smoke tests on build runners cover only part of this checklist.
