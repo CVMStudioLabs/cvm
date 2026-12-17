@@ -359,13 +359,22 @@ static const char *execute(CvmState *state) {
       break;
     case NATIVE: {
       const CvmNative *fn;
+      int status;
       if (!host || b >= host->native_count || !host->natives[b].call)
         trap("unbound native function");
       fn = &host->natives[b];
       if (nargs != c || c != fn->arity)
         trap("invalid native argument count");
       value = 0;
-      if (fn->call(host->context, regs + base + count, &value))
+      status = fn->call(host->context, regs + base + count, &value);
+      if (status == CVM_NATIVE_HALT) {
+        vm->result = value;
+#ifdef CVM_STEP
+        state->status = CVM_HALTED;
+#endif
+        return NULL;
+      }
+      if (status)
         trap("native call failed");
       R(a) = value;
       nargs = 0;

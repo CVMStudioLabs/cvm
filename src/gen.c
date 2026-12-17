@@ -622,6 +622,8 @@ static Value eval(Node *n) {
   if (IS(n, "call")) {
     int native = IS(n->a, "id") && EQS(n->a->s, "__cvm_native");
     p = n->b;
+    if (IS(n->a, "id") && EQS(n->a->s, "__cvm_ignore_assert"))
+      return num(imm(0));
     if (IS(n->a, "id") && EQS(n->a->s, "__cvm_va_start")) {
       if (!va_last || !p || !p->next || p->next->next ||
           !IS(p->next, "id") || !EQS(va_last, p->next->s))

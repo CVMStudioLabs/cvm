@@ -41,8 +41,10 @@ typedef struct {
   void *context;
   Word result;
 } Cvm;
+/** A native callback may end the guest with its result as the exit status. */
+#define CVM_NATIVE_HALT 17238
 /** Optional, caller-owned bindings. Native IDs index the table directly.
-   Callbacks return zero on success. Guest addresses are always numeric. */
+   Callbacks return zero on success or CVM_NATIVE_HALT to finish the guest. Guest addresses are always numeric. */
 typedef struct {
   Word arity;
   int (*call)(void *context, const Word *args, Word *result);

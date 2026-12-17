@@ -23,4 +23,12 @@ long strtol(const char *, char **, int);
 unsigned long strtoul(const char *, char **, int);
 void qsort(void *, size_t, size_t, int (*)(const void *, const void *));
 void *bsearch(const void *, const void *, size_t, size_t, int (*)(const void *, const void *));
+int mblen(const char *, size_t);
+int mbtowc(wchar_t *, const char *, size_t);
+int wctomb(char *, wchar_t);
+size_t mbstowcs(wchar_t *, const char *, size_t);
+size_t wcstombs(char *, const wchar_t *, size_t);
+void exit(int);
+void abort(void);
+int atexit(void (*)(void));
 #endif

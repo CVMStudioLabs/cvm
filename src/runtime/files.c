@@ -4,6 +4,7 @@
 #include <cvm_stream.h>
 #include <limits.h>
 #include <stdio.h>
+#include <errno.h>
 
 static FILE pool[FOPEN_MAX];
 
@@ -11,14 +12,17 @@ static FILE *open_file(const char *path, const char *mode, int op, FILE *slot) {
   int i;
   for (i = 3; i < FOPEN_MAX; i++) {
     if (!pool[i].handle && (!slot || slot == &pool[i])) {
-      if (__cvm_native(CVM_FILE, op, i, path, mode))
+      if (__cvm_native(CVM_FILE, op, i, path, mode)) {
+        errno = EIO;
         return NULL;
+      }
       pool[i].handle = i;
       pool[i].error = pool[i].end = 0;
       pool[i].pushed = EOF;
       return &pool[i];
     }
   }
+  errno = EIO;
   return NULL;
 }
 
