@@ -320,6 +320,7 @@ static int command(char *line) {
     memset(memory, 0, sizeof memory);
     if (sim.profile)
       sim_reset(&sim);
+    hosted_close(&sim);
     cvm_start_host(&state, &vm, image, length, host);
     if (remote.in) {
       Word steps = 0;

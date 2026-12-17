@@ -483,3 +483,7 @@ Hover over toolbar buttons to see assigned shortcuts. Help opens searchable
 local Markdown manuals. Select a book, type a term and press Enter to move
 between matches. F1 opens Studio help or the debugger manual when paused,
 unless assigned to another action.
+
+Desktop Run and Debug can optionally [access host files](libc.md#desktop-files).
+Enable **Allow host file access** only for trusted code. The setting resets
+when you open a project and grants access beyond the project folder.

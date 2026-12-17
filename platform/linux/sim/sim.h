@@ -24,6 +24,7 @@ typedef struct {
 typedef struct {
   const SimProfile *profile;
   int uart_console, with_sensor, celsius, with_oled;
+  int files;
   const char *trace;
   int with_tmp102, tmp_celsius;
   Word oled_address;
@@ -31,6 +32,10 @@ typedef struct {
 
 typedef struct {
   CvmHal hal;
+  const Cvm *vm;
+  int allow_files;
+  FILE *files[CVM_STREAM_COUNT];
+  unsigned char busy[CVM_STREAM_COUNT];
   CvmEventQueue events;
   CvmEvent records[SIM_EVENT_CAPACITY];
   const SimProfile *profile;
@@ -56,6 +61,7 @@ typedef struct {
 const CvmHost *hosted_init(Sim *sim, Cvm *vm, const HostOptions *options,
                            FILE *input);
 int sim_parse_temperature(const char *text, int *out);
+void hosted_close(Sim *sim);
 void sim_reset(Sim *sim);
 int host_option(char **argv, int *index, HostOptions *options);
 int sim_load_trace(Sim *s, const char *path);

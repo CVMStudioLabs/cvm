@@ -50,7 +50,7 @@ build/make/agent.o build/make/vm.o build/make/dbg.o: override CPPFLAGS += -Isrc 
 build/make/agent.o build/make/vm.o build/make/dbg.o: $(SIM_DIR)/sim.h $(SIM_HEADERS) $(HAL_HEADERS)
 build/make/replay.o: $(SIM_DIR)/replay.c $(SIM_DIR)/sim.h $(SIM_HEADERS) $(HAL_HEADERS) | build/make
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Isrc -std=c89 -pedantic-errors -c $< -o $@
-build/make/sim.o: $(SIM_DIR)/sim.c $(SIM_DIR)/sim.h $(SIM_HEADERS) $(HAL_HEADERS) | build/make
+build/make/sim.o: $(SIM_DIR)/sim.c $(SIM_DIR)/streams.h $(SIM_DIR)/sim.h $(SIM_HEADERS) $(HAL_HEADERS) | build/make
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Isrc -std=c89 -pedantic-errors -c $< -o $@
 
 build/make/expr.o: src/debugger/expr.c src/debugger/expr.h src/debugger/values.h src/alu.h src/promote.h | build/make

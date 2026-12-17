@@ -8,7 +8,11 @@ FILE __cvm_in = {0, 0, 0, EOF};
 FILE __cvm_out = {1, 0, 0, EOF};
 FILE __cvm_err = {2, 0, 0, EOF};
 
-void clearerr(FILE *f) { f->error = f->end = 0; }
+void clearerr(FILE *f) {
+  f->error = f->end = 0;
+  if (f->handle >= 3)
+    __cvm_native(CVM_FILE, CVM_CLEAR, f->handle, 0, 0);
+}
 int feof(FILE *f) { return f->end; }
 int ferror(FILE *f) { return f->error; }
 
@@ -38,9 +42,14 @@ int fgetc(FILE *f) {
   }
   if (f->end)
     return EOF;
-  if (f != stdin)
+  if (f == stdin)
+    c = getchar();
+  else if (f->handle >= 3) {
+    c = __cvm_native(CVM_FILE, CVM_GETC, f->handle, 0, 0);
+    if (c == -2)
+      return failed(f);
+  } else
     return failed(f);
-  c = getchar();
   if (c == EOF)
     f->end = 1;
   return c;

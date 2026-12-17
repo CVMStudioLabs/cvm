@@ -17,6 +17,7 @@ class Job:
         self.child = None
         self.arguments = ''
         self.interactive = False
+        self.files = False
         self.lines = queue.Queue(32)
 
     def stop(self):
@@ -37,7 +38,10 @@ class Job:
                 if self.cancelled.is_set():
                     raise InterruptedError()
                 return subprocess.CompletedProcess(command, child.returncode, out, err)
-        with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        if self.files:
+            command = [command[0], '--files', *command[1:]]
+        with subprocess.Popen(command, cwd=self.session.path.parent if self.files else None,
+                              stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                               stderr=subprocess.PIPE,
                               env=dict(os.environ, CVM_STUDIO_CONSOLE='1')) as child:
             self.child = child
@@ -94,7 +98,9 @@ class Job:
             self.messages.put(('guest', decode(chunk)))
 
     def debug(self, command):
-        with subprocess.Popen([command[0], '--studio', *command[2:]], stdin=subprocess.PIPE,
+        flags = ['--files'] if self.files else []
+        with subprocess.Popen([command[0], '--studio', *flags, *command[2:]], stdin=subprocess.PIPE,
+                              cwd=self.session.path.parent if self.files else None,
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE) as child:
             self.child = child
             if self.cancelled.is_set():

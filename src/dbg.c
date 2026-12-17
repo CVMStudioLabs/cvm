@@ -526,7 +526,7 @@ static int number(const char *s, Word *x) {
 #include "debugger/commands.h"
 
 static void usage(void) {
-  fputs("usage: cvmdbg [--target vm|sim|sim-f446re|sim-pico2|sim-feather] "
+  fputs("usage: cvmdbg [--files] [--target vm|sim|sim-f446re|sim-pico2|sim-feather] "
         "[--tmp102 C] [--emc2101 C] [--ssd1306[=0x3c|0x3d]] [--replay FILE] [--console "
         "stdio|uart] [-x commands] "
         "[--input bytes] [--tui|--studio] [--remote TX RX [--timeout MS]] "
@@ -694,7 +694,7 @@ int main(int argc, char **argv) {
       return 2;
     }
   }
-  if ((studio && (tui || script || tx)) || (!tx && remote.timeout) || (tx && options.profile) || i != argc - 1 ||
+  if ((options.files && (options.profile || tx)) || (studio && (tui || script || tx)) || (!tx && remote.timeout) || (tx && options.profile) || i != argc - 1 ||
       argv[i][0] == '-' ||
       ((options.uart_console || options.with_sensor || options.with_tmp102 ||
         options.with_oled || options.trace) &&
@@ -797,6 +797,7 @@ int main(int argc, char **argv) {
   if (ferror(commands))
     rc = 2;
 done:
+  hosted_close(&sim);
   remote_close(&remote);
   if (active)
     fputs("\033[r\033[?1049l", stderr);

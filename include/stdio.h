@@ -36,4 +36,26 @@ void clearerr(FILE *);
 int fflush(FILE *);
 int fprintf(FILE *, const char *, ...);
 int vfprintf(FILE *, const char *, va_list);
+#define FOPEN_MAX 16
+#define FILENAME_MAX 260
+#define SEEK_SET 0
+#define SEEK_CUR 1
+#define SEEK_END 2
+#define _IONBF 0
+#define _IOLBF 1
+#define _IOFBF 2
+typedef long fpos_t;
+FILE *fopen(const char *, const char *);
+FILE *freopen(const char *, const char *, FILE *);
+FILE *tmpfile(void);
+int fclose(FILE *);
+int remove(const char *);
+int rename(const char *, const char *);
+int fseek(FILE *, long, int);
+long ftell(FILE *);
+void rewind(FILE *);
+int fgetpos(FILE *, fpos_t *);
+int fsetpos(FILE *, const fpos_t *);
+int setvbuf(FILE *, char *, int, size_t);
+void setbuf(FILE *, char *);
 #endif
