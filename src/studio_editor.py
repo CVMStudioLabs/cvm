@@ -143,6 +143,7 @@ class Editor:
         self.buf.text = t.get('1.0', 'end-1c')
         self.app.labels()
         self.app.session.issues = []
+        self.app.code.schedule()
         self.app.clear_marks()
         self.app.status.set('Edited   /   Build, Run and Debug save all files')
         if self.pending:
