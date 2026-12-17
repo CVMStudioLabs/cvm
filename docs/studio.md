@@ -1,10 +1,100 @@
 # CVM Studio
 
-Studio is an offline Linux terminal IDE for the CVM simulator. It uses
-Python 3.8 or newer with the standard-library curses module. The compiler,
-VM and debugger still run independently without Python. No board is needed.
+Studio offers a [Tk desktop](#desktop-quick-start) and a
+[console editor](#console-quick-start). Both work offline with the
+[simulation lab](simulation.md), use the same JSON projects and run
+the native CVM compiler stages, VM and debugger. The default target
+is a virtual Feather RP2350. No hardware or account is required.
 
-## First session
+## Desktop quick start
+
+After a normal build on Linux or macOS, run `bin/cvmdesk`. On Windows
+run `python bin/cvmdesk` from the checkout. You can append a project
+JSON path. See [desktop setup](#desktop-setup) to build from source.
+
+1. Choose **weather** in the left column or the **Examples** menu.
+   The first visit creates an editable copy under `~/CVM/weather`
+   (the CVM folder in your home directory). Subsequent visits reopen it.
+2. Select **Run**. Expect five lines starting at 23 C, including
+   `sensor unavailable`, and ending at 27 C. The OLED pane shows the
+   last frame from the simulated display. See **Build** for the verified
+   image checksum, hosted memory limits and diagnostics.
+3. On an unmodified example, click line number **35** beside
+   `status = emc2101_sample(&degrees);`. A red dot marks a requested
+   breakpoint. Select **Debug** to build a fresh image and pause at entry.
+   Check the Debugger log for breakpoint acceptance, then **Continue**.
+4. Inspect the highlighted line and the locals panel. Set **Temp °C**
+   to 31 and click **Apply**. Enter `delete #1` in the command field
+   under the log to remove the first breakpoint for this session.
+   Select **Continue** and open **Console** to see the first reading
+   change. The trace still drives later samples.
+5. **Stop** ends the session and unlocks the editor. Click the gutter
+   dot to remove the breakpoint for future sessions.
+
+Use **File → New project** to choose a new folder name and start with
+a console greeting. **Open** accepts any trusted [lab project](simulation.md#offline-projects-and-catalog).
+The tabs and file list switch between declared files. Build, Run and
+Debug save all edits before compiling. A failed build clears the previous
+results, blocks execution and selects the first recognized source error.
+
+| Action | Shortcut |
+| --- | --- |
+| Open, save all | Ctrl-O, Ctrl-S (Command on macOS) |
+| Find, go to line | Ctrl-F, Ctrl-G (Command on macOS) |
+| Run, debug, build | F5, F6, F7 |
+| Next source diagnostic | F8 or double-click the Build log |
+| Next line, step into | F10, F11 |
+| End the active session | Escape |
+
+The editor stays read-only during execution and debugging. Breakpoints
+are per open project and use source line numbers. Recheck them after
+editing lines above a stop. Use unique source filenames without spaces
+for gutter breakpoints. Parent directory names may contain spaces.
+Use the debugger command field for `bt`, `watch`, `set sample = 1`,
+`restart`, `display`, `q` and other [cvmdbg commands](debugger.md).
+The LED, virtual clock, event count, temperature and OLED update at
+debugger stops. Try **events → Debug → Inject event → Continue** and
+check for A in Console. **Run** supplies EOF, limits execution to one
+million instructions and shows the last captured OLED frame. Use
+`cvmlab show` for all frames. Console text is a bounded preview.
+
+## Desktop setup
+
+Use CMake 3.16+, Ninja, a C compiler and a Python installation with
+Tk 8.6. Check Tk with `python -m tkinter` or `python3 -m tkinter`.
+Linux distributions may package it as `python3-tk`. The desktop CI
+matrix uses Python 3.12, GCC on Linux, MinGW-w64 GCC on Windows and
+Apple Clang on macOS. No pip dependencies are needed for the desktop.
+
+For a fresh checkout, run the following commands in the project root.
+On Windows put MinGW-w64 GCC and Ninja on PATH. Use `clang` in place of
+`gcc` on macOS. Use the existing [build workflow](user-guide.md) if
+your checkout already has a configured build directory.
+
+```sh
+cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=gcc -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+cmake --build build --parallel 4
+cmake --install build --prefix "build/Studio SDK"
+```
+
+Start the installed copy with `python "build/Studio SDK/bin/cvmdesk"`
+or use `python3` where appropriate. Keep the installed bin, lib and
+share directories together. Use a desktop session with a display.
+These are SDK build instructions. Standalone installers, serial
+deployment and physical board support are still planned.
+
+On Windows the [Studio build adapter](../src/studio_build.py)
+invokes the native compiler stages with argument lists, creates
+guest archives during SDK construction and supports the project
+flags below. It needs no shell. The full `cvmcc` and `cvmar` scripts
+and shell-driven regression suite remain POSIX tools. Use
+`python bin/cvmlab run path/to/project.json` on Windows for the same
+project workflow from the command line.
+
+## Console quick start
+
+The original console IDE uses Python 3.8+ with curses. Its automated
+terminal test runs on Linux. The desktop does not import curses.
 
 After [building the SDK](user-guide.md), run `bin/cvmstudio` in a terminal.
 Use the arrow keys and Enter to choose an example. Studio creates a working
@@ -116,7 +206,7 @@ outside Studio and reopen the project to pick up new settings.
 ## Planned hardware workflow
 
 The current workspace targets local simulation. Board discovery, physical
-deployment and a graphical frontend are future milestones.
+deployment and firmware recovery are future milestones.
 
 1. Open the bundled [temperature example](peripherals.md#try-a-temperature-sensor).
    The project names its driver, board profile and expected sensor address.
@@ -147,26 +237,14 @@ and simulation defaults. Keep personal window layout and transient inputs
 outside the shared project. Treat downloaded descriptions as data and
 never execute shell fragments from a catalog.
 
-Start with a keyboard-driven console workspace on Linux. Separate the
-editor buffer, build diagnostics, device state and debugger session from
-rendering. Pass structured records between components. Keep ANSI escapes,
-OS-specific process handling, filesystem paths and serial discovery at
-the edges. Avoid a second compiler, interpreter or expression evaluator.
-Add a graphical frontend after the console workflow proves the interfaces.
-
-Aim for one offline package per supported desktop OS with local help,
-examples and a tested SDK. The present driver is a POSIX shell script.
-Windows support needs a packaged execution environment or a portable
-driver, native process and serial adapters, and clean-machine tests.
-Test macOS and Windows independently before advertising support.
+[The shared session](../src/studio_session.py) owns file checks, build
+diagnostics, image verification and run results. The desktop runs
+the session in a worker and drains a bounded queue on the Tk thread.
+[Structured debugger snapshots](debugger.md#desktop-session) update
+the source, locals and device views without interpreting terminal
+escape sequences. The console interface still uses the debugger TUI.
 
 ## Workspace and catalog
-
-Keep the editor central with project files and devices on the left,
-locals, watches, frames and resource limits on the right, and separate
-build, console and debugger panes below. Preserve keyboard navigation and
-a compact layout. Surface the selected target and build identity at all
-times. A failed build disables deployment of stale output.
 
 Use the [driver and model contract](peripherals.md) to populate the device
 catalog. A useful entry includes a wiring diagram, required services,
@@ -176,7 +254,7 @@ pin and address conflicts before starting. Prefer explicit selection over
 guessing a part from its I²C address.
 
 The lab exposes numeric sensor controls and an OLED framebuffer
-with a terminal preview. A graphical widget can consume the same pixels.
+with a terminal preview. The desktop draws the same 128 by 64 pixels.
 Use virtual time and scripted input sequences to replay a demonstration in
 CTest. Keep the runtime and headless tests free of graphical dependencies.
 

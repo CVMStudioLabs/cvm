@@ -28,13 +28,13 @@ if(WIN32)
     DEPENDS src/studio_build.py output_dirs VERBATIM)
   add_custom_target(cvmcc ALL DEPENDS "${driver}")
 else()
-set(driver "${bin_dir}/cvmcc")
-add_custom_command(OUTPUT "${driver}"
-  COMMAND "${CMAKE_COMMAND}" -E copy "${PROJECT_SOURCE_DIR}/src/cvmcc.sh" "${driver}"
-  COMMAND chmod +x "${driver}"
-  DEPENDS src/cvmcc.sh output_dirs
-  VERBATIM)
-add_custom_target(cvmcc ALL DEPENDS "${driver}")
+  set(driver "${bin_dir}/cvmcc")
+  add_custom_command(OUTPUT "${driver}"
+    COMMAND "${CMAKE_COMMAND}" -E copy "${PROJECT_SOURCE_DIR}/src/cvmcc.sh" "${driver}"
+    COMMAND chmod +x "${driver}"
+    DEPENDS src/cvmcc.sh output_dirs
+    VERBATIM)
+  add_custom_target(cvmcc ALL DEPENDS "${driver}")
 endif()
 
 add_library(cvm_core STATIC src/core.c)
@@ -141,41 +141,41 @@ if(WIN32)
   endforeach()
   install(FILES src/studio_build.py DESTINATION bin)
 else()
-add_custom_target(cvmar ALL
-  COMMAND "${CMAKE_COMMAND}" -E copy "${PROJECT_SOURCE_DIR}/src/cvmar.sh" "${bin_dir}/cvmar"
-  COMMAND chmod +x "${bin_dir}/cvmar"
-  DEPENDS output_dirs
-  VERBATIM)
-add_dependencies(cvmcc cvmar cvm)
-install(PROGRAMS src/cvmar.sh DESTINATION bin RENAME cvmar)
+  add_custom_target(cvmar ALL
+    COMMAND "${CMAKE_COMMAND}" -E copy "${PROJECT_SOURCE_DIR}/src/cvmar.sh" "${bin_dir}/cvmar"
+    COMMAND chmod +x "${bin_dir}/cvmar"
+    DEPENDS output_dirs
+    VERBATIM)
+  add_dependencies(cvmcc cvmar cvm)
+  install(PROGRAMS src/cvmar.sh DESTINATION bin RENAME cvmar)
 
-# Execute the just-built compiler only on hosts that can run it.
-if(NOT CMAKE_CROSSCOMPILING)
-  add_custom_command(OUTPUT "${lib_dir}/libguest.cva"
-    COMMAND sh scripts/guest-library
-    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
-    DEPENDS cvmcc "${driver}" cvmpp cvmscan cvmparse cvmgen
-            scripts/guest-library src/cvmar.sh src/runtime/ctype.c src/runtime/string.c
-            include/ctype.h include/string.h include/stddef.h
-    VERBATIM)
-  add_custom_target(guest_library ALL DEPENDS "${lib_dir}/libguest.cva")
-  if(BUILD_TESTING)
-    add_dependencies(test-binaries guest_library)
+  # Execute the just-built compiler only on hosts that can run it.
+  if(NOT CMAKE_CROSSCOMPILING)
+    add_custom_command(OUTPUT "${lib_dir}/libguest.cva"
+      COMMAND sh scripts/guest-library
+      WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+      DEPENDS cvmcc "${driver}" cvmpp cvmscan cvmparse cvmgen
+              scripts/guest-library src/cvmar.sh src/runtime/ctype.c src/runtime/string.c
+              include/ctype.h include/string.h include/stddef.h
+      VERBATIM)
+    add_custom_target(guest_library ALL DEPENDS "${lib_dir}/libguest.cva")
+    if(BUILD_TESTING)
+      add_dependencies(test-binaries guest_library)
+    endif()
+    add_custom_command(OUTPUT "${lib_dir}/libperipherals.cva"
+      COMMAND sh scripts/peripheral-library
+      WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+      DEPENDS cvmcc "${driver}" cvmpp cvmscan cvmparse cvmgen
+              scripts/peripheral-library src/cvmar.sh libraries/emc2101/emc2101.c
+              libraries/ssd1306/ssd1306.c include/displays/ssd1306.h
+              include/sensors/emc2101.h include/hal/i2c.h include/cvm_devices.h
+      VERBATIM)
+    add_custom_target(peripheral_library ALL DEPENDS "${lib_dir}/libperipherals.cva")
+    if(BUILD_TESTING)
+      add_dependencies(test-binaries peripheral_library)
+    endif()
+    install(FILES "${lib_dir}/libguest.cva" "${lib_dir}/libperipherals.cva" DESTINATION lib)
   endif()
-  add_custom_command(OUTPUT "${lib_dir}/libperipherals.cva"
-    COMMAND sh scripts/peripheral-library
-    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
-    DEPENDS cvmcc "${driver}" cvmpp cvmscan cvmparse cvmgen
-            scripts/peripheral-library src/cvmar.sh libraries/emc2101/emc2101.c
-            libraries/ssd1306/ssd1306.c include/displays/ssd1306.h
-            include/sensors/emc2101.h include/hal/i2c.h include/cvm_devices.h
-    VERBATIM)
-  add_custom_target(peripheral_library ALL DEPENDS "${lib_dir}/libperipherals.cva")
-  if(BUILD_TESTING)
-    add_dependencies(test-binaries peripheral_library)
-  endif()
-  install(FILES "${lib_dir}/libguest.cva" "${lib_dir}/libperipherals.cva" DESTINATION lib)
-endif()
 endif()
 
 # The optional catalog launcher uses Python's standard library only.

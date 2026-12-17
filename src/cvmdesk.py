@@ -8,7 +8,7 @@ import subprocess
 import sys
 import threading
 import tkinter as tk
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, messagebox, simpledialog, ttk
 from tkinter import font as tkfont
 
 from studio_session import EXAMPLES, Session, create, decode
@@ -96,6 +96,9 @@ class Editor:
                                 bg=WHITE, fg=INK, insertbackground=TEAL, font=app.mono,
                                 selectbackground='#b4dfe9', selectforeground=INK,
                                 tabs=(app.mono.measure('    '),))
+        horizontal = ttk.Scrollbar(self.frame, orient='horizontal', command=t.xview)
+        horizontal.pack(side='bottom', fill='x')
+        t.configure(xscrollcommand=horizontal.set)
         t.pack(fill='both', expand=True)
         bar.configure(command=t.yview)
         t.configure(yscrollcommand=lambda a, b: (bar.set(a, b), self.lines()))
@@ -116,8 +119,19 @@ class Editor:
         t.bind('<<Modified>>', self.changed)
         t.bind('<Configure>', self.lines)
         t.bind('<Tab>', self.indent)
+        t.bind('<Return>', self.newline)
         self.gutter.bind('<Button-1>', self.toggle)
         app.tabs.add(self.frame, text=buf.path.name)
+
+    def newline(self, event):
+        if not self.app.job:
+            if self.text.tag_ranges('sel'):
+                self.text.delete('sel.first', 'sel.last')
+            line = self.text.get('insert linestart', 'insert')
+            spaces = re.match(r'[ \t]*', line).group()
+            self.text.insert('insert', '\n' + spaces + ('  ' if line.rstrip().endswith('{') else ''))
+            self.text.see('insert')
+        return 'break'
 
     def indent(self, event):
         if not self.app.job:
@@ -162,6 +176,7 @@ class Editor:
         t.edit_modified(False)
         self.buf.text = t.get('1.0', 'end-1c')
         self.app.labels()
+        self.app.session.issues = []
         self.app.clear_marks()
         self.app.status.set('Edited   /   Build, Run and Debug save all files')
         if self.pending:
@@ -185,7 +200,8 @@ class Desktop:
         self.mono = tkfont.nametofont('TkFixedFont').copy()
         self.mono.configure(size=11)
         root.title('CVM Studio')
-        root.geometry('1150x750')
+        root.geometry('%dx%d' % (min(1150, root.winfo_screenwidth()-30),
+                                 min(750, root.winfo_screenheight()-80)))
         root.minsize(850, 560)
         root.configure(bg=BORDER)
         root.protocol('WM_DELETE_WINDOW', self.close)
@@ -225,7 +241,7 @@ class Desktop:
         side = ttk.Frame(root, padding=12)
         side.pack(side='left', fill='y', pady=1)
         self.heading(side, 'PROJECT FILES')
-        self.files = tk.Listbox(side, width=16, height=5, relief='flat', fg=INK,
+        self.files = tk.Listbox(side, width=16, height=4, relief='flat', fg=INK,
                                 selectbackground=TEAL, activestyle='none', exportselection=False)
         self.files.pack(fill='x', pady=(0, 15))
         self.files.bind('<<ListboxSelect>>', self.switch_file)
@@ -272,6 +288,31 @@ class Desktop:
         root.bind('<%s-s>' % mod, lambda e: self.buttons['Save'].invoke())
         root.bind('<%s-o>' % mod, lambda e: self.buttons['Open'].invoke())
         root.bind('<F8>', self.next_error)
+        root.bind('<%s-f>' % mod, self.find)
+        root.bind('<%s-g>' % mod, self.goto)
+        self.search = ''
+        menu = tk.Menu(root)
+        root.configure(menu=menu)
+        for group, items in [('File', [('New project…', self.new), ('Open…', self.open),
+                                       ('Save all', self.buttons['Save'].invoke),
+                                       ('Quit', self.close)]),
+                             ('Edit', [('Undo', lambda: self.edit('Undo')),
+                                       ('Redo', lambda: self.edit('Redo')),
+                                       ('Find…', self.find), ('Go to line…', self.goto)]),
+                             ('Project', [('Build  F7', self.buttons['Build'].invoke),
+                                          ('Next diagnostic  F8', self.next_error),
+                                          ('Run  F5', self.buttons['Run'].invoke),
+                                          ('Debug  F6', self.buttons['Debug'].invoke),
+                                          ('Stop  Esc', self.stop)])]:
+            sub = tk.Menu(menu, tearoff=False)
+            menu.add_cascade(label=group, menu=sub)
+            for label, action in items:
+                sub.add_command(label=label, command=action)
+        examples = tk.Menu(menu, tearoff=False)
+        menu.add_cascade(label='Examples', menu=examples)
+        for name, (description, _) in EXAMPLES.items():
+            examples.add_command(label=name + '    ' + description,
+                                 command=lambda n=name: self.example(n))
         self.controls()
         root.after(30, self.poll)
 
@@ -285,6 +326,8 @@ class Desktop:
         panel.pack(side='right', fill='y', pady=1)
         self.heading(panel, 'SIMULATOR')
         ttk.Label(panel, textvariable=self.clock).pack(anchor='w')
+        self.led = tk.Label(panel, text='●', foreground=MUTED, background=WHITE)
+        self.led.place(relx=1.0, y=0, anchor='ne')
         self.devices = ttk.Label(panel, foreground=TEAL)
         self.devices.pack(anchor='w', pady=5)
         self.oled = tk.Canvas(panel, width=256, height=128, bg='#0b1a2a',
@@ -342,6 +385,49 @@ class Desktop:
         choice = messagebox.askyesnocancel('CVM Studio', 'Save changes before continuing?')
         return choice is False or (choice is True and self.save())
 
+    def new(self):
+        if self.job:
+            return
+        name = filedialog.asksaveasfilename(title='Choose a new project directory',
+                                            initialfile='hello')
+        if name:
+            try:
+                self.load(create('hello', Path(name)))
+            except OSError as error:
+                messagebox.showerror('Cannot create project', str(error))
+
+    def edit(self, action):
+        if self.editors and not self.job:
+            self.editors[self.tabs.index('current')].text.event_generate('<<%s>>' % action)
+
+    def find(self, event=None):
+        if self.editors:
+            t = self.editors[self.tabs.index('current')].text
+            term = simpledialog.askstring('Find', 'Search text', initialvalue=self.search)
+            if term:
+                self.search = term
+                start = t.search(term, 'insert+1c', 'end') or t.search(term, '1.0', 'end')
+                if start:
+                    t.tag_remove('sel', '1.0', 'end')
+                    t.tag_add('sel', start, '%s+%dc' % (start, len(term)))
+                    t.mark_set('insert', start)
+                    t.see(start)
+                    t.focus_set()
+                else:
+                    self.status.set('No match for ' + term)
+        return 'break'
+
+    def goto(self, event=None):
+        if self.editors:
+            t = self.editors[self.tabs.index('current')].text
+            line = simpledialog.askinteger('Go to line', 'Line number', minvalue=1,
+                                           maxvalue=int(t.index('end-1c').split('.')[0]))
+            if line:
+                t.mark_set('insert', '%d.0' % line)
+                t.see('insert')
+                t.focus_set()
+        return 'break'
+
     def open(self):
         name = filedialog.askopenfilename(filetypes=[('CVM project', '*.json')])
         if name:
@@ -349,6 +435,7 @@ class Desktop:
 
     def example(self, name):
         if self.job:
+            self.status.set('Stop the session to change projects')
             return
         folder = Path.home()/'CVM'/name
         path = folder/'project.json'
@@ -369,7 +456,8 @@ class Desktop:
             if editor.pending:
                 editor.text.after_cancel(editor.pending)
             editor.frame.destroy()
-        self.tabs.forget(self.welcome) if str(self.welcome) in self.tabs.tabs() else None
+        if str(self.welcome) in self.tabs.tabs():
+            self.tabs.forget(self.welcome)
         self.session = session
         self.editors = [Editor(self, buf) for buf in session.buffers]
         self.files.delete(0, 'end')
@@ -412,6 +500,8 @@ class Desktop:
         if clear:
             view.delete('1.0', 'end')
         view.insert('end', text)
+        if view.compare('end-1c', '>', '1.0+131072c'):
+            view.delete('1.0', 'end-131073c')
         if int(view.index('end').split('.')[0]) > 2000:
             view.delete('1.0', 'end-1800lines')
         view.see('end')
@@ -423,6 +513,8 @@ class Desktop:
             self.log(name, '', True)
         self.values.delete(0, 'end')
         self.clock.set('Waiting for a session')
+        self.led.configure(text='●', foreground=MUTED)
+        self.temp.set('23')
         self.pixels(b'')
 
     def clear_marks(self):
@@ -491,6 +583,7 @@ class Desktop:
         if len(command.encode()) > 253 or '\n' in command or '\r' in command:
             self.status.set('Command must be one line, at most 253 bytes')
             return
+        self.entry.delete(0, 'end')
         self.ready = False
         self.controls()
         self.log('Debugger', '> ' + command + '\n')
@@ -510,8 +603,12 @@ class Desktop:
             if key == 'done':
                 self.finish(value)
                 if self.closing:
-                    self.root.destroy()
-                    return
+                    self.closing = False
+                    if self.confirm():
+                        self.root.destroy()
+                        return
+            elif self.job.cancelled.is_set():
+                continue
             elif key == 'guest':
                 self.log('Console', value)
             elif key == 'debug':
@@ -527,11 +624,15 @@ class Desktop:
                 self.temp.set(value)
             elif key == 'oled':
                 self.pixels(bytes.fromhex(value))
+            elif key == 'led':
+                self.led.configure(text='● LED ' + value,
+                                   foreground=RED if value == 'on' else MUTED)
             elif key == 'board':
                 ms, pending, gpio = value.split()
                 self.clock.set('%s ms   ·   %s events   ·   GPIO %s' % (ms, pending, gpio))
             elif key == 'ready' and not self.job.cancelled.is_set():
                 self.ready = True
+                self.labels()
                 self.values.delete(0, 'end')
                 for local in self.locals:
                     self.values.insert('end', local)
@@ -568,7 +669,7 @@ class Desktop:
             self.pixels(s.pixels)
             self.clock.set('Image   /   ' + s.resources['checksum'])
         elif action == 'debug' and s.resources:
-            self.logs.select(self.views['Console'])
+            self.logs.select(self.views['Debugger' if status.startswith('Action failed') else 'Console'])
 
     def close(self):
         if self.job:

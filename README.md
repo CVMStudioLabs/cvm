@@ -15,7 +15,7 @@ a read-only image with caller-provided memory and optional byte I/O callbacks.
 - [Embedded reference platform](docs/embedded.md) — Adafruit Feather RP2350, proposed memory budget and hardware checks.
 - [Simulation lab](docs/simulation.md) — run `bin/cvmlab show weather` after building to replay a sensor disconnect and view the virtual OLED.
 - [Peripheral drivers and simulation](docs/peripherals.md) — run a virtual temperature sensor or add an I²C model.
-- [CVM Studio](docs/studio.md) — run `bin/cvmstudio` to edit, build, simulate and debug examples in a Linux terminal.
+- [CVM Studio](docs/studio.md) — open the [Tk desktop](docs/studio.md#desktop-quick-start) with `bin/cvmdesk` (Windows uses `python bin/cvmdesk`) or the Linux console editor with `bin/cvmstudio`.
 - [Feather, monitor and IDE roadmap](docs/roadmap.md) — milestones from the first board boot to source debugging over USB.
 - [Debugger](docs/debugger.md) — debug C source and bytecode in a [console view](docs/debugger.md#console-view), inspect devices or [connect to a remote VM](docs/debugger.md#remote-debugging).
 - [Hardware abstraction layer](docs/hal.md) — [board profiles and discovery](docs/hal.md#board-profiles), [event polling](docs/hal.md#native-interrupts-and-guest-events), console routing and typed peripheral drivers.

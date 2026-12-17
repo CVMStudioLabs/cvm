@@ -581,6 +581,14 @@ static void studio_snapshot(void) {
   if (l && l->file && state.status == CVM_READY)
     values_preview(&v, studio_local, NULL);
   if (sim.profile) {
+    Word pin;
+    for (pin = 0; pin < sim.board.count; pin++) {
+      const CvmPin *led = &sim.board.pins[pin];
+      if (led->device == CVM_LED_USER) {
+        int high = (sim.output & ((Word)1 << led->line)) != 0;
+        fprintf(stderr, "\036led %s\n", high != led->active_low ? "on" : "off");
+      }
+    }
     fprintf(stderr, "\036board %lu %lu %lu\n", U(sim.millis),
             U(sim.events.count), U(sim.output));
     if (cvm_sim_find(&sim.bus, 0x4c))

@@ -53,6 +53,9 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     command('c')
     assert app.editors[0].text.index('insert') == '35.0'
     assert any('sample' in line for line in app.locals)
+    command('set sample = 1')
+    assert 'sample = 1' in app.locals
+    command('set sample = 0')
     app.temp.set('31')
     app.temperature()
     wait(lambda: app.ready)
@@ -79,4 +82,21 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     app.stop()
     wait(lambda: not app.job)
     assert app.status.get() == 'Stopped'
+    app.load(base/'events/project.json')
+    app.start('debug')
+    wait(lambda: app.ready)
+    app.event.invoke()
+    wait(lambda: app.ready)
+    assert '1 events' in app.clock.get()
+    command('c')
+    app.send('q')
+    wait(lambda: not app.job)
+    assert app.views['Console'].get('1.0', 'end-1c') == 'A'
+    app.load(base/'led/project.json')
+    app.start('debug')
+    wait(lambda: app.ready)
+    command('c')
+    assert app.led.cget('text').endswith('on')
+    app.stop()
+    wait(lambda: not app.job)
     root.destroy()

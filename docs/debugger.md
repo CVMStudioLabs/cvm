@@ -585,3 +585,27 @@ companion at that output path, even if the executable bytes did not change.
 When copying an image manually, replace its map too. A watchpoint and
 a breakpoint on the following PC can both fire at the same stop. This
 counts the breakpoint hit and consumes a matching temporary breakpoint.
+
+## Desktop session
+
+The [Tk workspace](studio.md#desktop-quick-start) uses `cvmdbg --studio`
+with a local simulator and the existing command language on stdin.
+This mode is exclusive with `--tui`, `-x` and `--remote`. Guest stdout
+remains separate. Ordinary debugger text stays on stderr. At entry and
+after every command that returns to the prompt, stderr also carries
+lines starting with ASCII record separator (0x1e), followed by these fields.
+
+| Record | Payload |
+| --- | --- |
+| `at` | Selected PC, line number and remaining path, with zero and an empty path for unmapped code |
+| `local` | One argument or local preview per line |
+| `led` | Logical board LED state, on or off |
+| `board` | Virtual milliseconds, pending event count and GPIO output word in decimal |
+| `temperature` | Signed sensor reading in degrees Celsius |
+| `oled` | 2048 hex digits, row-major visible pixels, most significant bit first |
+| `ready` | paused, halted or trapped |
+
+Device records depend on the profile and attached models. Read through
+`ready` before sending another command. EOF ends the session. This is
+a local adapter for matching SDK versions. The remote wire protocol
+is unchanged.
