@@ -20,6 +20,14 @@ add_custom_target(output_dirs ALL
   COMMAND "${CMAKE_COMMAND}" -E make_directory
           "${bin_dir}" "${lib_dir}" "${PROJECT_SOURCE_DIR}/build"
   VERBATIM)
+if(WIN32)
+  find_package(Python3 3.8 REQUIRED COMPONENTS Interpreter)
+  set(driver "${bin_dir}/studio_build.py")
+  add_custom_command(OUTPUT "${driver}"
+    COMMAND "${CMAKE_COMMAND}" -E copy "${PROJECT_SOURCE_DIR}/src/studio_build.py" "${driver}"
+    DEPENDS src/studio_build.py output_dirs VERBATIM)
+  add_custom_target(cvmcc ALL DEPENDS "${driver}")
+else()
 set(driver "${bin_dir}/cvmcc")
 add_custom_command(OUTPUT "${driver}"
   COMMAND "${CMAKE_COMMAND}" -E copy "${PROJECT_SOURCE_DIR}/src/cvmcc.sh" "${driver}"
@@ -27,6 +35,7 @@ add_custom_command(OUTPUT "${driver}"
   DEPENDS src/cvmcc.sh output_dirs
   VERBATIM)
 add_custom_target(cvmcc ALL DEPENDS "${driver}")
+endif()
 
 add_library(cvm_core STATIC src/core.c)
 add_dependencies(cvm_core output_dirs)
@@ -97,7 +106,9 @@ add_custom_target(benchmark-python
 # Keep target headers out of the native compiler's include search path.
 install(TARGETS cvm cvmdbg cvmagent cvmpp cvmscan cvmparse cvmgen cvmld
         RUNTIME DESTINATION bin)
-install(PROGRAMS src/cvmcc.sh DESTINATION bin RENAME cvmcc)
+if(NOT WIN32)
+  install(PROGRAMS src/cvmcc.sh DESTINATION bin RENAME cvmcc)
+endif()
 install(FILES src/sim/i2c.h src/sim/emc2101.h src/sim/ssd1306.h DESTINATION include/cvm/sim)
 install(TARGETS cvm_core cvm_hal cvm_sim ARCHIVE DESTINATION lib)
 install(DIRECTORY include/ DESTINATION share/cvm/include)
@@ -115,6 +126,21 @@ add_custom_target(docs
   WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
   VERBATIM)
 
+if(WIN32)
+  # Studio builds from native stages and needs no POSIX command interpreter.
+  foreach(name guest peripherals)
+    if(name STREQUAL "guest")
+      set(units src/runtime/string.c src/runtime/ctype.c)
+    else()
+      set(units libraries/emc2101/emc2101.c libraries/ssd1306/ssd1306.c)
+    endif()
+    add_custom_target(${name}_library ALL
+      COMMAND "${Python3_EXECUTABLE}" "${driver}" --archive "${lib_dir}/lib${name}.cva" ${units}
+      WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}" DEPENDS cvmcc VERBATIM)
+    install(FILES "${lib_dir}/lib${name}.cva" DESTINATION lib)
+  endforeach()
+  install(FILES src/studio_build.py DESTINATION bin)
+else()
 add_custom_target(cvmar ALL
   COMMAND "${CMAKE_COMMAND}" -E copy "${PROJECT_SOURCE_DIR}/src/cvmar.sh" "${bin_dir}/cvmar"
   COMMAND chmod +x "${bin_dir}/cvmar"
@@ -150,6 +176,7 @@ if(NOT CMAKE_CROSSCOMPILING)
   endif()
   install(FILES "${lib_dir}/libguest.cva" "${lib_dir}/libperipherals.cva" DESTINATION lib)
 endif()
+endif()
 
 # The optional catalog launcher uses Python's standard library only.
 add_custom_target(cvmlab ALL
@@ -157,13 +184,14 @@ add_custom_target(cvmlab ALL
   COMMAND "${CMAKE_COMMAND}" -E copy "${PROJECT_SOURCE_DIR}/src/cvmstudio.py" "${bin_dir}/cvmstudio"
   COMMAND "${CMAKE_COMMAND}" -E copy "${PROJECT_SOURCE_DIR}/src/cvmproject.py"
     "${PROJECT_SOURCE_DIR}/src/studio_session.py" "${bin_dir}"
-  COMMAND chmod +x "${bin_dir}/cvmlab" "${bin_dir}/cvmstudio"
-  DEPENDS output_dirs src/cvmlab.py src/cvmstudio.py src/cvmproject.py src/studio_session.py VERBATIM)
+  COMMAND "${CMAKE_COMMAND}" -E copy "${PROJECT_SOURCE_DIR}/src/cvmdesk.py" "${bin_dir}/cvmdesk"
+  DEPENDS output_dirs src/cvmlab.py src/cvmstudio.py src/cvmdesk.py src/cvmproject.py src/studio_session.py VERBATIM)
 if(BUILD_TESTING)
   add_dependencies(test-binaries cvmlab)
 endif()
 install(PROGRAMS src/cvmlab.py DESTINATION bin RENAME cvmlab)
 install(FILES libraries/ssd1306/device.json DESTINATION share/cvm/libraries/ssd1306)
+install(PROGRAMS src/cvmdesk.py DESTINATION bin RENAME cvmdesk)
 install(PROGRAMS src/cvmstudio.py DESTINATION bin RENAME cvmstudio)
 install(FILES src/cvmproject.py src/studio_session.py DESTINATION bin)
 install(DIRECTORY examples/counter DESTINATION share/cvm/examples)

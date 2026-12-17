@@ -1,0 +1,65 @@
+"""Native Windows bridge for the Studio project flag subset and SDK archives."""
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+BIN = Path(__file__).resolve().parent
+ROOT = BIN.parent
+SDK = ROOT / 'share/cvm' if (ROOT / 'share/cvm').is_dir() else ROOT
+
+
+def stage(name, args, data=b''):
+    return subprocess.run([BIN/name, *args], input=data, stdout=subprocess.PIPE,
+                          check=True).stdout
+
+
+def compile_unit(source, flags, folder, debug):
+    # Forward slashes keep the same include and source-map paths on every host.
+    locations = (folder/'locations').as_posix()
+    include = ['-I' + Path(s[2:]).as_posix() for s in flags if s.startswith('-I')]
+    source_text = stage('cvmpp', [source.as_posix(), (SDK/'include').as_posix(),
+                                  locations, *include])
+    tokens = stage('cvmscan', [], source_text)
+    symbols = ['-g'] if debug else []
+    tree = stage('cvmparse', [*symbols, '--locations', locations], tokens)
+    options = [s for s in flags if s in ('-Werror', '-O0', '-O1', '-mcvm1', '-mcvm2')]
+    if '-Wall' in flags or '-Wshadow' in flags:
+        options.append('-Wshadow')
+    return stage('cvmgen', [*symbols, '-O0' if debug else '-O2', *options], tree)
+
+
+def build(args, folder):
+    if args[0] == '--archive':
+        objects = [compile_unit(Path(name), [], folder, False) for name in args[2:]]
+        Path(args[1]).write_bytes(b'CVA1\n' + b''.join(objects))
+        return
+    image = Path(args[-1])
+    flags = args[:-2]
+    inputs = []
+    for source in flags:
+        if source.startswith('-'):
+            continue
+        obj = folder / ('unit%d.cvo' % len(inputs))
+        obj.write_bytes(compile_unit(Path(source), flags, folder, True))
+        inputs.append(obj)
+    dirs = [Path(s[2:]) for s in flags if s.startswith('-L')] + [ROOT/'lib']
+    for name in (s[2:] for s in flags if s.startswith('-l')):
+        for directory in dirs:
+            archive = directory / ('lib' + name + '.cva')
+            if archive.is_file():
+                inputs.append(archive)
+                break
+        else:
+            sys.exit('library not found: ' + name)
+    target = next((s for s in reversed(flags) if s.startswith('-mcvm')), '-mcvm2')
+    gc = ['--gc-sections'] if '--gc-sections' in flags else []
+    image.write_bytes(stage('cvmld', [target, *gc, '-g', image.with_suffix('.cvmd'), *inputs]))
+
+
+if __name__ == '__main__':
+    try:
+        with tempfile.TemporaryDirectory() as scratch:
+            build(sys.argv[1:], Path(scratch))
+    except (OSError, subprocess.CalledProcessError) as error:
+        sys.exit(str(error))

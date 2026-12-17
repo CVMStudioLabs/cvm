@@ -3,6 +3,7 @@ from dataclasses import dataclass
 import json
 from pathlib import Path
 import re
+import sys
 
 BIN = Path(__file__).resolve().parent
 ROOT = BIN.parent
@@ -157,7 +158,9 @@ class Project:
     devices: list
 
     def compile(self, image):
-        return [BIN/'cvmcc', '-g', *self.flags, *self.sources,
+        driver = ([sys.executable, BIN/'studio_build.py'] if sys.platform == 'win32'
+                  else [BIN/'cvmcc'])
+        return [*driver, '-g', *self.flags, *self.sources,
                 *('-l' + lib for lib in self.libraries), '-o', image]
 
 

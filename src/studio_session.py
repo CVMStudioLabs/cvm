@@ -138,6 +138,7 @@ class Session:
 
     def reset(self):
         self.build = self.console = self.runtime = self.display = ''
+        self.pixels = b''
         self.resources = {}
         self.issues = []
         self.issue = -1
@@ -160,7 +161,7 @@ class Session:
                 return item.message
         return '%s:%d %s' % (item.path.name, item.row, item.message)
 
-    def execute(self, action, debug=None):
+    def execute(self, action, debug=None, run=subprocess.run):
         """Build every time. Only a freshly verified image reaches either runner."""
         self.reset()
         require(self.load() == self.plan, 'Project changed. Reopen before building.')
@@ -169,7 +170,7 @@ class Session:
             image = Path(folder) / 'app.cvm'
             vm = [BIN/'cvm', *self.plan.options]
             for command in (self.plan.compile(image), vm + ['--verify', '--resources', image]):
-                result = subprocess.run(command, capture_output=True, stdin=subprocess.DEVNULL)
+                result = run(command, capture_output=True, stdin=subprocess.DEVNULL)
                 self.build += decode(result.stderr)
                 if result.returncode:
                     self.issues = list(diagnostics(self.build))
@@ -186,7 +187,7 @@ class Session:
             capture = Path(folder) / 'frames.pbm'
             if 'ssd1306' in self.plan.devices:
                 vm.extend(['--capture', capture])
-            result = subprocess.run(vm + ['--budget', '1000000', image],
+            result = run(vm + ['--budget', '1000000', image],
                                     stdin=subprocess.DEVNULL, capture_output=True)
             self.console = decode(result.stdout)
             self.runtime = decode(result.stderr)
@@ -194,5 +195,6 @@ class Session:
                 # Every PBM frame ends with 1024 bytes of packed pixels.
                 with capture.open('rb') as frames:
                     frames.seek(-1024, os.SEEK_END)
-                    self.display = render_oled(frames.read())
+                    self.pixels = frames.read()
+                    self.display = render_oled(self.pixels)
             return 'Guest exit %d' % result.returncode

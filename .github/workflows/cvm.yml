@@ -30,3 +30,30 @@ jobs:
         with:
           name: interpreter-coverage
           path: build/coverage
+
+  desktop:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Configure desktop SDK
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+        env:
+          CC: ${{ runner.os == 'macOS' && 'clang' || 'gcc' }}
+      - name: Build and install
+        run: |
+          cmake --build build --parallel 4
+          cmake --install build --prefix "build/Studio SDK"
+      - name: Exercise the installed Tk workspace
+        if: runner.os != 'Linux'
+        run: python tests/studio/desktop.py "build/Studio SDK/bin"
+      - name: Exercise Tk under a virtual display
+        if: runner.os == 'Linux'
+        run: xvfb-run -a python tests/studio/desktop.py "build/Studio SDK/bin"
