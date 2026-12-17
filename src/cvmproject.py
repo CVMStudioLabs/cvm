@@ -7,6 +7,9 @@ import re
 import sys
 
 BIN = Path(__file__).resolve().parent
+if getattr(sys, 'frozen', False):
+    launcher = Path(sys.executable).parent
+    BIN = (launcher.parent/'Resources' if sys.platform == 'darwin' else launcher)/'sdk/bin'
 ROOT = BIN.parent
 SDK = ROOT / 'share/cvm'
 if not SDK.is_dir():
@@ -252,6 +255,8 @@ class Project:
             flags.insert(0, '-g')
         driver = ([sys.executable, BIN/'studio_build.py'] if sys.platform == 'win32'
                   else [BIN/'cvmcc'])
+        if sys.platform == 'win32' and getattr(sys, 'frozen', False):
+            driver = [sys.executable, '--studio-build']
         return [*driver, *flags, *self.sources,
                 *('-l' + lib for lib in self.libraries), '-o', image]
 

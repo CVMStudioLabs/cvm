@@ -8,7 +8,12 @@ from studio_session import EXAMPLES, create, new_project
 
 
 def main():
+    if getattr(sys, 'frozen', False) and sys.argv[1:2] == ['--studio-build']:
+        import studio_build
+        sys.argv.pop(1)
+        return studio_build.main()
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--self-test', action='store_true', help='check bundled Tk, SDK and VM')
     parser.add_argument('project', nargs='?', type=Path)
     parser.add_argument('--theme', type=Path, help='JSON appearance overrides')
     parser.add_argument('--new', choices=[*EXAMPLES, 'project'], help='create a project and exit')
@@ -39,6 +44,23 @@ def main():
         root = tk.Tk()
     except tk.TclError as error:
         parser.error('Studio needs a graphical display: ' + str(error))
+    if args.self_test:
+        import tempfile
+        from studio_help import manuals
+        from studio_session import Session
+        root.withdraw()
+        Desktop(root, theme, fixed_theme=True)
+        root.update()
+        try:
+            with tempfile.TemporaryDirectory(prefix='Studio SDK test ') as folder:
+                for name, expected in [('desktop', 'Hello'), ('weather', 'sensor unavailable')]:
+                    session = Session(create(name, Path(folder)/name))
+                    if (session.execute('run') != 'Guest exit 0' or expected not in session.console
+                            or not manuals()):
+                        parser.error(session.build + session.runtime + ' SDK self-test failed')
+        finally:
+            root.destroy()
+        return
     app = Desktop(root, theme, fixed_theme=bool(args.theme))
     if args.project:
         app.load(args.project)
