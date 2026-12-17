@@ -1,4 +1,5 @@
 """C source buffer view with highlighting and breakpoint gutter."""
+import studio_editing as editing
 import re
 import tkinter as tk
 from tkinter import ttk
@@ -37,7 +38,16 @@ class Editor:
             t.tag_configure(tag, foreground=self.theme[tag])
         t.tag_configure('current', background=self.theme['current_line'])
         t.tag_configure('error', background=self.theme['error_line'])
+        t.tag_configure('pair', background=self.theme['accent'], foreground=self.theme['button_text'])
+        t.tag_configure('cursorline', background=self.theme['gutter'])
+        t.tag_lower('cursorline')
         t.tag_raise('sel')
+        self.bookmarks = set()
+        for event in ('<KeyRelease>', '<ButtonRelease-1>'):
+            t.bind(event, lambda ev: editing.cursor(self))
+        t.bind('<Shift-Tab>', lambda ev: self.unindent())
+        if t.tk.call('tk', 'windowingsystem') == 'x11':
+            t.bind('<ISO_Left_Tab>', lambda ev: self.unindent())
         t.insert('1.0', buf.text)
         t.mark_set('insert', '1.0')
         t.edit_reset()
@@ -66,7 +76,15 @@ class Editor:
             self.text.see('insert')
         return 'break'
 
+    def unindent(self):
+        editing.transform(self.app, 'unindent')
+        return 'break'
+
     def indent(self, event):
+        if self.text.tag_ranges('sel'):
+            editing.transform(self.app, 'indent')
+            return 'break'
+
         if not self.app.job:
             self.text.insert('insert', self.unit)
         return 'break'
@@ -81,6 +99,8 @@ class Editor:
                 break
             y = info[1] + info[3] // 2
             canvas.create_text(46, y, anchor='e', fill=self.theme['muted'], text=str(n), font=self.app.mono)
+            if n in self.bookmarks:
+                canvas.create_rectangle(16,y-4,21,y+4,fill=self.theme['accent'],outline='')
             if n in self.points:
                 canvas.create_oval(4, y-5, 14, y+5, fill=self.theme['breakpoint'], outline='')
             n += 1
