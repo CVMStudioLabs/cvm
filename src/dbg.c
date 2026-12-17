@@ -571,6 +571,10 @@ static void studio_local(void *context, const char *text) {
   fprintf(stderr, "\036local %s\n", text);
 }
 
+/* Display-only expressions are distinct from write watchpoints. */
+static char probes[16][256];
+static unsigned probe_count;
+
 static void studio_snapshot(void) {
   View v = view();
   Location *l = locations && v.pc < state.size ? &locations[v.pc] : NULL;
@@ -580,6 +584,31 @@ static void studio_snapshot(void) {
           l && l->file ? l->file : "");
   if (l && l->file && state.status == CVM_READY)
     values_preview(&v, studio_local, NULL);
+  for (x = 0; x <= state.depth; x++) {
+    Word pc = x ? frames[state.depth - x].pc - 1 : state.pc;
+    Location *site = locations && pc < state.size ? &locations[pc] : NULL;
+    fprintf(stderr, "\036frame %c #%u pc %lu %s %s:%lu\n",
+            x == selected ? '*' : ' ', x, U(pc),
+            site && site->function ? site->function : "?",
+            site && site->file ? site->file : "?", site ? U(site->line) : 0UL);
+  }
+  for (x = 1; x < 256; x++) {
+    Breakpoint *p = points + x;
+    if (p->pc < state.size && breaks[p->pc] == x)
+      fprintf(stderr, "\036point #%u %s pc %lu hits %lu %s\n", x,
+              p->enabled ? "enabled" : "disabled", U(p->pc), U(p->hits),
+              p->condition);
+  }
+  for (x = 0; x < probe_count; x++) {
+    DValue result;
+    int ok = state.status == CVM_READY && evaluate(&v, probes[x], 0, &result);
+    fprintf(stderr, "\036probe %s = ", probes[x]);
+    if (ok)
+      value_show(&v, result);
+    else
+      fputs("<unavailable>", stderr);
+    fputc('\n', stderr);
+  }
   if (sim.profile) {
     Word pin;
     for (pin = 0; pin < sim.board.count; pin++) {
@@ -725,6 +754,13 @@ int main(int argc, char **argv) {
         ch = getc(commands);
       } while (ch != EOF && ch != '\n');
       action = -1;
+    } else if (studio && !strncmp(line, "observe ", 8) && probe_count < 16) {
+      line[strcspn(line, "\r\n")] = 0;
+      strcpy(probes[probe_count++], line + 8);
+      action = 0;
+    } else if (studio && !strncmp(line, "unobserve\n", 10)) {
+      probe_count = 0;
+      action = 0;
     } else
       action = dispatch(line);
     if (disconnected) {

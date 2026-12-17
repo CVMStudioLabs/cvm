@@ -72,7 +72,13 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     command('c')
     assert app.editors[0].text.index('insert') == '35.0'
     assert any('sample' in line for line in app.locals)
+    boxes = app.inspector.boxes
+    assert boxes['frame'].size() and boxes['point'].size()
+    command('observe sample')
     command('set sample = 1')
+    assert 'sample = 1' in boxes['probe'].get(0), boxes['probe'].get(0)
+    command('unobserve')
+    assert not boxes['probe'].size()
     assert 'sample = 1' in app.locals
     command('set sample = 0')
     app.temp.set('31')

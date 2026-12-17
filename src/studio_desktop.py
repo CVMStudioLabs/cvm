@@ -11,6 +11,7 @@ import studio_workspace as workspace
 import studio_editing as editing
 from studio_editor import Editor
 from studio_job import Job
+from studio_debug import Inspector
 from studio_session import EXAMPLES, Session, create, new_project
 from studio_settings import Wizard, Settings, TARGETS, load_theme, target_name
 
@@ -90,7 +91,7 @@ class Desktop:
                                ('Build', lambda: self.start('build')),
                                ('Run', lambda: self.start('run')),
                                ('Debug', lambda: self.start('debug')),
-                               ('Continue', lambda: self.send('c')),
+                               ('Continue', lambda: self.inspector.resume()),
                                ('Step', lambda: self.send('step')),
                                ('Next', lambda: self.send('next')), ('Stop', self.stop)]:
             button = ttk.Button(tools, text=name, width=len(name)+2, command=callback,
@@ -217,6 +218,7 @@ class Desktop:
         files.add_separator()
         files.add_command(label='Next file    Ctrl+Tab', command=lambda: self.cycle(1))
         files.add_command(label='Previous file    Ctrl+Shift+Tab', command=lambda: self.cycle(-1))
+        self.inspector = Inspector(self, menu)
         console = tk.Menu(menu, tearoff=False)
         menu.add_cascade(label='Console', menu=console)
         for label, action in [('Load stdin…', 'load'), ('Send EOF', 'eof'),
@@ -566,6 +568,7 @@ class Desktop:
 
     def reset(self):
         self.problems.delete(*self.problems.get_children())
+        self.inspector.clear()
         self.clear_marks()
         for name in self.views:
             self.log(name, '', True)
@@ -749,8 +752,14 @@ class Desktop:
             elif key == 'guest':
                 self.log('Console', value)
             elif key == 'debug':
-                self.log('Debugger', value)
+                if value.strip() == 'instruction limit reached' and self.inspector.running:
+                    self.inspector.expired = True
+                else:
+                    self.log('Debugger', value)
+            elif key in self.inspector.boxes:
+                self.inspector.boxes[key].insert('end', value)
             elif key == 'at':
+                self.inspector.clear()
                 pc, row, path = value.split(' ', 2)
                 self.pc = pc
                 self.locals = []
@@ -769,6 +778,10 @@ class Desktop:
                 self.clock.set('%s ms   ·   %s events   ·   GPIO %s' % (ms, pending, gpio))
             elif key == 'ready' and not self.job.cancelled.is_set():
                 self.ready = True
+                if self.inspector.running and self.inspector.expired and value == 'paused':
+                    self.inspector.resume()
+                    continue
+                self.inspector.pause()
                 self.labels()
                 self.values.delete(0, 'end')
                 for local in self.locals:
@@ -776,7 +789,7 @@ class Desktop:
                 self.status.set('%s   /   PC %s   /   Enter a debugger command below' %
                                 (value.capitalize(), self.pc))
                 self.log('Build', self.session.build, True)
-                self.logs.select(self.views['Debugger'])
+                self.logs.select(self.inspector.boxes.get(self.inspector.tab, self.views['Debugger']))
                 self.controls()
                 if self.pending:
                     self.send(self.pending.pop(0))
@@ -785,6 +798,7 @@ class Desktop:
         self.root.after(30, self.poll)
 
     def finish(self, status):
+        self.inspector.pause()
         self.live = False
         action = self.job.action
         self.job = None
