@@ -12,7 +12,7 @@ import studio_editing as editing
 from studio_editor import Editor
 from studio_job import Job
 from studio_session import EXAMPLES, Session, create, new_project
-from studio_settings import Settings, TARGETS, load_theme, target_name
+from studio_settings import Wizard, Settings, TARGETS, load_theme, target_name
 
 
 class Desktop:
@@ -153,6 +153,13 @@ class Desktop:
             self.logs.add(view, text=name)
             self.views[name] = view
         self.views['Build'].bind('<Double-1>', self.next_error)
+        self.problems = ttk.Treeview(self.logs, columns=('line', 'message'), height=5)
+        self.problems.heading('#0', text='File')
+        self.problems.heading('line', text='Line')
+        self.problems.column('line', width=65, stretch=False)
+        self.problems.heading('message', text='Diagnostic')
+        self.problems.bind('<Double-1>', self.problem)
+        self.logs.add(self.problems, text='Problems')
         keys = self.prefs['keys']
         for name, key in keys.items():
             action = self.next_error if name == 'Next error' else self.buttons[name].invoke
@@ -165,7 +172,7 @@ class Desktop:
         self.search = ''
         menu = tk.Menu(root)
         root.configure(menu=menu)
-        for group, items in [('File', [('New project from defaults…', self.new),
+        for group, items in [('File', [('New from template…', lambda: Wizard(self) if not self.job else None), ('New project from defaults…', self.new),
                                        ('New Desktop VM project…', lambda: self.new('desktop')),
                                        ('New simulator project…', lambda: self.new('hello')), ('Open…', self.open),
                                        ('Save all', self.buttons['Save'].invoke),
@@ -175,6 +182,9 @@ class Desktop:
                                        ('Find…', self.find), ('Go to line…', self.goto)]),
                              ('Project', [('Project settings…', self.preferences),
                                           ('Build  ' + keys['Build'], self.buttons['Build'].invoke),
+                                          ('Rebuild', lambda: self.start('rebuild')),
+                                          ('Clean', lambda: self.start('clean')),
+                                          ('Project tree…', self.tree),
                                           ('Next diagnostic  ' + keys['Next error'], self.next_error),
                                           ('Run  ' + keys['Run'], self.buttons['Run'].invoke),
                                           ('Debug  ' + keys['Debug'], self.buttons['Debug'].invoke),
@@ -541,6 +551,7 @@ class Desktop:
         view.configure(state='disabled')
 
     def reset(self):
+        self.problems.delete(*self.problems.get_children())
         self.clear_marks()
         for name in self.views:
             self.log(name, '', True)
@@ -571,6 +582,37 @@ class Desktop:
             self.status.set(self.session.jump())
             issue = self.session.issues[self.session.issue]
             self.locate(issue.path, issue.row, issue.col, 'error')
+
+    def tree(self):
+        if not self.session:
+            return
+        window = tk.Toplevel(self.root)
+        window.title('Project files')
+        tree = ttk.Treeview(window, show='tree')
+        tree.pack(fill='both', expand=True)
+        session = self.session
+        for i, buf in enumerate(session.buffers):
+            relative = buf.path.relative_to(session.path.parent)
+            parent = ''
+            for part in relative.parts[:-1]:
+                key = parent + '/' + part
+                if not tree.exists(key):
+                    tree.insert(parent, 'end', key, text=part, open=True)
+                parent = key
+            tree.insert(parent, 'end', str(i), text=relative.name)
+
+        def select(event):
+            item = tree.focus()
+            if session is self.session and item.isdigit() and int(item) < len(self.editors):
+                self.tabs.select(int(item))
+                window.destroy()
+        tree.bind('<Double-1>', select)
+        tree.bind('<Return>', select)
+
+    def problem(self, event):
+        if self.session and self.problems.focus():
+            self.session.issue = int(self.problems.focus()) - 1
+            self.next_error()
 
     def start(self, action):
         if self.job or not self.session:
@@ -695,6 +737,9 @@ class Desktop:
         self.status.set(status)
         s = self.session
         self.log('Build', s.build, True)
+        for i, issue in enumerate(s.issues):
+            self.problems.insert('', 'end', str(i), text=issue.path.name,
+                                 values=(issue.row, issue.message))
         if status == 'Build failed':
             self.logs.select(self.views['Build'])
             self.next_error()

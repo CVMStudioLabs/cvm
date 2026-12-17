@@ -382,3 +382,21 @@ dirty text. Dirty buffers are checkpointed every five seconds in the local
 settings directory while idle. After an unexpected exit, reopen the project
 to accept or decline each recovery copy. Treat this directory as private
 because it can contain unsaved source code.
+
+### Building a project
+
+File → New from template creates a separate working copy and opens settings.
+Project → Project tree opens nested project files. In the Execution tab enter
+one definition per line (for example `SAMPLES=8`), an output stem like
+`out/meter`, and optional positive integer resource limits. The shared JSON
+equivalents are `build.defines` (a list) and `execution` with optional
+`output`, `budget`, `ram`, `registers` and `frames`. Run defaults to one
+million instructions. The other limits apply to verification and debugging too
+and cannot exceed the host VM capacities.
+
+Build verifies the image before writing `out/Debug/meter.cvm` and its symbols.
+Release uses a separate directory. Clean checks the adjacent .cvm.json
+receipt and removes only matching outputs for the selected configuration.
+Move older builds without receipts or modified outputs aside first. Rebuild
+cleans then compiles. Run and Debug always compile fresh temporary images.
+Double-click a Problems row to navigate. Stop cancels the active tool.

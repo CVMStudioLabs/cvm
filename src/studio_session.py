@@ -1,5 +1,6 @@
 """Editor and simulator session. This module also runs without a terminal."""
 from dataclasses import dataclass
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -304,16 +305,45 @@ class Session:
                 return item.message
         return '%s:%d %s' % (item.path.name, item.row, item.message)
 
+    def outputs(self, clean=False):
+        root = self.path.parent
+        stem = root/self.plan.output
+        dest = stem.parent/self.plan.build_type
+        require(root in dest.resolve().parents, 'Output directory outside project')
+        image = dest/(stem.name + '.cvm')
+        receipt = image.with_suffix('.cvm.json')
+        files = [image, image.with_suffix('.cvmd')]
+        for path in [*files, receipt]:
+            require(not path.is_symlink(), 'Refusing linked output ' + str(path))
+        hashes = json.loads(receipt.read_text('utf-8')) if receipt.exists() else {}
+        require(not receipt.exists() or (isinstance(hashes, dict) and image.name in hashes and
+                set(hashes) <= {p.name for p in files}), 'Invalid build receipt')
+        for path in files:
+            if path.exists():
+                require(isinstance(hashes, dict) and
+                        hashes.get(path.name) == hashlib.sha256(path.read_bytes()).hexdigest(),
+                        'Move unrecognized or modified output first: ' + str(path))
+        if clean:
+            for path in [*files, receipt]:
+                if path.exists():
+                    path.unlink()
+        return image, receipt
+
     def execute(self, action, debug=None, run=subprocess.run, input_data=b''):
         """Build every time. Only a freshly verified image reaches either runner."""
         self.reset()
         require(self.load() == self.plan, 'Project changed. Reopen before building.')
         require(action != 'debug' or self.plan.debuggable,
                 'Select Debug before starting the debugger')
+        if action in ('clean', 'rebuild'):
+            self.outputs(clean=True)
+            if action == 'clean':
+                return 'Clean complete'
+            action = 'build'
         self.save()
         self.build = self.plan.build_type + ' build for ' + self.plan.options[1] + '\n'
         with tempfile.TemporaryDirectory(prefix='cvmstudio-') as folder:
-            image = Path(folder) / 'app.cvm'
+            image = Path(folder) / (Path(self.plan.output).name + '.cvm')
             vm = [BIN/'cvm', *self.plan.options]
             for command in (self.plan.compile(image), vm + ['--verify', '--resources', image]):
                 result = run(command, capture_output=True, stdin=subprocess.DEVNULL)
@@ -325,16 +355,18 @@ class Session:
             self.build += 'Verified ' + self.resources['checksum'] + '\n' + decode(result.stdout)
             self.issues = list(diagnostics(self.build))
             if action == 'build':
-                root = self.path.parent
-                dest = root/'build'/self.plan.build_type
-                require(root in dest.resolve().parents, 'Output directory outside project')
+                artifact, receipt = self.outputs()
+                dest = artifact.parent
+                hashes = {}
                 dest.mkdir(parents=True, exist_ok=True)
                 # Publish only verified outputs. Run and Debug always use fresh images.
                 with tempfile.TemporaryDirectory(dir=dest) as stage:
                     for file in (image.with_suffix('.cvmd'), image):
                         if file.exists():
                             staged = shutil.copy2(file, stage)
+                            hashes[file.name] = hashlib.sha256(file.read_bytes()).hexdigest()
                             os.replace(staged, dest/file.name)
+                    save_json(receipt, hashes)
                 self.artifact = dest/image.name
                 self.build += 'Built ' + str(self.artifact) + '\n'
                 return 'Build passed'
@@ -350,7 +382,7 @@ class Session:
             capture = Path(folder) / 'frames.pbm'
             if 'ssd1306' in self.plan.devices:
                 vm.extend(['--capture', capture])
-            result = run(vm + ['--budget', '1000000', image],
+            result = run(vm + ['--budget', str(self.plan.budget), image],
                          input=input_data, capture_output=True)
             self.console = decode(result.stdout)
             self.runtime = decode(result.stderr)

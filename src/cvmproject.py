@@ -104,7 +104,7 @@ def read_settings(path):
     require(path.stat().st_size <= 16384, 'Settings file too large')
     data = json.loads(path.read_text(encoding='utf-8'), object_pairs_hook=unique)
     require(isinstance(data, dict) and set(data) <= {
-        'board', 'build_type', 'build', 'devices', 'pins', 'requires', 'trace'
+        'board', 'build_type', 'execution', 'build', 'devices', 'pins', 'requires', 'trace'
     }, 'Invalid settings in ' + str(path))
     build = data.get('build', {})
     require(isinstance(build, dict) and not {'sources', 'headers'}.intersection(build),
@@ -121,7 +121,7 @@ def merge_settings(config, settings):
 
 
 def project_data(path):
-    data = read(path, 'schema board source devices requires pins trace', ('build', 'build_type'))
+    data = read(path, 'schema board source devices requires pins trace', ('build', 'build_type', 'execution'))
     local = local_settings(path)
     if local.exists():
         data = merge_settings(data, read_settings(local))
@@ -180,7 +180,7 @@ def build_plan(base, config, options):
     require(build_type in ('Debug', 'Release'), 'unknown build type')
     build = config.get('build', {})
     require(isinstance(build, dict) and set(build) <= {
-        'sources', 'headers', 'includes', 'library_paths', 'libraries', 'flags'
+        'sources', 'headers', 'includes', 'library_paths', 'libraries', 'flags', 'defines'
     }, 'invalid build fields')
     for values in build.values():
         require(isinstance(values, list) and all(isinstance(v, str) for v in values),
@@ -201,10 +201,27 @@ def build_plan(base, config, options):
                     and '..' not in Path(name).parts and directory.is_dir()
                     and (base == directory or base in directory.parents), 'unsafe directory')
             flags.append(prefix + str(directory))
+    for macro in build.get('defines', []):
+        require(re.fullmatch(r'[A-Za-z_]\w*(?:=[A-Za-z0-9_.+-]+)?', macro, re.ASCII),
+                'Use NAME or NAME=value for a definition')
+        flags.append('-D' + macro)
+    settings = config.get('execution', {})
+    require(isinstance(settings, dict) and set(settings) <= {
+        'output', 'budget', 'ram', 'frames', 'registers'}, 'Invalid execution settings')
+    output = settings.get('output', 'build/app')
+    require(isinstance(output, str) and all(re.fullmatch(r'[A-Za-z0-9_-][A-Za-z0-9_ -]*', s)
+                                           for s in output.split('/')), 'Use a relative output stem')
+    for key in ('ram', 'frames', 'registers', 'budget'):
+        if key in settings:
+            n = settings[key]
+            require(type(n) is int and 0 < n <= 4294967295, 'Invalid ' + key + ' limit')
+            if key != 'budget':
+                options.extend(['--' + key, str(n)])
     libraries = build.get('libraries', ['guest'] if config['board'] == 'vm' else ['peripherals'])
     require(all(re.fullmatch('[A-Za-z0-9_]+', lib) for lib in libraries),
             'invalid library name')
-    return Project(sources, headers, flags, libraries, options, list(config['devices']), build_type)
+    return Project(sources, headers, flags, libraries, options, list(config['devices']), build_type,
+                   output, settings.get('budget', 1000000))
 
 
 @dataclass
@@ -216,6 +233,8 @@ class Project:
     options: list
     devices: list
     build_type: str
+    output: str = 'build/app'
+    budget: int = 1000000
 
     @property
     def desktop(self):

@@ -77,6 +77,18 @@ class Settings(tk.Toplevel):
                             ('-Werror', 'Treat warnings as errors')]:
             self.check(compiler, flag, title, flags)
         self.lines(compiler, 'includes', 'Header search paths', build, 'directory')
+        execution = self.page('Execution')
+        self.lines(execution, 'defines', 'Definitions, one NAME or NAME=value per line', build)
+        self.limits = {}
+        for key, label in [('output', 'Output stem (e.g. build/app)'), ('budget', 'Run instruction budget'),
+                           ('ram', 'RAM bytes'), ('registers', 'Register words'), ('frames', 'Frames')]:
+            row = ttk.Frame(execution)
+            row.pack(fill='x', pady=5)
+            ttk.Label(row, text=label).pack(side='left')
+            box = self.limits[key] = ttk.Entry(row, width=26)
+            box.pack(side='right')
+            box.insert(0, str(data.get('execution', {}).get(key, '')))
+        ttk.Label(execution, text='Leave blank for defaults. Debug and Release have separate folders.').pack()
         linker = self.page('Linker')
         fmt = next((f for f in reversed(flags) if f in ('-mcvm1', '-mcvm2')), '-mcvm2')
         self.image = self.select(linker, 'Image format', ['-mcvm2', '-mcvm1'], fmt)
@@ -193,6 +205,9 @@ class Settings(tk.Toplevel):
         else:
             build['libraries'] = self.entries('libraries')
         try:
+            build['defines'] = self.entries('defines')
+            data['execution'] = {k: v.get().strip() if k == 'output' else int(v.get())
+                                 for k, v in self.limits.items() if v.get().strip()}
             data.update(board=TARGETS[self.target.get()], build_type=self.mode.get(),
                         build=build, pins=[int(p) for p in self.entries('pins')],
                         trace=self.trace.get().strip() or None, requires=self.entries('requires'),
@@ -205,3 +220,37 @@ class Settings(tk.Toplevel):
         self.app.settings()
         self.app.status.set('Project settings saved')
         self.destroy()
+
+
+class Wizard(tk.Toplevel):
+    """Choose a starter, then edit the working copy's local settings."""
+    def __init__(self, app):
+        from studio_session import EXAMPLES
+        super().__init__(app.root)
+        self.title('New project')
+        self.transient(app.root)
+        self.app = app
+        self.names = list(EXAMPLES)
+        self.list = tk.Listbox(self, width=56, exportselection=False)
+        for name, (description, _) in EXAMPLES.items():
+            self.list.insert('end', name + '   ·   ' + description)
+        self.list.pack(padx=16, pady=12)
+        self.list.selection_set(self.names.index('desktop'))
+        ttk.Button(self, text='Choose new folder…', command=self.choose).pack(pady=10)
+        self.grab_set()
+
+    def choose(self):
+        from studio_session import create
+        name = self.names[self.list.curselection()[0]]
+        folder = filedialog.asksaveasfilename(parent=self, initialfile=name,
+                                              title='Choose a new project directory')
+        if folder:
+            try:
+                path = create(name, Path(folder))
+            except OSError as error:
+                messagebox.showerror('New project', str(error), parent=self)
+                return
+            self.destroy()
+            self.app.load(path)
+            if self.app.session and self.app.session.path == path.resolve():
+                self.app.preferences()

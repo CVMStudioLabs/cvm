@@ -140,12 +140,20 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     wait(lambda: not app.job)
     assert app.views['Console'].get('1.0', 'end-1c') == 'Q'
     settings = Settings(app)
+    settings.limits['output'].insert(0, 'out/sample')
+    settings.limits['frames'].insert(0, '128')
+    settings.inputs['defines'].insert('1.0', 'SAMPLE=7')
     settings.mode.set('Release')
     settings.inputs['includes'].insert('1.0', '.')
     settings.apply()
     root.update()
     assert app.buttons['Debug'].instate(['disabled'])
     run('build')
+    image = app.session.artifact
+    assert image.name == 'sample.cvm' and '-DSAMPLE=7' in app.session.plan.flags
+    run('clean')
+    assert not image.exists()
+    run('rebuild')
     assert app.session.artifact.is_file() and not app.session.artifact.with_suffix('.cvmd').exists()
     run('run')
     assert app.session.console == 'Q', app.session.build

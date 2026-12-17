@@ -640,7 +640,17 @@ int main(int argc, char **argv) {
       script = argv[++i];
     else if (EQ(argv[i], "--input"))
       data = argv[++i];
-    else if (!host_option(argv, &i, &options)) {
+    else if (EQ(argv[i], "--ram") || EQ(argv[i], "--frames") ||
+             EQ(argv[i], "--registers")) {
+      Word limit;
+      Word *field = EQ(argv[i], "--ram") ? &vm.memory_size :
+                    EQ(argv[i], "--frames") ? &vm.frame_count : &vm.register_count;
+      if (++i >= argc - 1 || !number(argv[i], &limit) || !limit || limit > *field) {
+        fputs("invalid resource limit\n", stderr);
+        return 2;
+      }
+      *field = limit;
+    } else if (!host_option(argv, &i, &options)) {
       usage();
       return 2;
     }
