@@ -104,6 +104,10 @@ def check(case, root):
             studio.configure('Debug', target)
             assert Session(path).plan.options == ['--target', target]
             assert studio.execute('run') == 'Guest exit 0'
+        thermometer = Session(create('thermometer', root/'thermometer'))
+        for field in ({'pins': [4]}, {'pins': [5]}, {'oled_address': 0x48},
+                      {'oled_address': True}, {'oled_address': '0x3d'}):
+            rejected(lambda: thermometer.update(dict(thermometer.data, **field)))
         weather = Session(create('weather', root/'weather'))
         original = weather.path.read_bytes()
         rejected(lambda: weather.configure('Debug', 'vm'))

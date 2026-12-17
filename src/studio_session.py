@@ -16,6 +16,8 @@ from cvmproject import (BIN, SDK, catalog, local_settings, merge_settings, proje
                         validate_project)
 
 EXAMPLES = {
+    'thermometer': ('Pico 2, TMP102 and OLED', 'simulation/thermometer.c'),
+    'tmp102': ('TMP102 temperature sensor', 'peripherals/tmp102.c'),
     'weather': ('Sensor, disconnect and OLED', 'simulation/weather.c'),
     'counter': ('Two C files and a header', 'counter/main.c'),
     'hello': ('Console output', 'simulation/hello.c'),
@@ -74,12 +76,12 @@ def create(name, folder):
     folder.mkdir(parents=True)
     shutil.copyfile(source, folder / source.name)
     path = folder / 'project.json'
-    if name == 'weather':
+    if name in ('weather', 'thermometer'):
         for suffix in ('json', 'trace'):
             shutil.copyfile(source.with_suffix('.' + suffix),
-                            path if suffix == 'json' else folder / 'weather.trace')
+                            path if suffix == 'json' else folder / (name + '.trace'))
         return path
-    data = dict(schema=1, board='sim-feather', source=source.name,
+    data = dict(schema=1, board='sim-pico2', source=source.name,
                 devices={}, requires=[], pins=[], trace=None)
     if name == 'desktop':
         data.update(board='vm', build_type='Debug', build=dict(flags=['-Wall']))
@@ -87,8 +89,10 @@ def create(name, folder):
         data['build'] = dict(sources=['counter.c'], headers=['counter.h'])
         for filename in ('counter.c', 'counter.h'):
             shutil.copyfile(source.parent / filename, folder / filename)
-    elif name in ('emc2101', 'ssd1306'):
+    elif name in ('tmp102', 'emc2101', 'ssd1306'):
         item = catalog(SDK)[name]
+        if name == 'ssd1306':
+            data['oled_address'] = 0x3d
         data.update(devices={name: item['version']}, requires=item['requires'])
     else:
         if name in ('led', 'events'):

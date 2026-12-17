@@ -17,7 +17,7 @@ requires a separate review of licensing, signatures and platform trust.
 The bundled IDE includes Python, Tcl/Tk, the VM, compiler, debugger, examples,
 guest archives and manuals. Keep the folder together. Run the executable
 with `--self-test` from a graphical session to create Tk, check manuals and
-build and run temporary desktop and weather examples. A successful test
+build and run temporary desktop, thermometer and weather examples. A successful test
 exits with status zero. No guest hardware or network is needed at runtime.
 
 ## Building packages

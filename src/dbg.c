@@ -526,7 +526,7 @@ static int number(const char *s, Word *x) {
 
 static void usage(void) {
   fputs("usage: cvmdbg [--target vm|sim|sim-f446re|sim-pico2|sim-feather] "
-        "[--emc2101 C] [--ssd1306] [--replay FILE] [--console "
+        "[--tmp102 C] [--emc2101 C] [--ssd1306[=0x3c|0x3d]] [--replay FILE] [--console "
         "stdio|uart] [-x commands] "
         "[--input bytes] [--tui|--studio] [--remote TX RX [--timeout MS]] "
         "file.cvm\n",
@@ -629,7 +629,7 @@ static void studio_snapshot(void) {
             U(sim.events.count), U(sim.output));
     if (cvm_sim_find(&sim.bus, 0x4c))
       fprintf(stderr, "\036temperature %d\n", sim.sensor.celsius);
-    if (cvm_sim_find(&sim.bus, 0x3c)) {
+    if (cvm_sim_find(&sim.bus, sim.oled_address)) {
       fputs("\036oled ", stderr);
       for (y = 0; y < 64; y++)
         for (x = 0; x < 128; x += 4) {
@@ -693,8 +693,8 @@ int main(int argc, char **argv) {
   }
   if ((studio && (tui || script || tx)) || (!tx && remote.timeout) || (tx && options.profile) || i != argc - 1 ||
       argv[i][0] == '-' ||
-      ((options.uart_console || options.with_sensor || options.with_oled ||
-        options.trace) &&
+      ((options.uart_console || options.with_sensor || options.with_tmp102 ||
+        options.with_oled || options.trace) &&
        !options.profile)) {
     usage();
     return 2;

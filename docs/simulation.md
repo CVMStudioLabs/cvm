@@ -1,10 +1,10 @@
 # Simulation lab
 
-Run guest C on a virtual Feather RP2350 with an EMC2101 temperature input
+Run guest C on a virtual Raspberry Pi Pico 2 with a TMP102 temperature input
 and an SSD1306 display. No device, credentials or network access are
 needed for these exercises. Both peripherals are reference examples.
 Physical testing on the [reference board](embedded.md) remains required
-before claiming hardware support. Purchases are deferred.
+before claiming hardware support.
 
 ## First run
 
@@ -14,21 +14,24 @@ also a [C89 tool workflow](#direct-tool-workflow) without Python.
 
 ```sh
 bin/cvmlab list
-bin/cvmlab run weather
-bin/cvmlab show weather
-bin/cvmlab debug weather
+bin/cvmlab run thermometer
+bin/cvmlab show thermometer
+bin/cvmlab debug thermometer
 ```
 
-The [weather example](../examples/simulation/weather.c) takes five
+The thermometer is the default project. Run `bin/cvmlab show weather`
+for the original Feather and EMC2101 example.
+
+The [thermometer example](../examples/simulation/thermometer.c) takes five
 measurements. Four one-second delays advance virtual time without sleeping.
-The [trace](../examples/simulation/weather.trace) disconnects the sensor at
+The [trace](../examples/simulation/thermometer.trace) disconnects the sensor at
 two seconds and reconnects it one second later. Expect these lines.
 
 ```text
 23 C
--5 C
+-5.0625 C
 sensor unavailable
-12 C
+12.5 C
 27 C
 ```
 
@@ -39,13 +42,13 @@ text. Use `bin/cvmlab show ssd1306` for a single display example and
 
 ## Change a reading in the debugger
 
-In `bin/cvmlab debug weather`, enter these lines at the prompt.
+In `bin/cvmlab debug thermometer`, enter these lines at the prompt.
 
 ```text
 controls
-break weather.c:34
+break thermometer.c:62
 c
-control 0x4c temperature 31
+control 0x48 temperature16 496
 delete #1
 c
 display
@@ -63,23 +66,23 @@ shows device state, clock and pending events when space permits. Use
 `controls` lists the address, name, current value, unit and bounds.
 `control ADDRESS NAME VALUE` changes a value without issuing a bus read.
 All attached models have `online` and `timeout` boolean controls. A timeout
-is an injected status, never a real delay. Try `control 0x4c online 0` or
-`control 0x4c timeout 1`. Use 1 and 0 respectively to restore service.
+is an injected status, never a real delay. Try `control 0x48 online 0` or
+`control 0x48 timeout 1`. Use 1 and 0 respectively to restore service.
 The original `temperature N` shortcut still works.
 
 ## Direct tool workflow
 
 ```sh
-bin/cvmcc -g examples/simulation/weather.c -lperipherals -o build/weather.cvm
-bin/cvm --target sim-feather --emc2101 23 --ssd1306 --replay examples/simulation/weather.trace --capture build/weather.pbm build/weather.cvm
-bin/cvmdbg --tui --target sim-feather --emc2101 23 --ssd1306 --replay examples/simulation/weather.trace build/weather.cvm
+bin/cvmcc -g examples/simulation/thermometer.c -lperipherals -o build/thermometer.cvm
+bin/cvm --target sim-pico2 --tmp102 23 --ssd1306=0x3d --replay examples/simulation/thermometer.trace --capture build/thermometer.pbm build/thermometer.cvm
+bin/cvmdbg --tui --target sim-pico2 --tmp102 23 --ssd1306=0x3d --replay examples/simulation/thermometer.trace build/thermometer.cvm
 ```
 
 Use a new, separate output file for `--capture`. The runner writes a binary
 PBM image just before every guest delay and one on successful halt.
 Each frame has header `P4`, dimensions 128 by 64 and 1,024 raster bytes
 with the leftmost pixel in the high bit. Set bits denote lit pixels.
-The weather sequence occupies 5,170 bytes. Some image viewers show
+The thermometer sequence occupies 5,170 bytes. Some image viewers show
 only the first image. Use `--budget` with unbounded examples to limit
 runtime and capture growth.
 
@@ -93,9 +96,9 @@ The simulator validates the entire trace before starting. The limit is
 
 ```text
 # ms  address  control      value
-0     0x4c     temperature  19
-100   0x4c     timeout      1
-200   0x4c     timeout      0
+0     0x48     temperature16  304
+100   0x48     timeout      1
+200   0x48     timeout      0
 200   gpio     0x20
 250   event    1 2 65
 ```
@@ -109,8 +112,8 @@ emulated.
 
 ## Offline projects and catalog
 
-Copy [weather.json](../examples/simulation/weather.json), its C file and
-trace into a directory of your own. Try `bin/cvmlab check path/to/weather.json`
+Copy [thermometer.json](../examples/simulation/thermometer.json), its C file and
+trace into a directory of your own. Try `bin/cvmlab check path/to/thermometer.json`
 and replace `check` with `run`, `show` or `debug`. Each action rebuilds in
 a fresh directory and verifies the image with its selected services.
 `check` stops before guest execution. Use trusted C sources, just as when
@@ -127,7 +130,11 @@ Schema 1 uses the following required keys.
 | `requires` | Array of required HAL service names |
 | `pins` | Additional exclusive virtual line numbers, 0 through 31 |
 
-The optional `build_type` field accepts `Debug` (default) and `Release`.
+Optional `oled_address` accepts 60 (0x3c) or 61 (0x3d) with an SSD1306.
+It selects the simulator address and defines `CVM_OLED_ADDRESS` for guest
+code. The thermometer sets 61. Projects omitting the field keep the
+legacy simulator address 0x3c. The supplied display and thermometer
+starters select 0x3d explicitly. The optional `build_type` field accepts `Debug` (default) and `Release`.
 For a [Desktop VM project](studio.md#desktop-vm-projects), use empty
 device, service and pin collections with a null trace.
 The optional [Studio build settings](studio.md#work-outside-the-example-picker)
@@ -137,7 +144,7 @@ Both launchers use the same project reader and honor [local settings](studio.md#
 The launcher rejects duplicate fields, unknown models, incompatible
 versions, invalid addresses, missing services, overlapping declared lines
 and paths escaping the project. The Feather profile reserves GP2, GP3 and
-GP7. Other profiles reserve their mapped LED and button lines. This is a
+GP7. Pico 2 reserves GP4, GP5 and GP25. Other profiles reserve their mapped LED and button lines. This is a
 logical resource check. Electrical compatibility still needs hardware review.
 
 Use `--catalog DIR` to validate an alternate SDK data tree with `libraries/`,
@@ -149,7 +156,7 @@ catalog entries and examples live under `share/cvm/`.
 
 ## Display contract
 
-The [SSD1306 model](../src/sim/ssd1306.c) uses address `0x3c` and
+The [SSD1306 model](../src/sim/ssd1306.c) accepts `0x3c` or `0x3d` and uses
 eight pages of 128 columns. Each data byte represents eight vertical
 pixels, least significant bit first. A command packet starts with control
 byte 0 and a data packet with `0x40`. The model supports page selection
@@ -157,7 +164,10 @@ byte 0 and a data packet with `0x40`. The model supports page selection
 display off/on. A data write wraps within its page. Unsupported commands
 report a rejected transfer. Reset blanks and clears the panel.
 
-The [guest library](../include/displays/ssd1306.h) assumes page mode.
+The [guest library](../include/displays/ssd1306.h) provides `oled_begin(address)`
+to initialize and clear a 128 × 64 charge-pump display in page mode.
+`oled_page` writes to the selected address. The original `oled_enable()`
+selects 0x3c and assumes a configured display.
 It implements a subset of the [controller data sheet](https://cdn-shop.adafruit.com/datasheets/SSD1306.pdf).
 Actual module wiring, reset, charge pump, addressing and panel initialization
 still require validation. Use the display and sensor as examples of the

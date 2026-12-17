@@ -53,7 +53,8 @@ def main():
         root.update()
         try:
             with tempfile.TemporaryDirectory(prefix='Studio SDK test ') as folder:
-                for name, expected in [('desktop', 'Hello'), ('weather', 'sensor unavailable')]:
+                for name, expected in [('desktop', 'Hello'), ('thermometer', '-5.0625 C'),
+                                       ('weather', 'sensor unavailable')]:
                     session = Session(create(name, Path(folder)/name))
                     if (session.execute('run') != 'Guest exit 0' or expected not in session.console
                             or not manuals()):

@@ -121,7 +121,7 @@ or dynamic allocation. A host can supply only the modules its application uses.
 Keep generic adapters in `src/hal/`, simulation in `platform/linux/sim/` and
 board mappings in board-specific directories. The proposed first port puts
 shared chip drivers in `platform/rp2350/` and wiring in its `feather/` directory.
-See the [Feather pin assignments](embedded.md#board-connections). Each device instance
+See the [reference pin assignments](embedded.md#board-connections). Each device instance
 pairs a read-only operations table with a context pointer. Mutable state,
 queues and device permissions belong to a VM instance. Sharing a physical
 device requires explicit coordination by the host.
@@ -208,7 +208,7 @@ bin/cvmdbg --target sim-f446re build/board.cvm
 | `sim-pico2` | GP25 | unmapped | no button |
 | `sim-feather` | GP7 (red) | unmapped | no button |
 
-See the [Feather wiring](embedded.md#board-connections) and
+See the [reference wiring](embedded.md#board-connections) and
 [peripheral model API](peripherals.md) for optional I²C devices.
 
 The F446RE mapping follows the [Nucleo manual](https://www.st.com/resource/en/user_manual/dm00105823.pdf)
@@ -363,7 +363,7 @@ on representative programs. No heap service numbers are assigned.
    and deferred delivery after a debugger pause. Use deterministic injection.
 5. **Debugger (complete).** Inspect devices and pending events without consuming input.
    Test scripted injection, watchpoints and separation of console streams.
-6. **Feather RP2350 (planned).** Bind the board drivers on Cortex-M33, measure
+6. **Pico 2 (planned).** Bind the board drivers on Cortex-M33, measure
    RAM, flash and timing, and compare guest behavior with Linux.
 7. **Portability (planned).** Run the same bytecode on Hazard3 RISC-V.
    Retain STM32 as an independent MCU family for later testing. See the

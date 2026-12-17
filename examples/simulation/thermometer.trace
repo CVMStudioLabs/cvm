@@ -1,0 +1,7 @@
+# Virtual milliseconds, address, input and value. One count is 1/16 C.
+0     0x48 temperature16  368
+1000  0x48 temperature16  -81
+2000  0x48 online           0
+3000  0x48 online           1
+3000  0x48 temperature16  200
+4000  0x48 temperature16  432

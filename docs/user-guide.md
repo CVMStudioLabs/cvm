@@ -147,7 +147,7 @@ normally, so check stderr to distinguish the two.
 
 Open [CVM Studio](studio.md) with `bin/cvmstudio`. See [desktop setup](studio.md#desktop-setup) for
 Windows, Linux and macOS.
-For the command line, run `bin/cvmlab show weather` or `bin/cvmlab debug weather`.
+For the command line, run `bin/cvmlab show thermometer` or `bin/cvmlab debug thermometer`.
 See the [lab guide](simulation.md) for direct C tool commands without Python.
 
 ## Choose a runtime target
@@ -155,7 +155,7 @@ See the [lab guide](simulation.md) for direct C tool commands without Python.
 The default `--target vm` runs without device bindings. Choose `--target sim`
 to run the same image with simulated peripherals. Both `cvm` and `cvmdbg`
 also accept `--target sim-feather`, `--target sim-f446re` and `--target sim-pico2` for the
-[board example](hal.md#board-profiles). See the [temperature example](peripherals.md) for `-lperipherals` and `--emc2101`.
+[board example](hal.md#board-profiles). See the [temperature example](peripherals.md) for `-lperipherals` and `--tmp102`.
 
 ```sh
 bin/cvmcc examples/vm/gpio.c -o build/gpio.cvm

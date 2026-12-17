@@ -5,7 +5,29 @@ knows the device protocol and runs inside CVM. A **simulator model** answers
 bus transactions on the desktop. On a board, a native HAL driver sends
 those transactions to the physical part. The guest has no simulation switch.
 
-## Try a temperature sensor
+## Pico 2 thermometer
+
+Run `bin/cvmlab run tmp102` for just the [sensor](../examples/peripherals/tmp102.c)
+or `bin/cvmlab show thermometer` for the [complete project](simulation.md).
+The [guest driver](../libraries/tmp102/tmp102.c) uses `CVM_I2C_RECEIVE`
+to read two bytes from register zero at seven-bit address `0x48`.
+The [TI TMP102 data sheet](https://www.ti.com/lit/ds/symlink/tmp102.pdf)
+specifies a signed, left-aligned 12-bit sample in normal mode, high byte first.
+
+`tmp102_sample(&value)` returns an I²C status. On success the integer
+`value` counts sixteenths of a degree Celsius. One count is 0.0625 °C.
+The driver leaves the previous value untouched on a transfer failure,
+short read or extended-mode sample. The example converts the fractional
+part to decimal using integer arithmetic. Resolution and accuracy differ.
+
+The [model](../src/sim/tmp102.c) implements the read-only temperature
+register. It omits configuration, ALERT, extended mode and conversion
+timing. Use `--tmp102 23` to start at 23 °C, or attach it from C with
+`cvm_sim_tmp102_attach(&bus, &sensor, 23 * 16)`. The `temperature16`
+control accepts −640 through 2000 (−40 to 125 °C). Restart restores
+the initial sample before replaying time-zero inputs.
+
+## Original EMC2101 example
 
 After a normal native build, run these commands from the repository root.
 
@@ -51,7 +73,7 @@ The original example uses one-byte register calls. The [simulation lab](simulati
 Consult the [device data sheet](https://docs.rs-online.com/7e3c/A700000013416744.pdf)
 for the temperature encoding and the [Adafruit register definitions](https://github.com/adafruit/Adafruit_EMC2101/blob/master/Adafruit_EMC2101.h)
 for part IDs. For future hardware testing use the Feather's
-[STEMMA QT connection](embedded.md#board-connections) on I²C1, SDA GP2 and
+[STEMMA QT connection](embedded.md#alternate-feather-rp2350-wiring) on I²C1, SDA GP2 and
 SCL GP3. The physical driver path remains unverified.
 
 | Operation | Guest request at 7-bit address `0x4c` | Model |

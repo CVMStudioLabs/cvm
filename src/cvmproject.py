@@ -17,17 +17,20 @@ if not SDK.is_dir():
 
 # Only the host can select executable models and switches. Manifests are data.
 MODELS = {
+    'tmp102': ('CvmSimTmp102', 0x48, 'sensors/tmp102.h', ['CVM_I2C_RECEIVE'],
+               ['--tmp102', '23']),
     'emc2101': ('CvmSimEmc2101', 0x4c, 'sensors/emc2101.h', ['CVM_I2C_READ'],
                 ['--emc2101', '23']),
     'ssd1306': ('CvmSimOled', 0x3c, 'displays/ssd1306.h', ['CVM_I2C_SEND'],
                 ['--ssd1306']),
 }
-BOARDS = {'sim': {0, 5}, 'sim-feather': {2, 3, 7}, 'sim-pico2': {25},
+BOARDS = {'sim': {0, 5}, 'sim-feather': {2, 3, 7}, 'sim-pico2': {4, 5, 25},
           'sim-f446re': {5, 13}}
 SERVICES = {'CVM_' + name for name in (
     'I2C_READ I2C_WRITE I2C_RECEIVE I2C_SEND GPIO_READ GPIO_CLEAR GPIO_SET '
     'GPIO_TOGGLE UART_WRITE MILLIS DELAY_MS SPI_TRANSFER EVENT_POLL '
     'HAL_VERSION HAL_AVAILABLE').split()}
+TMP102_INPUT = dict(id='temperature16', unit='1/16degC', min=-640, max=2000, step=1)
 TEMPERATURE = dict(id='temperature', unit='degC', min=-64, max=127, step=1)
 
 
@@ -80,7 +83,8 @@ def catalog(root):
                 'unsupported driver, service or version for ' + key)
         require(item['hardware_verified'] is False and isinstance(item['name'], str)
                 and item['name'].isprintable(), 'invalid device metadata')
-        require(item['inputs'] == ([TEMPERATURE] if key == 'emc2101' else []),
+        expected = {'emc2101': [TEMPERATURE], 'tmp102': [TMP102_INPUT]}
+        require(item['inputs'] == expected.get(key, []),
                 'incompatible controls')
         inside(root / 'include', header, '.h')
         inside(root, item['example'], '.c')
@@ -107,7 +111,7 @@ def read_settings(path):
     require(path.stat().st_size <= 16384, 'Settings file too large')
     data = json.loads(path.read_text(encoding='utf-8'), object_pairs_hook=unique)
     require(isinstance(data, dict) and set(data) <= {
-        'board', 'build_type', 'execution', 'build', 'devices', 'pins', 'requires', 'trace'
+        'board', 'build_type', 'execution', 'oled_address', 'build', 'devices', 'pins', 'requires', 'trace'
     }, 'Invalid settings in ' + str(path))
     build = data.get('build', {})
     require(isinstance(build, dict) and not {'sources', 'headers'}.intersection(build),
@@ -124,7 +128,7 @@ def merge_settings(config, settings):
 
 
 def project_data(path):
-    data = read(path, 'schema board source devices requires pins trace', ('build', 'build_type', 'execution'))
+    data = read(path, 'schema board source devices requires pins trace', ('build', 'build_type', 'execution', 'oled_address'))
     local = local_settings(path)
     if local.exists():
         data = merge_settings(data, read_settings(local))
@@ -135,10 +139,12 @@ def project(name, entries, catalog_root=SDK):
     if name in entries:
         item = entries[name]
         base = catalog_root
-        config = dict(board='sim-feather', source=item['example'], pins=[],
+        config = dict(board='sim-pico2', source=item['example'], pins=[],
+                      oled_address=0x3d if name == 'ssd1306' else None,
                       devices={name: item['version']}, requires=item['requires'], trace=None)
     else:
-        path = SDK / 'examples/simulation/weather.json' if name == 'weather' else Path(name)
+        path = (SDK/'examples/simulation'/(name + '.json')
+                if name in ('weather', 'thermometer') else Path(name))
         base = path.resolve().parent
         config = project_data(path.resolve())
     return validate_project(base, config, entries)
@@ -146,6 +152,11 @@ def project(name, entries, catalog_root=SDK):
 
 def validate_project(base, config, entries):
     board = config['board']
+    oled = config.get('oled_address')
+    if oled is not None:
+        require(type(oled) is int and oled in (0x3c, 0x3d) and
+                isinstance(config['devices'], dict) and 'ssd1306' in config['devices'],
+                'Select SSD1306 and address 60 or 61')
     if board == 'vm':
         require(config['pins'] == [] and config['devices'] == {} and
                 config['requires'] == [] and config['trace'] is None,
@@ -169,10 +180,13 @@ def validate_project(base, config, entries):
     for key, version in config['devices'].items():
         require(key in entries and version == entries[key]['version'],
                 'missing device or incompatible version for ' + key)
-        address = entries[key]['address']
+        address = oled if key == 'ssd1306' and oled else entries[key]['address']
         require(address not in addresses, 'I2C address conflict')
         addresses.add(address)
-        options.extend(MODELS[key][-1])
+        if key == 'ssd1306' and oled:
+            options.append('--ssd1306=' + hex(oled))
+        else:
+            options.extend(MODELS[key][-1])
     if config['trace'] is not None:
         options.extend(['--replay', str(inside(base, config['trace'], '.trace'))])
     return build_plan(base, config, options)
@@ -208,6 +222,10 @@ def build_plan(base, config, options):
         require(re.fullmatch(r'[A-Za-z_]\w*(?:=[A-Za-z0-9_.+-]+)?', macro, re.ASCII),
                 'Use NAME or NAME=value for a definition')
         flags.append('-D' + macro)
+    if config.get('oled_address'):
+        require(not any(f.split('=')[0] == '-DCVM_OLED_ADDRESS' for f in flags),
+                'Set oled_address instead of defining CVM_OLED_ADDRESS')
+        flags.append('-DCVM_OLED_ADDRESS=' + hex(config['oled_address']))
     settings = config.get('execution', {})
     require(isinstance(settings, dict) and set(settings) <= {
         'output', 'budget', 'ram', 'frames', 'registers'}, 'Invalid execution settings')

@@ -13,22 +13,25 @@ After a normal build on Linux or macOS, run `bin/cvmstudio`. On Windows
 run `python bin/cvmstudio` from the checkout. You can append a project
 JSON path. See [desktop setup](#desktop-setup) to build from source.
 
-1. Choose **weather** in the left column or the **Examples** menu.
-   The first visit creates an editable copy under `~/CVM/weather`
+1. Choose **thermometer** in the left column or the **Examples** menu.
+   The first visit creates an editable copy under `~/CVM/thermometer`
    (the CVM folder in your home directory). Subsequent visits reopen it.
 2. Select **Run**. Expect five lines starting at 23 C, including
    `sensor unavailable`, and ending at 27 C. The OLED pane shows the
    last frame from the simulated display. See **Build** for the verified
    image checksum, hosted memory limits and diagnostics.
-3. On an unmodified example, click line number **35** beside
-   `status = emc2101_sample(&degrees);`. A red dot marks a requested
+3. On an unmodified example, click line number **62** beside
+   `status = tmp102_sample(&value);`. A red dot marks a requested
    breakpoint. Select **Debug** to build a fresh image and pause at entry.
    Check the Debugger log for breakpoint acceptance, then **Continue**.
 4. Inspect the highlighted line and the locals panel. Set **Temp °C**
-   to 31 and click **Apply**. Enter `delete #1` in the command field
+   to 31.25 and click **Apply**. Enter `delete #1` in the command field
    under the log to remove the first breakpoint for this session.
    Select **Continue** and open **Console** to see the first reading
-   change. The trace still drives later samples.
+   change. The trace still drives later samples. The TMP102 field accepts
+   steps of 0.0625 °C. Inputs shows the raw count in sixteenths.
+   Project settings → Simulator selects the OLED address. The thermometer
+   uses 0x3d. Examples → weather opens the original Feather project.
 5. **Stop** ends the session and unlocks the editor. Click the gutter
    dot to remove the breakpoint for future sessions.
 
@@ -306,7 +309,7 @@ deployment and firmware recovery are future milestones.
 
 1. Open the bundled [temperature example](peripherals.md#try-a-temperature-sensor).
    The project names its driver, board profile and expected sensor address.
-2. Select **Simulate**. The IDE shows the Feather, a connected sensor, a
+2. Select **Simulate**. The IDE shows the Pico 2, a connected sensor, a
    temperature input and the program's console. Change the sample, set a
    breakpoint, inspect a local and rerun without a USB connection.
 3. Select **Connect**. Show board identity, firmware, attached or declared

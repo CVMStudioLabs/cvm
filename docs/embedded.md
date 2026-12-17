@@ -1,11 +1,10 @@
 # Embedded reference platform
 
-The **Adafruit Feather RP2350 with HSTX** is the initial CVM hardware
-reference. Use the [base board without PSRAM](https://www.adafruit.com/product/6000)
-for the first port. The Linux tools, simulator, HAL and debug agent exist
-today. The [Feather simulator](peripherals.md) models logical wiring and
-optional devices. Feather firmware, the USB monitor and an integrated editor are [planned work](roadmap.md). No board measurements
-are available yet.
+The first CVM project is a **Raspberry Pi Pico 2 thermometer** with a
+TMP102 sensor and a 128 × 64 SSD1306 display. Run it today in
+[Studio](studio.md) or with `bin/cvmlab show thermometer`.
+The [physical port and resident USB monitor](roadmap.md) remain planned.
+No board measurements are available yet.
 
 ## Why this board
 
@@ -15,18 +14,41 @@ Start on one Arm Cortex-M33 core. Build a second firmware for Hazard3
 RISC-V and repeat the tests with the same guest image. Leave the other
 core idle until measurements justify concurrent execution.
 
-The Feather adds 8 MiB of QSPI flash, USB-C, a debug connector, FeatherWing
-headers and a STEMMA QT socket for solderless I²C peripherals. This gives
-a beginner a first exercise using just the board and a USB data cable,
-then a path to sensors and displays. Extra RAM and add-on boards are optional.
-
-The Pico 2 remains a low-cost deployment candidate. The Metro RP2350 is a
-candidate for Arduino-style shields, subject to pin and voltage checks.
-The STM32 NUCLEO-F446RE remains a later test of portability across MCU
-families. The existing `sim-f446re` and `sim-pico2` profiles still model
-their original boards. Neither reproduces Feather wiring.
+The non-wireless Pico 2 has 4 MiB of flash and a built-in LED. Use the
+[version with headers](https://www.sparkfun.com/raspberry-pi-pico-2-with-headers.html)
+for breadboard development. The Feather RP2350 remains an alternate target
+with an onboard STEMMA QT socket. The Metro RP2350 and STM32 NUCLEO-F446RE
+remain candidates for later portability testing.
 
 ## Board connections
+
+Use the [Pico 2 pinout](https://www.raspberrypi.com/documentation/microcontrollers/pico-series.html)
+and the [pico2 SDK board definition](https://github.com/raspberrypi/pico-sdk/blob/master/src/boards/include/boards/pico2.h).
+The proposed port uses I²C0. Wire the board with power disconnected.
+Connect a [Qwiic to male header cable](https://www.adafruit.com/product/4209)
+via the breadboard to the [TMP102 breakout, SEN-16304](https://www.sparkfun.com/sparkfun-digital-temperature-sensor-tmp102-qwiic.html).
+Connect the remaining socket to the [SSD1306, LCD-23453](https://www.sparkfun.com/sparkfun-qwiic-oled-1-3in-128x64.html)
+using a four-pin Qwiic cable. Leave both address jumpers as shipped.
+
+| Pico 2 connection | Physical pin | Purpose |
+| --- | --- | --- |
+| 3V3(OUT) | 36 | Regulated 3.3 V supply for both breakouts |
+| GND | 8 | Common ground |
+| GP4 | 6 | I²C0 SDA |
+| GP5 | 7 | I²C0 SCL |
+| GP25 | Internal | Onboard LED on non-wireless Pico 2 |
+
+Check each signal against the cable labels. Keep the bus at 3.3 V and
+leave VBUS disconnected from the peripherals. Use a Micro-USB data cable
+for board power and firmware loading. A separate SWD probe is optional
+for native firmware development. The simulated profile is `sim-pico2`.
+
+During hardware bring-up, check for seven-bit addresses `0x48` and `0x3d`
+at 100 kHz before running the guest. Verify the sensor's register-zero
+write followed by a repeated START and two-byte read. Check display
+orientation, screen clearing and recovery after a failed sensor read.
+
+### Alternate Feather RP2350 wiring
 
 Use the [Adafruit pinout](https://learn.adafruit.com/adafruit-feather-rp2350/pinouts)
 and the [Pico SDK board definition](https://github.com/raspberrypi/pico-sdk/blob/master/src/boards/include/boards/adafruit_feather_rp2350.h)
@@ -62,7 +84,7 @@ services through the [HAL](hal.md) and keep interrupts in native drivers.
    SRAM copies. Later the [resident monitor](roadmap.md#resident-vm-monitor)
    will load applications independently of the firmware. The hosted
    `--standalone` option produces a desktop executable and is unsuitable
-   for flashing the Feather.
+   for flashing the Pico 2.
 
 ## Initial SRAM budget
 
@@ -70,7 +92,7 @@ Keep the original small test configuration for cross-board comparisons.
 Use the larger proposal to test the guest scanner and applications with
 larger data segments. Neither configuration requires PSRAM.
 
-| Per-instance buffer | Small comparison | Feather proposal |
+| Per-instance buffer | Small comparison | RP2350 proposal |
 | --- | ---: | ---: |
 | Guest data and local stack | 32 KiB | 128 KiB |
 | Registers and pending arguments | 1,024 words (4 KiB) | 2,048 words (8 KiB) |
@@ -107,7 +129,7 @@ why the larger profile is useful and may change as the scanner evolves.
 
 ## Physical verification requirement
 
-Hardware purchases are deferred. Keep the checks below open until the
+Keep the checks below open until the
 physical board is available. The [simulation lab](simulation.md) provides
 repeatable guest tests in the meantime. It cannot establish timing,
 electrical compatibility, USB reliability or flash recovery.

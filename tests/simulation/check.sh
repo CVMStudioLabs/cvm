@@ -11,6 +11,50 @@ trap cleanup EXIT
 img=$d/a.cvm
 trace=examples/simulation/weather.trace
 case "$1" in
+tmp102-samples)
+    bin/cvmcc examples/peripherals/tmp102.c -lperipherals -o "$img"
+    sample() {
+        echo "0 0x48 temperature16 $1" > "$d/input"
+        test "$(bin/cvm --target sim-pico2 --tmp102=0 --replay "$d/input" "$img")" = "$2 C"
+    }
+    sample -640 -40.0000
+    sample -1 -0.0625
+    sample 0 0.0000
+    sample 401 25.0625
+    sample 2000 125.0000;;
+tmp102-faults)
+    bin/cvmcc tests/simulation/tmp102.c -lperipherals -o "$img"
+    echo '0 0x48 timeout 1' > "$d/input"
+    status=0
+    bin/cvm --target sim-pico2 "$img" || status=$?
+    test "$status" = 3
+    bin/cvm --target sim-pico2 --tmp102 23 --replay "$d/input" "$img" || status=$?
+    test "$status" = 2;;
+tmp102-options)
+    bin/cvmcc examples/peripherals/tmp102.c -lperipherals -o "$img"
+    reject() {
+        status=0
+        bin/cvm "$@" "$img" 2>"$d/log" || status=$?
+        test "$status" = 2
+    }
+    reject --tmp102 10
+    reject --target sim-pico2 --tmp102 -41
+    reject --target sim-pico2 --tmp102 126
+    reject --target sim-pico2 --tmp102 1 --tmp102 2
+    reject --target sim-pico2 --ssd1306=0x48
+    reject --target sim-pico2 --ssd1306 --ssd1306=0x3d;;
+thermometer)
+    bin/cvmcc -g examples/simulation/thermometer.c -lperipherals -o "$img"
+    bin/cvm --target sim-pico2 --tmp102 23 --ssd1306=0x3d \
+        --replay examples/simulation/thermometer.trace --capture "$d/panel" "$img" >"$d/out"
+    printf '%s\n' '23 C' '-5.0625 C' 'sensor unavailable' '12.5 C' '27 C' >"$d/expected"
+    cmp "$d/expected" "$d/out"
+    test "$(wc -c <"$d/panel")" -eq 5170
+    printf '%s\n' 'temperature 19' c display restart 'control 0x48 temperature16 -1' c >"$d/cmd"
+    bin/cvmdbg --target sim-pico2 --tmp102 23 --ssd1306=0x3d -x "$d/cmd" "$img" >"$d/out" 2>"$d/log"
+    grep -q '^SSD1306 (' "$d/log"
+    test "$(head -1 "$d/out")" = '19 C'
+    test "$(tail -1 "$d/out")" = '-0.0625 C';;
 events)
     bin/cvmcc examples/hal/events.c -o "$img"
     printf '0 event 1 2 65\n0 event 1 2 66\n' >"$d/input"
