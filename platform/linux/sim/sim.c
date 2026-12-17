@@ -129,21 +129,7 @@ static int uart_transmit(void *ctx, unsigned char byte) {
   return terminal_output(byte, ctx) == EOF;
 }
 
-static int stream_call(void *context, const Word *args, Word *result) {
-  (void)context;
-  *result = (Word)-1;
-  if (args[0] == CVM_PUTC && args[1] == 2)
-    *result = fputc((unsigned char)args[2], stderr);
-  if (args[0] == CVM_FLUSH) {
-    if (args[1] == 1)
-      *result = fflush(stdout);
-    else if (args[1] == 2)
-      *result = fflush(stderr);
-    else if (args[1] == (Word)-1)
-      *result = fflush(NULL);
-  }
-  return 0;
-}
+#include "streams.h"
 
 const CvmHost *hosted_init(Sim *s, Cvm *vm, const HostOptions *options,
                            FILE *input) {
@@ -151,6 +137,10 @@ const CvmHost *hosted_init(Sim *s, Cvm *vm, const HostOptions *options,
                                  write_gpio};
   CvmConsole terminal;
   Word i;
+  s->allow_files = options->files && !options->profile;
+  s->vm = vm;
+  for (i = 0; i < CVM_STREAM_COUNT; i++)
+    s->files[i] = NULL;
   terminal.context = input;
   terminal.input = input ? terminal_input : NULL;
   terminal.output = terminal_output;
@@ -251,6 +241,10 @@ int host_option(char **argv, int *index, HostOptions *options) {
   int sensor = !strcmp(arg, "--emc2101") || !strncmp(arg, "--emc2101=", 10);
   int tmp = !strcmp(arg, "--tmp102") || !strncmp(arg, "--tmp102=", 9);
   int trace = !strcmp(arg, "--replay") || !strncmp(arg, "--replay=", 9);
+  if (!strcmp(arg, "--files")) {
+    options->files = 1;
+    return 1;
+  }
   if (!strcmp(arg, "--ssd1306") || !strcmp(arg, "--ssd1306=0x3c") ||
       !strcmp(arg, "--ssd1306=0x3d")) {
     if (options->with_oled)

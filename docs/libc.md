@@ -35,3 +35,37 @@ when relying on pushback or status. Console buffering belongs to the host.
 Studio Run displays stderr separately. Debugger diagnostics also use stderr.
 The hosted CVM2 adapter binds service 17 for stderr and flushing. The
 interpreter itself remains independent of host stdio.
+
+## Desktop files
+
+Access is disabled by default. In Studio enable **Allow host file access**
+in the desktop panel for a trusted project. It applies to local Run and Debug
+and resets on project load. The CLI accepts `--files` on cvm and cvmdbg.
+**This grants the guest the current user's file privileges**, including
+absolute paths, overwrites, rename and deletion. Relative paths start in
+Studio's project directory or the CLI working directory. Use a disposable
+directory for [the file example](../examples/libc/files.c), which creates
+sample.txt and replaces result.txt.
+
+```sh
+bin/cvmcc -g examples/libc/files.c -lguest -o build/files.cvm
+mkdir build/file-example
+(cd build/file-example && ../../bin/cvm --files ../files.cvm)
+```
+
+Open up to 13 files alongside the three console streams. Supported operations
+include fopen (r, w, a with optional b and +), fclose, freopen on ordinary
+files, tmpfile, remove, rename, ftell, fseek, rewind, fgetpos and fsetpos.
+Use binary mode for portable byte positions. Offsets are signed 32-bit.
+Call setbuf or setvbuf before first I/O on a file. The host owns the buffer
+and accepts size hints up to 65536 bytes. No guest buffer address is retained.
+Always check fclose for delayed write errors. Debug restart closes outstanding
+handles and leaves previous file changes on disk.
+
+The hosted adapter implements service 17 with four words (operation, slot,
+two operands) defined in [cvm_stream.h](../include/cvm_stream.h).
+Each VM has a private table. Only the open and path operations read guest
+strings. The adapter checks offsets, terminators and modes. Errors return
+-1, with -2 distinguishing a read error from EOF. Ports can implement this
+same interface for another filesystem. Simulators and remote agents do not
+grant host file access.

@@ -179,6 +179,21 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     assert app.theme['background'] == '#132432'
     assert app.host.winfo_ismapped() and not app.sim.winfo_ismapped()
     editor = app.editors[0]
+    assert not app.allow_files.get()
+    editor.text.delete('1.0', 'end')
+    editor.text.insert('1.0', '#include <stdio.h>\nint main(void) { FILE *f = fopen("check.txt","w"); '
+                       'if (!f) return 1; fprintf(f, "%d", 42); return fclose(f); }')
+    root.update()
+    with patch('studio_desktop.messagebox.askyesno', return_value=False):
+        app.allow_files.set(True)
+        app.confirm_files()
+        assert not app.allow_files.get()
+    app.allow_files.set(True)
+    run('run')
+    assert (desktop.parent/'check.txt').read_text() == '42', app.session.build
+    app.load(desktop)
+    assert not app.allow_files.get()
+    editor = app.editors[0]
     editor.text.delete('1.0', 'end')
     editor.text.insert('1.0', (SDK/'examples/desktop/input.c').read_text())
     root.update()

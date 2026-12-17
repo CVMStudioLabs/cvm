@@ -129,6 +129,9 @@ class Desktop:
         self.stdin.pack(fill='x', pady=6)
         ttk.Label(self.host, text='Used on Run and Debug.\nEmpty input sends EOF.',
                   foreground=self.theme['muted']).pack(anchor='w', pady=5)
+        self.allow_files = tk.BooleanVar()
+        ttk.Checkbutton(self.host, text='Allow host file access', variable=self.allow_files,
+                        command=self.confirm_files).pack(anchor='w')
         self.live_mode = tk.BooleanVar()
         ttk.Checkbutton(self.host, text='Interactive Run', variable=self.live_mode).pack(anchor='w')
         ttk.Label(self.host, text='Program arguments').pack(anchor='w')
@@ -449,6 +452,7 @@ class Desktop:
         self.session = session
         self.stdin.delete('1.0', 'end')
         self.arguments.delete(0, "end")
+        self.allow_files.set(False)
         self.live_mode.set(False)
         self.paths = [session.path] + [p for p in self.paths if p != session.path][:9]
         self.recent_menu()
@@ -665,6 +669,14 @@ class Desktop:
             self.session.issue = int(self.problems.focus()) - 1
             self.next_error()
 
+    def confirm_files(self):
+        if self.allow_files.get() and not messagebox.askyesno(
+                'Allow host file access?',
+                'This program can read, change and delete files anywhere your account can. '
+                'Only allow trusted code. Relative paths start in the project folder.',
+                default='no', parent=self.root):
+            self.allow_files.set(False)
+
     def start(self, action):
         if self.job or not self.session:
             return
@@ -679,6 +691,7 @@ class Desktop:
         data = self.stdin.get('1.0', 'end-1c').encode() if self.session.plan.desktop else b''
         self.job = Job(self.session, action, self.messages, data)
         if self.session.plan.desktop:
+            self.job.files = self.allow_files.get()
             self.job.interactive = self.live_mode.get()
             self.job.arguments = self.arguments.get()
         self.controls()

@@ -85,7 +85,7 @@ int main(int argc, char **argv) {
   Sim sim;
   const CvmHost *host = NULL;
   const char *usage =
-      "usage: cvm [--target "
+      "usage: cvm [--files] [--target "
       "vm|sim|sim-f446re|sim-pico2|sim-feather] [--tmp102 C] [--emc2101 C] [--ssd1306[=0x3c|0x3d]] "
       "[--replay FILE] "
       "[--console stdio|uart] "
@@ -161,7 +161,7 @@ int main(int argc, char **argv) {
         stderr);
     return 2;
   }
-  if ((budget && (profiling || inspect || verify)) || (verify && profiling) ||
+  if ((options.files && options.profile) || (budget && (profiling || inspect || verify)) || (verify && profiling) ||
       (inspect && profiling) ||
       (!bundled && (i != argc - 1 || argv[i][0] == '-')) ||
       ((options.uart_console || options.with_sensor || options.with_tmp102 ||
@@ -254,6 +254,7 @@ int main(int argc, char **argv) {
     free(profile.pc_counts);
   } else
     err = cvm_run_host(&vm, image, (size_t)n, host);
+  hosted_close(&sim);
   if (capture) {
     int ok = !err && sim_frame(&sim, sim.capture);
     if ((fclose(sim.capture) || !ok) && !err)
