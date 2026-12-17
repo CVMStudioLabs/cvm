@@ -7,6 +7,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog, ttk
 from tkinter import font as tkfont
 
+import studio_help
 import studio_workspace as workspace
 import studio_editing as editing
 from studio_editor import Editor
@@ -32,6 +33,7 @@ class Desktop:
         self.closing = self.ready = False
         self.live = False
         self.locals = []
+        self.hint = tk.StringVar()
         self.status = tk.StringVar(value='Choose an example or open a project')
         self.board = tk.StringVar()
         self.mode = tk.StringVar()
@@ -69,7 +71,7 @@ class Desktop:
         style.configure('Run.TButton', foreground=self.theme['button_text'], background=self.theme['accent'])
         style.map('Run.TButton', background=[('active', self.theme['accent_hover'])])
         style.configure('TNotebook', borderwidth=0, background=self.theme['panel'])
-        style.configure('TNotebook.Tab', padding=(12, 6), background=self.theme['panel'])
+        style.configure('TNotebook.Tab', padding=(5, 6), background=self.theme['panel'])
         style.map('TNotebook.Tab', background=[('selected', self.theme['background'])],
                   foreground=[('selected', self.theme['accent'])])
         top = tk.Frame(root, bg=self.theme['header'])
@@ -102,8 +104,11 @@ class Desktop:
             self.buttons[name] = button
         tk.Label(root, textvariable=self.status, anchor='w', bg=self.theme['header'], fg=self.theme['header_text'],
                  padx=12, pady=5).pack(side='bottom', fill='x')
-        side = ttk.Frame(root, padding=12)
-        side.pack(side='left', fill='y', pady=1)
+        self.layout = ttk.Panedwindow(root, orient='horizontal')
+        self.layout.pack(fill='both', expand=True)
+        self.side = side = ttk.Frame(self.layout, padding=8)
+        self.layout.add(side, weight=0)
+        ttk.Label(tools, textvariable=self.hint, foreground=self.theme['muted']).pack(side='right')
         self.heading(side, 'PROJECT FILES')
         self.files = tk.Listbox(side, width=16, height=4, relief='flat', fg=self.theme['text'],
                                 bg=self.theme['background'], selectforeground=self.theme['button_text'],
@@ -129,8 +134,9 @@ class Desktop:
         ttk.Label(self.host, text='Program arguments').pack(anchor='w')
         self.arguments = ttk.Entry(self.host)
         self.arguments.pack(fill='x')
-        self.center = center = ttk.Panedwindow(root, orient='vertical')
-        center.pack(fill='both', expand=True, padx=1, pady=1)
+        self.center = center = ttk.Panedwindow(self.layout, orient='vertical')
+        self.layout.add(center, weight=1)
+        self.layout.add(self.right, weight=0)
         self.tabs = ttk.Notebook(center)
         center.add(self.tabs, weight=4)
         self.tabs.bind('<<NotebookTabChanged>>', self.tab_changed)
@@ -146,6 +152,8 @@ class Desktop:
         ttk.Label(self.welcome, text='F5   Run      F6   Debug      F10   Next      F11   Step\n'
                   'Click a line number to set a breakpoint before Debug.', foreground=self.theme['muted']
                   ).pack(anchor='w', pady=8)
+        ttk.Button(self.welcome, text='Browse offline manuals', command=lambda: studio_help.manual(self)
+                   ).pack(anchor='w', pady=5)
         self.tabs.add(self.welcome, text='Welcome')
         lower = ttk.Frame(center)
         center.add(lower, weight=1)
@@ -235,15 +243,29 @@ class Desktop:
         for name, (description, _) in EXAMPLES.items():
             examples.add_command(label=name + '    ' + description,
                                  command=lambda n=name: self.example(n))
+        view = tk.Menu(menu, tearoff=False)
+        menu.add_cascade(label='View', menu=view)
+        for label, widget in [('Project sidebar', self.side), ('Target and locals', self.right)]:
+            view.add_command(label=label, command=lambda w=widget: self.toggle_panel(w))
+        output = tk.Menu(view, tearoff=False)
+        view.add_cascade(label='Output', menu=output)
+        for page in self.logs.tabs():
+            output.add_command(label=self.logs.tab(page, 'text'), command=lambda p=page: self.logs.select(p))
+        studio_help.install(self, menu)
         self.controls()
+
+    def toggle_panel(self, panel):
+        if str(panel) in self.layout.panes():
+            self.layout.forget(panel)
+        else:
+            self.layout.insert(0 if panel == self.side else 'end', panel, weight=0)
 
     def heading(self, parent, text):
         ttk.Label(parent, text=text, foreground=self.theme['muted'], font=('TkDefaultFont', 9, 'bold')
                   ).pack(anchor='w', pady=(5, 9))
 
     def simulator(self):
-        self.right = ttk.Frame(self.root, padding=12)
-        self.right.pack(side='right', fill='y', pady=1)
+        self.right = ttk.Frame(self.layout, padding=8)
         self.sim = panel = ttk.Frame(self.right)
         panel.pack(fill='x')
         self.heading(panel, 'SIMULATOR')
@@ -411,6 +433,8 @@ class Desktop:
             except (ValueError, RecursionError, OSError) as error:
                 messagebox.showwarning('Ignoring local theme', str(error))
         if palette != self.theme:
+            if self.code.timer:
+                self.root.after_cancel(self.code.timer)
             # Rebuild only between projects, after the unsaved edits check.
             for editor in self.editors:
                 if editor.pending:

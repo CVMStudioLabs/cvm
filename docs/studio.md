@@ -470,3 +470,12 @@ session or restarting. The trace captures interactive inputs only. It omits
 the original trace, debugger commands, clock advancement and guest state.
 Replay applies changes by virtual time, so execution between two stops at
 the same timestamp may differ. See [trace format](simulation.md#trace-files).
+
+### Window and help
+
+Drag the dividers to resize the project, editor, output and target panes.
+The View menu toggles sidebars and selects any output tab on small screens.
+Hover over toolbar buttons to see assigned shortcuts. Help opens searchable
+local Markdown manuals. Select a book, type a term and press Enter to move
+between matches. F1 opens Studio help or the debugger manual when paused,
+unless assigned to another action.

@@ -137,6 +137,13 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     (desktop.parent/'.cvmbench/theme.json').write_text('{"background":"#132432"}')
     app.load(desktop)
     root.update()
+    from studio_help import manual, manuals
+    assert 'studio' in [p.stem for p in manuals()]
+    manual(app).destroy()
+    app.toggle_panel(app.side)
+    assert str(app.side) not in app.layout.panes()
+    app.toggle_panel(app.side)
+    root.update()
     assert app.board.get() == 'Desktop VM'
     assert app.theme['background'] == '#132432'
     assert app.host.winfo_ismapped() and not app.sim.winfo_ismapped()
