@@ -90,3 +90,17 @@ images. Guest pointers are four-byte aligned. Zero-size allocation returns
 NULL and realloc(p, 0) frees p. Allocation failure sets errno to ENOMEM
 and leaves an existing allocation valid. Only free live allocation bases
 or NULL. This allocator assumes valid guest memory and single-threaded use.
+
+## Strings, characters and general utilities
+
+The C89 string.h and ctype.h families use single-byte characters and the
+C locale. Comparison of raw memory uses unsigned bytes. memmove supports
+overlap. strtok retains one cursor, so nested tokenization needs a different
+approach. strcoll and strxfrm use byte order.
+
+stdlib.h includes abs, labs, div, ldiv, atoi, atol, strtol, strtoul, rand,
+srand, qsort and bsearch. The sort is iterative heapsort with constant extra
+storage. Comparators are guest functions. The random sequence is predictable
+and unsuitable for secrets. Reset errno to zero before checking for range
+errors from strtol or strtoul. errno.h provides EDOM, ERANGE, ENOMEM, EIO
+and EINVAL. strerror describes these portable codes.
