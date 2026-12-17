@@ -257,8 +257,9 @@ silently launch a previous image. Exercise paths containing spaces.
 
 The [Tk desktop](studio.md#desktop-quick-start) supports gutter breakpoints,
 source stepping, locals, device input, events and OLED inspection. The
-standalone debugger retains its TUI. Dedicated watch and stack
-panels remain open. Use debugger commands for these today.
+standalone debugger retains its TUI. The desktop includes Stack, Watches,
+Breakpoints and simulator Inputs tabs. The [qualification procedure](packaging.md#qualification)
+covers installed packages and source workspace regressions.
 
 Reuse `cvmdbg` commands and source mapping for breakpoints, stepping,
 locals, watches and the call stack. Show the selected board, memory limits,

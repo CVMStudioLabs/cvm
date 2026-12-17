@@ -70,10 +70,11 @@ program uses CVM's guest C library and has no simulated device bindings.
 To test keyboard input, try the [single-character example](../examples/desktop/input.c).
 Copy its source into the editor, type Q into **Program input** and press
 F5. To inspect the value, mark line 4, start Debug and Continue. The
-locals panel should show `value = 81`. The input pane supplies a fixed
+locals panel should show `value = 81`. By default the input pane supplies a fixed
 UTF-8 stream at launch, followed by EOF. It is independent of debugger
 commands. Each new session starts at the beginning of the input.
 Input stays in the window until another project is opened.
+For live stdin and program arguments see [Desktop console](#desktop-console).
 
 ## Targets and build types
 
@@ -383,7 +384,7 @@ settings directory while idle. After an unexpected exit, reopen the project
 to accept or decline each recovery copy. Treat this directory as private
 because it can contain unsaved source code.
 
-### Building a project
+## Building a project
 
 File → New from template creates a separate working copy and opens settings.
 Project → Project tree opens nested project files. In the Execution tab enter
@@ -401,7 +402,7 @@ Move older builds without receipts or modified outputs aside first. Rebuild
 cleans then compiles. Run and Debug always compile fresh temporary images.
 Double-click a Problems row to navigate. Stop cancels the active tool.
 
-### Desktop console
+## Desktop console
 
 Run streams output to Console and diagnostics to Stderr. The Console menu
 loads a UTF-8 input fixture, copies or saves the selected output pane, and
@@ -420,7 +421,7 @@ shell expansion. Studio generates a temporary `<cvm_args.h>` with
 `int main(void)` entry point. Arguments become embedded constants in
 temporary bytecode. Build always uses zero arguments.
 
-### Source debugging
+## Source debugging
 
 Choose Debug as the build type and click a line number. Gutter marks follow
 line insertions until the next reload. Start Debug and check the Breakpoints
@@ -440,7 +441,7 @@ instead stops execution on a write. Registers, Memory, Disassemble and Globals
 write to the Debugger transcript. Restart resets guest execution. Stop closes
 the session. See [the command reference](debugger.md) for expression syntax.
 
-### Checking and navigating unsaved code
+## Checking and navigating unsaved code
 
 After an idle edit, Studio checks a temporary copy of the project's sources
 and headers with the SDK preprocessor, scanner, parser and code generator.
@@ -455,7 +456,7 @@ completes a prefix from project words. Find references lists whole-word
 matches including comments and names in other scopes. Double-click one to
 jump. These text searches do not resolve C scopes or macro expansion.
 
-### Simulator instruments
+## Simulator instruments
 
 Pause Debug on a simulated board. Inputs lists the attached models' current
 controls and bounds. Double-click to change a value or inject a disconnect
@@ -471,7 +472,7 @@ the original trace, debugger commands, clock advancement and guest state.
 Replay applies changes by virtual time, so execution between two stops at
 the same timestamp may differ. See [trace format](simulation.md#trace-files).
 
-### Window and help
+## Window and help
 
 Drag the dividers to resize the project, editor, output and target panes.
 The View menu toggles sidebars and selects any output tab on small screens.

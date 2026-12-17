@@ -598,12 +598,21 @@ lines starting with ASCII record separator (0x1e), followed by these fields.
 | Record | Payload |
 | --- | --- |
 | `at` | Selected PC, line number and remaining path, with zero and an empty path for unmapped code |
+| `frame` | One stack entry with a selection marker, frame index, PC, function and source |
+| `point` | Accepted breakpoint ID, enabled state, PC, hit count and condition |
+| `probe` | Value of a Studio `observe expression` request, or unavailable |
+| `input` | Device address, input name, current value, minimum, maximum and unit |
+| `applied` | Acknowledged simulator session command |
 | `local` | One argument or local preview per line |
 | `led` | Logical board LED state, on or off |
 | `board` | Virtual milliseconds, pending event count and GPIO output word in decimal |
 | `temperature` | Signed sensor reading in degrees Celsius |
 | `oled` | 2048 hex digits, row-major visible pixels, most significant bit first |
 | `ready` | paused, halted or trapped |
+
+Use `observe expression` up to sixteen times and `unobserve` to clear the list.
+These commands apply only to Studio sessions. Local debugging also accepts
+`--ram BYTES`, `--registers WORDS` and `--frames COUNT` within host limits.
 
 Device records depend on the profile and attached models. Read through
 `ready` before sending another command. EOF ends the session. This is

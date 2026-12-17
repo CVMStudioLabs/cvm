@@ -35,6 +35,48 @@ def check(case, root):
     path = create('counter', folder)
     studio = Session(path)
     main, other, header = studio.buffers
+    if case == 'cleanup':
+        assert studio.execute('build') == 'Build passed'
+        image = studio.artifact
+        symbols = image.with_suffix('.cvmd')
+        assert symbols.exists()
+        image.write_bytes(b'local changes')
+        rejected(lambda: studio.execute('clean'))
+        rejected(lambda: studio.execute('build'))
+        assert image.read_bytes() == b'local changes' and symbols.exists()
+        return
+    if case == 'limits':
+        for limits in [{'frames': 0}, {'registers': True}, {'budget': -1},
+                       {'output': '../outside/app'}, {'output': '/app'}, {'ram': '64'}]:
+            rejected(lambda: studio.update(dict(studio.data, execution=limits)))
+        studio.update(dict(studio.data, execution={'budget': 1, 'frames': 40}))
+        assert studio.execute('run') == 'Guest exit 125'
+        assert studio.resources['frame_limit'] == '40' and 'budget exhausted' in studio.runtime
+        return
+    if case == 'macros':
+        main.text = 'int main(void) { return VALUE; }\n'
+        for macro in ['-o', 'OK=1\n#define X', 'VAR=1 -I/tmp']:
+            rejected(lambda: studio.update(dict(studio.data, build={'defines': [macro]})))
+        studio.update(dict(studio.data, build=dict(studio.data['build'], defines=['VALUE=7'])))
+        assert studio.execute('run') == 'Guest exit 7', studio.build
+        return
+    if case == 'arguments':
+        desktop = Session(create('desktop', root/'args'))
+        desktop.buffers[0].text = (ROOT/'examples/desktop/arguments.c').read_text()
+        value = 'quotes " and spaces'
+        assert desktop.execute('run', arguments="'" + value + "'") == 'Guest exit 0', desktop.build
+        assert desktop.console.strip() == value
+        rejected(lambda: desktop.execute('run', arguments="'"))
+        return
+    if case == 'manuals':
+        import re
+        for doc in ['studio', 'debugger', 'packaging', 'simulation']:
+            page = ROOT/'docs'/(doc + '.md')
+            for link in re.findall(r'\]\(([^) ]+)\)', page.read_text(encoding='utf-8')):
+                name = link.split('#')[0]
+                if name and '://' not in name:
+                    assert (page.parent/name).exists(), (doc, link)
+        return
     if case == 'layers':
         from unittest.mock import patch
         from studio_session import new_project
