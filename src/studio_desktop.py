@@ -8,6 +8,7 @@ from tkinter import filedialog, messagebox, simpledialog, ttk
 from tkinter import font as tkfont
 
 import studio_workspace as workspace
+import studio_editing as editing
 from studio_editor import Editor
 from studio_job import Job
 from studio_session import EXAMPLES, Session, create, new_project
@@ -46,6 +47,7 @@ class Desktop:
         self.widgets()
         self.recent_menu()
         root.after(30, self.poll)
+        root.after(5000, lambda: editing.checkpoint(self))
 
     def widgets(self):
         root = self.root
@@ -181,6 +183,16 @@ class Desktop:
             menu.add_cascade(label=group, menu=sub)
             for label, action in items:
                 sub.add_command(label=label, command=action)
+        source = tk.Menu(menu,tearoff=False)
+        menu.add_cascade(label='Source',menu=source)
+        source.add_command(label='Search and replace…', command=self.replace_dialog)
+        root.bind('<%s-h>' % mod,self.replace_dialog)
+        for label,mode in [('Indent','indent'),('Unindent','unindent'),('Toggle comment','comment'),
+                           ('Trim trailing spaces','trim'),('Use LF','LF'),('Use CRLF','CRLF')]:
+            source.add_command(label=label,command=lambda m=mode:editing.transform(self,m))
+        source.add_command(label='Reload from disk',command=lambda:editing.reload_file(self))
+        source.add_command(label='Toggle bookmark',command=lambda:self.bookmark(True))
+        source.add_command(label='Next bookmark',command=lambda:self.bookmark(False))
         files = tk.Menu(menu, tearoff=False)
         menu.add_cascade(label='Files', menu=files)
         for label, action in [('New file…', 'create'), ('Add existing file…', 'add'),
@@ -291,6 +303,24 @@ class Desktop:
         if self.editors and not self.job:
             self.editors[self.tabs.index('current')].text.event_generate('<<%s>>' % action)
 
+    def replace_dialog(self,event=None):
+        if self.editors and not self.job:
+            editing.Search(self)
+        return 'break'
+
+    def bookmark(self,toggle):
+        if not self.editors:
+            return
+        e = self.editors[self.tabs.index('current')]
+        line = int(e.text.index('insert').split('.')[0])
+        if toggle:
+            e.bookmarks.symmetric_difference_update({line})
+            e.lines()
+        elif e.bookmarks:
+            dest = min(e.bookmarks,key=lambda n:(n<=line,n))
+            e.text.mark_set('insert','%d.0'%dest)
+            e.text.see('insert')
+
     def find(self, event=None):
         if self.editors:
             t = self.editors[self.tabs.index('current')].text
@@ -343,6 +373,7 @@ class Desktop:
         except (OSError, ValueError, TypeError, RecursionError) as error:
             messagebox.showerror('Cannot open project', str(error))
             return
+        editing.discard(self)
         workspace.remember(self)
         palette = self.base_theme
         local = session.local.parent/'theme.json'
@@ -372,6 +403,7 @@ class Desktop:
         self.settings()
         self.root.update_idletasks()
         workspace.restore(self)
+        editing.recover(self)
         self.status.set(str(session.path))
 
     def recent_menu(self):
@@ -487,6 +519,7 @@ class Desktop:
     def save(self):
         try:
             self.session.save()
+            editing.discard(self)
             self.labels()
             self.status.set('Saved all files')
             return True
@@ -606,6 +639,7 @@ class Desktop:
                 if self.closing:
                     self.closing = False
                     if self.confirm():
+                        editing.discard(self)
                         workspace.remember(self)
                         self.root.destroy()
                         return
@@ -678,5 +712,6 @@ class Desktop:
             self.closing = True
             self.stop()
         elif self.confirm():
+            editing.discard(self)
             workspace.remember(self)
             self.root.destroy()

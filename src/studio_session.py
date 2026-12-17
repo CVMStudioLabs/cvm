@@ -102,14 +102,14 @@ class Buffer:
         self.path = path
         self.original = path.read_bytes()
         raw = self.original.decode('utf-8')
-        self.eol = '\r\n' if '\r\n' in raw else '\n'
+        self.saved_eol = self.eol = '\r\n' if '\r\n' in raw else '\n'
         self.saved = self.text = raw.replace('\r\n', '\n')
         self.pos = self.top = self.left = 0
         self.history = []
 
     @property
     def dirty(self):
-        return self.text != self.saved
+        return self.text != self.saved or self.eol != self.saved_eol
 
     @property
     def location(self):
@@ -146,6 +146,7 @@ class Buffer:
                 finally:
                     if temp.exists():
                         temp.unlink()
+            self.saved_eol = self.eol
             self.original, self.saved = data, self.text
 
 

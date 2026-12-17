@@ -187,4 +187,22 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     prefs.values['indent'].set(4)
     prefs.save()
     assert workspace.preferences()['indent'] == 4
+    import studio_editing as editing
+    editing.transform(app,'comment')
+    root.update()
+    assert '/*' in app.editors[1].buf.text
+    editing.transform(app,'comment')
+    search = editing.Search(app)
+    search.query.set('ticks')
+    search.scan()
+    assert len(search.matches) >= 3
+    search.destroy()
+    editing.transform(app,'CRLF')
+    app.save()
+    assert b'\r\n' in app.editors[1].buf.path.read_bytes()
+    app.editors[1].text.insert('end','xyz')
+    root.update()
+    editing.checkpoint(app)
+    assert editing.recovery_file(app.editors[1]).exists()
+    editing.discard(app)
     root.destroy()

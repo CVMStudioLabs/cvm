@@ -1,0 +1,214 @@
+"""Editor commands, project search and private crash recovery."""
+import hashlib
+import os
+from pathlib import Path
+import re
+import tempfile
+import tkinter as tk
+from tkinter import messagebox, ttk
+
+from studio_session import Buffer
+
+
+def replace(text, start, end, value):
+    text.edit_separator()
+    text.replace(start, end, value)
+    text.edit_separator()
+
+
+def transform(app, mode):
+    if app.job or not app.editors:
+        return
+    e = app.editors[app.tabs.index('current')]
+    t = e.text
+    if mode in ('LF', 'CRLF'):
+        e.buf.eol = '\n' if mode == 'LF' else '\r\n'
+        app.labels()
+        return
+    first, last = 'insert', 'insert'
+    if t.tag_ranges('sel'):
+        first, last = 'sel.first', 'sel.last-1c'
+    start, end = t.index(first+' linestart'), t.index(last+' lineend')
+    if mode == 'trim':
+        start, end = '1.0', 'end-1c'
+    lines = t.get(start, end).split('\n')
+    if mode == 'comment':
+        remove = all(not s.strip() or s.strip().startswith('/* ') and s.strip().endswith(' */')
+                     for s in lines)
+        if not remove and any('*/' in s for s in lines):
+            return app.status.set('Selection contains a comment terminator')
+        lines = [(s.replace('/* ', '', 1).rsplit(' */',1)[0] if remove else '/* '+s+' */')
+                 if s.strip() else s for s in lines]
+    elif mode == 'trim':
+        lines = [s.rstrip(' \t') for s in lines]
+    elif mode == 'indent':
+        lines = [e.unit+s for s in lines]
+    else:
+        lines = [re.sub(r'^(?:\t| {1,%d})' % app.prefs['indent'], '', s) for s in lines]
+    replace(t, start, end, '\n'.join(lines))
+    if mode != 'trim':
+        t.tag_add('sel', start, '%d.end' % (int(start.split('.')[0])+len(lines)-1))
+
+
+def cursor(editor):
+    t = editor.text
+    for tag in ('pair', 'cursorline'):
+        t.tag_remove(tag, '1.0', 'end')
+    t.tag_add('cursorline', 'insert linestart', 'insert lineend+1c')
+    pairs = '()[]{}'
+    for pos in ('insert', 'insert-1c'):
+        char = t.get(pos)
+        if char and char in pairs and not set(t.tag_names(pos)).intersection(('comment','string')):
+            break
+    else:
+        return
+    i = pairs.index(char)
+    other = pairs[i ^ 1]
+    step = 1 if i%2 == 0 else -1
+    where = t.index(pos)
+    depth = 1
+    while depth:
+        where = t.search('[\\'+char+'\\'+other+']', where+'+1c' if step>0 else where,
+                         'end' if step>0 else '1.0', regexp=True, backwards=step<0)
+        if not where:
+            return
+        if not set(t.tag_names(where)).intersection(('comment','string')):
+            depth += 1 if t.get(where) == char else -1
+    for location in (where, pos):
+        t.tag_add('pair', location)
+
+
+class Search(tk.Toplevel):
+    def __init__(self, app):
+        super().__init__(app.root)
+        self.title('Search and replace')
+        self.transient(app.root)
+        self.app = app
+        self.query = tk.StringVar(self, app.search)
+        self.value = tk.StringVar(self)
+        self.scope = tk.BooleanVar(self, True)
+        for name, var in [('Find', self.query), ('Replace with', self.value)]:
+            ttk.Label(self,text=name).pack(anchor='w',padx=10)
+            box = ttk.Entry(self,textvariable=var)
+            box.pack(fill='x',padx=10,pady=4)
+            if var is self.query:
+                box.focus_set()
+        bar = ttk.Frame(self)
+        bar.pack(fill='x',padx=10)
+        ttk.Checkbutton(bar,text='Entire project',variable=self.scope).pack(side='left')
+        for name, action in [('Find all',self.scan),('Replace',self.one),('Replace all',self.all)]:
+            ttk.Button(bar,text=name,command=action).pack(side='left')
+        self.results = tk.Listbox(self,width=65,height=13,exportselection=False)
+        self.results.pack(fill='both',expand=True,padx=10,pady=10)
+        self.results.bind('<<ListboxSelect>>',self.jump)
+        self.bind('<Return>',lambda e:self.scan())
+        self.bind('<Escape>',lambda e:self.destroy())
+        self.matches = []
+        self.grab_set()
+
+    def scan(self):
+        self.matches.clear()
+        self.results.delete(0,'end')
+        term = self.app.search = self.query.get()
+        if not term:
+            return
+        for e in self.targets():
+            for n,line in enumerate(e.text.get('1.0','end-1c').split('\n'),1):
+                for m in re.finditer(re.escape(term),line):
+                    self.matches.append((e,'%d.%d'%(n,m.start())))
+                    self.results.insert('end','%s:%d  %s'%(e.buf.path.name,n,line.strip()[:120]))
+                    if len(self.matches) >= 2000:
+                        return
+
+    def targets(self):
+        if self.scope.get():
+            return self.app.editors
+        return [self.app.editors[self.app.tabs.index('current')]]
+
+    def jump(self,event=None):
+        if self.results.curselection():
+            e,pos = self.matches[self.results.curselection()[0]]
+            self.app.tabs.select(e.frame)
+            e.text.mark_set('insert',pos)
+            e.text.see(pos)
+            e.text.tag_remove('sel','1.0','end')
+            e.text.tag_add('sel',pos,pos+'+%dc'%len(self.app.search))
+
+    def one(self):
+        if self.results.curselection() and self.query.get()==self.app.search:
+            e,pos = self.matches[self.results.curselection()[0]]
+            replace(e.text,pos,pos+'+%dc'%len(self.app.search),self.value.get())
+        self.scan()
+
+    def all(self):
+        term = self.query.get()
+        if term and messagebox.askyesno('Replace all','Replace every match in the chosen scope?', parent=self):
+            for e in self.targets():
+                data = e.text.get('1.0','end-1c')
+                if term in data:
+                    replace(e.text,'1.0','end-1c',data.replace(term,self.value.get()))
+            self.scan()
+
+
+def recovery_file(e):
+    root = e.app.session.local.parent
+    name = hashlib.sha256(str(e.buf.path).encode()).hexdigest()
+    return root/('recover-'+name+'.txt')
+
+
+def checkpoint(app):
+    if app.session and not app.job and not app.session.local.parent.is_symlink():
+        for e in app.editors:
+            path = recovery_file(e)
+            try:
+                if e.buf.dirty:
+                    path.parent.mkdir(exist_ok=True)
+                    with tempfile.NamedTemporaryFile(dir=path.parent,delete=False) as out:
+                        out.write(e.buf.text.encode())
+                    os.replace(out.name,path)
+                else:
+                    path.unlink(missing_ok=True)
+            except OSError:
+                app.status.set('Could not save recovery copy')
+    app.root.after(5000,lambda:checkpoint(app))
+
+
+def recover(app):
+    for e in app.editors:
+        path = recovery_file(e)
+        if path.is_file() and not path.is_symlink() and not path.parent.is_symlink():
+            try:
+                text = path.read_text(encoding='utf-8')
+                if text != e.buf.text and messagebox.askyesno('Recovery','Restore edits to '+e.buf.path.name+'?'):
+                    replace(e.text,'1.0','end-1c',text)
+                else:
+                    path.unlink()
+            except (OSError, UnicodeError):
+                app.status.set('Cannot read recovery copy')
+
+
+def discard(app):
+    for e in app.editors:
+        path = recovery_file(e)
+        if not path.parent.is_symlink():
+            try:
+                path.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+
+def reload_file(app):
+    if app.job or not app.editors:
+        return
+    e = app.editors[app.tabs.index('current')]
+    if e.buf.dirty and not messagebox.askyesno('Reload','Discard edits to '+e.buf.path.name+'?'):
+        return
+    try:
+        fresh = Buffer(e.buf.path)
+    except (OSError, UnicodeError) as error:
+        return messagebox.showerror('Reload',str(error))
+    e.buf.__dict__.update(vars(fresh))
+    e.points.clear()
+    replace(e.text,'1.0','end-1c',fresh.text)
+    e.text.edit_reset()
+    app.labels()

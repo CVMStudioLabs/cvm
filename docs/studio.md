@@ -368,3 +368,17 @@ Reopening the last project is opt-in. When you switch projects or close
 Studio, the selected tab, editor divider, cursor positions and breakpoints
 are saved under the project's .cvmbench directory. Cursor and breakpoint
 positions are restored only when the source content still matches.
+
+## Source tools
+
+Use Source for literal project search, replace, block indentation,
+C89 block commenting, trimming trailing spaces, LF or CRLF conversion,
+bookmarks and reloading external edits. Ctrl-H opens search and replace.
+The list previews up to 2,000 hits. Replace all covers the chosen scope
+and requires confirmation. Each changed buffer has its own undo history.
+Matching delimiters highlight on cursor movement outside comments and strings.
+Use Reload from disk after an external change. Studio asks before discarding
+dirty text. Dirty buffers are checkpointed every five seconds in the local
+settings directory while idle. After an unexpected exit, reopen the project
+to accept or decline each recovery copy. Treat this directory as private
+because it can contain unsaved source code.
