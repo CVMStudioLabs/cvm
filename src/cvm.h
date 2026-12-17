@@ -3,6 +3,7 @@
  */
 #ifndef CVM_H
 #define CVM_H
+#include "cvm_version.h"
 #include <limits.h>
 #include <stddef.h>
 #if CHAR_BIT != 8
@@ -15,6 +16,9 @@ typedef unsigned long Word;
 #else
 #error CVM requires an unsigned 32-bit integer type
 #endif
+/** SDK version compiled into the linked interpreter. */
+const char *cvm_version(void);
+
 /** Saved caller state. Allocate one entry per supported nested call. */
 typedef struct {
   Word pc, base, count, sp, dest;

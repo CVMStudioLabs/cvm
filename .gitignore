@@ -6,3 +6,4 @@
 *.cvmd
 /doc/out/
 .cvmbench/
+__pycache__/

@@ -1,6 +1,10 @@
 #!/bin/sh
 # CVA1 members are complete newline-terminated CVM object streams.
 set -eu
+root=$(CDPATH= cd "$(dirname "$0")/.." && pwd)
+if [ "$#" = 1 ] && [ "$1" = --version ]; then
+    exec "$root/bin/cvmpp" --version
+fi
 [ "$#" -ge 2 ] || { echo 'usage: cvmar archive.cva member.cvo ...' >&2; exit 2; }
 out=$1
 shift

@@ -1,6 +1,7 @@
 /** @file
  * @brief Translate CAST1 declaration trees to relocatable VM objects.
  */
+#include "tool_version.h"
 #include "cvm.h"
 #include "opt.h"
 #include "promote.h"
@@ -1147,6 +1148,8 @@ int main(int argc, char **argv) {
   Node *n;
   Record *r;
   int i;
+  if (version_requested(argc, argv))
+    return 0;
   for (i = 1; i < argc; i++) {
     if (EQS(argv[i], "-Wshadow") || EQS(argv[i], "-Wall"))
       warn_shadow = 1;

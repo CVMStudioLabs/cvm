@@ -1,6 +1,8 @@
 #include "i2c.h"
 #include <string.h>
 
+const char *cvm_sim_version(void) { return CVM_VERSION; }
+
 const CvmSimDevice *cvm_sim_find(const CvmSimBus *bus, Word address) {
   return bus && address < 128 ? bus->devices[address] : NULL;
 }

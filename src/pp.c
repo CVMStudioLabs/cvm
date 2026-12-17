@@ -1,6 +1,7 @@
 /** @file
  * @brief Expand object macros and track the spelling location of tokens.
  */
+#include "tool_version.h"
 #include "lex.h"
 typedef struct Macro Macro;
 struct Macro {
@@ -205,6 +206,8 @@ static void command_macro(char option, char *arg) {
 int main(int argc, char **argv) {
   FILE *f;
   int i = 3, standard = 1;
+  if (version_requested(argc, argv))
+    return 0;
   if (argc < 3)
     error("usage: cvmpp source include-dir [location-file] [-Ipath -Dname "
           "-Uname -nostdinc]");

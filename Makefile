@@ -3,7 +3,7 @@ CFLAGS ?= -O2 -Wall -Wextra -pedantic
 CXXFLAGS ?= -O2 -Wall
 
 TOOLS = bin/cvmpp bin/cvmscan bin/cvmparse bin/cvmgen bin/cvmld
-HEADERS = src/checksum.h src/promote.h src/common.h src/tree.h src/lex.h src/isa.h src/cvm.h src/opt.h src/alu.h src/profile.h src/debug.h src/names.h
+HEADERS = src/tool_version.h src/cvm_version.h include/cvm_version.h src/checksum.h src/promote.h src/common.h src/tree.h src/lex.h src/isa.h src/cvm.h src/opt.h src/alu.h src/profile.h src/debug.h src/names.h
 
 .PHONY: all clean test check compare llvm
 all: bin/cvmlab bin/cvmstudio lib/libguest.cva lib/libperipherals.cva bin/cvm bin/cvmagent bin/cvmdbg bin/cvmcc bin/cvmar $(TOOLS) lib
@@ -25,7 +25,7 @@ build/make/step.o: src/core.c $(HEADERS) | build/make
 	$(CC) $(CPPFLAGS) $(CFLAGS) -std=c89 -pedantic-errors -DCVM_STEP -c $< -o $@
 
 HAL_OBJECTS = $(addprefix build/make/hal/,$(addsuffix .o,hal events console buffer gpio uart timer spi i2c))
-HAL_HEADERS = src/hal/hal.h src/hal/events.h src/cvm.h include/cvm_devices.h
+HAL_HEADERS = src/cvm_version.h include/cvm_version.h src/hal/hal.h src/hal/events.h src/cvm.h include/cvm_devices.h
 SIM_DIR = platform/linux/sim
 SIM_HEADERS = src/sim/tmp102.h src/sim/i2c.h src/sim/emc2101.h src/sim/ssd1306.h
 build/make/sim_%.o: src/sim/%.c $(SIM_HEADERS) $(HAL_HEADERS) | build/make
@@ -96,7 +96,7 @@ bin/cvmcc bin/cvmar bin/cvmcc-llvm: bin/%: src/%.sh | bin build/make
 
 llvm: bin/cvm bin/cvmcc-llvm bin/backend bin/clang
 
-build/make/backend.o: src/backend.cpp src/isa.h | build/make
+build/make/backend.o: src/backend.cpp src/isa.h $(HEADERS) | build/make
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $$($(LLVM_CONFIG) --cxxflags) -std=c++17 -c $< -o $@
 
 bin/backend: build/make/backend.o | bin
@@ -132,10 +132,10 @@ bin/cvmbench: build/make/runner.o lib/libcvm_core.a | bin
 benchmark-python: all bin/cvmbench
 	python3 benchmarks/compare_python.py
 
-lib/libguest.cva: scripts/guest-library src/runtime/string.c src/runtime/ctype.c include/string.h include/ctype.h include/stddef.h bin/cvmcc bin/cvmar $(TOOLS) | lib
+lib/libguest.cva: scripts/guest-library include/cvm_version.h include/cvm_libraries.h src/runtime/string.c src/runtime/ctype.c src/runtime/guest_version.c include/string.h include/ctype.h include/stddef.h bin/cvmcc bin/cvmar $(TOOLS) | lib
 	sh scripts/guest-library
 
-lib/libperipherals.cva: libraries/tmp102/tmp102.c include/sensors/tmp102.h scripts/peripheral-library libraries/emc2101/emc2101.c libraries/ssd1306/ssd1306.c include/displays/ssd1306.h include/sensors/emc2101.h include/hal/i2c.h include/cvm_devices.h bin/cvmcc bin/cvmar $(TOOLS) | lib
+lib/libperipherals.cva: libraries/tmp102/tmp102.c include/sensors/tmp102.h scripts/peripheral-library include/cvm_version.h include/cvm_libraries.h libraries/emc2101/emc2101.c libraries/peripherals_version.c libraries/ssd1306/ssd1306.c include/displays/ssd1306.h include/sensors/emc2101.h include/hal/i2c.h include/cvm_devices.h bin/cvmcc bin/cvmar $(TOOLS) | lib
 	sh scripts/peripheral-library
 
 STUDIO_MODULES = $(filter-out src/studio_build.py,$(wildcard src/studio_*.py))
@@ -146,6 +146,6 @@ bin/cvmstudio: src/cvmstudio.py $(patsubst src/%,bin/%,$(STUDIO_MODULES)) bin/cv
 bin/%.py: src/%.py | bin
 	cp $< $@
 
-bin/cvmlab: src/cvmlab.py bin/cvmproject.py | bin
+bin/cvmlab: src/cvmlab.py bin/cvmproject.py bin/studio_version.py | bin
 	cp $< $@
 	chmod +x $@

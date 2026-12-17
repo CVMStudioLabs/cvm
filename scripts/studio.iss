@@ -1,9 +1,9 @@
 [Setup]
 AppName=CVM Studio
-AppVersion=1.0-dev
+AppVersion={#CvmVersion}
+VersionInfoVersion={#NumericVersion}.0
 DefaultDirName={localappdata}\Programs\CVMStudio
 PrivilegesRequired=lowest
-OutputBaseFilename=Studio-setup
 Compression=lzma2
 SolidCompression=yes
 UninstallDisplayIcon={app}\CVMStudio.exe

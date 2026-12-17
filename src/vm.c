@@ -1,3 +1,4 @@
+#include "tool_version.h"
 #include "bundle.h"
 #include "checksum.h"
 #include "cvm.h"
@@ -98,6 +99,8 @@ int main(int argc, char **argv) {
   const char *err;
   Cvm vm = {memory,     MEMORY, regs, MAX_REGS, frames,
             CVM_FRAMES, NULL,   NULL, NULL,     0};
+  if (version_requested(argc, argv))
+    return 0;
   /* A guest can prompt for input without first writing a newline. */
   if (getenv("CVM_STUDIO_CONSOLE"))
     setvbuf(stdout, NULL, _IONBF, 0);

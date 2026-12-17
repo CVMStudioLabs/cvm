@@ -4,6 +4,7 @@ import argparse
 from pathlib import Path
 import sys
 
+from cvmproject import VERSION
 from studio_session import EXAMPLES, create, new_project
 
 
@@ -13,6 +14,7 @@ def main():
         sys.argv.pop(1)
         return studio_build.main()
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--version', action='version', version='CVM ' + VERSION)
     parser.add_argument('--self-test', action='store_true', help='check bundled Tk, SDK and VM')
     parser.add_argument('project', nargs='?', type=Path)
     parser.add_argument('--theme', type=Path, help='JSON appearance overrides')

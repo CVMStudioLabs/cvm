@@ -1,5 +1,6 @@
 """Exercise the installed desktop using the real native SDK and disposable copies."""
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import time
@@ -10,7 +11,15 @@ sys.path.insert(0, str(BIN))
 from studio_desktop import Desktop
 from studio_session import Session, create, new_project
 from studio_settings import Settings, load_theme
-from cvmproject import SDK
+from cvmproject import SDK, VERSION
+
+commands = [[sys.executable, BIN/name] for name in ('cvmstudio', 'cvmlab')]
+if sys.platform == 'win32':
+    commands.append([sys.executable, BIN/'studio_build.py'])
+else:
+    commands.extend([[BIN/'cvmcc'], [BIN/'cvmar']])
+for args in commands:
+    assert subprocess.check_output([*args, '--version'], text=True).strip() == 'CVM ' + VERSION, args
 
 
 def wait(condition):

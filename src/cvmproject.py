@@ -6,6 +6,8 @@ from pathlib import Path
 import re
 import sys
 
+from studio_version import read_version
+
 BIN = Path(__file__).resolve().parent
 if getattr(sys, 'frozen', False):
     launcher = Path(sys.executable).parent
@@ -14,6 +16,8 @@ ROOT = BIN.parent
 SDK = ROOT / 'share/cvm'
 if not SDK.is_dir():
     SDK = ROOT
+
+VERSION = read_version(SDK)
 
 # Only the host can select executable models and switches. Manifests are data.
 MODELS = {

@@ -1,17 +1,23 @@
 """Build and smoke-test a native offline Studio bundle from a CMake install."""
 import argparse
 from pathlib import Path
+import platform
+import plistlib
 import shutil
 import subprocess
 import sys
 import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT/'src'))
+from studio_version import read_version
 
 
 def run(*args):
     subprocess.run(args, check=True)
 
 
-def linux(app, output, runtime):
+def linux(app, output, runtime, name):
     (app/'AppRun').write_text('#!/bin/sh\nexec "$(dirname "$0")/CVMStudio" "$@"\n')
     (app/'AppRun').chmod(0o755)
     (app/'studio.desktop').write_text(
@@ -22,8 +28,8 @@ def linux(app, output, runtime):
         '<rect width="128" height="128" rx="24" fill="#102330"/>'
         '<path d="M50 30L16 64L50 98M78 30L112 64L78 98" stroke="#71e2c0" '
         'stroke-width="12" fill="none"/></svg>')
-    shutil.make_archive(str(output/'Studio-linux'), 'gztar', app.parent, app.name)
-    image = output/'Studio-x86_64.AppImage'
+    shutil.make_archive(str(output/name), 'gztar', app.parent, app.name)
+    image = output/(name + '.AppImage')
     run('mksquashfs', app, image, '-noappend', '-offset', str(runtime.stat().st_size),
         '-all-root', '-no-progress')
     with image.open("r+b") as stream:
@@ -39,6 +45,20 @@ def package(sdk, output, runtime):
         raise SystemExit('Expected a freshly installed CMake SDK')
     if not (mac or win or runtime):
         raise SystemExit('Pass --runtime with the verified x86_64 AppImage runtime')
+    version = read_version(ROOT)
+    if version != read_version(sdk/'share/cvm'):
+        raise SystemExit('Installed headers do not match the checkout')
+    for tool in ('cvm', 'cvmpp', 'cvmscan', 'cvmparse', 'cvmgen', 'cvmld', 'cvmdbg', 'cvmagent'):
+        actual = subprocess.check_output([sdk/'bin'/tool, '--version'], text=True)
+        if actual.strip() != 'CVM ' + version:
+            raise SystemExit('Wrong SDK version for ' + tool)
+    system = 'macos' if mac else 'windows' if win else 'linux'
+    machine = platform.machine().lower()
+    arch = {'amd64': 'x86_64', 'aarch64': 'arm64'}.get(machine, machine)
+    if system == 'linux' and arch != 'x86_64':
+        raise SystemExit('The AppImage runtime requires Linux x86_64')
+    name = f'CVMStudio-{version}-{system}-{arch}'
+    numeric = version.split('-')[0]
     output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output) as tmp:
         work = Path(tmp)
@@ -50,18 +70,24 @@ def package(sdk, output, runtime):
         dest = app/'Contents/Resources' if mac else app
         shutil.copytree(sdk, dest/'sdk', ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
         if mac:
+            plist = app/'Contents/Info.plist'
+            info = plistlib.loads(plist.read_bytes())
+            info.update(CFBundleVersion=numeric, CFBundleShortVersionString=numeric,
+                        CVMVersion=version)
+            plist.write_bytes(plistlib.dumps(info))
             run('codesign', '--force', '--deep', '--sign', '-', app)
         exe = (app/'Contents/MacOS' if mac else app)/('CVMStudio.exe' if win else 'CVMStudio')
         run(exe, '--self-test')
         if win:
-            shutil.make_archive(str(output/'Studio-windows'), 'zip', app.parent, app.name)
-            run('iscc', '/DSourceDir=' + str(app), '/O' + str(output), 'scripts/studio.iss')
+            shutil.make_archive(str(output/name), 'zip', app.parent, app.name)
+            run('iscc', '/DCvmVersion=' + version, '/DNumericVersion=' + numeric,
+                '/F' + name + '-setup', '/DSourceDir=' + str(app), '/O' + str(output), 'scripts/studio.iss')
         elif mac:
-            run('ditto', '-c', '-k', '--keepParent', app, output/'Studio-mac.zip')
+            run('ditto', '-c', '-k', '--keepParent', app, output/(name + '.zip'))
             run('hdiutil', 'create', '-ov', '-srcfolder', app, '-format', 'UDZO',
-                output/'Studio-mac.dmg')
+                output/(name + '.dmg'))
         else:
-            linux(app, output, runtime)
+            linux(app, output, runtime, name)
 
 
 if __name__ == '__main__':

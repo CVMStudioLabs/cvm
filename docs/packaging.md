@@ -10,9 +10,9 @@ requires a separate review of licensing, signatures and platform trust.
   it with `--appimage-extract-and-run`. A graphical desktop, compatible
   system libraries and standard shell tools are required.
 * Windows ships a portable ZIP and a per-user installer. Extract the whole
-  ZIP and run CVMStudio.exe, or run Studio-setup.exe.
+  ZIP and run CVMStudio.exe, or run the file ending in `-setup.exe`.
 * macOS ships an app in a DMG and a ZIP. Copy the whole app to Applications.
-  The CI architecture is the architecture of the macOS runner.
+  The release build targets Apple silicon.
 
 The bundled IDE includes Python, Tcl/Tk, the VM, compiler, debugger, examples,
 guest archives and manuals. Keep the folder together. Run the executable
@@ -41,7 +41,7 @@ python scripts/package-studio.py build/sdk
 
 Outputs go to `build/packages`. The package builder launches the staged
 executable before archiving. On headless Linux prefix the packaging command
-with `xvfb-run -a`. CI stores artifacts without creating a public release.
+with `xvfb-run -a`. See [versions and releases](releases.md) for tag publication.
 
 ## Qualification
 

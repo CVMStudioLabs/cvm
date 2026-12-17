@@ -1,5 +1,7 @@
 #include "hal.h"
 
+const char *cvm_hal_version(void) { return CVM_VERSION; }
+
 static const CvmPin *find_pin(const CvmBoard *board, Word service,
                               Word device) {
   Word i;

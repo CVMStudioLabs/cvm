@@ -19,6 +19,10 @@ static void peak(Word *p, Word value) {
     *p = value;
 }
 #endif
+#if !defined(CVM_STEP) && !defined(CVM_PROFILE)
+const char *cvm_version(void) { return CVM_VERSION; }
+#endif
+
 static Word readword(const unsigned char *p) {
   return (Word)p[0] | ((Word)p[1] << 8) | ((Word)p[2] << 16) |
          ((Word)p[3] << 24);

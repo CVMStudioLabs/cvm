@@ -1,0 +1,81 @@
+"""Offline tests for the version policy and GitHub download staging."""
+import hashlib
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'scripts'))
+from release import SUFFIXES, assemble, read_version
+
+
+class Release(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        self.source = self.root/'packages'
+        self.source.mkdir()
+        self.output = self.root/'release'
+        self.commit = 'abcd' * 10
+
+    def stage(self, version='1.2.3', tag=None):
+        assemble(self.source, self.output, version, self.commit, tag)
+
+    def packages(self, version='1.2.3'):
+        for suffix in SUFFIXES:
+            path = self.source/f'CVMStudio-{version}-{suffix}'
+            path.write_bytes(suffix.encode())
+        return path
+
+    def test_header(self):
+        header = self.root/'include/cvm_version.h'
+        header.parent.mkdir()
+        for version in ('1.2.3', '0.1.0-dev.1', '1.2.3-rc.12', '1.2', '01.2.3',
+                        '1.2.3-rc.03', '1.2.3-beta', '1.2.3/path'):
+            header.write_text(f'#define CVM_VERSION "{version}"\n')
+            if version in ('1.2.3', '0.1.0-dev.1', '1.2.3-rc.12'):
+                self.assertEqual(read_version(self.root), version)
+            else:
+                self.assertRaises(ValueError, read_version, self.root)
+
+    def test_tag(self):
+        self.packages()
+        for tag in ('1.2.3', 'v1.2.4', 'v1.2.3-dev.1', ''):
+            self.assertRaises(ValueError, self.stage, tag=tag)
+
+    def test_packages(self):
+        path = self.packages()
+        path.unlink()
+        self.assertRaises(ValueError, self.stage)
+        path.touch()
+        self.assertRaises(ValueError, self.stage)
+        self.packages()
+        self.packages('1.2.2')
+        self.assertRaises(ValueError, self.stage)
+
+    def test_stable(self):
+        self.packages()
+        self.stage(tag='v1.2.3')
+        manifest = json.loads((self.output/'manifest.json').read_text())
+        self.assertFalse(manifest['prerelease'])
+        self.assertEqual(manifest['commit'], self.commit)
+        self.assertEqual(len(manifest['packages']), 6)
+        lines = (self.output/'SHA256SUMS').read_text().splitlines()
+        self.assertEqual(len(lines), 7)
+        for line in lines:
+            sha, name = line.split()
+            self.assertEqual(sha, hashlib.sha256((self.output/name).read_bytes()).hexdigest())
+            if name != 'manifest.json':
+                self.assertEqual(sha, manifest['packages'][name])
+        self.assertRaises(FileExistsError, self.stage)
+
+    def test_prerelease(self):
+        self.packages('0.1.0-rc.1')
+        self.stage('0.1.0-rc.1')
+        self.assertTrue(json.loads((self.output/'manifest.json').read_text())['prerelease'])
+
+
+if __name__ == '__main__':
+    unittest.main()
