@@ -610,7 +610,14 @@ static void studio_snapshot(void) {
     fputc('\n', stderr);
   }
   if (sim.profile) {
-    Word pin;
+    Word pin, address;
+    for (address = 8; address <= 0x77; address++) {
+      unsigned i;
+      CvmSimControl c;
+      for (i = 0; !cvm_sim_control(&sim.bus, address, i, &c); i++)
+        fprintf(stderr, "\036input 0x%02lx %s %d %d %d %s\n", U(address),
+                c.name, c.value, c.minimum, c.maximum, c.unit);
+    }
     for (pin = 0; pin < sim.board.count; pin++) {
       const CvmPin *led = &sim.board.pins[pin];
       if (led->device == CVM_LED_USER) {
@@ -734,6 +741,7 @@ int main(int argc, char **argv) {
   where();
   for (;;) {
     int action;
+    char request[256];
     interrupted = 0;
     if (tui)
       panel(1);
@@ -748,6 +756,7 @@ int main(int argc, char **argv) {
       }
       break;
     }
+    strcpy(request, line);
     if (!strchr(line, '\n') && !feof(commands)) {
       int ch;
       do {
@@ -763,6 +772,10 @@ int main(int argc, char **argv) {
       action = 0;
     } else
       action = dispatch(line);
+    if (studio && !action && sim.profile) {
+      request[strcspn(request, "\r\n")] = 0;
+      fprintf(stderr, "\036applied %s\n", request);
+    }
     if (disconnected) {
       fputs("lost remote connection or invalid reply\n", stderr);
       rc = 125;

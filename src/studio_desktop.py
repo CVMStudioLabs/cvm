@@ -13,6 +13,7 @@ from studio_editor import Editor
 from studio_job import Job
 from studio_debug import Inspector
 from studio_code import Code
+from studio_sim import Instruments
 from studio_session import EXAMPLES, Session, create, new_project
 from studio_settings import Wizard, Settings, TARGETS, load_theme, target_name
 
@@ -221,6 +222,7 @@ class Desktop:
         files.add_command(label='Next file    Ctrl+Tab', command=lambda: self.cycle(1))
         files.add_command(label='Previous file    Ctrl+Shift+Tab', command=lambda: self.cycle(-1))
         self.inspector = Inspector(self, menu)
+        self.instruments = Instruments(self, menu)
         console = tk.Menu(menu, tearoff=False)
         menu.add_cascade(label='Console', menu=console)
         for label, action in [('Load stdin…', 'load'), ('Send EOF', 'eof'),
@@ -572,6 +574,7 @@ class Desktop:
     def reset(self):
         self.problems.delete(*self.problems.get_children())
         self.inspector.clear()
+        self.instruments.reset()
         self.clear_marks()
         for name in self.views:
             self.log(name, '', True)
@@ -763,7 +766,13 @@ class Desktop:
                     self.log('Debugger', value)
             elif key in self.inspector.boxes:
                 self.inspector.boxes[key].insert('end', value)
+            elif key == 'applied':
+                self.instruments.record(value)
+            elif key == 'input':
+                self.instruments.update(value)
             elif key == 'at':
+                table = self.instruments.table
+                table.delete(*table.get_children())
                 self.inspector.clear()
                 pc, row, path = value.split(' ', 2)
                 self.pc = pc
@@ -780,6 +789,7 @@ class Desktop:
                                    foreground=self.theme['breakpoint'] if value == 'on' else self.theme['muted'])
             elif key == 'board':
                 ms, pending, gpio = value.split()
+                self.instruments.time = int(ms)
                 self.clock.set('%s ms   ·   %s events   ·   GPIO %s' % (ms, pending, gpio))
             elif key == 'ready' and not self.job.cancelled.is_set():
                 self.ready = True

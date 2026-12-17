@@ -454,3 +454,19 @@ Source → Show signature includes an adjacent Doxygen block. Ctrl+Space
 completes a prefix from project words. Find references lists whole-word
 matches including comments and names in other scopes. Double-click one to
 jump. These text searches do not resolve C scopes or macro expansion.
+
+### Simulator instruments
+
+Pause Debug on a simulated board. Inputs lists the attached models' current
+controls and bounds. Double-click to change a value or inject a disconnect
+or timeout. Simulator → GPIO input mask takes a word such as `0x20`.
+Inject event takes three numbers (kind, source, value). Advance milliseconds
+moves virtual time. Devices, Events and History use the debugger transcript.
+
+Save input trace exports acknowledged control, GPIO and event commands at
+their virtual timestamps. Save under the project, then select the file in
+Project settings → Simulator for replay. Export before starting another
+session or restarting. The trace captures interactive inputs only. It omits
+the original trace, debugger commands, clock advancement and guest state.
+Replay applies changes by virtual time, so execution between two stops at
+the same timestamp may differ. See [trace format](simulation.md#trace-files).
