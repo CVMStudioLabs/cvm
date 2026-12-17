@@ -1,6 +1,7 @@
 """Project loading and argument construction shared by Studio and the lab."""
 from dataclasses import dataclass
 import json
+import os
 from pathlib import Path
 import re
 import sys
@@ -85,6 +86,48 @@ def catalog(root):
     return entries
 
 
+def user_directory():
+    if sys.platform == 'win32':
+        return Path(os.environ.get('APPDATA') or Path.home()/'AppData/Roaming')/'cvmbench'
+    if sys.platform == 'darwin':
+        return Path.home()/'Library/Application Support/cvmbench'
+    return Path.home()/'.config/cvmbench'
+
+
+def local_settings(path):
+    # Arbitrary manifest names can share a directory with project.json.
+    name = 'settings.json' if path.name == 'project.json' else path.name + '.settings.json'
+    return path.parent/'.cvmbench'/name
+
+
+def read_settings(path):
+    require(path.stat().st_size <= 16384, 'Settings file too large')
+    data = json.loads(path.read_text(encoding='utf-8'), object_pairs_hook=unique)
+    require(isinstance(data, dict) and set(data) <= {
+        'board', 'build_type', 'build', 'devices', 'pins', 'requires', 'trace'
+    }, 'Invalid settings in ' + str(path))
+    build = data.get('build', {})
+    require(isinstance(build, dict) and not {'sources', 'headers'}.intersection(build),
+            'Project files belong in the project description')
+    return data
+
+
+def merge_settings(config, settings):
+    result = {**config, **settings}
+    if 'build' in settings:
+        require(isinstance(config.get('build', {}), dict), 'Invalid build fields')
+        result['build'] = {**config.get('build', {}), **settings['build']}
+    return result
+
+
+def project_data(path):
+    data = read(path, 'schema board source devices requires pins trace', ('build', 'build_type'))
+    local = local_settings(path)
+    if local.exists():
+        data = merge_settings(data, read_settings(local))
+    return data
+
+
 def project(name, entries, catalog_root=SDK):
     if name in entries:
         item = entries[name]
@@ -94,8 +137,17 @@ def project(name, entries, catalog_root=SDK):
     else:
         path = SDK / 'examples/simulation/weather.json' if name == 'weather' else Path(name)
         base = path.resolve().parent
-        config = read(path, 'schema board source devices requires pins trace', ('build',))
+        config = project_data(path.resolve())
+    return validate_project(base, config, entries)
+
+
+def validate_project(base, config, entries):
     board = config['board']
+    if board == 'vm':
+        require(config['pins'] == [] and config['devices'] == {} and
+                config['requires'] == [] and config['trace'] is None,
+                'Desktop VM projects cannot bind simulated peripherals or replay traces')
+        return build_plan(base, config, ['--target', 'vm'])
     require(board in BOARDS, 'unknown simulation target')
     pins = set(BOARDS[board])
     require(isinstance(config['pins'], list), 'pins must be a list')
@@ -120,6 +172,12 @@ def project(name, entries, catalog_root=SDK):
         options.extend(MODELS[key][-1])
     if config['trace'] is not None:
         options.extend(['--replay', str(inside(base, config['trace'], '.trace'))])
+    return build_plan(base, config, options)
+
+
+def build_plan(base, config, options):
+    build_type = config.get('build_type', 'Debug')
+    require(build_type in ('Debug', 'Release'), 'unknown build type')
     build = config.get('build', {})
     require(isinstance(build, dict) and set(build) <= {
         'sources', 'headers', 'includes', 'library_paths', 'libraries', 'flags'
@@ -132,9 +190,10 @@ def project(name, entries, catalog_root=SDK):
     headers = [inside(base, name, '.h') for name in build.get('headers', [])]
     require(len(set(sources + headers)) == len(sources + headers), 'duplicate project file')
     flags = list(build.get('flags', []))
+    allowed = ('-Wall', '-Wshadow', '-Werror', '-std=c89', '-O0', '-O1',
+               '-mcvm1', '-mcvm2', '--gc-sections')
     for flag in flags:
-        require(flag in ('-O0', '-O1', '-Wall', '-Wshadow', '-Werror', '-std=c89',
-                         '-mcvm1', '-mcvm2', '--gc-sections'), 'unsupported flag ' + flag)
+        require(flag in allowed, 'unsupported flag ' + flag)
     for key, prefix in [('includes', '-I'), ('library_paths', '-L')]:
         for name in build.get(key, []):
             directory = (base / name).resolve()
@@ -142,10 +201,10 @@ def project(name, entries, catalog_root=SDK):
                     and '..' not in Path(name).parts and directory.is_dir()
                     and (base == directory or base in directory.parents), 'unsafe directory')
             flags.append(prefix + str(directory))
-    libraries = build.get('libraries', ['peripherals'])
+    libraries = build.get('libraries', ['guest'] if config['board'] == 'vm' else ['peripherals'])
     require(all(re.fullmatch('[A-Za-z0-9_]+', lib) for lib in libraries),
             'invalid library name')
-    return Project(sources, headers, flags, libraries, options, list(config['devices']))
+    return Project(sources, headers, flags, libraries, options, list(config['devices']), build_type)
 
 
 @dataclass
@@ -156,11 +215,25 @@ class Project:
     libraries: list
     options: list
     devices: list
+    build_type: str
+
+    @property
+    def desktop(self):
+        return self.options[1] == 'vm'
+
+    @property
+    def debuggable(self):
+        return self.build_type == 'Debug'
 
     def compile(self, image):
+        flags = list(self.flags)
+        if self.build_type == 'Release':
+            flags = ['-O2'] + [f for f in flags if f not in ('-O0', '-O1')]
+        else:
+            flags.insert(0, '-g')
         driver = ([sys.executable, BIN/'studio_build.py'] if sys.platform == 'win32'
                   else [BIN/'cvmcc'])
-        return [*driver, '-g', *self.flags, *self.sources,
+        return [*driver, *flags, *self.sources,
                 *('-l' + lib for lib in self.libraries), '-o', image]
 
 

@@ -8,7 +8,9 @@ import shutil
 import subprocess
 import tempfile
 
-from cvmproject import BIN, SDK, catalog, project, render_oled, require
+from cvmproject import (BIN, SDK, catalog, local_settings, merge_settings, project,
+                        project_data, read_settings, render_oled, require, user_directory,
+                        validate_project)
 
 EXAMPLES = {
     'weather': ('Sensor, disconnect and OLED', 'simulation/weather.c'),
@@ -19,7 +21,47 @@ EXAMPLES = {
     'events': ('Inject a debugger event', 'hal/events.c'),
     'emc2101': ('Temperature sensor', 'peripherals/temperature.c'),
     'ssd1306': ('OLED greeting', 'simulation/display.c'),
+    'desktop': ('Desktop VM program', 'desktop/main.c'),
 }
+
+
+def save_json(path, data):
+    text = json.dumps(data, indent=2, ensure_ascii=False) + '\n'
+    require(len(text.encode()) <= 16384, 'Settings file too large')
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as output:
+        temp = Path(output.name)
+    try:
+        temp.write_bytes(text.encode())
+        os.replace(temp, path)
+    finally:
+        if temp.exists():
+            temp.unlink()
+
+
+def defaults():
+    path = user_directory()/'settings.json'
+    if not path.exists():
+        save_json(path, dict(board='vm', build_type='Debug', build=dict(flags=['-Wall'])))
+    return read_settings(path)
+
+
+def new_project(folder, target=None):
+    """Snapshot user defaults. A requested starting target takes precedence."""
+    settings = defaults()
+    if target:
+        settings['board'] = target
+    board = settings.get('board', 'vm')
+    template = 'desktop' if board == 'vm' else 'hello'
+    # Stage the project so malformed defaults cannot leave a partial project.
+    require(not folder.exists(), 'Choose a new project directory')
+    folder.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=folder.parent) as work:
+        path = create(template, Path(work)/'project')
+        save_json(local_settings(path), settings)
+        project(str(path), catalog(SDK))
+        path.parent.rename(folder)
+    return folder/'project.json'
 
 
 def create(name, folder):
@@ -36,7 +78,9 @@ def create(name, folder):
         return path
     data = dict(schema=1, board='sim-feather', source=source.name,
                 devices={}, requires=[], pins=[], trace=None)
-    if name == 'counter':
+    if name == 'desktop':
+        data.update(board='vm', build_type='Debug', build=dict(flags=['-Wall']))
+    elif name == 'counter':
         data['build'] = dict(sources=['counter.c'], headers=['counter.h'])
         for filename in ('counter.c', 'counter.h'):
             shutil.copyfile(source.parent / filename, folder / filename)
@@ -128,18 +172,116 @@ def decode(output):
 class Session:
     def __init__(self, path):
         self.path = path.resolve()
-        self.plan = self.load()
+        self.local = local_settings(self.path)
+        self.original_settings = self.settings_bytes()
+        self.data = project_data(self.path)
+        self.plan = validate_project(self.path.parent, self.data, catalog(SDK))
+        self.manifest = Buffer(self.path)
         self.buffers = [Buffer(p) for p in self.plan.sources + self.plan.headers]
         self.active = 0
         self.reset()
 
+    def settings_bytes(self):
+        return self.local.read_bytes() if self.local.exists() else None
+
+    def check_settings(self):
+        self.manifest.check()
+        require(self.settings_bytes() == self.original_settings,
+                'Local settings changed on disk. Reopen the project.')
+
     def load(self):
+        self.check_settings()
         return project(str(self.path), catalog(SDK))
+
+    def update(self, data):
+        self.check_settings()
+        plan = validate_project(self.path.parent, data, catalog(SDK))
+        settings = {k: v for k, v in data.items() if k not in ('source', 'schema', 'build')}
+        build = {k: v for k, v in data.get('build', {}).items() if k not in ('sources', 'headers')}
+        # Explicit defaults must override any library list in the shared manifest.
+        if 'libraries' in json.loads(self.manifest.saved).get('build', {}) and 'libraries' not in build:
+            build['libraries'] = plan.libraries
+        settings['build'] = build
+        require(not self.local.parent.is_symlink(), 'Choose a regular .cvmbench directory')
+        save_json(self.local, settings)
+        self.original_settings = self.settings_bytes()
+        self.data, self.plan = data, plan
+        self.reset()
+
+    def configure(self, build_type, board):
+        self.update(dict(self.data, build_type=build_type, board=board))
+
+    def update_membership(self, data):
+        self.check_settings()
+        current = merge_settings(data, read_settings(self.local)) if self.local.exists() else data
+        plan = validate_project(self.path.parent, current, catalog(SDK))
+        text = json.dumps(data, indent=2, ensure_ascii=False) + '\n'
+        require(len(text.encode()) <= 16384, 'Project file too large')
+        self.manifest.text = text
+        self.manifest.save()
+        self.data, self.plan = current, plan
+        self.reset()
+
+    def change_file(self, action, path, destination=None):
+        """Change membership without deleting a removed file from disk."""
+        self.check_settings()
+        root = self.path.parent
+        old = path.resolve()
+        new = destination.resolve() if destination else old
+        require(root in old.parents and root in new.parents, 'Choose a file in this project')
+        require(old.suffix in ('.c', '.h') and old.suffix == new.suffix,
+                'Use a .c or .h file and keep its extension')
+        require(not path.is_symlink() and not (destination and destination.is_symlink()),
+                'Choose a regular file')
+        data = json.loads(self.manifest.saved)
+        key = 'sources' if old.suffix == '.c' else 'headers'
+        names = data.setdefault('build', {}).setdefault(key, [])
+        relative = new.relative_to(root).as_posix()
+        files = self.plan.sources + self.plan.headers
+        if action in ('add', 'create'):
+            require(old not in files, 'Already in project')
+            names.append(relative)
+        elif action in ('rename', 'remove'):
+            require(old in files, 'File is outside this project')
+            if old == self.plan.sources[0]:
+                require(action == 'rename', 'Keep the primary source in the project')
+                data['source'] = relative
+            else:
+                index = next(i for i, name in enumerate(names) if (root/name).resolve() == old)
+                if action == 'rename':
+                    names[index] = relative
+                else:
+                    names.pop(index)
+        else:
+            raise ValueError('Unknown file operation')
+        self.save()
+        if action == 'create':
+            old.touch(exist_ok=False)
+        elif action == 'rename':
+            require(not new.exists(), 'Destination already exists')
+            old.rename(new)
+        try:
+            if action == 'add':
+                old.read_text(encoding='utf-8')
+            self.update_membership(data)
+        except Exception:
+            if action == 'create':
+                old.unlink()
+            elif action == 'rename':
+                new.rename(old)
+            raise
+        kept = {buf.path: buf for buf in self.buffers}
+        if action == 'rename':
+            kept[new] = kept.pop(old)
+            kept[new].path = new
+        self.buffers = [kept.get(p) or Buffer(p) for p in self.plan.sources + self.plan.headers]
+        self.active = next((i for i, buf in enumerate(self.buffers) if buf.path == new), 0)
 
     def reset(self):
         self.build = self.console = self.runtime = self.display = ''
         self.pixels = b''
         self.resources = {}
+        self.artifact = None
         self.issues = []
         self.issue = -1
 
@@ -161,11 +303,14 @@ class Session:
                 return item.message
         return '%s:%d %s' % (item.path.name, item.row, item.message)
 
-    def execute(self, action, debug=None, run=subprocess.run):
+    def execute(self, action, debug=None, run=subprocess.run, input_data=b''):
         """Build every time. Only a freshly verified image reaches either runner."""
         self.reset()
         require(self.load() == self.plan, 'Project changed. Reopen before building.')
+        require(action != 'debug' or self.plan.debuggable,
+                'Select Debug before starting the debugger')
         self.save()
+        self.build = self.plan.build_type + ' build for ' + self.plan.options[1] + '\n'
         with tempfile.TemporaryDirectory(prefix='cvmstudio-') as folder:
             image = Path(folder) / 'app.cvm'
             vm = [BIN/'cvm', *self.plan.options]
@@ -179,16 +324,33 @@ class Session:
             self.build += 'Verified ' + self.resources['checksum'] + '\n' + decode(result.stdout)
             self.issues = list(diagnostics(self.build))
             if action == 'build':
+                root = self.path.parent
+                dest = root/'build'/self.plan.build_type
+                require(root in dest.resolve().parents, 'Output directory outside project')
+                dest.mkdir(parents=True, exist_ok=True)
+                # Publish only verified outputs. Run and Debug always use fresh images.
+                with tempfile.TemporaryDirectory(dir=dest) as stage:
+                    for file in (image.with_suffix('.cvmd'), image):
+                        if file.exists():
+                            staged = shutil.copy2(file, stage)
+                            os.replace(staged, dest/file.name)
+                self.artifact = dest/image.name
+                self.build += 'Built ' + str(self.artifact) + '\n'
                 return 'Build passed'
             if action == 'debug':
-                status, output = debug([BIN/'cvmdbg', '--tui', *self.plan.options, image])
+                command = [BIN/'cvmdbg', '--tui', *self.plan.options]
+                if input_data:
+                    fixture = Path(folder)/'stdin'
+                    fixture.write_bytes(input_data)
+                    command.extend(['--input', fixture])
+                status, output = debug([*command, image])
                 self.console = decode(output)
                 return 'Debugger exit %d' % status
             capture = Path(folder) / 'frames.pbm'
             if 'ssd1306' in self.plan.devices:
                 vm.extend(['--capture', capture])
             result = run(vm + ['--budget', '1000000', image],
-                                    stdin=subprocess.DEVNULL, capture_output=True)
+                         input=input_data, capture_output=True)
             self.console = decode(result.stdout)
             self.runtime = decode(result.stderr)
             if not self.runtime and capture.exists():

@@ -5,3 +5,4 @@
 *.cvm
 *.cvmd
 /doc/out/
+.cvmbench/

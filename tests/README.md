@@ -148,3 +148,10 @@ on Windows, macOS and Linux. Run the same command from a desktop or
 prefix it with `xvfb-run -a` on headless Linux. This covers all starter
 programs, debug records, variable and sensor edits, events, LED and OLED
 state, stopping, compile errors and recovery. It requires no physical board.
+
+Studio also exercises project file operations, external JSON changes,
+all five local targets, Debug and Release artifacts, per-project settings,
+file switching, theme validation and the same program input under Run and Debug.
+The settings tests redirect the home or defaults path to a temporary directory.
+They check independent defaults, local overrides and restoration of the
+user theme when switching projects.

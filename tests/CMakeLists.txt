@@ -298,7 +298,7 @@ if(Python3_Interpreter_FOUND AND NOT CMAKE_CROSSCOMPILING)
 endif()
 
 if(Python3_Interpreter_FOUND AND NOT CMAKE_CROSSCOMPILING)
-  foreach(case examples recovery external budget paths invalid create)
+  foreach(case examples recovery external budget paths invalid create targets modes membership manifest layers)
     add_test(NAME studio.${case} COMMAND "${Python3_EXECUTABLE}"
       "${CMAKE_CURRENT_SOURCE_DIR}/studio/check.py" "${case}")
     set_tests_properties(studio.${case} PROPERTIES LABELS "simulation;studio" TIMEOUT 30)

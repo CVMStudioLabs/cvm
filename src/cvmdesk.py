@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CVM Studio desktop editor for local simulator projects."""
+"""CVM Studio desktop editor for desktop VM and simulator projects."""
 import argparse
 from pathlib import Path
 import queue
@@ -11,11 +11,10 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog, ttk
 from tkinter import font as tkfont
 
-from studio_session import EXAMPLES, Session, create, decode
+from cvmproject import user_directory
+from studio_session import EXAMPLES, Session, create, decode, new_project
+from studio_settings import Settings, TARGETS, load_theme, target_name
 
-NAVY, INK, MUTED = '#14273c', '#21354a', '#586f85'
-TEAL, MINT, LIGHT = '#006f69', '#7ee4cb', '#edf3f7'
-WHITE, BORDER, RED = '#ffffff', '#d6e1e9', '#ba3548'
 TOKENS = re.compile(
     r'(?P<comment>/\*[\s\S]*?\*/|//[^\n]*)|(?P<string>"(?:[^"\\]|\\.)*"|'
     r"'(?:[^'\\]|\\.)*')|(?P<include>#[ \t]*\w+)|"
@@ -27,7 +26,8 @@ TOKENS = re.compile(
 
 class Job:
     """One build and optional guest. Only the Tk thread touches widgets."""
-    def __init__(self, session, action, messages):
+    def __init__(self, session, action, messages, input_data):
+        self.input_data = input_data
         self.session, self.action, self.messages = session, action, messages
         self.cancelled = threading.Event()
         self.child = None
@@ -42,12 +42,12 @@ class Job:
             raise InterruptedError()
         if '--budget' not in command:
             return subprocess.run(command, **kwargs)
-        with subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+        with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                               stderr=subprocess.PIPE) as child:
             self.child = child
             if self.cancelled.is_set():
                 self.stop()
-            out, err = child.communicate()
+            out, err = child.communicate(kwargs['input'])
             return subprocess.CompletedProcess(command, child.returncode, out, err)
 
     def guest_output(self, stream):
@@ -77,7 +77,7 @@ class Job:
 
     def work(self):
         try:
-            status = self.session.execute(self.action, self.debug, self.run)
+            status = self.session.execute(self.action, self.debug, self.run, self.input_data)
         except Exception as error:
             status = 'Action failed: ' + str(error)
         self.messages.put(('done', 'Stopped' if self.cancelled.is_set() else status))
@@ -86,15 +86,16 @@ class Job:
 class Editor:
     def __init__(self, app, buf):
         self.app, self.buf = app, buf
+        self.theme = app.theme
         self.frame = ttk.Frame(app.tabs)
-        self.gutter = tk.Canvas(self.frame, width=55, bg='#f4f7fa', highlightthickness=0)
+        self.gutter = tk.Canvas(self.frame, width=55, bg=self.theme['gutter'], highlightthickness=0)
         self.gutter.pack(side='left', fill='y')
         bar = ttk.Scrollbar(self.frame)
         bar.pack(side='right', fill='y')
         self.text = t = tk.Text(self.frame, undo=True, maxundo=200, wrap='none',
                                 relief='flat', padx=10, pady=6, width=42, height=12,
-                                bg=WHITE, fg=INK, insertbackground=TEAL, font=app.mono,
-                                selectbackground='#b4dfe9', selectforeground=INK,
+                                bg=self.theme['background'], fg=self.theme['text'], insertbackground=self.theme['accent'], font=app.mono,
+                                selectbackground=self.theme['selection'], selectforeground=self.theme['text'],
                                 tabs=(app.mono.measure('    '),))
         horizontal = ttk.Scrollbar(self.frame, orient='horizontal', command=t.xview)
         horizontal.pack(side='bottom', fill='x')
@@ -102,12 +103,10 @@ class Editor:
         t.pack(fill='both', expand=True)
         bar.configure(command=t.yview)
         t.configure(yscrollcommand=lambda a, b: (bar.set(a, b), self.lines()))
-        for tag, color in [('keyword', '#6839ac'), ('string', '#99600b'),
-                           ('comment', '#4a806b'), ('number', '#1258ba'),
-                           ('include', '#a03061')]:
-            t.tag_configure(tag, foreground=color)
-        t.tag_configure('current', background='#cef4e9')
-        t.tag_configure('error', background='#ffdfe2')
+        for tag in TOKENS.groupindex:
+            t.tag_configure(tag, foreground=self.theme[tag])
+        t.tag_configure('current', background=self.theme['current_line'])
+        t.tag_configure('error', background=self.theme['error_line'])
         t.tag_raise('sel')
         t.insert('1.0', buf.text)
         t.mark_set('insert', '1.0')
@@ -119,6 +118,10 @@ class Editor:
         t.bind('<<Modified>>', self.changed)
         t.bind('<Configure>', self.lines)
         t.bind('<Tab>', self.indent)
+        t.bind('<Control-Tab>', lambda e: app.cycle(1))
+        t.bind('<Control-Shift-Tab>', lambda e: app.cycle(-1))
+        if t.tk.call('tk', 'windowingsystem') == 'x11':
+            t.bind('<Control-ISO_Left_Tab>', lambda e: app.cycle(-1))
         t.bind('<Return>', self.newline)
         self.gutter.bind('<Button-1>', self.toggle)
         app.tabs.add(self.frame, text=buf.path.name)
@@ -147,9 +150,9 @@ class Editor:
             if not info:
                 break
             y = info[1] + info[3] // 2
-            canvas.create_text(46, y, anchor='e', fill=MUTED, text=str(n), font=self.app.mono)
+            canvas.create_text(46, y, anchor='e', fill=self.theme['muted'], text=str(n), font=self.app.mono)
             if n in self.points:
-                canvas.create_oval(4, y-5, 14, y+5, fill=RED, outline='')
+                canvas.create_oval(4, y-5, 14, y+5, fill=self.theme['breakpoint'], outline='')
             n += 1
 
     def toggle(self, event):
@@ -185,7 +188,11 @@ class Editor:
 
 
 class Desktop:
-    def __init__(self, root):
+    def __init__(self, root, theme=None, fixed_theme=False):
+        self.base_theme = theme or load_theme()
+        self.fixed_theme = fixed_theme
+        self.theme = self.base_theme
+        self.paths = []
         self.root = root
         self.session = self.job = None
         self.editors = []
@@ -193,35 +200,54 @@ class Desktop:
         self.closing = self.ready = False
         self.locals = []
         self.status = tk.StringVar(value='Choose an example or open a project')
-        self.board = tk.StringVar(value='Local simulator')
+        self.board = tk.StringVar()
+        self.mode = tk.StringVar()
         self.clock = tk.StringVar(value='Waiting for a session')
         self.project = tk.StringVar(value='No project open')
         self.temp = tk.StringVar(value='23')
         self.mono = tkfont.nametofont('TkFixedFont').copy()
-        self.mono.configure(size=11)
+        self.mono.configure(size=self.theme['font_size'])
         root.title('CVM Studio')
         root.geometry('%dx%d' % (min(1150, root.winfo_screenwidth()-30),
                                  min(750, root.winfo_screenheight()-80)))
         root.minsize(850, 560)
-        root.configure(bg=BORDER)
         root.protocol('WM_DELETE_WINDOW', self.close)
+        self.widgets()
+        root.after(30, self.poll)
+
+    def widgets(self):
+        root = self.root
+        root.configure(bg=self.theme['border'])
         style = ttk.Style()
         style.theme_use('clam')
-        style.configure('.', background=WHITE, foreground=INK)
-        style.configure('TButton', padding=(9, 6), relief='flat', background=LIGHT)
-        style.map('TButton', background=[('active', '#d9e7f2')])
-        style.configure('Run.TButton', foreground=WHITE, background=TEAL)
-        style.map('Run.TButton', background=[('active', '#005852')])
-        style.configure('TNotebook', borderwidth=0, background=LIGHT)
-        style.configure('TNotebook.Tab', padding=(12, 6), background=LIGHT)
-        style.map('TNotebook.Tab', background=[('selected', WHITE)],
-                  foreground=[('selected', TEAL)])
-        top = tk.Frame(root, bg=NAVY)
+        style.configure('.', background=self.theme['background'], foreground=self.theme['text'])
+        style.configure('.', fieldbackground=self.theme['panel'], insertcolor=self.theme['text'], bordercolor=self.theme['border'])
+        style.map('TCombobox', fieldbackground=[('readonly', self.theme['panel'])],
+                  foreground=[('readonly', self.theme['text'])])
+        root.option_add('*TCombobox*Listbox.background', self.theme['panel'])
+        root.option_add('*TCombobox*Listbox.foreground', self.theme['text'])
+        style.configure('TButton', padding=(9, 6), relief='flat', background=self.theme['panel'])
+        style.map('TButton', background=[('active', self.theme['hover'])])
+        style.configure('Run.TButton', foreground=self.theme['button_text'], background=self.theme['accent'])
+        style.map('Run.TButton', background=[('active', self.theme['accent_hover'])])
+        style.configure('TNotebook', borderwidth=0, background=self.theme['panel'])
+        style.configure('TNotebook.Tab', padding=(12, 6), background=self.theme['panel'])
+        style.map('TNotebook.Tab', background=[('selected', self.theme['background'])],
+                  foreground=[('selected', self.theme['accent'])])
+        top = tk.Frame(root, bg=self.theme['header'])
         top.pack(fill='x')
         tk.Label(top, text='CVM  /  STUDIO', font=('TkDefaultFont', 13, 'bold'),
-                 fg=MINT, bg=NAVY, padx=17, pady=11).pack(side='left')
-        tk.Label(top, textvariable=self.project, fg=WHITE, bg=NAVY).pack(side='left', padx=12)
-        tk.Label(top, textvariable=self.board, fg=MINT, bg=NAVY).pack(side='right', padx=16)
+                 fg=self.theme['header_accent'], bg=self.theme['header'], padx=17, pady=11).pack(side='left')
+        self.selectors = []
+        for label, variable, choices in [('Build type', self.mode, ('Debug', 'Release')),
+                                         ('Target', self.board, tuple(TARGETS))]:
+            box = ttk.Combobox(top, state='disabled', values=choices, textvariable=variable,
+                               width=max(map(len, choices)) + 1)
+            box.pack(side='right', padx=(5, 12))
+            box.bind('<<ComboboxSelected>>', self.configure)
+            self.selectors.append(box)
+            tk.Label(top, text=label, fg=self.theme['header_accent'], bg=self.theme['header']).pack(side='right')
+        tk.Label(top, textvariable=self.project, fg=self.theme['header_text'], bg=self.theme['header']).pack(side='left', padx=12)
         tools = ttk.Frame(root, padding=(9, 8))
         tools.pack(fill='x')
         self.buttons = {}
@@ -236,34 +262,46 @@ class Desktop:
                                 style='Run.TButton' if name == 'Run' else 'TButton')
             button.pack(side='left', padx=2)
             self.buttons[name] = button
-        tk.Label(root, textvariable=self.status, anchor='w', bg=NAVY, fg=WHITE,
+        tk.Label(root, textvariable=self.status, anchor='w', bg=self.theme['header'], fg=self.theme['header_text'],
                  padx=12, pady=5).pack(side='bottom', fill='x')
         side = ttk.Frame(root, padding=12)
         side.pack(side='left', fill='y', pady=1)
         self.heading(side, 'PROJECT FILES')
-        self.files = tk.Listbox(side, width=16, height=4, relief='flat', fg=INK,
-                                selectbackground=TEAL, activestyle='none', exportselection=False)
+        self.files = tk.Listbox(side, width=16, height=4, relief='flat', fg=self.theme['text'],
+                                bg=self.theme['background'], selectforeground=self.theme['button_text'],
+                                selectbackground=self.theme['accent'], activestyle='none', exportselection=False)
         self.files.pack(fill='x', pady=(0, 15))
         self.files.bind('<<ListboxSelect>>', self.switch_file)
+        ttk.Button(side, text='Project settings…', command=self.preferences).pack(fill='x', pady=3)
         self.heading(side, 'EXAMPLES')
-        for name in EXAMPLES:
+        for name in ('desktop', 'weather', 'counter', 'hello', 'led', 'timer'):
             ttk.Button(side, text=name, command=lambda n=name: self.example(n)).pack(
                 fill='x', pady=1)
         self.simulator()
+        self.host = ttk.Frame(self.right)
+        self.heading(self.host, 'DESKTOP VM')
+        ttk.Label(self.host, text='Program input  /  stdin').pack(anchor='w')
+        self.stdin = tk.Text(self.host, width=26, height=8, font=self.mono, bg=self.theme['panel'],
+                             fg=self.theme['text'], insertbackground=self.theme['text'], relief='flat', padx=6, pady=5)
+        self.stdin.pack(fill='x', pady=6)
+        ttk.Label(self.host, text='Used on Run and Debug.\nEmpty input sends EOF.',
+                  foreground=self.theme['muted']).pack(anchor='w', pady=5)
         center = ttk.Panedwindow(root, orient='vertical')
         center.pack(fill='both', expand=True, padx=1, pady=1)
         self.tabs = ttk.Notebook(center)
         center.add(self.tabs, weight=4)
         self.tabs.bind('<<NotebookTabChanged>>', self.tab_changed)
         self.welcome = ttk.Frame(self.tabs, padding=18)
-        ttk.Label(self.welcome, text='Start with a virtual Feather', foreground=TEAL,
+        ttk.Label(self.welcome, text='Start a C project', foreground=self.theme['accent'],
                   font=('TkDefaultFont', 16, 'bold')).pack(anchor='w', pady=(22, 8))
         ttk.Label(self.welcome, text='Choose an example on the left to create a working copy.\n'
                   'Use Open to load an existing project JSON file.').pack(anchor='w')
+        ttk.Button(self.welcome, text='New Desktop VM project', command=lambda: self.new('desktop')
+                   ).pack(anchor='w', pady=(12, 0))
         ttk.Button(self.welcome, text='Open weather example', style='Run.TButton',
                    command=lambda: self.example('weather')).pack(anchor='w', pady=18)
         ttk.Label(self.welcome, text='F5   Run      F6   Debug      F10   Next      F11   Step\n'
-                  'Click a line number to set a breakpoint before Debug.', foreground=MUTED
+                  'Click a line number to set a breakpoint before Debug.', foreground=self.theme['muted']
                   ).pack(anchor='w', pady=8)
         self.tabs.add(self.welcome, text='Welcome')
         lower = ttk.Frame(center)
@@ -276,7 +314,7 @@ class Desktop:
         self.views = {}
         for name in ('Console', 'Build', 'Debugger'):
             view = tk.Text(self.logs, height=8, width=40, state='disabled', wrap='word',
-                           bg='#192e42', fg='#dcf3fa', relief='flat', font=self.mono,
+                           bg=self.theme['console'], fg=self.theme['console_text'], relief='flat', font=self.mono,
                            padx=10, pady=6)
             self.logs.add(view, text=name)
             self.views[name] = view
@@ -293,13 +331,16 @@ class Desktop:
         self.search = ''
         menu = tk.Menu(root)
         root.configure(menu=menu)
-        for group, items in [('File', [('New project…', self.new), ('Open…', self.open),
+        for group, items in [('File', [('New project from defaults…', self.new),
+                                       ('New Desktop VM project…', lambda: self.new('desktop')),
+                                       ('New simulator project…', lambda: self.new('hello')), ('Open…', self.open),
                                        ('Save all', self.buttons['Save'].invoke),
                                        ('Quit', self.close)]),
                              ('Edit', [('Undo', lambda: self.edit('Undo')),
                                        ('Redo', lambda: self.edit('Redo')),
                                        ('Find…', self.find), ('Go to line…', self.goto)]),
-                             ('Project', [('Build  F7', self.buttons['Build'].invoke),
+                             ('Project', [('Project settings…', self.preferences),
+                                          ('Build  F7', self.buttons['Build'].invoke),
                                           ('Next diagnostic  F8', self.next_error),
                                           ('Run  F5', self.buttons['Run'].invoke),
                                           ('Debug  F6', self.buttons['Debug'].invoke),
@@ -308,29 +349,39 @@ class Desktop:
             menu.add_cascade(label=group, menu=sub)
             for label, action in items:
                 sub.add_command(label=label, command=action)
+        files = tk.Menu(menu, tearoff=False)
+        menu.add_cascade(label='Files', menu=files)
+        for label, action in [('New file…', 'create'), ('Add existing file…', 'add'),
+                              ('Rename current file…', 'rename'), ('Remove from project…', 'remove')]:
+            files.add_command(label=label, command=lambda a=action: self.manage(a))
+        files.add_separator()
+        files.add_command(label='Next file    Ctrl+Tab', command=lambda: self.cycle(1))
+        files.add_command(label='Previous file    Ctrl+Shift+Tab', command=lambda: self.cycle(-1))
+        self.recent = tk.Menu(menu, tearoff=False)
+        menu.add_cascade(label='Recent', menu=self.recent)
         examples = tk.Menu(menu, tearoff=False)
         menu.add_cascade(label='Examples', menu=examples)
         for name, (description, _) in EXAMPLES.items():
             examples.add_command(label=name + '    ' + description,
                                  command=lambda n=name: self.example(n))
         self.controls()
-        root.after(30, self.poll)
 
-    @staticmethod
-    def heading(parent, text):
-        ttk.Label(parent, text=text, foreground=MUTED, font=('TkDefaultFont', 9, 'bold')
+    def heading(self, parent, text):
+        ttk.Label(parent, text=text, foreground=self.theme['muted'], font=('TkDefaultFont', 9, 'bold')
                   ).pack(anchor='w', pady=(5, 9))
 
     def simulator(self):
-        panel = ttk.Frame(self.root, padding=12)
-        panel.pack(side='right', fill='y', pady=1)
+        self.right = ttk.Frame(self.root, padding=12)
+        self.right.pack(side='right', fill='y', pady=1)
+        self.sim = panel = ttk.Frame(self.right)
+        panel.pack(fill='x')
         self.heading(panel, 'SIMULATOR')
         ttk.Label(panel, textvariable=self.clock).pack(anchor='w')
-        self.led = tk.Label(panel, text='●', foreground=MUTED, background=WHITE)
+        self.led = tk.Label(panel, text='●', foreground=self.theme['muted'], background=self.theme['background'])
         self.led.place(relx=1.0, y=0, anchor='ne')
-        self.devices = ttk.Label(panel, foreground=TEAL)
+        self.devices = ttk.Label(panel, foreground=self.theme['accent'])
         self.devices.pack(anchor='w', pady=5)
-        self.oled = tk.Canvas(panel, width=256, height=128, bg='#0b1a2a',
+        self.oled = tk.Canvas(panel, width=256, height=128, bg=self.theme['display'],
                               highlightthickness=0)
         self.oled.pack(pady=6)
         self.pixels(b'')
@@ -344,15 +395,17 @@ class Desktop:
         self.event = ttk.Button(panel, text='Inject event   1 / 2 / 65',
                                 command=lambda: self.send('event 1 2 65'))
         self.event.pack(fill='x', pady=4)
+        self.locals_panel = panel = ttk.Frame(self.right)
+        panel.pack(fill='both', expand=True)
         self.heading(panel, 'LOCALS  /  ARGUMENTS')
-        self.values = tk.Listbox(panel, width=24, height=5, font=self.mono, bg=LIGHT,
-                                 fg=INK, relief='flat')
+        self.values = tk.Listbox(panel, width=24, height=5, font=self.mono, bg=self.theme['panel'],
+                                 fg=self.theme['text'], relief='flat')
         self.values.pack(fill='both', expand=True)
 
     def pixels(self, data):
         self.oled.delete('all')
         if not data:
-            self.oled.create_text(128, 64, text='OLED   /   No frame', fill='#8eabc3')
+            self.oled.create_text(128, 64, text='OLED   /   No frame', fill=self.theme['display_text'])
             return
         # One Tk image update preserves all 128 by 64 visible pixels.
         frame = tk.PhotoImage(data=b'P5\n128 64\n255\n' + bytes(
@@ -363,8 +416,13 @@ class Desktop:
 
     def controls(self):
         idle = self.job is None
+        for box in self.selectors:
+            box.configure(state='readonly' if idle and self.session else 'disabled')
+        self.stdin.configure(state='normal' if idle else 'disabled')
         for name, button in self.buttons.items():
             enabled = idle and (name == 'Open' or bool(self.session))
+            if name == 'Debug':
+                enabled = enabled and self.session.plan.debuggable
             if name in ('Continue', 'Next', 'Step'):
                 enabled = self.ready
             elif name == 'Stop':
@@ -385,15 +443,16 @@ class Desktop:
         choice = messagebox.askyesnocancel('CVM Studio', 'Save changes before continuing?')
         return choice is False or (choice is True and self.save())
 
-    def new(self):
+    def new(self, kind=None):
         if self.job:
             return
         name = filedialog.asksaveasfilename(title='Choose a new project directory',
                                             initialfile='hello')
         if name:
             try:
-                self.load(create('hello', Path(name)))
-            except OSError as error:
+                target = {'desktop': 'vm', 'hello': 'sim-feather'}.get(kind)
+                self.load(new_project(Path(name), target))
+            except (ValueError, OSError, TypeError, RecursionError) as error:
                 messagebox.showerror('Cannot create project', str(error))
 
     def edit(self, action):
@@ -452,37 +511,140 @@ class Desktop:
         except (OSError, ValueError, TypeError, RecursionError) as error:
             messagebox.showerror('Cannot open project', str(error))
             return
+        palette = self.base_theme
+        local = session.local.parent/'theme.json'
+        if not self.fixed_theme and local.is_file():
+            try:
+                palette = load_theme(local, self.base_theme)
+            except (ValueError, RecursionError, OSError) as error:
+                messagebox.showwarning('Ignoring local theme', str(error))
+        if palette != self.theme:
+            # Rebuild only between projects, after the unsaved edits check.
+            for editor in self.editors:
+                if editor.pending:
+                    editor.text.after_cancel(editor.pending)
+            self.editors.clear()
+            self.root.configure(menu='')
+            for child in self.root.winfo_children():
+                child.destroy()
+            self.theme = palette
+            self.mono.configure(size=palette['font_size'])
+            self.widgets()
+        self.session = session
+        self.stdin.delete('1.0', 'end')
+        self.paths = [session.path] + [p for p in self.paths if p != session.path][:9]
+        self.recent.delete(0, 'end')
+        for item in self.paths:
+            self.recent.add_command(label=str(item), command=lambda p=item: self.load(p))
+        self.project.set(session.path.parent.name)
+        self.refresh_files()
+        self.settings()
+        self.status.set(str(session.path))
+
+    def settings(self):
+        plan = self.session.plan
+        self.board.set(target_name(plan.options[1]))
+        self.mode.set(plan.build_type)
+        self.devices.configure(text='  +  '.join(plan.devices) or 'Board only')
+        self.host.pack_forget()
+        self.sim.pack_forget()
+        panel = self.host if plan.desktop else self.sim
+        panel.pack(fill='x', before=self.locals_panel)
+        self.reset()
+        self.controls()
+
+    def preferences(self):
+        if self.session and not self.job:
+            Settings(self)
+        else:
+            self.status.set('Open a project and stop execution to edit its settings')
+
+    def configure(self, event=None):
+        try:
+            self.session.configure(self.mode.get(), TARGETS[self.board.get()])
+            self.status.set('Project settings saved')
+        except (OSError, ValueError, TypeError) as error:
+            messagebox.showerror('Cannot change project settings', str(error))
+        self.settings()
+
+    def refresh_files(self):
+        kept = {e.buf: e for e in self.editors}
         for editor in self.editors:
-            if editor.pending:
-                editor.text.after_cancel(editor.pending)
-            editor.frame.destroy()
+            self.tabs.forget(editor.frame)
+            if editor.buf not in self.session.buffers:
+                if editor.pending:
+                    editor.text.after_cancel(editor.pending)
+                editor.frame.destroy()
         if str(self.welcome) in self.tabs.tabs():
             self.tabs.forget(self.welcome)
-        self.session = session
-        self.editors = [Editor(self, buf) for buf in session.buffers]
+        self.editors = []
         self.files.delete(0, 'end')
-        for buf in session.buffers:
-            self.files.insert('end', buf.path.name)
-        self.tabs.select(0)
-        self.board.set('SIM   /   ' + session.plan.options[1])
-        self.project.set(session.path.parent.name)
-        self.devices.configure(text='  +  '.join(session.plan.devices) or 'Board only')
-        self.reset()
-        self.status.set(str(session.path))
-        self.controls()
+        for buf in self.session.buffers:
+            title = buf.path.relative_to(self.session.path.parent).as_posix()
+            self.files.insert('end', title)
+            editor = kept.get(buf)
+            if editor:
+                self.tabs.add(editor.frame, text=title)
+            else:
+                editor = Editor(self, buf)
+            self.editors.append(editor)
+        self.labels()
+        self.tabs.select(self.session.active)
+        self.tab_changed(None)
+
+    def manage(self, action):
+        if not self.session or self.job:
+            return
+        path = self.editors[self.tabs.index('current')].buf.path
+        folder = self.session.path.parent
+        destination = None
+        if action == 'remove':
+            if not messagebox.askyesno('Remove from project', 'Keep %s on disk and remove it '
+                                       'from this project?' % path.name):
+                return
+        else:
+            dialog = filedialog.askopenfilename if action == 'add' else filedialog.asksaveasfilename
+            name = dialog(initialdir=folder, title=action.title() + ' project file',
+                          filetypes=[('C sources and headers', '*.c *.h')])
+            if not name:
+                return
+            if action == 'rename':
+                destination = Path(name)
+            else:
+                path = Path(name)
+        try:
+            self.session.change_file(action, path, destination)
+            self.refresh_files()
+            self.reset()
+            self.status.set('Project files saved')
+        except (OSError, ValueError, TypeError) as error:
+            messagebox.showerror('Project files', str(error))
+
+    def cycle(self, direction):
+        if self.editors:
+            index = (self.tabs.index('current') + direction) % len(self.editors)
+            self.tabs.select(index)
+            self.editors[index].text.focus_set()
+        return 'break'
 
     def switch_file(self, event):
         if self.files.curselection():
-            self.tabs.select(self.files.curselection()[0])
+            index = self.files.curselection()[0]
+            self.tabs.select(index)
+            self.editors[index].text.focus_set()
 
     def tab_changed(self, event):
         if self.editors and self.tabs.select():
             self.files.selection_clear(0, 'end')
-            self.files.selection_set(self.tabs.index('current'))
+            index = self.tabs.index('current')
+            self.session.active = index
+            self.files.selection_set(index)
+            self.files.see(index)
 
     def labels(self):
         for editor in self.editors:
-            self.tabs.tab(editor.frame, text=editor.buf.path.name + (' *' if editor.buf.dirty else ''))
+            title = editor.buf.path.relative_to(self.session.path.parent).as_posix()
+            self.tabs.tab(editor.frame, text=title + (' *' if editor.buf.dirty else ''))
 
     def save(self):
         try:
@@ -513,7 +675,7 @@ class Desktop:
             self.log(name, '', True)
         self.values.delete(0, 'end')
         self.clock.set('Waiting for a session')
-        self.led.configure(text='●', foreground=MUTED)
+        self.led.configure(text='●', foreground=self.theme['muted'])
         self.temp.set('23')
         self.pixels(b'')
 
@@ -550,7 +712,8 @@ class Desktop:
             editor.text.configure(state='disabled')
             for line in sorted(editor.points):
                 self.pending.append('break %s:%d' % (editor.buf.path.name, line))
-        self.job = Job(self.session, action, self.messages)
+        data = self.stdin.get('1.0', 'end-1c').encode() if self.session.plan.desktop else b''
+        self.job = Job(self.session, action, self.messages, data)
         self.controls()
         threading.Thread(target=self.job.work, daemon=True).start()
 
@@ -626,7 +789,7 @@ class Desktop:
                 self.pixels(bytes.fromhex(value))
             elif key == 'led':
                 self.led.configure(text='● LED ' + value,
-                                   foreground=RED if value == 'on' else MUTED)
+                                   foreground=self.theme['breakpoint'] if value == 'on' else self.theme['muted'])
             elif key == 'board':
                 ms, pending, gpio = value.split()
                 self.clock.set('%s ms   ·   %s events   ·   GPIO %s' % (ms, pending, gpio))
@@ -682,9 +845,18 @@ class Desktop:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('project', nargs='?', type=Path)
+    parser.add_argument('--theme', type=Path, help='JSON appearance overrides')
     args = parser.parse_args()
+    personal = user_directory()/'theme.json'
+    try:
+        theme = load_theme(args.theme or (personal if personal.is_file() else None))
+    except (ValueError, RecursionError, OSError) as error:
+        if args.theme:
+            parser.error(str(error))
+        print('Ignoring personal theme:', error, file=sys.stderr)
+        theme = load_theme()
     root = tk.Tk()
-    app = Desktop(root)
+    app = Desktop(root, theme, fixed_theme=bool(args.theme))
     if args.project:
         app.load(args.project)
     root.mainloop()

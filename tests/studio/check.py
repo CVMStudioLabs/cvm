@@ -35,7 +35,71 @@ def check(case, root):
     path = create('counter', folder)
     studio = Session(path)
     main, other, header = studio.buffers
-    if case == 'recovery':
+    if case == 'layers':
+        from unittest.mock import patch
+        from studio_session import new_project
+        home = root/'home'
+        with patch('pathlib.Path.home', return_value=home), patch('sys.platform', 'linux'):
+            first = Session(new_project(root/'first'))
+            defaults = home/'.config/cvmbench/settings.json'
+            assert first.plan.desktop and defaults.is_file()
+            assert first.local == root/'first/.cvmbench/settings.json'
+            defaults.write_text('{"build_type":"Release","board":"sim-pico2"}')
+            second = Session(new_project(root/'second'))
+            assert second.plan.build_type == 'Release'
+            assert second.plan.options == ['--target', 'sim-pico2']
+            assert Session(first.path).plan == first.plan
+            original = second.path.read_bytes()
+            second.configure('Debug', 'vm')
+            assert second.path.read_bytes() == original
+            assert Session(second.path).plan.desktop
+            assert json.loads(defaults.read_text())['board'] == 'sim-pico2'
+            second.local.write_text('{}')
+            rejected(lambda: second.configure('Debug', 'sim'))
+            rejected(lambda: second.execute('run'))
+    elif case == 'targets':
+        for target in ('sim', 'sim-pico2', 'sim-f446re', 'sim-feather', 'vm'):
+            studio.configure('Debug', target)
+            assert Session(path).plan.options == ['--target', target]
+            assert studio.execute('run') == 'Guest exit 0'
+        weather = Session(create('weather', root/'weather'))
+        original = weather.path.read_bytes()
+        rejected(lambda: weather.configure('Debug', 'vm'))
+        rejected(lambda: weather.configure('Invalid', 'sim'))
+        assert weather.path.read_bytes() == original
+    elif case == 'modes':
+        for mode in ('Release', 'Debug'):
+            studio.configure(mode, 'vm')
+            assert studio.execute('build') == 'Build passed'
+            image = studio.artifact
+            assert image == folder/'build'/mode/'app.cvm' and image.is_file()
+            assert image.with_suffix('.cvmd').exists() == (mode == 'Debug')
+            if mode == 'Release':
+                rejected(lambda: studio.execute('debug'))
+            assert subprocess.check_output([BIN/'cvm', '--target', 'vm', image]) == b'counter ok\n'
+    elif case == 'membership':
+        created = folder/'work.c'
+        moved = folder/'helper.c'
+        studio.change_file('create', created)
+        studio.change_file('rename', created, moved)
+        assert not created.exists() and moved.exists()
+        studio.change_file('remove', moved)
+        assert moved.exists() and moved not in Session(path).plan.sources
+        studio.change_file('add', moved)
+        assert moved in Session(path).plan.sources
+        rejected(lambda: studio.change_file('add', moved))
+        rejected(lambda: studio.change_file('remove', main.path))
+        rejected(lambda: studio.change_file('rename', main.path, moved))
+        rejected(lambda: studio.change_file('create', root/'outside.c'))
+        studio.change_file('rename', main.path, folder/'entry.c')
+        assert Session(path).execute('run') == 'Guest exit 0'
+    elif case == 'manifest':
+        original = path.read_bytes() + b' '
+        path.write_bytes(original)
+        rejected(lambda: studio.configure('Release', 'vm'))
+        rejected(lambda: studio.change_file('remove', other.path))
+        assert path.read_bytes() == original
+    elif case == 'recovery':
         assert studio.execute('run') == 'Guest exit 0'
         assert studio.console == 'counter ok\n'
         other.goto(5, 0)

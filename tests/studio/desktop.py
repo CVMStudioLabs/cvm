@@ -9,7 +9,9 @@ import tkinter as tk
 BIN = Path(sys.argv[1]).resolve()
 sys.path.insert(0, str(BIN))
 Desktop = runpy.run_path(str(BIN/'cvmdesk'))['Desktop']
-from studio_session import Session, create
+from studio_session import Session, create, new_project
+from studio_settings import Settings, load_theme
+from cvmproject import SDK
 
 
 def wait(condition):
@@ -39,11 +41,23 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     for name in ('counter', 'led', 'events', 'timer', 'hello', 'ssd1306', 'emc2101'):
         session = Session(create(name, base/name))
         assert session.execute('run') == 'Guest exit 0', (name, session.build, session.runtime)
+    theme = base/'theme.json'
+    theme.write_text('{"keyword":"#102030", "font_size":12}')
+    assert load_theme(theme)['keyword'] == '#102030'
+    for invalid in ('{"font_size":-5}', '{"bogus":1}', '{"text":"red"}',
+                    '{"text":"#123456","text":"#112233"}'):
+        theme.write_text(invalid)
+        try:
+            load_theme(theme)
+        except ValueError:
+            continue
+        raise AssertionError('invalid theme accepted')
     root = tk.Tk()
     root.report_callback_exception = lambda typ, exc, tb: sys.exit(str(exc))
-    app = Desktop(root)
+    app = Desktop(root, load_theme(SDK/'themes/dark.json'))
     app.load(path)
     root.update()
+    assert app.editors[0].text.cget('background') == app.theme['background']
     run('run')
     assert 'sensor unavailable' in app.views['Console'].get('1.0', 'end'), app.session.build
     assert len(app.session.pixels) == 1024
@@ -99,4 +113,64 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     assert app.led.cget('text').endswith('on')
     app.stop()
     wait(lambda: not app.job)
+    from unittest.mock import patch
+    with patch('studio_session.user_directory', return_value=base/'user config'):
+        desktop = new_project(base/'my program')
+    (desktop.parent/'.cvmbench/theme.json').write_text('{"background":"#132432"}')
+    app.load(desktop)
+    root.update()
+    assert app.board.get() == 'Desktop VM'
+    assert app.theme['background'] == '#132432'
+    assert app.host.winfo_ismapped() and not app.sim.winfo_ismapped()
+    editor = app.editors[0]
+    editor.text.delete('1.0', 'end')
+    editor.text.insert('1.0', (SDK/'examples/desktop/input.c').read_text())
+    root.update()
+    app.stdin.insert('1.0', 'Q')
+    run('run')
+    assert app.session.console == 'Q', app.session.build
+    editor.points.add(4)
+    app.start('debug')
+    wait(lambda: app.ready and not app.pending)
+    command('c')
+    assert any('value = 81' in line for line in app.locals), app.locals
+    command('c')
+    app.send('q')
+    wait(lambda: not app.job)
+    assert app.views['Console'].get('1.0', 'end-1c') == 'Q'
+    settings = Settings(app)
+    settings.mode.set('Release')
+    settings.inputs['includes'].insert('1.0', '.')
+    settings.apply()
+    root.update()
+    assert app.buttons['Debug'].instate(['disabled'])
+    run('build')
+    assert app.session.artifact.is_file() and not app.session.artifact.with_suffix('.cvmd').exists()
+    run('run')
+    assert app.session.console == 'Q', app.session.build
+    app.board.set('Pico 2')
+    app.configure()
+    app.load(desktop)
+    assert app.mode.get() == 'Release' and app.board.get() == 'Pico 2'
+    app.mode.set('Debug')
+    app.configure()
+    app.load(base/'counter/project.json')
+    root.update()
+    assert app.theme == app.base_theme
+    app.cycle(1)
+    root.update()
+    assert app.tabs.index('current') == 1 and app.files.curselection() == (1,)
+    app.files.selection_clear(0, 'end')
+    app.files.selection_set(2)
+    app.switch_file(None)
+    assert app.tabs.index('current') == 2
+    helper = app.session.path.parent/'extra.h'
+    app.session.change_file('create', helper)
+    app.refresh_files()
+    root.update()
+    assert app.tabs.index('current') == 3
+    app.session.change_file('remove', helper)
+    app.refresh_files()
+    root.update()
+    assert len(app.editors) == 3 and helper.exists()
     root.destroy()

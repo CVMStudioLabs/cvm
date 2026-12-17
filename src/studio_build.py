@@ -23,7 +23,7 @@ def compile_unit(source, flags, folder, debug):
     tokens = stage('cvmscan', [], source_text)
     symbols = ['-g'] if debug else []
     tree = stage('cvmparse', [*symbols, '--locations', locations], tokens)
-    options = [s for s in flags if s in ('-Werror', '-O0', '-O1', '-mcvm1', '-mcvm2')]
+    options = [s for s in flags if s in ('-Werror', '-O0', '-O1', '-O2', '-mcvm1', '-mcvm2')]
     if '-Wall' in flags or '-Wshadow' in flags:
         options.append('-Wshadow')
     return stage('cvmgen', [*symbols, '-O0' if debug else '-O2', *options], tree)
@@ -36,12 +36,13 @@ def build(args, folder):
         return
     image = Path(args[-1])
     flags = args[:-2]
+    debug = '-g' in flags
     inputs = []
     for source in flags:
         if source.startswith('-'):
             continue
         obj = folder / ('unit%d.cvo' % len(inputs))
-        obj.write_bytes(compile_unit(Path(source), flags, folder, True))
+        obj.write_bytes(compile_unit(Path(source), flags, folder, debug))
         inputs.append(obj)
     dirs = [Path(s[2:]) for s in flags if s.startswith('-L')] + [ROOT/'lib']
     for name in (s[2:] for s in flags if s.startswith('-l')):
@@ -54,7 +55,8 @@ def build(args, folder):
             sys.exit('library not found: ' + name)
     target = next((s for s in reversed(flags) if s.startswith('-mcvm')), '-mcvm2')
     gc = ['--gc-sections'] if '--gc-sections' in flags else []
-    image.write_bytes(stage('cvmld', [target, *gc, '-g', image.with_suffix('.cvmd'), *inputs]))
+    symbols = ['-g', image.with_suffix('.cvmd')] if debug else []
+    image.write_bytes(stage('cvmld', [target, *gc, *symbols, *inputs]))
 
 
 if __name__ == '__main__':

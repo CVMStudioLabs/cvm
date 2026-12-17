@@ -121,15 +121,18 @@ Schema 1 uses the following required keys.
 | Key | Meaning |
 | --- | --- |
 | `schema` | Integer 1 |
-| `board` | A [local simulator profile](hal.md#board-profiles) |
+| `board` | `vm` for Desktop VM or a [local simulator profile](hal.md#board-profiles) |
 | `source`, `trace` | One relative C source and a relative trace file, or null for no trace |
 | `devices` | Object mapping catalog IDs to exact supported version strings |
 | `requires` | Array of required HAL service names |
 | `pins` | Additional exclusive virtual line numbers, 0 through 31 |
 
+The optional `build_type` field accepts `Debug` (default) and `Release`.
+For a [Desktop VM project](studio.md#desktop-vm-projects), use empty
+device, service and pin collections with a null trace.
 The optional [Studio build settings](studio.md#work-outside-the-example-picker)
 add multi-file builds, search directories, libraries and flags to this schema.
-Both launchers use the same project reader.
+Both launchers use the same project reader and honor [local settings](studio.md#configuration-locations).
 
 The launcher rejects duplicate fields, unknown models, incompatible
 versions, invalid addresses, missing services, overlapping declared lines

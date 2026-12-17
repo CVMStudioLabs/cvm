@@ -3,8 +3,7 @@
 Studio offers a [Tk desktop](#desktop-quick-start) and a
 [console editor](#console-quick-start). Both work offline with the
 [simulation lab](simulation.md), use the same JSON projects and run
-the native CVM compiler stages, VM and debugger. The default target
-is a virtual Feather RP2350. No hardware or account is required.
+the native CVM compiler stages, VM and debugger. Choose a [Desktop VM project](#desktop-vm-projects) or a virtual board. No hardware or account is required.
 
 ## Desktop quick start
 
@@ -31,7 +30,7 @@ JSON path. See [desktop setup](#desktop-setup) to build from source.
 5. **Stop** ends the session and unlocks the editor. Click the gutter
    dot to remove the breakpoint for future sessions.
 
-Use **File → New project** to choose a new folder name and start with
+Use **File → New simulator project** to choose a new folder name and start with
 a console greeting. **Open** accepts any trusted [lab project](simulation.md#offline-projects-and-catalog).
 The tabs and file list switch between declared files. Build, Run and
 Debug save all edits before compiling. A failed build clears the previous
@@ -54,9 +53,178 @@ Use the debugger command field for `bt`, `watch`, `set sample = 1`,
 `restart`, `display`, `q` and other [cvmdbg commands](debugger.md).
 The LED, virtual clock, event count, temperature and OLED update at
 debugger stops. Try **events → Debug → Inject event → Continue** and
-check for A in Console. **Run** supplies EOF, limits execution to one
+check for A in Console. Simulator **Run** supplies EOF, limits execution to one
 million instructions and shows the last captured OLED frame. Use
 `cvmlab show` for all frames. Console text is a bounded preview.
+
+## Desktop VM projects
+
+Choose **File → New Desktop VM project** and enter a new folder name.
+Studio creates a [C starter](../examples/desktop/main.c) and a UTF-8
+`project.json`. Press F5 to run it on the development computer using
+`cvm --target vm`. The compiler produces portable CVM bytecode. The
+program uses CVM's guest C library and has no simulated device bindings.
+
+To test keyboard input, try the [single-character example](../examples/desktop/input.c).
+Copy its source into the editor, type Q into **Program input** and press
+F5. To inspect the value, mark line 4, start Debug and Continue. The
+locals panel should show `value = 81`. The input pane supplies a fixed
+UTF-8 stream at launch, followed by EOF. It is independent of debugger
+commands. Each new session starts at the beginning of the input.
+Input stays in the window until another project is opened.
+
+## Targets and build types
+
+Use the **Target** and **Build type** selectors in the top bar.
+They save immediately to the [local settings file](#configuration-locations). The console IDE uses
+Ctrl-T for the target ID and Ctrl-Y to switch build type. The CLI reads
+the same values. Stop execution before changing settings.
+
+| Target | JSON `board` | Use |
+| --- | --- | --- |
+| Desktop VM | `vm` | Programs running locally on the development computer |
+| Feather RP2350 | `sim-feather` | Virtual Feather and compatible peripherals |
+| Pico 2 | `sim-pico2` | Simulated Pico 2 |
+| STM32 F446RE | `sim-f446re` | Simulated STM32 board |
+| Generic simulator | `sim` | Generic virtual devices |
+
+**Debug** is the default for existing projects. It uses `-g` and
+`-O0` or the project's `-O1`. Source debugging, stepping, watches and
+locals work across targets. **Release** uses `-O2`, omits source maps
+and disables the Debug action. Switch back to Debug to inspect source.
+
+**Build** verifies and saves `build/Debug/app.cvm` with `app.cvmd` or
+`build/Release/app.cvm` under the project directory. A failed build
+leaves the last successful output on disk. **Run** and **Debug**
+always compile and verify a fresh image before launching it.
+
+## Managing a project
+
+- Select an editor tab or project file, or use Ctrl-Tab and Ctrl-Shift-Tab
+  to cycle between files. Each open buffer keeps its edits and undo history.
+- Use **Files** to create or add a C source or header in the project tree,
+  rename it, or remove it from the project. These operations save open
+  files. Removal keeps the disk copy. The primary source can be renamed
+  and must remain in the project. Update any affected include directives
+  after renaming headers.
+- **Recent** switches among the last ten projects opened in this window.
+  **Open** accepts a project JSON path.
+- **Project → Project settings** opens a resizable dialog. **General**
+  sets the target and build type. **Compiler** controls warnings, debug
+  optimization and header directories. **Linker** sets image format,
+  section collection, library paths and library order. **Simulator**
+  selects devices, trace, pins and service requirements. Enter lists one
+  item per line. Save validates the whole project. Cancel discards edits
+  made in the dialog.
+
+To change a board project into a Desktop VM project, clear its devices,
+pins, trace and service declarations in the same dialog. Adapt any C code
+that calls device services. The verifier checks actual bytecode before
+execution. The quick target selector preserves the previous settings
+if they are incompatible with a requested target.
+
+## Configuration locations
+
+Studio keeps two editable settings directories. Both use UTF-8 JSON.
+The user directory depends on the operating system.
+
+| Operating system | New project defaults |
+| --- | --- |
+| Linux | `~/.config/cvmbench/` |
+| Windows | `%APPDATA%\cvmbench` |
+| macOS | `~/Library/Application Support/cvmbench/` |
+
+**User defaults.** Choose **File → New project from defaults** or use
+`bin/cvmstudio --new project "my program"`. On first use Studio creates
+`settings.json` in the user directory. This initial configuration selects
+a debug build for the desktop VM.
+
+```json
+{
+  "board": "vm",
+  "build_type": "Debug",
+  "build": {
+    "flags": ["-Wall"]
+  }
+}
+```
+
+Change this file directly or use **Save as new project defaults** in
+Project Settings. This separate action writes the selected target,
+build type and compiler flags immediately after confirmation. It leaves
+the open project alone. Keep project-specific paths out of the user file.
+The explicit New Desktop VM and New simulator actions override the starting
+target. Bundled example copies retain their own known working configurations.
+
+**Current project.** New projects copy the defaults to
+`.cvmbench/settings.json` beside `project.json`. Changing user defaults
+later has no effect on existing builds. The target and build type selectors,
+the settings dialog and the console editor update this local file.
+The CLI reads it too. A manifest with a different name such as
+`weather.json` uses `.cvmbench/weather.json.settings.json` so multiple
+projects in one directory stay independent.
+
+`project.json` remains the shared project definition. It owns the primary
+source, additional sources and headers. It supplies the original project
+values when local settings are absent. Local keys override matching
+project values. Inside `build`, individual lists are replaced as a unit.
+Use the Files menu or edit the shared JSON for source membership.
+Local settings never change the source list. The project stays usable
+when copied without the hidden directory. To reproduce local overrides
+elsewhere, copy the local settings too or put the desired values in the
+shared project definition. Studio checks both files for external changes
+and asks you to reopen before it writes over any edits.
+
+### Editing project JSON
+
+Here is a complete desktop project for a directory containing `main.c`.
+Open it from either editor or use `bin/cvmlab run project.json`.
+
+```json
+{
+  "schema": 1,
+  "board": "vm",
+  "build_type": "Debug",
+  "source": "main.c",
+  "devices": {},
+  "requires": [],
+  "pins": [],
+  "trace": null,
+  "build": {
+    "flags": ["-Wall"]
+  }
+}
+```
+
+Use standard JSON without comments, trailing commas or duplicate keys.
+After editing the JSON externally, reopen the project. Studio checks
+for outside changes before writing. See the [multi-file example](#work-outside-the-example-picker)
+for the optional build lists.
+
+## Appearance
+
+The Tk desktop reads [light.json](../themes/light.json) as its default
+palette. Add `theme.json` to the [user directory](#configuration-locations)
+and restart Studio. On Linux this is `~/.config/cvmbench/theme.json`.
+A project can override individual colors in `.cvmbench/theme.json`.
+Reopen the project to pick up local theme changes. Returning to a
+different project restores its palette. A minimal example follows.
+
+```json
+{
+  "font_size": 13,
+  "keyword": "#5423A4",
+  "current_line": "#DAF8F2"
+}
+```
+
+Colors use `#RRGGBB`. Font size is an integer from 8 to 24 points.
+Theme files are limited to 16 KiB. An invalid personal theme produces
+a warning and falls back to light. An explicit `--theme` overrides the
+user and local files for one launch. To try the [dark palette](../themes/dark.json)
+from a checkout, run `bin/cvmdesk --theme themes/dark.json` or on Windows
+`python bin/cvmdesk --theme themes/dark.json`. Installed themes live
+under `share/cvm/themes`. Personal preferences stay outside project files.
 
 ## Desktop setup
 
@@ -139,6 +307,7 @@ The expected output is `counter ok`.
 | Keys | Action |
 | --- | --- |
 | Ctrl-H or F1 | Show keyboard help |
+| Ctrl-T, Ctrl-Y | Select target ID or toggle build type |
 | Ctrl-N | Cycle through sources and declared headers |
 | Arrows, Home, End, Page Up/Down | Move around the file |
 | Tab, Enter | Insert two spaces or a newline with matching indentation |
@@ -156,8 +325,7 @@ debugger side panel fit comfortably. Use UTF-8 files with single-column
 characters for accurate cursor placement. Studio checks open files for
 external changes before saving. Reopen if another editor changed a file.
 
-Each build uses a new temporary directory, compiles with debug information
-and verifies the image against the selected simulator. Build shows the
+Each build uses a new temporary directory and verifies the selected target. Build shows the
 checksum and hosted VM limits. A failed build blocks Run and Debug.
 Editing clears previous results. Run supplies EOF on stdin and stops after
 one million instructions to bound loops. Use the [direct tools](simulation.md#direct-tool-workflow)
@@ -198,14 +366,14 @@ The top-level `source` is compiled first, followed by `sources`. List
 editable headers in `headers`. Paths must stay inside the project.
 The include and library search directories correspond to `-I` and `-L`.
 Library names contain letters, digits and underscores. When omitted, the
-library list defaults to `peripherals`. All other lists default to empty.
+library list defaults to `guest` for Desktop VM and `peripherals` for boards. All other lists default to empty.
 Supported flags are `-O0`, `-O1`, `-Wall`, `-Wshadow`, `-Werror`,
 `-std=c89`, `-mcvm1`, `-mcvm2` and `--gc-sections`. Modify the JSON
 outside Studio and reopen the project to pick up new settings.
 
 ## Planned hardware workflow
 
-The current workspace targets local simulation. Board discovery, physical
+The current workspace targets the desktop VM and local simulation. Board discovery, physical
 deployment and firmware recovery are future milestones.
 
 1. Open the bundled [temperature example](peripherals.md#try-a-temperature-sensor).
