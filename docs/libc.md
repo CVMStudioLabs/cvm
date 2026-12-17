@@ -69,3 +69,13 @@ strings. The adapter checks offsets, terminators and modes. Errors return
 -1, with -2 distinguishing a read error from EOF. Ports can implement this
 same interface for another filesystem. Simulators and remote agents do not
 grant host file access.
+
+## Formatted input
+
+Use scanf, fscanf and sscanf or their va_list variants vscanf, vfscanf and
+vsscanf. Conversions include d, i, u, o, x, X, p, n, c, s, % and bracket
+sets with ranges and negation. Assignment suppression (*), widths and h,
+l and z sizes are supported for integer inputs. Specify a width one less
+than the destination size for strings, for example `%31s` for 32 bytes.
+Check the assignment count. EOF before a conversion differs from a matching
+failure. For overflow diagnostics read a line and use strtol.
