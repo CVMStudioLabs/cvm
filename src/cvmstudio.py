@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Edit, build and debug local CVM simulator projects."""
+"""Edit, build and debug local CVM projects."""
 import argparse
 from pathlib import Path
 import re
@@ -15,12 +15,13 @@ HELP = [
     '',
     '^S  Save all files          ^N  Next file',
     '^B  Build and verify        ^E  Next diagnostic',
-    '^R  Run simulator           ^D  Open debugger (q returns)',
+    '^R  Run project             ^D  Open debugger (q returns)',
     '^L  Next output pane        ^P / ^V  Scroll output up / down',
     '^Z  Undo                    ^F  Find forward, wrapping',
     '^G  Go to line              ^Q  Quit',
     'Arrows, Home, End, Page Up/Down, Delete, Backspace, Tab',
     '',
+    '^T  Select target           ^Y  Toggle Debug / Release',
     'Build, Run and Debug save all edits first.',
     'In the debugger try break main, c, next, locals, controls.',
     'Press any key to return.'
@@ -47,7 +48,7 @@ def picker(screen):
     while True:
         screen.erase()
         h, w = screen.getmaxyx()
-        put(screen, 0, 1, 'CVM STUDIO   /   Virtual Feather RP2350', accent)
+        put(screen, 0, 1, 'CVM STUDIO   /   Virtual Feather and Desktop VM', accent)
         put(screen, 2, 1, 'Open a local example     Up/Down   Enter   Q quit')
         top = max(0, index - max(0, h - 7))
         for row, name in enumerate(names[top:]):
@@ -106,7 +107,7 @@ class Workspace:
         dirty = any(b.dirty for b in session.buffers)
         identity = 'edited' if dirty else session.resources.get('checksum', 'unbuilt')
         put(screen, 0, 0, ' STUDIO  %s  %s  %s' %
-            (session.plan.options[1], identity, ' + '.join(session.plan.devices)), accent)
+            (session.plan.options[1] + ' ' + session.plan.build_type, identity, ' + '.join(session.plan.devices)), accent)
         tabs = '   '.join(('[%s]' if b is buf else '%s') %
                           (b.path.name + ('*' if b.dirty else '')) for b in session.buffers)
         put(screen, 1, 0, ' %d:%d  %s' % (y+1, x+1, tabs), curses.A_BOLD)
@@ -178,6 +179,17 @@ class Workspace:
             for row, line in enumerate(HELP):
                 put(self.screen, row, 0, line, accent if row == 0 else 0)
             self.screen.get_wch()
+        elif key in ('\x14', '\x19'):
+            mode = session.plan.build_type
+            target = session.plan.options[1]
+            if key == '\x14':
+                target = self.prompt('vm/sim/sim-feather/sim-pico2/sim-f446re: ')
+                if not target:
+                    return False
+            else:
+                mode = 'Release' if mode == 'Debug' else 'Debug'
+            session.configure(mode, target)
+            self.message = 'Saved ' + target + ' / ' + mode
         elif key in actions:
             self.pane = self.scroll = 0
             self.message = 'Building...'

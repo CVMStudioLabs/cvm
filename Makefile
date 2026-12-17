@@ -138,7 +138,7 @@ lib/libguest.cva: scripts/guest-library src/runtime/string.c src/runtime/ctype.c
 lib/libperipherals.cva: scripts/peripheral-library libraries/emc2101/emc2101.c libraries/ssd1306/ssd1306.c include/displays/ssd1306.h include/sensors/emc2101.h include/hal/i2c.h include/cvm_devices.h bin/cvmcc bin/cvmar $(TOOLS) | lib
 	sh scripts/peripheral-library
 
-bin/cvmdesk: src/cvmdesk.py bin/studio_session.py bin/cvmproject.py | bin
+bin/cvmdesk: src/cvmdesk.py bin/studio_settings.py bin/studio_session.py bin/cvmproject.py | bin
 	cp $< $@
 	chmod +x $@
 

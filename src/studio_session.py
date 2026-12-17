@@ -19,6 +19,7 @@ EXAMPLES = {
     'events': ('Inject a debugger event', 'hal/events.c'),
     'emc2101': ('Temperature sensor', 'peripherals/temperature.c'),
     'ssd1306': ('OLED greeting', 'simulation/display.c'),
+    'desktop': ('Desktop VM program', 'desktop/main.c'),
 }
 
 
@@ -36,7 +37,9 @@ def create(name, folder):
         return path
     data = dict(schema=1, board='sim-feather', source=source.name,
                 devices={}, requires=[], pins=[], trace=None)
-    if name == 'counter':
+    if name == 'desktop':
+        data.update(board='vm', build_type='Debug', build=dict(flags=['-Wall']))
+    elif name == 'counter':
         data['build'] = dict(sources=['counter.c'], headers=['counter.h'])
         for filename in ('counter.c', 'counter.h'):
             shutil.copyfile(source.parent / filename, folder / filename)
@@ -128,18 +131,96 @@ def decode(output):
 class Session:
     def __init__(self, path):
         self.path = path.resolve()
-        self.plan = self.load()
+        self.plan = project(str(self.path), catalog(SDK))
+        self.manifest = Buffer(self.path)
         self.buffers = [Buffer(p) for p in self.plan.sources + self.plan.headers]
         self.active = 0
         self.reset()
 
     def load(self):
+        self.manifest.check()
         return project(str(self.path), catalog(SDK))
+
+    def update(self, data):
+        """Validate before atomically publishing a new project description."""
+        text = json.dumps(data, indent=2) + '\n'
+        with tempfile.NamedTemporaryFile(dir=self.path.parent, delete=False) as output:
+            temp = Path(output.name)
+        try:
+            temp.write_text(text, encoding='utf-8')
+            plan = project(str(temp), catalog(SDK))
+            self.manifest.text = text
+            self.manifest.save()
+        finally:
+            temp.unlink()
+        self.plan = plan
+        self.reset()
+
+    def configure(self, build_type, board):
+        data = json.loads(self.manifest.saved)
+        data.update(build_type=build_type, board=board)
+        self.update(data)
+
+    def change_file(self, action, path, destination=None):
+        """Change membership without deleting a removed file from disk."""
+        self.manifest.check()
+        root = self.path.parent
+        old = path.resolve()
+        new = destination.resolve() if destination else old
+        require(root in old.parents and root in new.parents, 'Choose a file in this project')
+        require(old.suffix in ('.c', '.h') and old.suffix == new.suffix,
+                'Use a .c or .h file and keep its extension')
+        require(not path.is_symlink() and not (destination and destination.is_symlink()),
+                'Choose a regular file')
+        data = json.loads(self.manifest.saved)
+        key = 'sources' if old.suffix == '.c' else 'headers'
+        names = data.setdefault('build', {}).setdefault(key, [])
+        relative = new.relative_to(root).as_posix()
+        files = self.plan.sources + self.plan.headers
+        if action in ('add', 'create'):
+            require(old not in files, 'Already in project')
+            names.append(relative)
+        elif action in ('rename', 'remove'):
+            require(old in files, 'File is outside this project')
+            if old == self.plan.sources[0]:
+                require(action == 'rename', 'Keep the primary source in the project')
+                data['source'] = relative
+            else:
+                index = next(i for i, name in enumerate(names) if (root/name).resolve() == old)
+                if action == 'rename':
+                    names[index] = relative
+                else:
+                    names.pop(index)
+        else:
+            raise ValueError('Unknown file operation')
+        self.save()
+        if action == 'create':
+            old.touch(exist_ok=False)
+        elif action == 'rename':
+            require(not new.exists(), 'Destination already exists')
+            old.rename(new)
+        try:
+            if action == 'add':
+                old.read_text(encoding='utf-8')
+            self.update(data)
+        except Exception:
+            if action == 'create':
+                old.unlink()
+            elif action == 'rename':
+                new.rename(old)
+            raise
+        kept = {buf.path: buf for buf in self.buffers}
+        if action == 'rename':
+            kept[new] = kept.pop(old)
+            kept[new].path = new
+        self.buffers = [kept.get(p) or Buffer(p) for p in self.plan.sources + self.plan.headers]
+        self.active = next((i for i, buf in enumerate(self.buffers) if buf.path == new), 0)
 
     def reset(self):
         self.build = self.console = self.runtime = self.display = ''
         self.pixels = b''
         self.resources = {}
+        self.artifact = None
         self.issues = []
         self.issue = -1
 
@@ -161,11 +242,14 @@ class Session:
                 return item.message
         return '%s:%d %s' % (item.path.name, item.row, item.message)
 
-    def execute(self, action, debug=None, run=subprocess.run):
+    def execute(self, action, debug=None, run=subprocess.run, input_data=b''):
         """Build every time. Only a freshly verified image reaches either runner."""
         self.reset()
         require(self.load() == self.plan, 'Project changed. Reopen before building.')
+        require(action != 'debug' or self.plan.debuggable,
+                'Select Debug before starting the debugger')
         self.save()
+        self.build = self.plan.build_type + ' build for ' + self.plan.options[1] + '\n'
         with tempfile.TemporaryDirectory(prefix='cvmstudio-') as folder:
             image = Path(folder) / 'app.cvm'
             vm = [BIN/'cvm', *self.plan.options]
@@ -179,16 +263,33 @@ class Session:
             self.build += 'Verified ' + self.resources['checksum'] + '\n' + decode(result.stdout)
             self.issues = list(diagnostics(self.build))
             if action == 'build':
+                root = self.path.parent
+                dest = root/'build'/self.plan.build_type
+                require(root in dest.resolve().parents, 'Output directory outside project')
+                dest.mkdir(parents=True, exist_ok=True)
+                # Publish only verified outputs. Run and Debug always use fresh images.
+                with tempfile.TemporaryDirectory(dir=dest) as stage:
+                    for file in (image.with_suffix('.cvmd'), image):
+                        if file.exists():
+                            staged = shutil.copy2(file, stage)
+                            os.replace(staged, dest/file.name)
+                self.artifact = dest/image.name
+                self.build += 'Built ' + str(self.artifact) + '\n'
                 return 'Build passed'
             if action == 'debug':
-                status, output = debug([BIN/'cvmdbg', '--tui', *self.plan.options, image])
+                command = [BIN/'cvmdbg', '--tui', *self.plan.options]
+                if input_data:
+                    fixture = Path(folder)/'stdin'
+                    fixture.write_bytes(input_data)
+                    command.extend(['--input', fixture])
+                status, output = debug([*command, image])
                 self.console = decode(output)
                 return 'Debugger exit %d' % status
             capture = Path(folder) / 'frames.pbm'
             if 'ssd1306' in self.plan.devices:
                 vm.extend(['--capture', capture])
             result = run(vm + ['--budget', '1000000', image],
-                                    stdin=subprocess.DEVNULL, capture_output=True)
+                         input=input_data, capture_output=True)
             self.console = decode(result.stdout)
             self.runtime = decode(result.stderr)
             if not self.runtime and capture.exists():

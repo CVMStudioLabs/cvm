@@ -39,6 +39,7 @@ def main():
                   (key, item['version'], item['address'], item['name']))
         return 0
     plan = project(args.project, entries, args.catalog)
+    require(args.action != 'debug' or plan.debuggable, 'Select a Debug build first')
     with tempfile.TemporaryDirectory(prefix='cvmlab-') as work:
         image = str(Path(work) / 'project.cvm')
         subprocess.run(plan.compile(image), check=True)
