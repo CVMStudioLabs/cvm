@@ -6,7 +6,7 @@ TOOLS = bin/cvmpp bin/cvmscan bin/cvmparse bin/cvmgen bin/cvmld
 HEADERS = src/checksum.h src/promote.h src/common.h src/tree.h src/lex.h src/isa.h src/cvm.h src/opt.h src/alu.h src/profile.h src/debug.h src/names.h
 
 .PHONY: all clean test check compare llvm
-all: bin/cvmlab lib/libguest.cva lib/libperipherals.cva bin/cvm bin/cvmagent bin/cvmdbg bin/cvmcc bin/cvmar $(TOOLS) lib
+all: bin/cvmlab bin/cvmstudio lib/libguest.cva lib/libperipherals.cva bin/cvm bin/cvmagent bin/cvmdbg bin/cvmcc bin/cvmar $(TOOLS) lib
 
 bin lib build/make:
 	mkdir -p $@
@@ -138,6 +138,13 @@ lib/libguest.cva: scripts/guest-library src/runtime/string.c src/runtime/ctype.c
 lib/libperipherals.cva: scripts/peripheral-library libraries/emc2101/emc2101.c libraries/ssd1306/ssd1306.c include/displays/ssd1306.h include/sensors/emc2101.h include/hal/i2c.h include/cvm_devices.h bin/cvmcc bin/cvmar $(TOOLS) | lib
 	sh scripts/peripheral-library
 
-bin/cvmlab: src/cvmlab.py | bin
+bin/cvmstudio: src/cvmstudio.py bin/studio_session.py bin/cvmproject.py | bin
+	cp $< $@
+	chmod +x $@
+
+bin/%.py: src/%.py | bin
+	cp $< $@
+
+bin/cvmlab: src/cvmlab.py bin/cvmproject.py | bin
 	cp $< $@
 	chmod +x $@

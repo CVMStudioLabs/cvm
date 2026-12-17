@@ -145,7 +145,8 @@ normally, so check stderr to distinguish the two.
 
 ## Run the simulation lab
 
-After building, run `bin/cvmlab show weather` or `bin/cvmlab debug weather`.
+After building, open [CVM Studio](studio.md) with `bin/cvmstudio` to edit and run examples.
+For the command line, run `bin/cvmlab show weather` or `bin/cvmlab debug weather`.
 See the [lab guide](simulation.md) for direct C tool commands without Python.
 
 ## Choose a runtime target

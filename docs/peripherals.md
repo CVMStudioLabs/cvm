@@ -152,7 +152,7 @@ See the [extension header](../src/sim/i2c.h) and the independent
 
 The [offline catalog](simulation.md#offline-projects-and-catalog) validates
 the schema 1 JSON files. Register each supported model and version in
-[cvmlab](../src/cvmlab.py). Raw runner commands remain independent of Python.
+[the project reader](../src/cvmproject.py). Raw runner commands remain independent of Python.
 
 ## Recoverable transfers
 
