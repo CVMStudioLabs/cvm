@@ -4,7 +4,8 @@ import subprocess
 import sys
 import tempfile
 
-BIN = Path(__file__).resolve().parent
+BIN = (Path(sys.executable).parent/'sdk/bin' if getattr(sys, 'frozen', False)
+       else Path(__file__).resolve().parent)
 ROOT = BIN.parent
 SDK = ROOT / 'share/cvm' if (ROOT / 'share/cvm').is_dir() else ROOT
 
@@ -60,9 +61,13 @@ def build(args, folder):
     image.write_bytes(stage('cvmld', [target, *gc, *symbols, *inputs]))
 
 
-if __name__ == '__main__':
+def main():
     try:
         with tempfile.TemporaryDirectory() as scratch:
             build(sys.argv[1:], Path(scratch))
     except (OSError, subprocess.CalledProcessError) as error:
         sys.exit(str(error))
+
+
+if __name__ == '__main__':
+    main()
