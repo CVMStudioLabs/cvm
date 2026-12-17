@@ -179,3 +179,24 @@ CASE(no_device_copy) {
   CHECK(!calls);
   return 0;
 }
+
+static int terminate_guest(void *ctx, const Word *args, Word *result) {
+  ++*(Word *)ctx;
+  *result = args[0];
+  return CVM_NATIVE_HALT;
+}
+
+CASE(native_halt) {
+  static const CvmNative service = {1, terminate_guest};
+  static const CvmHost terminating = {&calls, &service, 1, NULL, 0};
+  bindings = &terminating;
+  cell(ENTER, 1, 0, 0);
+  cell(IMM, 0, 42, 0);
+  cell(PUSH, 0, 0, 0);
+  cell(NATIVE, 0, 0, 1);
+  cell(IMM, 0, 1, 0);
+  cell(RET, 0, 0, 0);
+  OK2(42);
+  CHECK(calls == 1);
+  return 0;
+}
