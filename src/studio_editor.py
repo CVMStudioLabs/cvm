@@ -1,0 +1,116 @@
+"""C source buffer view with highlighting and breakpoint gutter."""
+import re
+import tkinter as tk
+from tkinter import ttk
+
+TOKENS = re.compile(
+    r'(?P<comment>/\*[\s\S]*?\*/|//[^\n]*)|(?P<string>"(?:[^"\\]|\\.)*"|'
+    r"'(?:[^'\\]|\\.)*')|(?P<include>#[ \t]*\w+)|"
+    r'(?P<keyword>\b(?:auto|break|case|char|const|continue|default|do|double|else|'
+    r'enum|extern|float|for|goto|if|int|long|register|return|short|signed|sizeof|'
+    r'static|struct|switch|typedef|union|unsigned|void|volatile|while)\b)|'
+    r'(?P<number>\b(?:0x[\da-fA-F]+|\d+)[uUlL]*\b)')
+
+
+class Editor:
+    def __init__(self, app, buf):
+        self.app, self.buf = app, buf
+        self.theme = app.theme
+        self.frame = ttk.Frame(app.tabs)
+        self.gutter = tk.Canvas(self.frame, width=55, bg=self.theme['gutter'], highlightthickness=0)
+        self.gutter.pack(side='left', fill='y')
+        bar = ttk.Scrollbar(self.frame)
+        bar.pack(side='right', fill='y')
+        self.text = t = tk.Text(self.frame, undo=True, maxundo=200, wrap='none',
+                                relief='flat', padx=10, pady=6, width=42, height=12,
+                                bg=self.theme['background'], fg=self.theme['text'], insertbackground=self.theme['accent'], font=app.mono,
+                                selectbackground=self.theme['selection'], selectforeground=self.theme['text'],
+                                tabs=(app.mono.measure('    '),))
+        horizontal = ttk.Scrollbar(self.frame, orient='horizontal', command=t.xview)
+        horizontal.pack(side='bottom', fill='x')
+        t.configure(xscrollcommand=horizontal.set)
+        t.pack(fill='both', expand=True)
+        bar.configure(command=t.yview)
+        t.configure(yscrollcommand=lambda a, b: (bar.set(a, b), self.lines()))
+        for tag in TOKENS.groupindex:
+            t.tag_configure(tag, foreground=self.theme[tag])
+        t.tag_configure('current', background=self.theme['current_line'])
+        t.tag_configure('error', background=self.theme['error_line'])
+        t.tag_raise('sel')
+        t.insert('1.0', buf.text)
+        t.mark_set('insert', '1.0')
+        t.edit_reset()
+        t.edit_modified(False)
+        self.pending = None
+        self.points = set()
+        self.highlight()
+        t.bind('<<Modified>>', self.changed)
+        t.bind('<Configure>', self.lines)
+        t.bind('<Tab>', self.indent)
+        t.bind('<Control-Tab>', lambda e: app.cycle(1))
+        t.bind('<Control-Shift-Tab>', lambda e: app.cycle(-1))
+        if t.tk.call('tk', 'windowingsystem') == 'x11':
+            t.bind('<Control-ISO_Left_Tab>', lambda e: app.cycle(-1))
+        t.bind('<Return>', self.newline)
+        self.gutter.bind('<Button-1>', self.toggle)
+        app.tabs.add(self.frame, text=buf.path.name)
+
+    def newline(self, event):
+        if not self.app.job:
+            if self.text.tag_ranges('sel'):
+                self.text.delete('sel.first', 'sel.last')
+            line = self.text.get('insert linestart', 'insert')
+            spaces = re.match(r'[ \t]*', line).group()
+            self.text.insert('insert', '\n' + spaces + ('  ' if line.rstrip().endswith('{') else ''))
+            self.text.see('insert')
+        return 'break'
+
+    def indent(self, event):
+        if not self.app.job:
+            self.text.insert('insert', '  ')
+        return 'break'
+
+    def lines(self, event=None):
+        t, canvas = self.text, self.gutter
+        canvas.delete('all')
+        n = int(t.index('@0,0').split('.')[0])
+        while True:
+            info = t.dlineinfo('%d.0' % n)
+            if not info:
+                break
+            y = info[1] + info[3] // 2
+            canvas.create_text(46, y, anchor='e', fill=self.theme['muted'], text=str(n), font=self.app.mono)
+            if n in self.points:
+                canvas.create_oval(4, y-5, 14, y+5, fill=self.theme['breakpoint'], outline='')
+            n += 1
+
+    def toggle(self, event):
+        if self.app.job:
+            self.app.status.set('Stop before changing gutter breakpoints')
+            return
+        line = int(self.text.index('@0,%d' % event.y).split('.')[0])
+        self.points.symmetric_difference_update({line})
+        self.lines()
+        self.app.status.set('Breakpoints apply on Debug')
+
+    def highlight(self):
+        self.pending = None
+        for tag in TOKENS.groupindex:
+            self.text.tag_remove(tag, '1.0', 'end')
+        for match in TOKENS.finditer(self.buf.text):
+            self.text.tag_add(match.lastgroup, '1.0+%dc' % match.start(),
+                              '1.0+%dc' % match.end())
+
+    def changed(self, event):
+        t = self.text
+        if not t.edit_modified():
+            return
+        t.edit_modified(False)
+        self.buf.text = t.get('1.0', 'end-1c')
+        self.app.labels()
+        self.app.session.issues = []
+        self.app.clear_marks()
+        self.app.status.set('Edited   /   Build, Run and Debug save all files')
+        if self.pending:
+            t.after_cancel(self.pending)
+        self.pending = t.after(120, self.highlight)

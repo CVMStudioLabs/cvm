@@ -178,22 +178,22 @@ else()
   endif()
 endif()
 
-# The optional catalog launcher uses Python's standard library only.
+# Studio is optional at runtime. Building the native SDK does not import Tk.
+file(GLOB studio_modules CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/src/studio_*.py")
+list(REMOVE_ITEM studio_modules "${PROJECT_SOURCE_DIR}/src/studio_build.py")
+list(APPEND studio_modules "${PROJECT_SOURCE_DIR}/src/cvmproject.py")
 add_custom_target(cvmlab ALL
   COMMAND "${CMAKE_COMMAND}" -E copy "${PROJECT_SOURCE_DIR}/src/cvmlab.py" "${bin_dir}/cvmlab"
   COMMAND "${CMAKE_COMMAND}" -E copy "${PROJECT_SOURCE_DIR}/src/cvmstudio.py" "${bin_dir}/cvmstudio"
-  COMMAND "${CMAKE_COMMAND}" -E copy "${PROJECT_SOURCE_DIR}/src/cvmproject.py"
-    "${PROJECT_SOURCE_DIR}/src/studio_session.py" "${PROJECT_SOURCE_DIR}/src/studio_settings.py" "${bin_dir}"
-  COMMAND "${CMAKE_COMMAND}" -E copy "${PROJECT_SOURCE_DIR}/src/cvmdesk.py" "${bin_dir}/cvmdesk"
-  DEPENDS output_dirs src/cvmlab.py src/cvmstudio.py src/cvmdesk.py src/cvmproject.py src/studio_session.py src/studio_settings.py VERBATIM)
+  COMMAND "${CMAKE_COMMAND}" -E copy ${studio_modules} "${bin_dir}"
+  DEPENDS output_dirs src/cvmlab.py src/cvmstudio.py ${studio_modules} VERBATIM)
 if(BUILD_TESTING)
   add_dependencies(test-binaries cvmlab)
 endif()
 install(PROGRAMS src/cvmlab.py DESTINATION bin RENAME cvmlab)
 install(FILES libraries/ssd1306/device.json DESTINATION share/cvm/libraries/ssd1306)
-install(PROGRAMS src/cvmdesk.py DESTINATION bin RENAME cvmdesk)
 install(PROGRAMS src/cvmstudio.py DESTINATION bin RENAME cvmstudio)
-install(FILES src/cvmproject.py src/studio_session.py src/studio_settings.py DESTINATION bin)
+install(FILES ${studio_modules} DESTINATION bin)
 install(DIRECTORY examples/counter examples/desktop DESTINATION share/cvm/examples)
 install(FILES examples/hal/events.c DESTINATION share/cvm/examples/hal)
 install(DIRECTORY themes DESTINATION share/cvm)
