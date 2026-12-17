@@ -77,8 +77,8 @@ Use the [preprocessor reference](preprocessor.md) for header search rules.
 
 ### Limits and incomplete checks
 
-Floating-point code generation, bitfields, wide literals, variadic function
-definitions, old-style function definitions and command-line arguments to
+Floating-point code generation, bitfields, wide literals, aggregate variadic
+arguments, old-style function definitions and command-line arguments to
 main are unsupported. Type checking, qualifier enforcement, arithmetic
 conversions and aggregate initializers are incomplete. The parser accepts
 `const` and `volatile`, but a successful build does not guarantee their full
