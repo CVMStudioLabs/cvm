@@ -82,7 +82,9 @@ fx_sqrt returns the nearest word to the square root using a two-word
 radicand. Negative arguments return zero with FX_DOMAIN. fx_log (natural)
 and fx_log10 require positive arguments. fx_exp computes e raised to the
 input value. fx_pow(x, y) takes two values at the same scale, including the
-exponent. Negative bases require an integral exponent. Zero to a negative
+exponent. Integral bases raised to positive integral powers use exact
+squaring, including low-word wrapping. Other powers use logarithmic
+approximation. Negative bases require an integral exponent. Zero to a negative
 power sets FX_DIVZERO. A zero exponent yields one, subject to the selected
 overflow policy. All functions also accept a final scale via _q.
 
@@ -136,3 +138,34 @@ on the call to fx_to_string in the thermometer project. At that stop try
 fractional bits to inspect the original sensor count named value. Both
 interpretations should show the same temperature. The [debugger
 guide](debugger.md#fixed-point-values) explains the output.
+
+## Validation
+
+Build the test binaries and select the fixed label on a POSIX host.
+
+```sh
+cmake -S . -B build -DBUILD_TESTING=ON -DCMAKE_BUILD_TYPE=Release
+cmake --build build --target test-binaries --parallel
+ctest --test-dir build -L fixed --output-on-failure
+ctest --test-dir build -R fixed.reference -V
+cmake --build build --target benchmark-fixed
+```
+
+The C examples exercise the API with O0, O1 and O2 callers. If Python 3.8+
+is present, the deterministic reference tests send little-endian records
+to a guest and compare its result and flags to independent Python calculations.
+The Python standard library is a test dependency only. The installed desktop
+tests also build representative examples on Windows, Linux and macOS.
+
+The exact tests cover all 32 scales and three policies. Python integers
+supply unbounded intermediates, rational rounding and integer square roots.
+The 27,288 arithmetic, scaling, geometry and integral power results must match exactly.
+
+The remaining 2,137 cases compare Q16.16 with Python math. Inputs step by
+1/16 over [-8, 8]. Logs and power use positive inputs only, the power
+exponent is 1.5, atan2 uses y = ±1, and tangent excludes |cos(x)| below
+0.25. Tolerances are measured against the rounded reference in raw word
+units (1/65536). The limit is eight units for exp and one for other sampled
+functions. In the initial hosted run the maxima were four for exp, one for
+pow and zero for the other sampled operations. The tolerances apply only to the sampled points. See [benchmarks](benchmarks.md#fixed-point-workloads)
+for the timing method and resource counts.

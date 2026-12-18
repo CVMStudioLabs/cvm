@@ -216,3 +216,11 @@ install(FILES ${studio_modules} DESTINATION bin)
 install(DIRECTORY examples/counter examples/desktop examples/libc examples/fixed DESTINATION share/cvm/examples)
 install(FILES examples/hal/events.c DESTINATION share/cvm/examples/hal)
 install(DIRECTORY themes DESTINATION share/cvm)
+
+if(UNIX AND TARGET fixed_library)
+  add_custom_target(benchmark-fixed
+    COMMAND sh benchmarks/run-fixed.sh
+    DEPENDS cvmcc cvm cvmbench fixed_library
+    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+    VERBATIM)
+endif()
