@@ -56,6 +56,13 @@ int main(int argc, char **argv) {
       return 125;
     /* Protocol stdout cannot be shared with raw UART output. */
     cvm_hal_uart(&sim.hal, NULL);
+  } else {
+    memset(&sim.hal, 0, sizeof sim.hal);
+    sim.hal.host.natives = sim.hal.services;
+    sim.hal.host.native_count = CVM_DECIMAL_OP + 1;
+    sim.hal.host.context = &sim.hal;
+    cvm_hal_float(&sim.hal, &vm);
+    host = &sim.hal.host;
   }
   f = fopen(argv[i], "rb");
   if (!f) {
@@ -75,7 +82,7 @@ int main(int argc, char **argv) {
     return 125;
   }
   fclose(f);
-  rc = cvm_agent_host(&link, &vm, image, (size_t)n, host, host ? reset : NULL,
+  rc = cvm_agent_host(&link, &vm, image, (size_t)n, host, options.profile ? reset : NULL,
                       &sim);
   free(image);
   return rc ? 125 : 0;

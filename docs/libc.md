@@ -10,9 +10,9 @@ Include `<stdarg.h>` for va_list, va_start, va_arg and va_end. Declare a
 prototype ending in `...` at every call site, including function pointers.
 The caller stores extra words in its own stack frame and passes one hidden
 pointer. The VM instruction set and calling convention remain unchanged.
-Read promoted integers, long values or pointers. A list can be copied by
-assignment and must not outlive the call. Aggregates and floating point
-are unsupported. Reading past the end or using a mismatched type is undefined.
+Read promoted integers, long values, doubles or pointers. A list can be copied by
+assignment and must not outlive the call. Read a promoted float with `va_arg(args, double)`.
+Aggregates are unsupported. Reading past the end or using a mismatched type is undefined.
 
 ## Formatted output
 
@@ -149,7 +149,7 @@ printf 'one two\nthree' | bin/cvm build/words.cvm
 ## Compatibility limits
 
 This is a C89-oriented library for CVM2. It does not claim full ISO C
-conformance. Floating point, math.h, float.h, atof, strtod, difftime,
+conformance. Floating-point I/O, math.h, atof, strtod, difftime,
 setjmp/longjmp, host environment access and command execution are absent.
 No gets or tmpnam is provided. Use fgets and tmpfile. There is no general
 dynamic loader. Native libraries need explicit bindings. The embedded core

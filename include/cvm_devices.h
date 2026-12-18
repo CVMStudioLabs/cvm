@@ -23,6 +23,9 @@
 #define CVM_I2C_SEND 16
 #define CVM_EXIT 18
 #define CVM_TIME 19
+#define CVM_FLOAT_OP 20
+#define CVM_MATH_OP 21
+#define CVM_DECIMAL_OP 22
 #define CVM_I2C_MAX 128
 #define CVM_I2C_OK 0
 #define CVM_I2C_UNAVAILABLE 1

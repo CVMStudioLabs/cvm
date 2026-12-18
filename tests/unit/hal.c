@@ -1,3 +1,4 @@
+#include "fp_ops.h"
 #include "hal/hal.h"
 #include "cells.h"
 
@@ -198,5 +199,36 @@ CASE(partial_driver) {
   CHECK(!hal.services[CVM_UART_WRITE].call);
   mixed_output();
   FAIL2("unbound native function");
+  return 0;
+}
+
+
+CASE(float_binding) {
+  setup();
+  CHECK(!hal.services[CVM_FLOAT_OP].call);
+#ifdef CVM_NO_FLOAT
+  CHECK(cvm_hal_float(&hal, &vm) != 0);
+#else
+  CHECK(cvm_hal_float(&hal, &vm) == 0);
+  CHECK(hal.services[CVM_FLOAT_OP].call);
+  CHECK(hal.services[CVM_FLOAT_OP].arity == 4);
+#endif
+  CHECK(cvm_hal_float(&hal, NULL) == 0);
+  CHECK(!hal.services[CVM_FLOAT_OP].call);
+  return 0;
+}
+
+CASE(float_words) {
+  Word args[4] = {FP_ADD, 0x3fc00000u, 0x40000000u, 0};
+  Word result;
+  setup();
+  if (cvm_hal_float(&hal, &vm)) return 0;
+  CHECK(!hal.services[CVM_FLOAT_OP].call(&hal, args, &result));
+  CHECK(result == 0x40600000u);
+  args[0] = FP_CHANGE;
+  args[3] = vm.memory_size - 7;
+  CHECK(hal.services[CVM_FLOAT_OP].call(&hal, args, &result) < 0);
+  args[0] = 255;
+  CHECK(hal.services[CVM_FLOAT_OP].call(&hal, args, &result) < 0);
   return 0;
 }

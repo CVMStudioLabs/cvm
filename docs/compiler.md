@@ -3,8 +3,7 @@
 The default [cvmcc driver](../src/cvmcc.sh) compiles a subset of ANSI C (C89)
 to [CVM bytecode](vm.md). All 32 C89 keywords are recognized by the scanner
 and parser. [The keyword fixture](../tests/keywords.c) illustrates the
-difference between syntax and execution. It parses successfully, but its
-floating-point fields prevent code generation.
+difference between syntax and execution. See [floating point](floating-point.md) for target requirements.
 
 ## Writing a program
 
@@ -21,6 +20,8 @@ See the [two-file counter](../examples/counter) for a complete example.
 | `char`, `signed char`, `unsigned char` | 1 byte | Plain char is signed. |
 | `short`, `unsigned short` | 2 bytes | Narrow loads and assignments use sign or zero extension. |
 | `int`, `long` and unsigned variants | 4 bytes | Integer operations use 32-bit words. |
+| `float` | 4 bytes | IEEE binary32 |
+| `double`, `long double` | 8 bytes | IEEE binary64, four-byte alignment |
 | `enum` | 4 bytes | Enumerators use integer values. |
 | Object pointer | 4 bytes | Byte offset in VM memory or a host-mapped device address. |
 | Function pointer | 4 bytes | Instruction index in the linked image. |
@@ -80,7 +81,7 @@ Use the [preprocessor reference](preprocessor.md) for header search rules.
 
 ### Limits and incomplete checks
 
-Floating-point code generation, bitfields, wide literals, aggregate variadic
+Bitfields, wide literals, aggregate variadic
 arguments, old-style function definitions and command-line arguments to
 main are unsupported. Type checking, qualifier enforcement, arithmetic
 conversions and aggregate initializers are incomplete. The parser accepts
