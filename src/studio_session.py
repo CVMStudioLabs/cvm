@@ -338,8 +338,11 @@ class Session:
                 set(hashes) <= {p.name for p in files}), 'Invalid build receipt')
         for path in files:
             if path.exists():
-                require(isinstance(hashes, dict) and
-                        hashes.get(path.name) == hashlib.sha256(path.read_bytes()).hexdigest(),
+                expected = hashes.get(path.name)
+                # During publication each file may still be the previous
+                # version or already be the newly verified one.
+                allowed = expected if isinstance(expected, list) else [expected]
+                require(len(allowed) <= 2 and hashlib.sha256(path.read_bytes()).hexdigest() in allowed,
                         'Move unrecognized or modified output first: ' + str(path))
         if clean:
             for path in [*files, receipt]:
@@ -353,10 +356,12 @@ class Session:
         require(self.load() == self.plan, 'Project changed. Reopen before building.')
         require(action != 'debug' or self.plan.debuggable,
                 'Select Debug before starting the debugger')
-        if action in ('clean', 'rebuild'):
+        if action == 'clean':
             self.outputs(clean=True)
-            if action == 'clean':
-                return 'Clean complete'
+            return 'Clean complete'
+        if action == 'rebuild':
+            # Every build starts from scratch in a new temporary directory.
+            # Preserve the last verified output through save and compilation.
             action = 'build'
         self.save()
         self.build = self.plan.build_type + ' build for ' + self.plan.options[1] + '\n'
@@ -392,9 +397,27 @@ class Session:
                 with tempfile.TemporaryDirectory(dir=dest) as stage:
                     for file in (image.with_suffix('.cvmd'), image):
                         if file.exists():
-                            staged = shutil.copy2(file, stage)
+                            shutil.copy2(file, stage)
                             hashes[file.name] = hashlib.sha256(file.read_bytes()).hexdigest()
-                            os.replace(staged, dest/file.name)
+                    # Write the transition receipt before touching any output.
+                    # Clean and retry can recognize either side after a crash.
+                    files = [artifact.with_suffix('.cvmd'), artifact]
+                    transition = {}
+                    for file in files:
+                        variants = []
+                        if file.exists():
+                            variants.append(hashlib.sha256(file.read_bytes()).hexdigest())
+                        if file.name in hashes:
+                            variants.append(hashes[file.name])
+                        if variants:
+                            transition[file.name] = variants
+                    self.outputs()  # Recheck ownership after staging.
+                    save_json(receipt, transition)
+                    for file in files:
+                        if file.name in hashes:
+                            os.replace(Path(stage)/file.name, file)
+                        elif file.exists():
+                            file.unlink()
                     save_json(receipt, hashes)
                 self.artifact = dest/image.name
                 self.build += 'Built ' + str(self.artifact) + '\n'

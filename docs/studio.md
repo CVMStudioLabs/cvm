@@ -402,7 +402,10 @@ Build verifies the image before writing `out/Debug/meter.cvm` and its symbols.
 Release uses a separate directory. Clean checks the adjacent .cvm.json
 receipt and removes only matching outputs for the selected configuration.
 Move older builds without receipts or modified outputs aside first. Rebuild
-cleans then compiles. Run and Debug always compile fresh temporary images.
+compiles from scratch and keeps the previous output until verification succeeds.
+If publication is interrupted, rerun Build or Clean. The temporary receipt
+recognizes both old and new hashes during replacement. A partial pair may
+remain until retry. Run and Debug always compile fresh temporary images.
 Double-click a Problems row to navigate. Stop cancels the active tool.
 
 ## Desktop console

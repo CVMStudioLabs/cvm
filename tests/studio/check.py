@@ -35,6 +35,39 @@ def check(case, root):
     path = create('counter', folder)
     studio = Session(path)
     main, other, header = studio.buffers
+    if case == 'publication':
+        from unittest.mock import patch
+        import studio_session
+        assert studio.execute('build') == 'Build passed'
+        image = studio.artifact
+        original = image.read_bytes()
+        main.text = 'bad syntax'
+        assert studio.execute('rebuild') == 'Build failed'
+        assert image.read_bytes() == original
+        main.text = 'int main(void) { return 9; }'
+        save = studio_session.save_json
+        for failure in (1, 2):
+            calls = []
+
+            def interrupt(path, data):
+                calls.append(path)
+                if len(calls) == failure:
+                    raise OSError('disk full')
+                save(path, data)
+
+            with patch('studio_session.save_json', interrupt):
+                try:
+                    studio.execute('build')
+                except OSError as error:
+                    assert str(error) == 'disk full'
+                else:
+                    raise AssertionError('write failure ignored')
+            if failure == 1:
+                assert image.read_bytes() == original
+        assert studio.execute('build') == 'Build passed'
+        assert image.read_bytes() != original
+        assert studio.execute('clean') == 'Clean complete'
+        return
     if case == 'cleanup':
         assert studio.execute('build') == 'Build passed'
         image = studio.artifact
