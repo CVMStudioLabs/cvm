@@ -95,11 +95,8 @@ class Job:
                 return
 
     def guest_output(self, stream):
-        while True:
-            chunk = stream.read1(8192)
-            if not chunk:
-                return
-            self.messages.put(('guest', decode(chunk)))
+        # A multibyte character can straddle pipe reads in either runner.
+        self.stream(stream, 'guest', bytearray())
 
     def debug(self, command):
         flags = ['--files'] if self.files else []

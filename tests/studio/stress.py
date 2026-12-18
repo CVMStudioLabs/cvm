@@ -27,6 +27,7 @@ with tempfile.TemporaryDirectory(prefix='Studio stress ') as tmp:
     source.write_text('/* line */\n' * 10000 + source.read_text())
     start = perf_counter()
     root = tk.Tk()
+    root.report_callback_exception = lambda typ, exc, tb: sys.exit(str(exc))
     app = Desktop(root)
     app.load(path)
     root.update()

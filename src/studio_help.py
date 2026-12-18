@@ -1,9 +1,29 @@
 """Offline SDK manual, example descriptions and contextual hints."""
+import platform
 import sys
 import tkinter as tk
 from tkinter import messagebox, ttk
 
 from cvmproject import ROOT, VERSION
+
+
+def diagnostic_report(app):
+    """Include only reproducibility metadata, never editor or console contents."""
+    lines = ['CVM Studio ' + VERSION, 'OS ' + platform.system() + ' ' + platform.release(),
+             'Architecture ' + platform.machine(), 'Python ' + sys.version.split()[0],
+             'Tk ' + app.root.tk.call('info', 'patchlevel'),
+             'Display %d x %d' % (app.root.winfo_screenwidth(), app.root.winfo_screenheight())]
+    if app.session:
+        plan = app.session.plan
+        lines.extend(['Target ' + plan.options[1], 'Build ' + plan.build_type,
+                      'Source diagnostics %d' % len(app.session.issues)])
+    return '\n'.join(lines)
+
+
+def copy_report(app):
+    app.root.clipboard_clear()
+    app.root.clipboard_append(diagnostic_report(app))
+    app.status.set('Environment report copied. Review before sharing.')
 
 
 def manuals():
@@ -76,6 +96,7 @@ def install(app, menu):
                          ('Desktop C library', 'libc'), ('Floating point', 'floating-point'),
                          ('Fixed-point math', 'fixed')]:
         help_menu.add_command(label=label, command=lambda t=topic: manual(app, t))
+    help_menu.add_command(label='Copy diagnostic report', command=lambda: copy_report(app))
     help_menu.add_command(label='About', command=lambda: messagebox.showinfo(
         'CVM Studio', 'CVM Studio %s\nANSI C compiler and VM\nPython %s · Tk %s' %
         (VERSION, sys.version.split()[0], app.root.tk.call('info', 'patchlevel'))))

@@ -35,6 +35,36 @@ def check(case, root):
     path = create('counter', folder)
     studio = Session(path)
     main, other, header = studio.buffers
+    if case == 'denied_save':
+        from unittest.mock import patch
+        original = main.path.read_bytes()
+        before = set(folder.iterdir())
+        main.text += '/* unsaved */'
+        with patch('studio_session.os.replace', side_effect=PermissionError('read only')):
+            try:
+                studio.save()
+            except PermissionError:
+                pass
+            else:
+                raise AssertionError('failed save reported success')
+        assert main.dirty and main.path.read_bytes() == original
+        assert set(folder.iterdir()) == before
+        studio.save()
+        assert not main.dirty
+        return
+    if case == 'unicode_io':
+        import queue
+        from unittest.mock import Mock
+        from studio_job import Job
+        source = folder/'température °C.h'
+        studio.change_file('create', source)
+        assert source in Session(path).plan.headers
+        stream = Mock()
+        stream.read1.side_effect = [b'23 \xc2', b'\xb0C', b'']
+        messages = queue.Queue()
+        Job(studio, 'debug', messages, b'').guest_output(stream)
+        assert ''.join(messages.get_nowait()[1] for _ in range(2)) == '23 °C'
+        return
     if case == 'publication':
         from unittest.mock import patch
         import studio_session

@@ -426,7 +426,9 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     with patch('studio_desktop.filedialog.asksaveasfilename', return_value=str(abandoned)), \
          patch('studio_desktop.messagebox.askyesnocancel', return_value=None):
         app.new('desktop')
-    assert not abandoned.exists() and app.session.path == project
+    assert not abandoned.exists(), abandoned
+    # Windows temporary paths may use short names, macOS resolves /var.
+    assert app.session.path.samefile(project), (app.session.path, project)
     app.paths.append(abandoned)
     with patch('studio_desktop.messagebox.askyesno', return_value=True):
         app.open_recent(abandoned)
@@ -471,4 +473,8 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     workspace.restore(app)
     root.update()
     assert str(app.side) not in app.layout.panes()
+    import studio_help
+    report = studio_help.diagnostic_report(app)
+    assert VERSION in report and 'Target vm' in report
+    assert str(base) not in report and 'int = ;' not in report
     root.destroy()
