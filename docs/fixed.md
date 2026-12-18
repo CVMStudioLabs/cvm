@@ -59,3 +59,19 @@ An invalid scale returns zero and sets FX_INVALID. Division by zero sets
 FX_DIVZERO and returns zero, except in saturation mode where a nonzero
 numerator selects its signed endpoint. Remainder by zero always returns zero
 and sets FX_DIVZERO. See [overflow.c](../examples/fixed/overflow.c).
+
+## Decimal text
+
+fx_from_string accepts surrounding ASCII whitespace, an optional sign and
+a decimal point with digits on at least one side. Exponents, separators and
+trailing text are invalid. Invalid input returns zero with FX_INVALID.
+The parser rounds once. For q bits, the first q+1 decimal places suffice
+to distinguish every binary midpoint, including at Q1.31.
+
+fx_to_string(value, buffer, capacity, places) writes 0 through 31 decimal
+places, returning the full length excluding the terminator. A nonempty
+destination is always terminated. Truncation sets FX_BUFFER. Use NULL with
+capacity zero to measure. An invalid request returns -1. A 45-byte buffer
+covers every supported format. fx_print(value, places) uses putchar without
+a newline and returns the count or -1. Each also has a final-scale _q form.
+See [decimal.c](../examples/fixed/decimal.c).

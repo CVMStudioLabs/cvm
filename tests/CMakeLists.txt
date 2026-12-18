@@ -354,7 +354,7 @@ if(UNIX AND NOT CMAKE_CROSSCOMPILING)
 endif()
 
 if(UNIX AND NOT CMAKE_CROSSCOMPILING)
-  foreach(case policy product quotient shift arithmetic overflow scale)
+  foreach(case policy product quotient shift arithmetic overflow scale decimal buffer roundtrip)
     add_test(NAME fixed.${case} COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/fixed/run.sh" ${case})
     set_tests_properties(fixed.${case} PROPERTIES LABELS "vm;fixed" TIMEOUT 30)
   endforeach()
