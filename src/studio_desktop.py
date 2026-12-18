@@ -103,6 +103,16 @@ class Desktop:
                                 style='Run.TButton' if name == 'Run' else 'TButton')
             button.pack(side='left', padx=2)
             self.buttons[name] = button
+        # Preserve the full action labels when the system font is large.
+        preferred = sum(b.winfo_reqwidth() + 4 for b in self.buttons.values()) + 18
+
+        def fit_toolbar(event):
+            compact = event.width < preferred
+            for label, button in self.buttons.items():
+                button.configure(width=0 if compact else len(label)+2,
+                                 padding=(4 if compact else 9, 6))
+
+        tools.bind('<Configure>', fit_toolbar)
         bottom = tk.Frame(root, bg=self.theme['header'])
         bottom.pack(side='bottom', fill='x')
         self.location = tk.StringVar()
@@ -518,6 +528,8 @@ class Desktop:
 
     def recent_menu(self):
         self.recent.delete(0, 'end')
+        for submenu in self.recent.winfo_children():
+            submenu.destroy()
         forget = tk.Menu(self.recent, tearoff=False)
         for item in self.paths:
             label = str(item) + ('' if item.is_file() else ' (missing)')

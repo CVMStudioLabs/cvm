@@ -503,6 +503,8 @@ API. To inspect a signed word, use **Debug → Add fixed-point watch…** at
 a stop and specify its fractional bit count. See the
 [debugger guide](debugger.md#fixed-point-values).
 
+## Everyday editing and debugging
+
 ### Shortcut ownership
 
 Use Ctrl+O for Open and Ctrl+H for Search and replace (Command on macOS).
@@ -563,3 +565,36 @@ snapshot until the next session. Select a local and press Ctrl+W or use
 Debug → Watch selected local. Enter edits the selected value or selects a
 stack frame. Run to cursor and conditional stops require an executable
 line in a single translation unit.
+
+## Qualifying Studio
+
+On a configured test build, run the small independent cases with
+
+```sh
+cmake --build build
+ctest --test-dir build -L studio --output-on-failure
+```
+
+Linux registers the two graphical tests when Tk, Xvfb and xauth are
+installed. To check an installed SDK in a desktop session on any supported
+OS, substitute its bin directory in both commands.
+
+```sh
+python tests/studio/desktop.py "build/Studio SDK/bin"
+python tests/studio/stress.py "build/Studio SDK/bin"
+```
+
+The installed tests use disposable Desktop VM and simulator projects.
+They cover editing, builds, diagnostic navigation, debugging, interruption,
+recovery, project settings and layout. The stress test loads 65 files and
+edits a 10,000-line source with enlarged Tk scaling at 850 × 560. CTest separately injects denied saves and
+interrupted receipt writes, and tests Unicode filenames and split UTF-8
+console reads. The hosted desktop jobs run both graphical tests before
+packaging on Linux, Windows and macOS.
+
+Before release, check keyboard navigation and readability on a physical
+display at normal and enlarged scaling. Resize to 850 × 560, change themes,
+inspect a local, switch panels and reopen the project. Confirm native file
+dialogs and clipboard behavior. Help → Copy diagnostic report puts version,
+OS, display, target and diagnostic count on the clipboard. Review before
+sharing. It excludes source, paths, arguments and console text.
