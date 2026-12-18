@@ -379,4 +379,34 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     editing.reload_file(app)
     root.update()
     assert e.buf.original == e.buf.path.read_bytes()
+    import json
+    project = create('desktop', base/'multiple units')
+    data = json.loads(project.read_text())
+    names = ['left/part.c', 'right/part.c', 'two words.c']
+    data['build']['sources'] = names
+    project.write_text(json.dumps(data))
+    for i, name in enumerate(names):
+        source = project.parent/name
+        source.parent.mkdir(exist_ok=True)
+        source.write_text('int f%d(void) {\n return %d;  \n}\n' % (i, i))
+    (project.parent/'main.c').write_text(
+        'int f0(void); int f1(void); int f2(void);\n'
+        'int main(void) {\n return f0()+f1()+f2();\n}\n')
+    app.load(project)
+    root.update()
+    for editor in app.editors[1:]:
+        editor.points = {2, 4}
+        editor.anchor_points()
+        app.tabs.select(editor.frame)
+        editing.transform(app, 'trim')
+        root.update()
+        assert editor.points == {2, 4}
+    app.start('debug')
+    wait(lambda: app.ready and not app.pending)
+    assert app.inspector.boxes['point'].size() == 3
+    assert all(e.states == {2:'enabled', 4:'rejected'} for e in app.editors[1:])
+    command('disable 1')
+    assert app.editors[1].states[2] == 'disabled'
+    app.stop()
+    wait(lambda: not app.job)
     root.destroy()

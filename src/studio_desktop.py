@@ -703,8 +703,8 @@ class Desktop:
         self.pending = []
         for editor in self.editors:
             editor.text.configure(state='disabled')
-            for line in sorted(editor.points):
-                self.pending.append('break %s:%d' % (editor.buf.path.name, line))
+        self.install_points = action == 'debug'
+        self.active_points = {}
         data = self.stdin.get('1.0', 'end-1c').encode() if self.session.plan.desktop else b''
         self.job = Job(self.session, action, self.messages, data)
         if self.session.plan.desktop:
@@ -832,6 +832,10 @@ class Desktop:
                     self.inspector.expired = True
                 else:
                     self.log('Debugger', value)
+            elif key == 'point':
+                fields = value.split()
+                self.active_points[fields[3]] = fields[1]
+                self.inspector.boxes[key].insert('end', value)
             elif key in self.inspector.boxes:
                 self.inspector.boxes[key].insert('end', value)
             elif key == 'applied':
@@ -844,6 +848,7 @@ class Desktop:
                 table = self.instruments.table
                 table.delete(*table.get_children())
                 self.inspector.clear()
+                self.active_points.clear()
                 pc, row, path = value.split(' ', 2)
                 self.pc = pc
                 self.locals = []
@@ -876,11 +881,29 @@ class Desktop:
                 self.log('Build', self.session.build, True)
                 self.logs.select(self.inspector.boxes.get(self.inspector.tab, self.views['Debugger']))
                 self.controls()
+                self.sync_points()
                 if self.pending:
                     self.send(self.pending.pop(0))
                 else:
                     self.entry.focus_set()
         self.root.after(30, self.poll)
+
+    def sync_points(self):
+        rejected = []
+        for editor in self.editors:
+            for row in sorted(editor.points):
+                sites = self.job.sites.get((editor.buf.path, row), {})
+                pc = next(iter(sites.values())) if len(sites) == 1 else None
+                if self.install_points and pc:
+                    self.pending.append('break ' + pc)
+                state = self.active_points.get(pc, 'rejected')
+                if state == 'rejected':
+                    rejected.append('%s:%d' % (editor.buf.path.name, row))
+                editor.states[row] = state if not self.pending else 'requested'
+            editor.lines()
+        self.install_points = False
+        if rejected and not self.pending:
+            self.status.set('Inactive breakpoints: ' + ', '.join(rejected))
 
     def finish(self, status):
         self.inspector.pause()
@@ -890,6 +913,8 @@ class Desktop:
         self.ready = False
         for editor in self.editors:
             editor.text.configure(state='normal')
+            editor.states.clear()
+            editor.lines()
         self.labels()
         self.clear_marks()
         self.controls()

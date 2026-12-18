@@ -56,6 +56,7 @@ class Editor:
         t.edit_modified(False)
         self.pending = None
         self.points = set()
+        self.states = {}
         self.point_marks = []
         self.highlight()
         t.bind('<<Modified>>', self.changed)
@@ -107,7 +108,15 @@ class Editor:
             if n in self.bookmarks:
                 canvas.create_rectangle(16,y-4,21,y+4,fill=self.theme['accent'],outline='')
             if n in self.points:
-                canvas.create_oval(4, y-5, 14, y+5, fill=self.theme['breakpoint'], outline='')
+                state = self.states.get(n, 'requested')
+                color = self.theme['breakpoint']
+                if state == 'rejected':
+                    canvas.create_text(9, y, text='×', fill=color, font=self.app.mono)
+                else:
+                    canvas.create_oval(4, y-5, 14, y+5, outline=color,
+                                       fill=color if state == 'enabled' else '')
+                    if state == 'disabled':
+                        canvas.create_line(3, y+6, 15, y-6, fill=color)
             n += 1
 
     def toggle(self, event):

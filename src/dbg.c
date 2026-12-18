@@ -769,6 +769,17 @@ int main(int argc, char **argv) {
   }
   fprintf(stderr, "%lu instructions, type help for commands\n", U(state.size));
   where();
+  /* Publish the validated map once. Paths are the final field and may
+     contain spaces. Studio sends short numeric break commands in reply. */
+  if (studio && locations) {
+    Word pc;
+    for (pc = 1; pc < state.size; pc++) {
+      Location *site = locations + pc;
+      if (site->file)
+        fprintf(stderr, "\036site %lu %lu %lu %s\n", U(pc), U(site->unit),
+                U(site->line), site->file);
+    }
+  }
   for (;;) {
     int action;
     char request[256];
