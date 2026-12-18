@@ -14,7 +14,7 @@ run `python bin/cvmstudio` from the checkout. You can append a project
 JSON path. See [desktop setup](#desktop-setup) to build from source.
 
 1. Choose **thermometer** in the left column or the **Examples** menu.
-   The first visit creates an editable copy under `~/CVM/thermometer`
+   By default, the first visit creates an editable copy under `~/CVM/thermometer`
    (the CVM folder in your home directory). Subsequent visits reopen it.
 2. Select **Run**. Expect five lines starting at 23 C, including
    `sensor unavailable`, and ending at 27 C. The OLED pane shows the
@@ -82,7 +82,8 @@ For live stdin and program arguments see [Desktop console](#desktop-console).
 ### Three multi-file desktop examples
 
 Choose **Examples → resistor**, **parts** or **maze**. Each opens a working
-copy under `~/CVM/<name>` with Desktop VM and Debug selected. Leave Program
+copy in your [project folder](#default-project-folder) under the example name
+with Desktop VM and Debug selected. Leave Program
 input empty and Interactive Run off for the first F5 run. No board, host
 file access or extra libraries are needed. To experiment with another copy,
 choose **File → New from template** and select a fresh directory.
@@ -418,7 +419,7 @@ See the [delivery roadmap](roadmap.md) for sequencing and acceptance tests.
 Choose **File → Preferences** for the editor font, theme, indentation,
 startup behavior and shortcuts. Size zero uses the theme. Personal uses
 your theme file. Restore defaults resets these preferences when you save.
-Restart Studio to apply the saved choices. Each shortcut must be unique.
+Restart Studio to apply changes to the editor and shortcuts. Each shortcut must be unique.
 
 Studio stores preferences and recent paths in the user configuration
 directory. Window geometry is restored when it fits the current display.
@@ -426,6 +427,25 @@ Reopening the last project is opt-in. When you switch projects or close
 Studio, the selected tab, editor divider, cursor positions and breakpoints
 are saved under the project's .cvmbench directory. Cursor and breakpoint
 positions are restored only when the source content still matches.
+
+### Default project folder
+
+In **File → Preferences → Projects**, use **Browse** or type an absolute
+path or a path starting with `~/`. Choose **Save** to apply it immediately.
+The default is `~/CVM`. Studio records `project_directory` in the user
+configuration directory's `preferences.json`. This location is separate
+from the application installation and per-project settings. Choose a folder
+outside the bundled examples to keep working copies separate.
+
+New projects and **New from template** start in this folder. You can still
+choose another destination. Studio creates the parent folder on first use.
+**Open** starts there if it exists. **Examples → parts**, for instance,
+creates or reopens `parts/project.json` beneath that folder.
+
+Changing the folder leaves existing projects and edits in place. Use **Recent**
+or **Open** to return to an earlier copy. **Restore defaults** followed by
+**Save** restores `~/CVM` along with the other default preferences.
+The command-line `--new` option continues to use the destination you give it.
 
 ## Source tools
 
@@ -595,9 +615,10 @@ deleting files. Opening a missing entry also offers removal.
 
 In File → Preferences, Export writes the current dialog values to JSON.
 Import validates the entire file before changing the dialog. Restore defaults
-resets the dialog. Choose Save and restart to activate changes. The file
-includes editor preferences and key mappings. Project files, paths from
-Recent and theme color definitions stay separate.
+resets the dialog. Choose Save to apply the project folder and restart for
+editor changes. The exported file includes editor preferences and key
+mappings. Import leaves the project folder unchanged. The local folder,
+recent paths, project files and theme color definitions stay separate.
 
 ### Navigating a source file
 

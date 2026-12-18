@@ -13,7 +13,7 @@ from studio_settings import load_theme
 KEYS = {'Run': 'F5', 'Debug': 'F6', 'Build': 'F7', 'Next error': 'F8',
         'Next': 'F10', 'Step': 'F11', 'Stop': 'Escape'}
 DEFAULTS = dict(family='', size=0, palette='Personal', indent=2, tabs=False,
-                reopen=False, keys=KEYS)
+                reopen=False, keys=KEYS, project_directory='~/CVM')
 
 
 def read_state(path):
@@ -32,8 +32,32 @@ def preferences():
     return data if valid_preferences(data) else DEFAULTS.copy()
 
 
+def project_directory(name):
+    """Expand the machine-local parent shared by new projects and examples."""
+    if not isinstance(name, str) or not name.strip() or '\0' in name:
+        raise ValueError('Choose a project folder.')
+    path = Path(name)
+    if path.parts and path.parts[0] == '~':
+        path = Path.home().joinpath(*path.parts[1:])
+    if not path.is_absolute():
+        raise ValueError('Use an absolute path or start with ~/ followed by a folder name.')
+    return path
+
+
+def check_example_location(path):
+    """Keep automatic working copies outside the bundled source tree."""
+    originals = (SDK/'examples').resolve()
+    destination = path.resolve()
+    if destination == originals or originals in destination.parents:
+        raise ValueError('Choose a project folder outside the bundled examples.')
+
+
 def valid_preferences(data):
     if not isinstance(data, dict) or data.keys() != DEFAULTS.keys():
+        return False
+    try:
+        project_directory(data['project_directory'])
+    except ValueError:
         return False
     keys = data['keys']
     if (not isinstance(keys, dict) or keys.keys() != KEYS.keys() or
@@ -144,14 +168,34 @@ class Preferences(tk.Toplevel):
                 for key, label in [('tabs', 'Insert literal tabs'), ('reopen', 'Reopen last project on startup')]:
                     var = self.values[key] = tk.BooleanVar(self)
                     ttk.Checkbutton(page, text=label, variable=var).grid(columnspan=2, sticky='w', pady=4)
-        self.fill(app.prefs)
-        ttk.Label(self, text='Restart Studio to apply changes.').pack()
+        projects = ttk.Frame(pages, padding=15)
+        pages.add(projects, text='Projects')
+        ttk.Label(projects, text='Default folder for projects and example copies').pack(anchor='w')
+        row = ttk.Frame(projects)
+        row.pack(fill='x', pady=8)
+        folder = self.values['project_directory'] = tk.StringVar(self)
+        ttk.Button(row, text='Browse…', command=self.browse).pack(side='right', padx=4)
+        ttk.Entry(row, textvariable=folder).pack(side='left', fill='x', expand=True)
+        ttk.Label(projects, text='New projects start here. Examples use a subfolder per example.\n'
+                  'Changing this folder leaves existing projects in place.').pack(anchor='w')
+        self.fill(preferences())
+        ttk.Label(self, text='The project folder applies on Save. Restart for other changes.').pack()
         buttons = ttk.Frame(self, padding=10)
         buttons.pack(fill='x')
         for name, action in [('Import…', self.import_file), ('Export…', self.export_file),
                              ('Restore defaults', lambda: self.fill(DEFAULTS)), ('Cancel', self.destroy), ('Save', self.save)]:
             ttk.Button(buttons, text=name, command=action).pack(side='left', padx=4)
         self.grab_set()
+
+    def browse(self):
+        try:
+            initial = project_directory(self.values['project_directory'].get())
+        except ValueError:
+            initial = Path.home()
+        name = filedialog.askdirectory(parent=self, title='Default project folder',
+                                       initialdir=initial if initial.is_dir() else Path.home())
+        if name:
+            self.values['project_directory'].set(name)
 
     def fill(self, data):
         for name, var in self.values.items():
@@ -161,6 +205,8 @@ class Preferences(tk.Toplevel):
         name = filedialog.askopenfilename(parent=self, filetypes=[('Preferences', '*.json')])
         if name:
             data = read_state(Path(name))
+            # Portable preference files omit the local project path.
+            data['project_directory'] = self.values['project_directory'].get()
             if valid_preferences(data):
                 self.fill(data)
             else:
@@ -169,6 +215,7 @@ class Preferences(tk.Toplevel):
     def export_file(self):
         data = self.collect()
         if data:
+            del data['project_directory']
             name = filedialog.asksaveasfilename(parent=self, defaultextension='.json')
             if name:
                 try:
@@ -184,6 +231,11 @@ class Preferences(tk.Toplevel):
             return None
         for key in ('size', 'indent'):
             data[key] = int(data[key])
+        try:
+            project_directory(data['project_directory'])
+        except ValueError as error:
+            messagebox.showerror('Preferences', str(error), parent=self)
+            return None
         if valid_preferences(data):
             return data
         messagebox.showerror('Preferences', 'Check preference values.', parent=self)
@@ -193,7 +245,12 @@ class Preferences(tk.Toplevel):
         if not data:
             return
         try:
+            folder = project_directory(data['project_directory'])
+            check_example_location(folder)
+            if folder.exists() and not folder.is_dir():
+                raise ValueError('Choose a folder instead of a file.')
             save_json(user_directory()/'preferences.json', data)
-        except OSError as error:
+        except (OSError, RuntimeError, ValueError) as error:
             return messagebox.showerror('Preferences', str(error), parent=self)
+        self.app.prefs['project_directory'] = data['project_directory']
         self.destroy()
