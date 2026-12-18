@@ -350,6 +350,13 @@ class Session:
                     path.unlink()
         return image, receipt
 
+    def build_summary(self, started):
+        self.issues = list(diagnostics(self.build))
+        warnings = sum('warning:' in item.message.lower() for item in self.issues)
+        errors = sum('error:' in item.message.lower() for item in self.issues)
+        self.build += '\nBuild time %.3f s   %d warnings   %d errors   %d source diagnostics\n' % (
+            time.monotonic() - started, warnings, errors, len(self.issues))
+
     def execute(self, action, debug=None, run=subprocess.run, input_data=b'', arguments=''):
         """Build every time. Only a freshly verified image reaches either runner."""
         self.reset()
@@ -364,6 +371,7 @@ class Session:
             # Preserve the last verified output through save and compilation.
             action = 'build'
         self.save()
+        started = time.monotonic()
         self.build = self.plan.build_type + ' build for ' + self.plan.options[1] + '\n'
         with tempfile.TemporaryDirectory(prefix='cvmstudio-') as folder:
             image = Path(folder) / (Path(self.plan.output).name + '.cvm')
@@ -383,11 +391,11 @@ class Session:
                 result = run(command, capture_output=True, stdin=subprocess.DEVNULL)
                 self.build += decode(result.stderr)
                 if result.returncode:
-                    self.issues = list(diagnostics(self.build))
+                    self.build_summary(started)
                     return 'Build failed'
             self.resources = dict(line.split() for line in decode(result.stdout).splitlines())
             self.build += 'Verified ' + self.resources['checksum'] + '\n' + decode(result.stdout)
-            self.issues = list(diagnostics(self.build))
+            self.build_summary(started)
             if action == 'build':
                 artifact, receipt = self.outputs()
                 dest = artifact.parent

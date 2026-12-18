@@ -56,6 +56,7 @@ def transform(app, mode):
 
 
 def cursor(editor):
+    editor.app.position()
     t = editor.text
     for tag in ('pair', 'cursorline'):
         t.tag_remove(tag, '1.0', 'end')
@@ -270,3 +271,67 @@ def compare_disk(app):
                command=lambda: (view.destroy(), reload_file(app))).pack(side='left')
     ttk.Button(bar, text='Cancel', command=view.destroy).pack(side='right')
     view.grab_set()
+
+
+class FindBar(ttk.Frame):
+    """Modeless literal search in the selected editor."""
+    def __init__(self, app):
+        super().__init__(app.root, padding=3)
+        self.app = app
+        self.entry = ttk.Entry(self)
+        self.entry.pack(side='left', fill='x', expand=True)
+        self.case = tk.BooleanVar(self, True)
+        ttk.Checkbutton(self, text='Match case', variable=self.case,
+                        command=self.count).pack(side='left')
+        self.total = tk.StringVar(self)
+        ttk.Label(self, textvariable=self.total, width=15).pack(side='left')
+        for label, fn in [('Previous', self.previous), ('Next', self.next), ('Close', self.close)]:
+            ttk.Button(self, text=label, command=fn).pack(side='left')
+        self.entry.bind('<KeyRelease>', self.count)
+        self.entry.bind('<Return>', self.next)
+        self.entry.bind('<Shift-Return>', self.previous)
+        self.entry.bind('<Escape>', self.close)
+
+    def show(self):
+        self.pack(fill='x', before=self.app.layout)
+        self.entry.delete(0, 'end')
+        self.entry.insert(0, self.app.search)
+        self.entry.selection_range(0, 'end')
+        self.entry.focus_set()
+        self.count()
+
+    def close(self, event=None):
+        self.pack_forget()
+        self.app.editors[self.app.tabs.index('current')].text.focus_set()
+        return 'break'
+
+    def next(self, event=None):
+        return self.count(direction=1)
+
+    def previous(self, event=None):
+        return self.count(direction=-1)
+
+    def count(self, event=None, direction=0):
+        if not self.app.editors or not self.winfo_manager():
+            return
+        e = self.app.editors[self.app.tabs.index('current')]
+        t = e.text
+        term = self.app.search = self.entry.get()
+        flags = ['-all', '-exact']
+        if not self.case.get():
+            flags.append('-nocase')
+        hits = t.tk.call(t._w, 'search', *flags, '--', term, '1.0', 'end-1c') if term else ()
+        self.total.set('%d matches' % len(hits))
+        if direction and hits:
+            if direction > 0:
+                index = next((i for i, p in enumerate(hits) if t.compare(p, '>', 'insert')), 0)
+            else:
+                index = next((i for i in reversed(range(len(hits)))
+                              if t.compare(hits[i], '<', 'insert')), len(hits)-1)
+            pos = hits[index]
+            t.mark_set('insert', pos)
+            t.tag_remove('sel', '1.0', 'end')
+            t.tag_add('sel', pos, '%s+%dc' % (pos, len(term)))
+            t.see(pos)
+            self.app.position()
+        return 'break'

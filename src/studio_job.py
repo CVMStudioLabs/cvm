@@ -31,6 +31,8 @@ class Job:
         if self.cancelled.is_set():
             raise InterruptedError()
         if "--budget" not in command:
+            self.messages.put(('stage', 'Verifying image…' if '--verify' in command
+                               else 'Compiling and linking…'))
             with subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                   stderr=subprocess.PIPE) as child:
                 self.child = child

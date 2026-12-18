@@ -21,7 +21,7 @@ JSON path. See [desktop setup](#desktop-setup) to build from source.
    last frame from the simulated display. See **Build** for the verified
    image checksum, hosted memory limits and diagnostics.
 3. On an unmodified example, click line number **60** beside
-   `status = tmp102_sample(&value);`. A red dot marks a requested
+   `status = tmp102_sample(&value);`. A hollow circle marks a requested
    breakpoint. Select **Debug** to build a fresh image and pause at entry.
    Check the Debugger log for breakpoint acceptance, then **Continue**.
 4. Inspect the highlighted line and the locals panel. Set **Temp °C**
@@ -484,8 +484,7 @@ Drag the dividers to resize the project, editor, output and target panes.
 The View menu toggles sidebars and selects any output tab on small screens.
 Hover over toolbar buttons to see assigned shortcuts. Help opens searchable
 local Markdown manuals. Select a book, type a term and press Enter to move
-between matches. F1 opens Studio help or the debugger manual when paused,
-unless assigned to another action.
+between matches. F1 opens Studio help or the debugger manual when paused.
 
 Desktop Run and Debug can optionally [access host files](libc.md#desktop-files).
 Enable **Allow host file access** only for trusted code. The setting resets
@@ -543,3 +542,13 @@ Import validates the entire file before changing the dialog. Restore defaults
 resets the dialog. Choose Save and restart to activate changes. The file
 includes editor preferences and key mappings. Project files, paths from
 Recent and theme color definitions stay separate.
+
+### Navigating a source file
+
+Ctrl+F (Command+F on macOS) opens a persistent search bar for the current
+file. Toggle Match case, use Enter or Shift+Enter to wrap through matches
+and Escape to return to the editor. Ctrl+H opens project replacement.
+The status strip shows one-based line and column, selected characters,
+UTF-8 and line endings. Build reports elapsed compile and verification time
+and diagnostic counts. A failed build opens Problems at the first source
+diagnostic or Build if the failure has no source location.

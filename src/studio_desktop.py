@@ -102,8 +102,13 @@ class Desktop:
                                 style='Run.TButton' if name == 'Run' else 'TButton')
             button.pack(side='left', padx=2)
             self.buttons[name] = button
-        tk.Label(root, textvariable=self.status, anchor='w', bg=self.theme['header'], fg=self.theme['header_text'],
-                 padx=12, pady=5).pack(side='bottom', fill='x')
+        bottom = tk.Frame(root, bg=self.theme['header'])
+        bottom.pack(side='bottom', fill='x')
+        self.location = tk.StringVar()
+        tk.Label(bottom, textvariable=self.location, bg=self.theme['header'],
+                 fg=self.theme['header_text'], padx=6).pack(side='right')
+        tk.Label(bottom, textvariable=self.status, anchor='w', bg=self.theme['header'], fg=self.theme['header_text'],
+                 padx=12, pady=5).pack(side='left', expand=True, fill='x')
         self.layout = ttk.Panedwindow(root, orient='horizontal')
         self.layout.pack(fill='both', expand=True)
         self.side = side = ttk.Frame(self.layout, padding=8)
@@ -190,6 +195,7 @@ class Desktop:
         root.bind('<%s-f>' % mod, self.find)
         root.bind('<%s-g>' % mod, self.goto)
         self.search = ''
+        self.findbar = editing.FindBar(self)
         menu = tk.Menu(root)
         root.configure(menu=menu)
         for group, items in [('File', [('New from template…', lambda: Wizard(self) if not self.job else None), ('New project from defaults…', self.new),
@@ -391,21 +397,19 @@ class Desktop:
             e.text.mark_set('insert','%d.0'%dest)
             e.text.see('insert')
 
+    def position(self):
+        if self.editors and self.tabs.select():
+            e = self.editors[self.tabs.index('current')]
+            t = e.text
+            row, col = t.index('insert').split('.')
+            selection = t.tag_ranges('sel')
+            size = len(t.get(*selection)) if selection else 0
+            self.location.set('Ln %s  Col %d  Selected %d  UTF-8  %s' %
+                              (row, int(col)+1, size, 'LF' if e.buf.eol == '\n' else 'CRLF'))
+
     def find(self, event=None):
         if self.editors:
-            t = self.editors[self.tabs.index('current')].text
-            term = simpledialog.askstring('Find', 'Search text', initialvalue=self.search)
-            if term:
-                self.search = term
-                start = t.search(term, 'insert+1c', 'end') or t.search(term, '1.0', 'end')
-                if start:
-                    t.tag_remove('sel', '1.0', 'end')
-                    t.tag_add('sel', start, '%s+%dc' % (start, len(term)))
-                    t.mark_set('insert', start)
-                    t.see(start)
-                    t.focus_set()
-                else:
-                    self.status.set('No match for ' + term)
+            self.findbar.show()
         return 'break'
 
     def goto(self, event=None):
@@ -609,8 +613,11 @@ class Desktop:
             self.session.active = index
             self.files.selection_set(index)
             self.files.see(index)
+            self.position()
+            self.findbar.count()
 
     def labels(self):
+        self.position()
         for editor in self.editors:
             title = editor.buf.path.relative_to(self.session.path.parent).as_posix()
             self.tabs.tab(editor.frame, text=title + (' *' if editor.buf.dirty else ''))
@@ -835,6 +842,8 @@ class Desktop:
                 self.code.receive(*value)
             elif self.job.cancelled.is_set():
                 continue
+            elif key == 'stage':
+                self.status.set(value)
             elif key == 'running':
                 self.live = value
                 self.status.set('Running · enter input below' if value else 'Running')
@@ -944,7 +953,7 @@ class Desktop:
             self.problems.insert('', 'end', str(i), text=issue.path.name,
                                  values=(issue.row, issue.message))
         if status == 'Build failed':
-            self.logs.select(self.views['Build'])
+            self.logs.select(self.problems if s.issues else self.views['Build'])
             self.next_error()
         elif action == 'run' and s.resources:
             self.log('Build', s.runtime)
