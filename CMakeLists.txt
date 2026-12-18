@@ -98,7 +98,7 @@ if(BUILD_TESTING)
 endif()
 
 add_executable(cvmbench EXCLUDE_FROM_ALL benchmarks/runner.c)
-target_link_libraries(cvmbench PRIVATE cvm_core)
+target_link_libraries(cvmbench PRIVATE cvm_core cvm_hal)
 add_custom_target(benchmark
   COMMAND sh benchmarks/run.sh
   DEPENDS cvmcc cvm cvmbench
@@ -244,6 +244,14 @@ install(FILES examples/hal/events.c DESTINATION share/cvm/examples/hal)
 install(DIRECTORY themes DESTINATION share/cvm)
 
 if(UNIX AND TARGET fixed_library)
+  add_custom_target(benchmark-numeric
+    COMMAND python3 benchmarks/compare_numeric.py
+    DEPENDS cvmcc cvm cvmbench fixed_library fixed_hal_library math_library
+    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+    VERBATIM)
+  if(BUILD_TESTING)
+    add_dependencies(test-binaries cvmbench)
+  endif()
   add_custom_target(benchmark-fixed
     COMMAND sh benchmarks/run-fixed.sh
     DEPENDS cvmcc cvm cvmbench fixed_library

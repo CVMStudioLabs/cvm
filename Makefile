@@ -128,11 +128,11 @@ benchmark: all bin/cvmbench
 
 bench: benchmark
 
-build/make/runner.o: benchmarks/runner.c $(HEADERS) | build/make
+build/make/runner.o: benchmarks/runner.c $(HEADERS) $(HAL_HEADERS) | build/make
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Isrc -std=c89 -pedantic-errors -c $< -o $@
 
-bin/cvmbench: build/make/runner.o lib/libcvm_core.a | bin
-	$(CC) $(CFLAGS) $(LDFLAGS) $^ $(LDLIBS) -o $@
+bin/cvmbench: build/make/runner.o lib/libcvm_core.a lib/libcvm_hal.a | bin
+	$(CC) $(CFLAGS) $(LDFLAGS) $^ $(FP_LIBS) $(LDLIBS) -o $@
 
 .PHONY: benchmark-python
 benchmark-python: all bin/cvmbench
@@ -165,3 +165,7 @@ bin/cvmlab: src/cvmlab.py bin/cvmproject.py bin/studio_version.py | bin
 .PHONY: benchmark-fixed
 benchmark-fixed: all bin/cvmbench
 	sh benchmarks/run-fixed.sh
+
+.PHONY: benchmark-numeric
+benchmark-numeric: all bin/cvmbench
+	python3 benchmarks/compare_numeric.py

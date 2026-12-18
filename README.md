@@ -25,7 +25,7 @@ a read-only image with caller-provided memory and optional byte I/O callbacks.
 - [Pico 2, monitor and IDE roadmap](docs/roadmap.md) — milestones from the first board boot to source debugging over USB.
 - [Debugger](docs/debugger.md) — debug C source and bytecode in a [console view](docs/debugger.md#console-view), inspect devices or [connect to a remote VM](docs/debugger.md#remote-debugging).
 - [Hardware abstraction layer](docs/hal.md) — [board profiles and discovery](docs/hal.md#board-profiles), [event polling](docs/hal.md#native-interrupts-and-guest-events), console routing and typed peripheral drivers.
-- [Benchmarks](docs/benchmarks.md) — measure execution time, bytecode size and peak VM resources, and compare with Python.
+- [Benchmarks](docs/benchmarks.md) — measure execution time, bytecode size and peak VM resources, and compare fixed point, floating point and Python.
 
 ## Repository layout
 
