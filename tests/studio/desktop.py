@@ -354,4 +354,29 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
         workspace.save_json(workspace.user_directory()/'preferences.json',
                             dict(keys=dict(workspace.KEYS, Run=reserved)))
         assert workspace.preferences()['keys'] == workspace.KEYS
+    with patch("studio_desktop.messagebox.askyesnocancel", return_value=False):
+        app.load(desktop)
+    root.update()
+    e = app.editors[0]
+    e.text.insert('1.0', '/* first */\n')
+    root.update()
+    editing.checkpoint(app)
+    recovery = editing.recovery_file(e)
+    old = recovery.read_bytes()
+    e.text.insert('1.0', '/* second */\n')
+    root.update()
+    run('run')
+    assert not recovery.exists()
+    recovery.write_bytes(old)
+    with patch('studio_editing.messagebox.showwarning') as warned:
+        editing.recover(app)
+        warned.assert_called_once()
+    assert not recovery.exists() and e.buf.text.startswith('/* second */')
+    assert any(recovery.parent.glob('conflict-*'))
+    e.buf.path.write_bytes(e.buf.original + b'\n')
+    with patch('studio_desktop.messagebox.showerror'):
+        assert not app.save()
+    editing.reload_file(app)
+    root.update()
+    assert e.buf.original == e.buf.path.read_bytes()
     root.destroy()

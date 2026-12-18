@@ -104,6 +104,11 @@ def create(name, folder):
     return path
 
 
+def recovery_path(local, source):
+    name = hashlib.sha256(str(source).encode()).hexdigest()
+    return local.parent/('recover-' + name + '.txt')
+
+
 class Buffer:
     def __init__(self, path):
         self.path = path
@@ -137,7 +142,7 @@ class Buffer:
 
     def check(self):
         require(self.path.read_bytes() == self.original,
-                self.path.name + ' changed on disk. Reopen before saving or building.')
+                self.path.name + ' changed on disk. Compare with disk or reopen before saving or building.')
 
     def save(self):
         if self.dirty:
@@ -297,7 +302,14 @@ class Session:
         for buf in self.buffers:
             buf.check()
         for buf in self.buffers:
-            buf.save()
+            if buf.dirty:
+                buf.save()
+                # Automatic saves also commit edits. Invalidate before launching a guest.
+                if not self.local.parent.is_symlink():
+                    try:
+                        recovery_path(self.local, buf.path).unlink(missing_ok=True)
+                    except OSError:
+                        pass  # Recovery verifies the base digest independently.
 
     def jump(self):
         if not self.issues:
