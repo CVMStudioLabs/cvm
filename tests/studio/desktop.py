@@ -409,4 +409,28 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     assert app.editors[1].states[2] == 'disabled'
     app.stop()
     wait(lambda: not app.job)
+    abandoned = base/'cancelled'
+    app.editors[0].text.insert('1.0', '/* unsaved */')
+    root.update()
+    with patch('studio_desktop.filedialog.asksaveasfilename', return_value=str(abandoned)), \
+         patch('studio_desktop.messagebox.askyesnocancel', return_value=None):
+        app.new('desktop')
+    assert not abandoned.exists() and app.session.path == project
+    app.paths.append(abandoned)
+    with patch('studio_desktop.messagebox.askyesno', return_value=True):
+        app.open_recent(abandoned)
+    assert abandoned not in workspace.window_state(root)
+    prefs = workspace.Preferences(app)
+    settings_file = base/'portable.json'
+    with patch('studio_workspace.filedialog.asksaveasfilename', return_value=str(settings_file)):
+        prefs.export_file()
+    prefs.values['indent'].set('8')
+    with patch('studio_workspace.filedialog.askopenfilename', return_value=str(settings_file)):
+        prefs.import_file()
+        assert prefs.collect() == app.prefs
+        settings_file.write_text('{}')
+        with patch('studio_workspace.messagebox.showerror') as error:
+            prefs.import_file()
+            error.assert_called_once()
+    prefs.destroy()
     root.destroy()
