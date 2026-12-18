@@ -95,11 +95,69 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     root = tk.Tk()
     root.report_callback_exception = lambda typ, exc, tb: sys.exit(str(exc))
     app = Desktop(root, load_theme(SDK/'themes/dark.json'))
+    # Old preferences have no folder key. Saving a new location takes
+    # effect immediately and must not transfer a personal path on export.
+    from unittest.mock import patch
+    private = workspace.user_directory()/'preferences.json'
+    workspace.save_json(private, {'indent': 3})
+    prefs = workspace.Preferences(app)
+    location = prefs.values['project_directory']
+    assert location.get() == '~/CVM' and prefs.collect()['indent'] == 3
+    assert workspace.project_directory(location.get()) == Path.home()/'CVM'
+    for invalid in ('', 'relative/path', str(private), str(SDK/'examples/desktop')):
+        location.set(invalid)
+        with patch('studio_workspace.messagebox.showerror') as error:
+            prefs.save()
+            error.assert_called_once()
+        assert app.prefs['project_directory'] == '~/CVM'
+    projects = base/'my projects'
+    with patch('studio_workspace.filedialog.askdirectory', return_value=str(projects)):
+        prefs.browse()
+    prefs.save()
+    assert workspace.preferences()['project_directory'] == str(projects)
+    assert not projects.exists()
+    with patch('studio_desktop.filedialog.asksaveasfilename', return_value='') as choose:
+        app.new('desktop')
+        assert choose.call_args.kwargs['initialdir'] == projects
+    assert projects.is_dir()
+    with patch('studio_desktop.filedialog.askopenfilename', return_value='') as choose:
+        app.open()
+        assert choose.call_args.kwargs['initialdir'] == projects
     wizard = Wizard(app)
     root.update()
+    with patch('studio_settings.filedialog.asksaveasfilename', return_value='') as choose:
+        wizard.choose()
+        assert choose.call_args.kwargs['initialdir'] == projects
     assert wizard.list.size() <= int(wizard.list.cget('height'))
     assert {'resistor', 'parts', 'maze'} <= set(wizard.names)
     wizard.destroy()
+    app.example('parts')
+    root.update()
+    original = projects/'parts'/'main.c'
+    assert app.session.path.samefile(original.parent/'project.json')
+    app.editors[0].text.insert('1.0', '/* private edit */\n')
+    root.update()
+    assert app.save()
+    app.example('parts')
+    assert app.session.buffers[0].text.startswith('/* private edit */')
+    prefs = workspace.Preferences(app)
+    portable = base/'editor.json'
+    with patch('studio_workspace.filedialog.asksaveasfilename', return_value=str(portable)):
+        prefs.export_file()
+    assert 'project_directory' not in workspace.read_state(portable)
+    other = base/'other folder'
+    prefs.values['project_directory'].set(str(other))
+    with patch('studio_workspace.filedialog.askopenfilename', return_value=str(portable)):
+        prefs.import_file()
+    prefs.save()
+    app.example('parts')
+    assert app.session.path.samefile(other/'parts/project.json')
+    assert not app.session.buffers[0].text.startswith('/* private edit */')
+    assert original.read_text(encoding='utf-8').startswith('/* private edit */')
+    prefs = workspace.Preferences(app)
+    prefs.fill(workspace.DEFAULTS)
+    prefs.save()
+    assert app.prefs['project_directory'] == '~/CVM'
     # Exercise a cross-file stop in each installed Desktop VM template.
     for name, module, statement in [
             ('resistor', 'bands.c', 'ohms /= 10;'),
@@ -447,7 +505,8 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     abandoned = base/'cancelled'
     app.editors[0].text.insert('1.0', '/* unsaved */')
     root.update()
-    with patch('studio_desktop.filedialog.asksaveasfilename', return_value=str(abandoned)), \
+    with patch('studio_workspace.Path.home', return_value=base), \
+         patch('studio_desktop.filedialog.asksaveasfilename', return_value=str(abandoned)), \
          patch('studio_desktop.messagebox.askyesnocancel', return_value=None):
         app.new('desktop')
     assert not abandoned.exists(), abandoned

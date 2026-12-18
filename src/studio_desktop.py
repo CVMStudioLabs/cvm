@@ -402,11 +402,21 @@ class Desktop:
         choice = messagebox.askyesnocancel('CVM Studio', 'Save changes before continuing?')
         return choice is False or (choice is True and self.save())
 
+    def choose_project_folder(self, parent, suggested):
+        folder = workspace.project_directory(self.prefs['project_directory'])
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+        except OSError as error:
+            messagebox.showerror('Project folder', str(error), parent=parent)
+            return None
+        return filedialog.asksaveasfilename(parent=parent, initialdir=folder,
+                                            initialfile=suggested,
+                                            title='Choose a new project directory')
+
     def new(self, kind=None):
         if self.job:
             return
-        name = filedialog.asksaveasfilename(title='Choose a new project directory',
-                                            initialfile='hello')
+        name = self.choose_project_folder(self.root, 'hello')
         if name and self.confirm():
             try:
                 target = {'desktop': 'vm', 'hello': 'sim-pico2'}.get(kind)
@@ -463,7 +473,9 @@ class Desktop:
         return 'break'
 
     def open(self):
-        name = filedialog.askopenfilename(filetypes=[('CVM project', '*.json')])
+        folder = workspace.project_directory(self.prefs['project_directory'])
+        name = filedialog.askopenfilename(initialdir=folder if folder.is_dir() else Path.home(),
+                                          filetypes=[('CVM project', '*.json')])
         if name:
             self.load(Path(name))
 
@@ -473,11 +485,12 @@ class Desktop:
             return
         if not self.confirm():
             return
-        folder = Path.home()/'CVM'/name
+        folder = workspace.project_directory(self.prefs['project_directory'])/name
         path = folder/'project.json'
         try:
+            workspace.check_example_location(path)
             self.load(path if path.exists() else create(name, folder), confirmed=True)
-        except (OSError, ValueError, TypeError, KeyError) as error:
+        except (OSError, RuntimeError, ValueError, TypeError, KeyError) as error:
             messagebox.showerror('Example', str(error))
 
     def load(self, path, confirmed=False):

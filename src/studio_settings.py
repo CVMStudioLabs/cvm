@@ -306,8 +306,7 @@ class Wizard(tk.Toplevel):
     def choose(self):
         from studio_session import create
         name = self.names[self.list.curselection()[0]]
-        folder = filedialog.asksaveasfilename(parent=self, initialfile=name,
-                                              title='Choose a new project directory')
+        folder = self.app.choose_project_folder(self, name)
         if folder and self.app.confirm():
             try:
                 path = create(name, Path(folder))
