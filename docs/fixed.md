@@ -41,3 +41,21 @@ bits. The divisor must be nonzero. Scaling accepts shifts from 0 to 31.
 Results round to nearest with midpoint ties away from zero. Sign is applied
 after rounding so the magnitude of INT_MIN is representable throughout.
 No long long, host callbacks or floating-point instructions are required.
+
+## Basic arithmetic
+
+Use fx_add, fx_sub, fx_neg, fx_abs and fx_mod directly on equal-scale words.
+Remainder has the dividend's sign. fx_mul and fx_div keep the input scale.
+For mixed precisions, fx_rescale(x, from, to) changes the number of fractional
+bits. fx_from_int converts a whole number. fx_to_int truncates toward zero.
+fx_floor, fx_ceil and fx_round return scaled whole numbers.
+
+Scale-dependent operations have an explicit variant with a final bit count,
+such as fx_mul_q(a, b, 24). Define FIXED_FRAC_BITS before including fixed.h
+to build local wrappers for another default, as in
+[scale.c](../examples/fixed/scale.c). Use --gc-sections to strip unused
+wrappers. Ordinary C arithmetic on fixed_t still acts on raw integers.
+An invalid scale returns zero and sets FX_INVALID. Division by zero sets
+FX_DIVZERO and returns zero, except in saturation mode where a nonzero
+numerator selects its signed endpoint. Remainder by zero always returns zero
+and sets FX_DIVZERO. See [overflow.c](../examples/fixed/overflow.c).
