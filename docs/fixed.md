@@ -75,3 +75,22 @@ capacity zero to measure. An invalid request returns -1. A 45-byte buffer
 covers every supported format. fx_print(value, places) uses putchar without
 a newline and returns the count or -1. Each also has a final-scale _q form.
 See [decimal.c](../examples/fixed/decimal.c).
+
+## Roots, powers and logarithms
+
+fx_sqrt returns the nearest word to the square root using a two-word
+radicand. Negative arguments return zero with FX_DOMAIN. fx_log (natural)
+and fx_log10 require positive arguments. fx_exp computes e raised to the
+input value. fx_pow(x, y) takes two values at the same scale, including the
+exponent. Negative bases require an integral exponent. Zero to a negative
+power sets FX_DIVZERO. A zero exponent yields one, subject to the selected
+overflow policy. All functions also accept a final scale via _q.
+
+Logarithms normalize to [1, 2) and evaluate an odd series. Exponentials
+separate a binary exponent before evaluating a series near zero. These
+functions are approximations with 26 fractional bits in the logarithm and
+range reduction. Higher output precision cannot recover discarded bits.
+Very small results round to zero. Very large positive exponents outside
+the reduction interval (32 times ln 2) signal overflow and return the
+saturation endpoint or zero in checked and wrap modes. Use checked mode
+when the range is uncertain.

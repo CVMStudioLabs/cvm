@@ -80,4 +80,27 @@ fixed_t fx_from_string(const char *s);
 int fx_to_string(fixed_t x, char *s, size_t size, int places);
 int fx_print(fixed_t x, int places);
 #endif
+fixed_t fx_sqrt_q(fixed_t x, int bits);
+#ifdef CVM_CUSTOM_FIXED_SCALE
+static fixed_t fx_sqrt(fixed_t x) { return fx_sqrt_q(x, FIXED_FRAC_BITS); }
+#else
+fixed_t fx_sqrt(fixed_t x);
+#endif
+fixed_t fx_exp_q(fixed_t x, int bits);
+fixed_t fx_log_q(fixed_t x, int bits);
+fixed_t fx_log10_q(fixed_t x, int bits);
+fixed_t fx_pow_q(fixed_t x, fixed_t y, int bits);
+#ifdef CVM_CUSTOM_FIXED_SCALE
+static fixed_t fx_exp(fixed_t x) { return fx_exp_q(x, FIXED_FRAC_BITS); }
+static fixed_t fx_log(fixed_t x) { return fx_log_q(x, FIXED_FRAC_BITS); }
+static fixed_t fx_log10(fixed_t x) { return fx_log10_q(x, FIXED_FRAC_BITS); }
+static fixed_t fx_pow(fixed_t x, fixed_t y) {
+  return fx_pow_q(x, y, FIXED_FRAC_BITS);
+}
+#else
+fixed_t fx_exp(fixed_t x);
+fixed_t fx_log(fixed_t x);
+fixed_t fx_log10(fixed_t x);
+fixed_t fx_pow(fixed_t x, fixed_t y);
+#endif
 #endif

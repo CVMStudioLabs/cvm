@@ -17,4 +17,5 @@ unsigned fx_magnitude(int x);
 int fx_check(int bits);
 int fx_finish(unsigned low, unsigned high, int negative);
 int fx_zero_divisor(int sign);
+unsigned fx_root(FxWide *value);
 #endif
