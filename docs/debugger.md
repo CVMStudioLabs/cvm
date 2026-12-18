@@ -135,6 +135,7 @@ decimal, hexadecimal with `0x` and octal with a leading zero.
 | `stepi`, `si` | Execute exactly one VM instruction. |
 | `nexti [limit]`, `ni` | Step one VM instruction, running through a call at the current depth. |
 | `finish` | Run to the caller, or to halt in the outermost function. |
+| `until @42` | Run to mapped PC 42 at this depth or shallower. Studio uses this for Run to cursor. |
 | `until 10`, `until source.c:10` | Run to the first mapped instruction of that line at this depth or shallower. |
 | `continue [limit]`, `c` | Resume from this PC. A breakpoint at the current PC is skipped once. |
 | `restart` | Clear RAM, restore initial data, reset simulated devices and pause at entry. |

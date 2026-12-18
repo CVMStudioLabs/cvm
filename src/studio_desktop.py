@@ -1,5 +1,6 @@
 """CVM Studio desktop editor for desktop VM and simulator projects."""
 from pathlib import Path
+import gc
 import queue
 import sys
 import threading
@@ -16,7 +17,7 @@ from studio_debug import Inspector
 from studio_code import Code
 from studio_sim import Instruments
 from studio_session import EXAMPLES, Session, create, new_project
-from studio_settings import Wizard, Settings, TARGETS, load_theme, target_name
+from studio_settings import Wizard, Settings, scroll_body, TARGETS, load_theme, target_name
 
 
 class Desktop:
@@ -126,7 +127,7 @@ class Desktop:
             ttk.Button(side, text=name, command=lambda n=name: self.example(n)).pack(
                 fill='x', pady=1)
         self.simulator()
-        self.host = ttk.Frame(self.right)
+        self.host = ttk.Frame(self.target_body)
         self.heading(self.host, 'DESKTOP VM')
         ttk.Label(self.host, text='Program input  /  stdin').pack(anchor='w')
         self.stdin = tk.Text(self.host, width=26, height=8, font=self.mono, bg=self.theme['panel'],
@@ -286,13 +287,34 @@ class Desktop:
         else:
             self.layout.insert(0 if panel == self.side else 'end', panel, weight=0)
 
+    def restore_panels(self, panels):
+        for key, widget in [('project', self.side), ('target', self.right)]:
+            width = panels.get(key)
+            if type(width) is not int or width < 0:
+                continue
+            if bool(width) != (str(widget) in self.layout.panes()):
+                self.toggle_panel(widget)
+        self.root.update_idletasks()
+        total = self.layout.winfo_width()
+        for key, widget in [('project', self.side), ('target', self.right)]:
+            width = panels.get(key)
+            if type(width) is int and width > 0:
+                width = min(max(100, width), total // 3)
+                if widget == self.side:
+                    self.layout.sashpos(0, width)
+                else:
+                    self.layout.sashpos(len(self.layout.panes())-2, total-width)
+
     def heading(self, parent, text):
         ttk.Label(parent, text=text, foreground=self.theme['muted'], font=('TkDefaultFont', 9, 'bold')
                   ).pack(anchor='w', pady=(5, 9))
 
     def simulator(self):
         self.right = ttk.Frame(self.layout, padding=8)
-        self.sim = panel = ttk.Frame(self.right)
+        self.target_view = ttk.Frame(self.right)
+        self.target_view.pack(fill='both', expand=True)
+        self.target_body = scroll_body(self.target_view, self.theme['background'], 264, 300)
+        self.sim = panel = ttk.Frame(self.target_body)
         panel.pack(fill='x')
         self.heading(panel, 'SIMULATOR')
         ttk.Label(panel, textvariable=self.clock).pack(anchor='w')
@@ -315,10 +337,17 @@ class Desktop:
                                 command=lambda: self.send('event 1 2 65'))
         self.event.pack(fill='x', pady=4)
         self.locals_panel = panel = ttk.Frame(self.right)
-        panel.pack(fill='both', expand=True)
+        panel.pack(side='bottom', fill='x', before=self.target_view)
         self.heading(panel, 'LOCALS  /  ARGUMENTS')
-        self.values = tk.Listbox(panel, width=24, height=5, font=self.mono, bg=self.theme['panel'],
+        vertical = ttk.Scrollbar(panel)
+        vertical.pack(side='right', fill='y')
+        horizontal = ttk.Scrollbar(panel, orient='horizontal')
+        horizontal.pack(side='bottom', fill='x')
+        self.values = tk.Listbox(panel, width=24, height=4, yscrollcommand=vertical.set,
+                                 xscrollcommand=horizontal.set, font=self.mono, bg=self.theme['panel'],
                                  fg=self.theme['text'], relief='flat')
+        vertical.configure(command=self.values.yview)
+        horizontal.configure(command=self.values.xview)
         self.values.pack(fill='both', expand=True)
 
     def pixels(self, data):
@@ -517,11 +546,13 @@ class Desktop:
             self.spin.configure(from_=-40, to=125, increment=0.0625, format='%.4f')
         else:
             self.spin.configure(from_=-64, to=127, increment=1, format='%.0f')
-        self.devices.configure(text='  +  '.join(plan.devices) or 'Board only')
+        self.devices.configure(text=('Simulated: ' + ', '.join(plan.devices)
+                                     if plan.devices else 'Board only'), wraplength=248)
         self.host.pack_forget()
         self.sim.pack_forget()
         panel = self.host if plan.desktop else self.sim
-        panel.pack(fill='x', before=self.locals_panel)
+        panel.pack(fill='x')
+        self.target_body.master.yview_moveto(0)
         self.reset()
         self.controls()
 
@@ -738,6 +769,8 @@ class Desktop:
             self.job.interactive = self.live_mode.get()
             self.job.arguments = self.arguments.get()
         self.controls()
+        # Collect cycles from closed dialogs on Tk's owner thread.
+        gc.collect()
         threading.Thread(target=self.job.work, daemon=True).start()
 
     def stop(self):

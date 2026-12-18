@@ -552,3 +552,14 @@ The status strip shows one-based line and column, selected characters,
 UTF-8 and line endings. Build reports elapsed compile and verification time
 and diagnostic counts. A failed build opens Problems at the first source
 diagnostic or Build if the failure has no source location.
+
+### Compact layouts and inspection
+
+The target and settings panels scroll when space is limited. Tab to reach
+controls below the visible area. Locals retains its own scrollbars. View
+toggles either sidebar and the project workspace remembers visibility and
+widths. The simulator lists configured devices and retains the last input
+snapshot until the next session. Select a local and press Ctrl+W or use
+Debug → Watch selected local. Enter edits the selected value or selects a
+stack frame. Run to cursor and conditional stops require an executable
+line in a single translation unit.
