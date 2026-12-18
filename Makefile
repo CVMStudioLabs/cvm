@@ -31,7 +31,7 @@ build/make/step.o: src/core.c $(HEADERS) | build/make
 	$(CC) $(CPPFLAGS) $(CFLAGS) -std=c89 -pedantic-errors -DCVM_STEP -c $< -o $@
 
 HAL_OBJECTS = $(addprefix build/make/hal/,$(addsuffix .o,hal floating events console buffer gpio uart timer spi i2c))
-HAL_HEADERS = src/hal/math_ops.h include/cvm_math_ops.h src/fp_bits.h src/fp_ops.h src/cvm_version.h include/cvm_version.h src/hal/hal.h src/hal/events.h src/cvm.h include/cvm_stream.h include/cvm_devices.h
+HAL_HEADERS = src/hal/decimal.h src/hal/math_ops.h include/cvm_math_ops.h src/fp_bits.h src/fp_ops.h src/cvm_version.h include/cvm_version.h src/hal/hal.h src/hal/events.h src/cvm.h include/cvm_stream.h include/cvm_devices.h
 SIM_DIR = platform/linux/sim
 SIM_HEADERS = src/sim/tmp102.h src/sim/i2c.h src/sim/emc2101.h src/sim/ssd1306.h
 build/make/sim_%.o: src/sim/%.c $(SIM_HEADERS) $(HAL_HEADERS) | build/make
@@ -145,7 +145,7 @@ lib/libfixed.cva: scripts/fixed-library $(wildcard libraries/fixed/*.[ch] includ
 	sh scripts/fixed-library
 
 lib/libguest.cva: scripts/guest-library $(wildcard src/runtime/*.c include/*.h) bin/cvmcc bin/cvmar $(TOOLS) | lib
-	sh scripts/guest-library
+	CVM_FLOAT=$(CVM_FLOAT) sh scripts/guest-library
 
 lib/libperipherals.cva: libraries/tmp102/tmp102.c include/sensors/tmp102.h scripts/peripheral-library include/cvm_version.h include/cvm_libraries.h libraries/emc2101/emc2101.c libraries/peripherals_version.c libraries/ssd1306/ssd1306.c include/displays/ssd1306.h include/sensors/emc2101.h include/hal/i2c.h include/cvm_stream.h include/cvm_devices.h bin/cvmcc bin/cvmar $(TOOLS) | lib
 	sh scripts/peripheral-library

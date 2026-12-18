@@ -26,6 +26,7 @@ typedef struct {
 int value_record(Word pc, Word unit, char kind, char *text);
 void values_free(void);
 int value_lookup(View *v, const char *name, DValue *out);
+int value_set_real(View *v, DValue *x, const char *text);
 int value_read(View *v, DValue *x);
 void value_show(View *v, DValue x);
 void value_type(DType *t);

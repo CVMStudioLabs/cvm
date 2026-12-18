@@ -64,7 +64,7 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
         if name == 'terminate':
             assert sample.console == 'BA', sample.console
     if subprocess.check_output([BIN/'cvm', '--float-support'], text=True).strip() == 'enabled':
-        for name in ('calls', 'trig', 'parts', 'domain'):
+        for name in ('calls', 'trig', 'parts', 'domain', 'format', 'scan', 'decimal', 'hypotenuse'):
             sample = Session(create('desktop', base/('float-' + name)))
             sample.update(dict(sample.data, build=dict(sample.data['build'], libraries=['guest', 'm'])))
             sample.buffers[0].text = (SDK/'examples/float'/f'{name}.c').read_text()

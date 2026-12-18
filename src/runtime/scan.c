@@ -5,6 +5,7 @@
 #include <limits.h>
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
 
 typedef struct {
   FILE *file;
@@ -98,6 +99,38 @@ static int number(Input *in, int code, int width, unsigned *result) {
   return any;
 }
 
+#ifndef CVM_NO_FLOAT
+static int real_number(Input *in, int width, double *out) {
+  char token[128], *end;
+  int n = 0, c, point = 0, exponent = 0, digits = 0, sign = 1;
+  while (n < width) {
+    c = take(in);
+    if (c == EOF && !n) return EOF;
+    if (isdigit(c)) {
+      digits++;
+      sign = 0;
+    } else if (sign && (c == '+' || c == '-'))
+      sign = 0;
+    else if (c == '.' && !point && !exponent) {
+      point = 1;
+      sign = 0;
+    } else if ((c == 'e' || c == 'E') && digits && !exponent) {
+      exponent = sign = 1;
+      digits = 0;
+    } else {
+      back(in, c);
+      break;
+    }
+    if (n == 127) return 0;
+    token[n++] = c;
+  }
+  if (!digits) return 0;
+  token[n] = 0;
+  *out = strtod(token, &end);
+  return end == token + n;
+}
+#endif
+
 static const char *scanset(const char *p, unsigned char *set) {
   int invert = *p == '^';
   int i;
@@ -154,7 +187,7 @@ static int scan(Input *in, const char *fmt, va_list args) {
         return assignments;
       width = width * 10 + d;
     }
-    if (*fmt == 'h' || *fmt == 'l' || *fmt == 'z')
+    if (*fmt == 'h' || *fmt == 'l' || *fmt == 'z' || *fmt == 'L')
       length = *fmt++;
     code = *fmt++;
     if (!code)
@@ -163,6 +196,20 @@ static int scan(Input *in, const char *fmt, va_list args) {
       width = code == 'c' ? 1 : INT_MAX;
     if (code != 'c' && code != '[' && code != 'n')
       spaces(in);
+#ifndef CVM_NO_FLOAT
+    if (strchr("feEgG", code)) {
+      double real;
+      c = real_number(in, width, &real);
+      if (c == EOF) return converted ? assignments : EOF;
+      if (!c) break;
+      if (!skip) {
+        if (length == 'l' || length == 'L')
+          *va_arg(args, double *) = real;
+        else
+          *va_arg(args, float *) = (float)real;
+      }
+    } else
+#endif
     if (code == 's' || code == 'c' || code == '[') {
       int n = 0;
       if (code == '[') {

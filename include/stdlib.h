@@ -17,6 +17,8 @@ div_t div(int, int);
 ldiv_t ldiv(long, long);
 int rand(void);
 void srand(unsigned);
+double atof(const char *);
+double strtod(const char *, char **);
 int atoi(const char *);
 long atol(const char *);
 long strtol(const char *, char **, int);

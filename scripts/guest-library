@@ -3,11 +3,13 @@
 set -eu
 cd "$(dirname "$0")/.."
 mkdir -p build/guest lib
+flag=
+if test "${CVM_FLOAT:-ON}" = OFF; then flag=-DCVM_NO_FLOAT; fi
 set --
 for source in src/runtime/*.c; do
     unit=${source##*/}
     obj=build/guest/${unit%.c}.cvo
-    bin/cvmcc -c "$source" -o "$obj"
+    bin/cvmcc $flag -c "$source" -o "$obj"
     set -- "$@" "$obj"
 done
 bin/cvmar lib/libguest.cva "$@"

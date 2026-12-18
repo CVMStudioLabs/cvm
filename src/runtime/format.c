@@ -1,6 +1,7 @@
 /** @file
- * @brief Integer formatting shared by bounded strings and the console.
+ * @brief Formatting shared by bounded strings and the console.
  */
+#include <cvm_devices.h>
 #include <limits.h>
 #include <stdio.h>
 #include <string.h>
@@ -62,6 +63,9 @@ static int format(Output *out, const char *fmt, va_list args) {
     int code, base = 10, n = 0, prefix = 0, sign = 0;
     unsigned value;
     char digits[34];
+#ifndef CVM_NO_FLOAT
+    char real[400];
+#endif
     const char *text = digits + 34;
     const char *alphabet = "0123456789abcdef";
     if (*fmt != '%') {
@@ -107,7 +111,7 @@ static int format(Output *out, const char *fmt, va_list args) {
           return -1;
       }
     }
-    if (*fmt == 'h' || *fmt == 'l' || *fmt == 'z')
+    if (*fmt == 'h' || *fmt == 'l' || *fmt == 'z' || *fmt == 'L')
       length = *fmt++;
     code = *fmt++;
     if (!code)
@@ -119,6 +123,25 @@ static int format(Output *out, const char *fmt, va_list args) {
         *va_arg(args, int *) = out->count;
       continue;
     }
+#ifndef CVM_NO_FLOAT
+    if (strchr("feEgG", code)) {
+      double number;
+      if (precision > 64) return -1;
+      number = va_arg(args, double);
+      if (precision < 0) precision = 6;
+      n = __cvm_native(CVM_DECIMAL_OP, code, &number, real, precision, alt);
+      text = real;
+      if (*text == '-') {
+        sign = *text++;
+        n--;
+      } else if (plus)
+        sign = '+';
+      else if (space)
+        sign = ' ';
+      if (zero && !left && width > n + !!sign && *text >= '0' && *text <= '9')
+        zeros = width - n - !!sign;
+    } else
+#endif
     if (code == 's') {
       text = va_arg(args, char *);
       while ((precision < 0 || n < precision) && text[n])

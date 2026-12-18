@@ -221,7 +221,9 @@ The expression language covers integer literals, parentheses, unary
 short-circuit `&&` and `||`, indexing, `.`, `->` and casts to `int *` or
 `unsigned int *`. Dereferencing reads RAM only. The evaluator rejects
 null, out-of-range and MMIO accesses. Use the device commands for simulated
-peripherals. No function calls, increments, floating point, general casts
+peripherals. You can [display floating values and set them to numeric
+literals](floating-point.md#printing-input-and-debugging).
+No function calls, increments, floating arithmetic, general casts
 or assignment inside expressions are supported. The evaluator uses VM
 word arithmetic and implements a subset of C conversions. Large or deeply
 nested aggregates are abbreviated. Watches observe guest instructions,

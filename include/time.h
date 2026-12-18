@@ -8,6 +8,7 @@ struct tm {
   int tm_sec, tm_min, tm_hour, tm_mday, tm_mon, tm_year;
   int tm_wday, tm_yday, tm_isdst;
 };
+double difftime(time_t, time_t);
 time_t time(time_t *);
 clock_t clock(void);
 struct tm *gmtime(const time_t *);

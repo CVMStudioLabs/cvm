@@ -22,6 +22,9 @@ and counts all characters that would have been written, even with size zero.
 Supported conversions are d, i, u, o, x, X, c, s, p, n and % with integer
 flags, width, precision, dynamic * fields and h, l or z sizes. Guest pointers
 print as hexadecimal offsets. Unsupported conversions return a negative value.
+A [floating-point build](floating-point.md) also accepts f, e, E, g and G
+with up to 64 digits of precision. Pass double or promoted float values.
+Use L for long double.
 See [format](../examples/libc/format.c) and [truncation](../examples/libc/truncate.c).
 
 ## Standard streams
@@ -79,6 +82,10 @@ l and z sizes are supported for integer inputs. Specify a width one less
 than the destination size for strings, for example `%31s` for 32 bytes.
 Check the assignment count. EOF before a conversion differs from a matching
 failure. For overflow diagnostics read a line and use strtol.
+On floating-point builds, use %f for a float pointer, %lf for a double
+pointer and %Lf for a long double pointer. The e, E, g and G conversions
+use the same rules. Decimal tokens can contain up to 127 characters.
+The guest archive also supplies strtod, atof and difftime.
 
 ## Allocation
 
@@ -149,8 +156,7 @@ printf 'one two\nthree' | bin/cvm build/words.cvm
 ## Compatibility limits
 
 This is a C89-oriented library for CVM2. It does not claim full ISO C
-conformance. Floating-point I/O, atof, strtod, difftime,
-setjmp/longjmp, host environment access and command execution are absent.
+conformance. setjmp/longjmp, host environment access and command execution are absent.
 No gets or tmpnam is provided. Use fgets and tmpfile. There is no general
 dynamic loader. Native libraries need explicit bindings. The embedded core
 does not require these hosted services or a heap. An embedding that verifies

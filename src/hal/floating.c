@@ -40,6 +40,7 @@ static int write_number(const Cvm *vm, Word dest, int wide, double x,
 }
 
 #include "math_ops.h"
+#include "decimal.h"
 
 static int arithmetic(void *ctx, const Word *args, Word *result) {
   const Cvm *vm = ((CvmHal *)ctx)->float_vm;
@@ -115,6 +116,7 @@ int cvm_hal_float(CvmHal *hal, const Cvm *vm) {
   hal->float_vm = NULL;
   hal->services[CVM_FLOAT_OP].call = NULL;
   hal->services[CVM_MATH_OP].call = NULL;
+  hal->services[CVM_DECIMAL_OP].call = NULL;
   if (!vm)
     return 0;
 #ifndef CVM_NO_FLOAT
@@ -124,6 +126,8 @@ int cvm_hal_float(CvmHal *hal, const Cvm *vm) {
     hal->services[CVM_FLOAT_OP].call = arithmetic;
     hal->services[CVM_MATH_OP].arity = 5;
     hal->services[CVM_MATH_OP].call = math_call;
+    hal->services[CVM_DECIMAL_OP].arity = 5;
+    hal->services[CVM_DECIMAL_OP].call = decimal_call;
     return 0;
   }
 #endif

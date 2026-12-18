@@ -1,5 +1,7 @@
 #include "values.h"
 #include "source.h"
+#include "../fp_bits.h"
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -120,6 +122,8 @@ int value_read(View *v, DValue *x) {
   x->value = 0;
   if (x->type->kind == 's' || x->type->kind == 'a')
     return 1;
+  if (x->type->kind == 'd' && n == 8)
+    return 1;
   if (n > 4)
     return 0;
   for (i = 0; i < n; ++i)
@@ -148,7 +152,7 @@ static int resolve(View *v, Variable *s, DValue *x) {
       s->arg < st->count && v->pc <= s->first + 1) {
     x->address = 0;
     x->value = st->vm->regs[st->base + s->arg];
-    if (x->type->kind == 's') {
+    if (x->type->kind == 's' || (x->type->kind == 'd' && x->type->size == 8)) {
       x->address = x->value;
       return value_read(v, x);
     }
@@ -195,6 +199,8 @@ static void print_type(DType *t, int depth) {
                                                        : 0));
   } else if (t->kind == 's')
     fputs("record", stderr);
+  else if (t->kind == 'd')
+    fputs(t->size == 4 ? "float" : "double", stderr);
   else if (t->kind == 'v')
     fputs("void", stderr);
   else if (t->kind == 'f')
@@ -217,6 +223,42 @@ void value_type(DType *t) {
     fputc('}', stderr);
   }
 }
+static void real_text(View *v, DValue x, char *text) {
+  float single;
+  double number;
+  if (!fp_supported()) {
+    strcpy(text, "<unsupported>");
+    return;
+  }
+  if (x.type->size == 4) {
+    memcpy(&single, &x.value, 4);
+    sprintf(text, "%.9g", (double)single);
+  } else if (x.type->size == 8 && value_read(v, &x)) {
+    fp_bytes(&number, v->state->vm->memory + x.address, 8);
+    sprintf(text, "%.17g", number);
+  } else
+    strcpy(text, "<unavailable>");
+}
+
+int value_set_real(View *v, DValue *x, const char *text) {
+  char *end;
+  double d;
+  float f;
+  if (!fp_supported() || !value_read(v, x)) return 0;
+  d = strtod(text, &end);
+  if (end == text || d > DBL_MAX || d < -DBL_MAX || d != d) return 0;
+  while (isspace((unsigned char)*end)) end++;
+  if (*end) return 0;
+  if (x->type->size == 4 && d <= FLT_MAX && d >= -FLT_MAX) {
+    f = (float)d;
+    fp_bytes(v->state->vm->memory + x->address, &f, 4);
+  } else if (x->type->size == 8)
+    fp_bytes(v->state->vm->memory + x->address, &d, 8);
+  else
+    return 0;
+  return value_read(v, x);
+}
+
 static void show(View *v, DValue x, int depth, int *budget) {
   DType *t = x.type;
   if (--*budget < 0 || depth > 5) {
@@ -248,6 +290,10 @@ static void show(View *v, DValue x, int depth, int *budget) {
         fputs(*budget > 0 ? ", " : ", ...", stderr);
     }
     fputc('}', stderr);
+  } else if (t->kind == 'd') {
+    char text[64];
+    real_text(v, x, text);
+    fputs(text, stderr);
   } else if (t->kind == 'p')
     fprintf(stderr, "0x%08lx", (unsigned long)x.value);
   else if (!t->uns && (x.value >> 31))
@@ -291,6 +337,8 @@ void values_preview(View *v, void (*row)(void *, const char *), void *context) {
       strcpy(text, "<unavailable>");
     else if (strchr("sa", x.type->kind))
       sprintf(text, "@0x%08lx", (unsigned long)x.address);
+    else if (x.type->kind == 'd')
+      real_text(v, x, text);
     else if (x.type->kind == 'p')
       sprintf(text, "0x%08lx", (unsigned long)x.value);
     else if (!x.type->uns && x.value >> 31)

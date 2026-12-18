@@ -262,7 +262,11 @@ int evaluate(View *v, const char *text, int assign, DValue *out) {
     return 0;
   if (!assign)
     return !*p.p;
-  if (!take(&p, "=") || !out->address || !scalar(out) || !parse(&p, 1, &rhs) ||
+  if (!take(&p, "=") || !out->address)
+    return 0;
+  if (out->type->kind == 'd')
+    return value_set_real(v, out, p.p);
+  if (!scalar(out) || !parse(&p, 1, &rhs) ||
       !scalar(&rhs) || *p.p)
     return 0;
   for (i = 0; i < out->type->size; i++)

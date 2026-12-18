@@ -152,7 +152,8 @@ if(WIN32)
       set(units libraries/tmp102/tmp102.c libraries/emc2101/emc2101.c libraries/peripherals_version.c libraries/ssd1306/ssd1306.c)
     endif()
     add_custom_target(${name}_library ALL
-      COMMAND "${Python3_EXECUTABLE}" "${driver}" --archive "${lib_dir}/lib${name}.cva" ${units}
+      COMMAND "${CMAKE_COMMAND}" -E env "CVM_FLOAT=$<IF:$<BOOL:${CVM_FLOAT}>,ON,OFF>"
+              "${Python3_EXECUTABLE}" "${driver}" --archive "${lib_dir}/lib${name}.cva" ${units}
       WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}" DEPENDS cvmcc VERBATIM)
     install(FILES "${lib_dir}/lib${name}.cva" DESTINATION lib)
   endforeach()
@@ -193,7 +194,7 @@ else()
     endif()
     install(FILES "${lib_dir}/libm.cva" DESTINATION lib)
     add_custom_command(OUTPUT "${lib_dir}/libguest.cva"
-      COMMAND sh scripts/guest-library
+      COMMAND "${CMAKE_COMMAND}" -E env "CVM_FLOAT=$<IF:$<BOOL:${CVM_FLOAT}>,ON,OFF>" sh scripts/guest-library
       WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
       DEPENDS cvmcc "${driver}" cvmpp cvmscan cvmparse cvmgen
               scripts/guest-library src/cvmar.sh ${guest_sources} ${guest_headers}
