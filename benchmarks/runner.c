@@ -57,7 +57,8 @@ int main(int argc, char **argv) {
     fail("invalid expected word");
   f = fopen(argv[1], "rb");
   if (!f || fseek(f, 0, SEEK_END) || (length = ftell(f)) < 16 ||
-      length > 20L + MEMORY + 16L * MAX_CODE || fseek(f, 0, SEEK_SET))
+      (unsigned long)length > 20UL + MEMORY + 16UL * MAX_CODE ||
+      fseek(f, 0, SEEK_SET))
     fail("cannot read image");
   image = malloc((size_t)length);
   if (!image || fread(image, 1, (size_t)length, f) != (size_t)length)
