@@ -15,7 +15,10 @@ bin/cvm build/example.cvm
 The [example](../examples/vm/local_string.c) changes the first character of
 `"cat"` and prints `bat`. To try your own program, give it an `int main(void)`
 entry point and an explicit return value. Check the [compiler reference](compiler.md)
-before using library functions or floating-point types.
+for the supported language subset. For [floating point](floating-point.md),
+check `bin/cvm --float-support` and try `bin/cvmcc examples/float/hypotenuse.c
+-lm -lguest -o build/length.cvm`. Running `bin/cvm build/length.cvm`
+prints `Length = 5.00`.
 
 ## Build directories
 

@@ -1,5 +1,6 @@
 """Native Windows bridge for the Studio project flag subset and SDK archives."""
 from pathlib import Path
+import os
 import subprocess
 import sys
 import tempfile
@@ -33,7 +34,8 @@ def compile_unit(source, flags, folder, debug):
 
 def build(args, folder):
     if args[0] == '--archive':
-        objects = [compile_unit(Path(name), [], folder, False) for name in args[2:]]
+        flags = ['-DCVM_NO_FLOAT'] if os.getenv('CVM_FLOAT') == 'OFF' else []
+        objects = [compile_unit(Path(name), flags, folder, False) for name in args[2:]]
         Path(args[1]).write_bytes(b'CVA1\n' + b''.join(objects))
         return
     image = Path(args[-1])

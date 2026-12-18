@@ -85,3 +85,33 @@ narrowing does not set errno. HUGE_VAL evaluates to positive infinity.
 The archive includes a selectable errno definition so it works alone or
 with `-lguest`. Native embedders linking the enabled HAL may also need
 their toolchain's math library.
+
+## Printing, input and debugging
+
+Try the [hypotenuse example](../examples/float/hypotenuse.c) in a desktop
+project with libraries `guest` and `m`. It prints `Length = 5.00`.
+For a command-line debugging session, run these commands.
+
+```sh
+bin/cvmcc -g examples/float/hypotenuse.c -lm -lguest -o build/length.cvm
+bin/cvmdbg build/length.cvm
+```
+
+At the debugger prompt use `break hypotenuse.c:7`, then `c`, `locals`,
+`ptype y` and `p length`. Try `set length = 2.25` and `p length`.
+Restore it with `set length = 5` before continuing. Studio locals and
+watches use the same decimal display. The debugger expression evaluator
+still limits calculations and conditional breakpoints to integer and
+pointer expressions. Use a named temporary to inspect a computed result.
+
+The [guest runtime](libc.md) supports decimal strtod and atof, difftime,
+and printf and scanf conversions f, e, E, g and G. The host should use the
+C numeric locale. Service 22 accepts only those format codes and checks
+buffer ranges. Precision is limited to 64 digits. Scanning accepts signed
+decimal tokens with optional exponents up to 127 characters in total.
+Use strtod for longer inputs or native special values.
+
+When building firmware without these services, use the matching
+`CVM_FLOAT=OFF` guest archive. The enabled archive's shared formatting
+and scanning code retains native calls even for integer-only formats.
+Existing images built before this feature keep their original requirements.
