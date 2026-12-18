@@ -88,6 +88,30 @@ fixed_t fx_exp_q(fixed_t x, int bits) {
   return exponential(&n, x < 0, bits, 0);
 }
 
+/* Integral powers need no logarithmic approximation. Preserve the low word
+   through overflow so FX_WRAP remains exact for large exponents. */
+static int integer_power(unsigned base, unsigned power, int bits, int negative) {
+  FxWide product;
+  unsigned result = 1u << bits;
+  int overflow = 0;
+  while (power) {
+    if (power & 1) {
+      fx_product(&product, result, base);
+      if (product.hi)
+        overflow = 1;
+      result = product.lo;
+    }
+    power >>= 1;
+    if (power) {
+      fx_product(&product, base, base);
+      if (product.hi)
+        overflow = 1;
+      base = product.lo;
+    }
+  }
+  return fx_finish(result, overflow, negative);
+}
+
 fixed_t fx_pow_q(fixed_t x, fixed_t y, int bits) {
   FxWide n;
   int logarithmic, negative;
@@ -104,6 +128,9 @@ fixed_t fx_pow_q(fixed_t x, fixed_t y, int bits) {
   if ((unsigned)y == (1u << bits) && y > 0)
     return x;
   negative = x < 0 && ((fx_magnitude(y) >> bits) & 1);
+  if (y > 0 && !(((unsigned)x | (unsigned)y) & ((1u << bits) - 1)))
+    return integer_power(fx_magnitude(x) >> bits, (unsigned)y >> bits, bits,
+                         negative);
   logarithmic = logarithm(fx_magnitude(x), bits);
   fx_product(&n, fx_magnitude(logarithmic), fx_magnitude(y));
   fx_reduce(&n, bits);

@@ -361,3 +361,11 @@ if(UNIX AND NOT CMAKE_CROSSCOMPILING)
     set_tests_properties(fixed.${case} PROPERTIES LABELS "vm;fixed" TIMEOUT 30)
   endforeach()
 endif()
+
+if(UNIX AND Python3_Interpreter_FOUND AND NOT CMAKE_CROSSCOMPILING)
+  foreach(group arithmetic scaling geometry integer_powers functions angles)
+    add_test(NAME fixed.reference.${group} COMMAND "${Python3_EXECUTABLE}"
+      "${CMAKE_CURRENT_SOURCE_DIR}/fixed/reference.py" ${group})
+    set_tests_properties(fixed.reference.${group} PROPERTIES LABELS "vm;fixed;reference" TIMEOUT 60)
+  endforeach()
+endif()

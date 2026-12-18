@@ -122,3 +122,35 @@ done
 
 These host timings describe four short workloads. Measure again on the
 intended embedded processor before budgeting CPU time.
+
+## Fixed-point workloads
+
+On a POSIX build run `make benchmark-fixed` or
+`cmake --build build --target benchmark-fixed` after configuring CMake
+for Release. No physical target, FPU, guest files, math library or Python
+interpreter is required. The two C programs link only libfixed.cva. The
+archive uses the SDK default optimization and the table varies the caller's
+optimization level. Section collection is enabled.
+
+* [fixed](../benchmarks/fixed.c) processes 2,000 signed sensor samples,
+  calibrates each by multiplication and division, and applies a quarter-step
+  low-pass filter. Expected unsigned checksum 2031868658.
+* [fixed_math](../benchmarks/fixed_math.c) processes 200 angles with CORDIC
+  sine and cosine, a two-word vector length, a logarithm and a product.
+  Expected unsigned checksum 3622231510.
+
+The script verifies each image against limits of 32 KiB guest RAM, 1,024
+registers and 128 frames. cvmbench then runs with its regular host buffers,
+checks the full return word and reports the median of five CPU timings.
+The profile counts include the guest library. A checksum detects changes
+in the computation. Accuracy is tested separately against independent
+[reference vectors](fixed.md#validation). Timing on the development system
+does not predict hardware performance.
+
+Sample hosted Release run with the O2 caller, before any specialized VM
+instructions or hardware acceleration:
+
+| Program | Image bytes | Instructions | Peak register words | Peak local bytes | Peak frames |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| fixed | 3,608 | 3,098,032 | 43 | 48 | 4 |
+| fixed_math | 5,412 | 1,444,138 | 45 | 60 | 7 |

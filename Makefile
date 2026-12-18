@@ -152,3 +152,7 @@ bin/%.py: src/%.py | bin
 bin/cvmlab: src/cvmlab.py bin/cvmproject.py bin/studio_version.py | bin
 	cp $< $@
 	chmod +x $@
+
+.PHONY: benchmark-fixed
+benchmark-fixed: all bin/cvmbench
+	sh benchmarks/run-fixed.sh
