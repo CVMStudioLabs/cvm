@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import re
 import tkinter as tk
-from tkinter import font, messagebox, ttk
+from tkinter import filedialog, font, messagebox, ttk
 
 from cvmproject import SDK, user_directory
 from studio_session import save_json
@@ -29,6 +29,12 @@ def read_state(path):
 
 def preferences():
     data = {**DEFAULTS, **read_state(user_directory()/'preferences.json')}
+    return data if valid_preferences(data) else DEFAULTS.copy()
+
+
+def valid_preferences(data):
+    if not isinstance(data, dict) or data.keys() != DEFAULTS.keys():
+        return False
     keys = data['keys']
     if (not isinstance(keys, dict) or keys.keys() != KEYS.keys() or
             not all(isinstance(k, str) and re.fullmatch(r'F(?:[2-9]|1[01])|Escape', k)
@@ -37,8 +43,8 @@ def preferences():
             or type(data['size']) is not int or data['size'] not in (0, *range(8, 25))
             or type(data['indent']) is not int or not 1 <= data['indent'] <= 8
             or type(data['tabs']) is not bool or type(data['reopen']) is not bool):
-        return DEFAULTS.copy()
-    return data
+        return False
+    return True
 
 
 def personal_theme():
@@ -138,7 +144,8 @@ class Preferences(tk.Toplevel):
         ttk.Label(self, text='Restart Studio to apply changes.').pack()
         buttons = ttk.Frame(self, padding=10)
         buttons.pack(fill='x')
-        for name, action in [('Restore defaults', lambda: self.fill(DEFAULTS)), ('Cancel', self.destroy), ('Save', self.save)]:
+        for name, action in [('Import…', self.import_file), ('Export…', self.export_file),
+                             ('Restore defaults', lambda: self.fill(DEFAULTS)), ('Cancel', self.destroy), ('Save', self.save)]:
             ttk.Button(buttons, text=name, command=action).pack(side='left', padx=4)
         self.grab_set()
 
@@ -146,13 +153,41 @@ class Preferences(tk.Toplevel):
         for name, var in self.values.items():
             var.set(data['keys'][name] if name in KEYS else data[name])
 
-    def save(self):
+    def import_file(self):
+        name = filedialog.askopenfilename(parent=self, filetypes=[('Preferences', '*.json')])
+        if name:
+            data = read_state(Path(name))
+            if valid_preferences(data):
+                self.fill(data)
+            else:
+                messagebox.showerror('Preferences', 'Invalid preferences file', parent=self)
+
+    def export_file(self):
+        data = self.collect()
+        if data:
+            name = filedialog.asksaveasfilename(parent=self, defaultextension='.json')
+            if name:
+                try:
+                    save_json(Path(name), data)
+                except (ValueError, OSError) as error:
+                    messagebox.showerror('Preferences', str(error), parent=self)
+
+    def collect(self):
         data = {name: var.get() for name,var in self.values.items()}
         data['keys'] = {k:data.pop(k) for k in KEYS}
         if len(set(data['keys'].values())) != len(KEYS):
-            return messagebox.showerror('Preferences', 'Each shortcut must be unique.', parent=self)
+            messagebox.showerror('Preferences', 'Each shortcut must be unique.', parent=self)
+            return None
         for key in ('size', 'indent'):
             data[key] = int(data[key])
+        if valid_preferences(data):
+            return data
+        messagebox.showerror('Preferences', 'Check preference values.', parent=self)
+
+    def save(self):
+        data = self.collect()
+        if not data:
+            return
         try:
             save_json(user_directory()/'preferences.json', data)
         except OSError as error:

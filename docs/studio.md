@@ -531,3 +531,15 @@ Breakpoints tab for IDs and hit counts. The debugger sends Studio a startup
 map of PC, translation unit, line and full path. Studio sets the first PC
 for each unambiguous location, including names with spaces and repeated
 basenames. Formatting preserves the requested line numbers.
+
+### Project and preference management
+
+Cancel at the unsaved-changes prompt to keep the current project without
+creating a destination. Recent → Remove from list forgets a project without
+deleting files. Opening a missing entry also offers removal.
+
+In File → Preferences, Export writes the current dialog values to JSON.
+Import validates the entire file before changing the dialog. Restore defaults
+resets the dialog. Choose Save and restart to activate changes. The file
+includes editor preferences and key mappings. Project files, paths from
+Recent and theme color definitions stay separate.

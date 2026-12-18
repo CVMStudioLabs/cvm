@@ -279,13 +279,13 @@ class Wizard(tk.Toplevel):
         name = self.names[self.list.curselection()[0]]
         folder = filedialog.asksaveasfilename(parent=self, initialfile=name,
                                               title='Choose a new project directory')
-        if folder:
+        if folder and self.app.confirm():
             try:
                 path = create(name, Path(folder))
             except OSError as error:
                 messagebox.showerror('New project', str(error), parent=self)
                 return
             self.destroy()
-            self.app.load(path)
+            self.app.load(path, confirmed=True)
             if self.app.session and self.app.session.path == path.resolve():
                 self.app.preferences()

@@ -362,10 +362,10 @@ class Desktop:
             return
         name = filedialog.asksaveasfilename(title='Choose a new project directory',
                                             initialfile='hello')
-        if name:
+        if name and self.confirm():
             try:
                 target = {'desktop': 'vm', 'hello': 'sim-pico2'}.get(kind)
-                self.load(new_project(Path(name), target))
+                self.load(new_project(Path(name), target), confirmed=True)
             except (ValueError, OSError, TypeError, RecursionError) as error:
                 messagebox.showerror('Cannot create project', str(error))
 
@@ -428,15 +428,17 @@ class Desktop:
         if self.job:
             self.status.set('Stop the session to change projects')
             return
+        if not self.confirm():
+            return
         folder = Path.home()/'CVM'/name
         path = folder/'project.json'
         try:
-            self.load(path if path.exists() else create(name, folder))
+            self.load(path if path.exists() else create(name, folder), confirmed=True)
         except OSError as error:
             messagebox.showerror('Example', str(error))
 
-    def load(self, path):
-        if not self.confirm():
+    def load(self, path, confirmed=False):
+        if not confirmed and not self.confirm():
             return
         try:
             session = Session(path)
@@ -483,8 +485,25 @@ class Desktop:
 
     def recent_menu(self):
         self.recent.delete(0, 'end')
+        forget = tk.Menu(self.recent, tearoff=False)
         for item in self.paths:
-            self.recent.add_command(label=str(item), command=lambda p=item: self.load(p))
+            label = str(item) + ('' if item.is_file() else ' (missing)')
+            self.recent.add_command(label=label, command=lambda p=item: self.open_recent(p))
+            forget.add_command(label=str(item), command=lambda p=item: self.forget_recent(p))
+        if self.paths:
+            self.recent.add_separator()
+            self.recent.add_cascade(label='Remove from list', menu=forget)
+
+    def forget_recent(self, path):
+        self.paths.remove(path)
+        self.recent_menu()
+        workspace.remember(self)
+
+    def open_recent(self, path):
+        if path.is_file():
+            self.load(path)
+        elif messagebox.askyesno('Missing project', 'Remove missing project from list?\n' + str(path)):
+            self.forget_recent(path)
 
     def settings(self):
         plan = self.session.plan
