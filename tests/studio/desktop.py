@@ -335,4 +335,23 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     editing.checkpoint(app)
     assert editing.recovery_file(app.editors[1]).exists()
     editing.discard(app)
+    # Exercise widget/class binding order, including cancelled dialogs.
+    t = app.editors[1].text
+    t.focus_force()
+    t.mark_set('insert', '2.3')
+    root.update()
+    before = t.get('1.0', 'end')
+    mod = 'Command' if sys.platform == 'darwin' else 'Control'
+    with patch('studio_desktop.filedialog.askopenfilename', return_value='') as opened, \
+         patch('studio_editing.Search') as searched:
+        for key in ('o', 'h'):
+            t.event_generate('<%s-%s>' % (mod, key))
+            root.update()
+            assert t.get('1.0', 'end') == before
+        opened.assert_called_once()
+        searched.assert_called_once()
+    for reserved in ('F1', 'F12'):
+        workspace.save_json(workspace.user_directory()/'preferences.json',
+                            dict(keys=dict(workspace.KEYS, Run=reserved)))
+        assert workspace.preferences()['keys'] == workspace.KEYS
     root.destroy()

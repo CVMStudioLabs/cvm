@@ -31,7 +31,7 @@ def preferences():
     data = {**DEFAULTS, **read_state(user_directory()/'preferences.json')}
     keys = data['keys']
     if (not isinstance(keys, dict) or keys.keys() != KEYS.keys() or
-            not all(isinstance(k, str) and re.fullmatch(r'F(?:[1-9]|1[0-2])|Escape', k)
+            not all(isinstance(k, str) and re.fullmatch(r'F(?:[2-9]|1[01])|Escape', k)
                     for k in keys.values()) or len(set(keys.values())) != len(KEYS) or
             not isinstance(data['family'], str) or data['palette'] not in ('Personal', 'Light', 'Dark')
             or type(data['size']) is not int or data['size'] not in (0, *range(8, 25))
@@ -122,7 +122,7 @@ class Preferences(tk.Toplevel):
                                           ('size', 'Size (0 uses theme)', [0, *range(8,25)]),
                                           ('palette', 'Theme', ['Personal', 'Light', 'Dark']),
                                           ('indent', 'Indent width', list(range(1,9)))]),
-                              ('Shortcuts', [(k,k, ['Escape', *['F%d'%i for i in range(1,13)]]) for k in KEYS])]:
+                              ('Shortcuts', [(k,k, ['Escape', *['F%d'%i for i in range(2,12)]]) for k in KEYS])]:
             page = ttk.Frame(pages, padding=15)
             pages.add(page, text=title)
             for i, (name, label, options) in enumerate(fields):
