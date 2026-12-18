@@ -1,4 +1,6 @@
 """Editor commands, project search and private crash recovery."""
+import difflib
+import json
 import hashlib
 import os
 from pathlib import Path
@@ -7,7 +9,7 @@ import tempfile
 import tkinter as tk
 from tkinter import messagebox, ttk
 
-from studio_session import Buffer
+from studio_session import Buffer, recovery_path
 
 
 def replace(text, start, end, value):
@@ -151,9 +153,7 @@ class Search(tk.Toplevel):
 
 
 def recovery_file(e):
-    root = e.app.session.local.parent
-    name = hashlib.sha256(str(e.buf.path).encode()).hexdigest()
-    return root/('recover-'+name+'.txt')
+    return recovery_path(e.app.session.local, e.buf.path)
 
 
 def checkpoint(app):
@@ -164,7 +164,9 @@ def checkpoint(app):
                 if e.buf.dirty:
                     path.parent.mkdir(exist_ok=True)
                     with tempfile.NamedTemporaryFile(dir=path.parent,delete=False) as out:
-                        out.write(e.buf.text.encode())
+                        out.write(json.dumps(dict(
+                            base=hashlib.sha256(e.buf.original).hexdigest(),
+                            text=e.buf.text, eol=e.buf.eol), ensure_ascii=False).encode())
                     os.replace(out.name,path)
                 else:
                     path.unlink(missing_ok=True)
@@ -179,8 +181,25 @@ def recover(app):
         if path.is_file() and not path.is_symlink() and not path.parent.is_symlink():
             try:
                 text = path.read_text(encoding='utf-8')
-                if text != e.buf.text and messagebox.askyesno('Recovery','Restore edits to '+e.buf.path.name+'?'):
-                    replace(e.text,'1.0','end-1c',text)
+                try:
+                    record = json.loads(text)
+                except ValueError:
+                    record = None
+                digest = hashlib.sha256(e.buf.original).hexdigest()
+                if (not isinstance(record, dict) or record.get('base') != digest or
+                        not isinstance(record.get('text'), str) or
+                        record.get('eol') not in ('\n', '\r\n')):
+                    # Preserve legacy and divergent copies for manual review.
+                    archive = path.with_name('conflict-' + os.urandom(8).hex() + '-' + path.name)
+                    path.rename(archive)
+                    messagebox.showwarning('Recovery', 'Disk version differs or origin unknown. '
+                                           'Saved recovery copy for comparison at ' + str(archive))
+                    continue
+                if ((record['text'], record['eol']) != (e.buf.text, e.buf.eol)
+                        and messagebox.askyesno('Recovery','Restore edits to '+e.buf.path.name+'?')):
+                    e.buf.eol = record['eol']
+                    replace(e.text,'1.0','end-1c',record['text'])
+                    app.labels()
                 else:
                     path.unlink()
             except (OSError, UnicodeError):
@@ -213,3 +232,37 @@ def reload_file(app):
     replace(e.text,'1.0','end-1c',fresh.text)
     e.text.edit_reset()
     app.labels()
+
+
+def compare_disk(app):
+    """Resolve against the exact snapshot shown. Later writes still recheck it."""
+    if app.job or not app.editors:
+        return
+    e = app.editors[app.tabs.index('current')]
+    try:
+        disk = Buffer(e.buf.path)
+    except (OSError, UnicodeError) as error:
+        return messagebox.showerror('Compare', str(error))
+    view = tk.Toplevel(app.root)
+    view.title('Compare with disk — ' + disk.path.name)
+    view.transient(app.root)
+    bar = ttk.Frame(view)
+    bar.pack(side='bottom', fill='x')
+    diff = tk.Text(view, width=80, height=24)
+    diff.pack(fill='both', expand=True)
+    lines = difflib.unified_diff(disk.text.splitlines(True), e.buf.text.splitlines(True),
+                                 fromfile='Disk', tofile='Editor')
+    diff.insert('end', ''.join(lines) or 'Text is identical')
+    diff.configure(state='disabled')
+
+    def keep():
+        e.buf.original, e.buf.saved, e.buf.saved_eol = disk.original, disk.text, disk.eol
+        app.labels()
+        view.destroy()
+        app.status.set('Editor retained. Save to overwrite the compared disk version.')
+
+    ttk.Button(bar, text='Keep editor', command=keep).pack(side='left')
+    ttk.Button(bar, text='Reload from disk',
+               command=lambda: (view.destroy(), reload_file(app))).pack(side='left')
+    ttk.Button(bar, text='Cancel', command=view.destroy).pack(side='right')
+    view.grab_set()

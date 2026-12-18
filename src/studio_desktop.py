@@ -236,6 +236,7 @@ class Desktop:
         for label,mode in [('Indent','indent'),('Unindent','unindent'),('Toggle comment','comment'),
                            ('Trim trailing spaces','trim'),('Use LF','LF'),('Use CRLF','CRLF')]:
             source.add_command(label=label,command=lambda m=mode:editing.transform(self,m))
+        source.add_command(label='Compare with disk…', command=lambda: editing.compare_disk(self))
         source.add_command(label='Reload from disk',command=lambda:editing.reload_file(self))
         source.add_command(label='Toggle bookmark',command=lambda:self.bookmark(True))
         source.add_command(label='Next bookmark',command=lambda:self.bookmark(False))

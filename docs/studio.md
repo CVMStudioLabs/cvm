@@ -508,3 +508,13 @@ Cancelling either leaves the source intact. F1 opens help and F12 looks up
 definitions. Preferences offers F2 through F11 and Escape for custom bindings.
 Conflicting hand-edited preferences fall back to defaults. Restart after
 changing preferences to refresh the welcome screen and bindings.
+
+### Resolving external changes
+
+Save and build check the disk copy. Use Source → Compare with disk to review
+a unified diff. Keep editor acknowledges that snapshot and allows the next
+save to replace it. Reload reads the disk copy. Cancel leaves both unchanged.
+Checkpoints contain UTF-8 JSON with the text, newline convention and the
+original file digest. Automatic saves retire checkpoints immediately. If a
+checkpoint predates the disk version or lacks a digest, Studio preserves it
+as a private conflict file and reports its location for manual comparison.
