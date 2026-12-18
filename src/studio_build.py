@@ -35,6 +35,8 @@ def compile_unit(source, flags, folder, debug):
 def build(args, folder):
     if args[0] == '--archive':
         flags = ['-DCVM_NO_FLOAT'] if os.getenv('CVM_FLOAT') == 'OFF' else []
+        if Path(args[1]).name == 'libfixed_hal.cva':
+            flags.append('-DCVM_FIXED_HAL')
         objects = [compile_unit(Path(name), flags, folder, False) for name in args[2:]]
         Path(args[1]).write_bytes(b'CVA1\n' + b''.join(objects))
         return

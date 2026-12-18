@@ -1,3 +1,4 @@
+#include "../../include/cvm_fixed_ops.h"
 #include "fp_ops.h"
 #include "hal/hal.h"
 #include "cells.h"
@@ -230,5 +231,38 @@ CASE(float_words) {
   CHECK(hal.services[CVM_FLOAT_OP].call(&hal, args, &result) < 0);
   args[0] = 255;
   CHECK(hal.services[CVM_FLOAT_OP].call(&hal, args, &result) < 0);
+  return 0;
+}
+
+CASE(fixed_binding) {
+  setup();
+  CHECK(!cvm_hal_available(&hal, CVM_FIXED_OP, 0));
+  cvm_hal_fixed(&hal, &vm);
+  CHECK(cvm_hal_available(&hal, CVM_FIXED_OP, 0));
+  CHECK(hal.services[CVM_FIXED_OP].arity == 7);
+  cvm_hal_fixed(&hal, NULL);
+  CHECK(!cvm_hal_available(&hal, CVM_FIXED_OP, 0));
+  return 0;
+}
+
+CASE(fixed_validation) {
+  Word args[] = {CVM_FX_DIV, 1, 0, 0, 16, FX_SATURATE, 61};
+  Word out = 123;
+  setup();
+  cvm_hal_fixed(&hal, &vm);
+  CHECK(hal.services[CVM_FIXED_OP].call(&hal, args, &out) < 0);
+  args[6] = 0;
+  CHECK(hal.services[CVM_FIXED_OP].call(&hal, args, &out) < 0);
+  args[6] = 60;
+  args[0] = 99;
+  CHECK(hal.services[CVM_FIXED_OP].call(&hal, args, &out) < 0);
+  args[0] = CVM_FX_DIV;
+  args[5] = FX_WRAP + 1;
+  CHECK(hal.services[CVM_FIXED_OP].call(&hal, args, &out) < 0);
+  CHECK(memory[60] == 0xa5 && memory[61] == 0xa5 && out == 123);
+  args[5] = FX_SATURATE;
+  CHECK(!hal.services[CVM_FIXED_OP].call(&hal, args, &out));
+  CHECK(out == 0x7fffffffu && memory[60] == (0xa5 | FX_DIVZERO));
+  CHECK(memory[61] == 0xa5 && memory[63] == 0xa5);
   return 0;
 }

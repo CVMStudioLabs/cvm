@@ -25,7 +25,7 @@ prints `Length = 5.00`.
 | Directory | Contents |
 | --- | --- |
 | `bin/` | The driver, compiler stages, linker, VM and any CMake test executables |
-| `lib/` | Native libraries `libcvm_core.a`, `libcvm_hal.a`, `libcvm_sim.a` and guest archives `libguest.cva`, `libperipherals.cva` |
+| `lib/` | Native libraries `libcvm_core.a`, `libcvm_hal.a`, `libcvm_sim.a` and guest archives `libguest.cva`, `libperipherals.cva`, `libm.cva`, `libfixed.cva`, `libfixed_hal.cva` |
 | `build/` | Object files, temporary compiler files, CMake configuration and test artifacts |
 
 The default `make` creates all three directories. **`make clean` removes all

@@ -12,7 +12,7 @@ TOOLS = bin/cvmpp bin/cvmscan bin/cvmparse bin/cvmgen bin/cvmld
 HEADERS = src/fp_bits.h src/fp_ops.h src/gen_float.h src/tool_version.h src/cvm_version.h include/cvm_version.h src/checksum.h src/promote.h src/common.h src/tree.h src/lex.h src/isa.h src/cvm.h src/opt.h src/alu.h src/profile.h src/debug.h src/names.h
 
 .PHONY: all clean test check compare llvm
-all: lib/libm.cva bin/cvmlab bin/cvmstudio lib/libfixed.cva lib/libguest.cva lib/libperipherals.cva bin/cvm bin/cvmagent bin/cvmdbg bin/cvmcc bin/cvmar $(TOOLS) lib
+all: lib/libm.cva bin/cvmlab bin/cvmstudio lib/libfixed.cva lib/libfixed_hal.cva lib/libguest.cva lib/libperipherals.cva bin/cvm bin/cvmagent bin/cvmdbg bin/cvmcc bin/cvmar $(TOOLS) lib
 
 bin lib build/make:
 	mkdir -p $@
@@ -30,8 +30,8 @@ build/make/profile.o: src/core.c $(HEADERS) | build/make
 build/make/step.o: src/core.c $(HEADERS) | build/make
 	$(CC) $(CPPFLAGS) $(CFLAGS) -std=c89 -pedantic-errors -DCVM_STEP -c $< -o $@
 
-HAL_OBJECTS = $(addprefix build/make/hal/,$(addsuffix .o,hal floating events console buffer gpio uart timer spi i2c))
-HAL_HEADERS = src/hal/decimal.h src/hal/math_ops.h include/cvm_math_ops.h src/fp_bits.h src/fp_ops.h src/cvm_version.h include/cvm_version.h src/hal/hal.h src/hal/events.h src/cvm.h include/cvm_stream.h include/cvm_devices.h
+HAL_OBJECTS = $(addprefix build/make/hal/,$(addsuffix .o,hal fixed floating events console buffer gpio uart timer spi i2c))
+HAL_HEADERS = libraries/fixed/wide_impl.h include/cvm_fixed_ops.h src/hal/decimal.h src/hal/math_ops.h include/cvm_math_ops.h src/fp_bits.h src/fp_ops.h src/cvm_version.h include/cvm_version.h src/hal/hal.h src/hal/events.h src/cvm.h include/cvm_stream.h include/cvm_devices.h
 SIM_DIR = platform/linux/sim
 SIM_HEADERS = src/sim/tmp102.h src/sim/i2c.h src/sim/emc2101.h src/sim/ssd1306.h
 build/make/sim_%.o: src/sim/%.c $(SIM_HEADERS) $(HAL_HEADERS) | build/make
@@ -141,8 +141,8 @@ benchmark-python: all bin/cvmbench
 lib/libm.cva: src/runtime/errno.c scripts/math-library $(wildcard libraries/math/*.[ch] include/*.h) bin/cvmcc bin/cvmar $(TOOLS) | lib
 	sh scripts/math-library
 
-lib/libfixed.cva: scripts/fixed-library $(wildcard libraries/fixed/*.[ch] include/*.h) bin/cvmcc bin/cvmar $(TOOLS) | lib
-	sh scripts/fixed-library
+lib/libfixed.cva lib/libfixed_hal.cva: scripts/fixed-library $(wildcard libraries/fixed/*.[ch] include/*.h) bin/cvmcc bin/cvmar $(TOOLS) | lib
+	sh scripts/fixed-library $(patsubst lib/lib%.cva,%,$@)
 
 lib/libguest.cva: scripts/guest-library $(wildcard src/runtime/*.c include/*.h) bin/cvmcc bin/cvmar $(TOOLS) | lib
 	CVM_FLOAT=$(CVM_FLOAT) sh scripts/guest-library

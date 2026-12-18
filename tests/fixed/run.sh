@@ -6,7 +6,7 @@ trap 'rm -rf "$d"' EXIT
 source=examples/fixed/$1.c
 if test -f "tests/fixed/$1.c"; then source=tests/fixed/$1.c; fi
 for opt in -O0 -O1 -O2; do
-    bin/cvmcc "$opt" -Ilibraries/fixed "$source" -lfixed -o "$d/check.cvm"
+    bin/cvmcc "$opt" -Ilibraries/fixed "$source" "-l${2:-fixed}" -o "$d/check.cvm"
     bin/cvm --verify "$d/check.cvm"
     bin/cvm "$d/check.cvm" >"$d/out"
     if test "$1" = decimal; then test "$(cat "$d/out")" = 25.00; fi
