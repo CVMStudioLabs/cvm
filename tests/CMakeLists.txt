@@ -391,3 +391,11 @@ if(UNIX AND Python3_Interpreter_FOUND AND NOT CMAKE_CROSSCOMPILING)
     set_tests_properties(fixed.reference.${group} PROPERTIES LABELS "vm;fixed;reference" TIMEOUT 60)
   endforeach()
 endif()
+
+if(UNIX AND Python3_Interpreter_FOUND AND NOT CMAKE_CROSSCOMPILING)
+  foreach(work addition multiply divide lerp sensor math)
+    add_test(NAME numeric.${work} COMMAND "${Python3_EXECUTABLE}"
+      "${PROJECT_SOURCE_DIR}/benchmarks/compare_numeric.py" --workload ${work} --trials 1)
+    set_tests_properties(numeric.${work} PROPERTIES LABELS "vm;benchmark" TIMEOUT 120)
+  endforeach()
+endif()

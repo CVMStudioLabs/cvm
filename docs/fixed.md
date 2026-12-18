@@ -51,6 +51,9 @@ Invalid addresses, operation codes or modes fail the native call. Invalid
 scales return zero with FX_INVALID. The HAL stores no arithmetic state
 between calls. New and existing portable bytecode use the same interpreter.
 
+See the [numeric comparison](benchmarks.md#numeric-comparison) for timing,
+accuracy and guest memory measurements.
+
 ## Errors
 
 fx_set_mode selects FX_SATURATE (default), FX_CHECKED or FX_WRAP. It returns

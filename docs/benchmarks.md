@@ -154,3 +154,92 @@ instructions or hardware acceleration:
 | --- | ---: | ---: | ---: | ---: | ---: |
 | fixed | 3,608 | 3,098,032 | 43 | 48 | 4 |
 | fixed_math | 5,412 | 1,444,138 | 45 | 60 | 7 |
+
+## Numeric comparison
+
+Run the full comparison on a POSIX host with Python 3.8 or newer and the
+normal build tools. Use either Make or a Release CMake build. No board or
+third-party Python packages are required.
+
+```sh
+make benchmark-numeric
+```
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --target benchmark-numeric
+```
+
+For a shorter run after building, try
+`python3 benchmarks/compare_numeric.py --workload sensor --trials 1`.
+Choose addition, multiply, divide, lerp, sensor or math. The driver uses
+the runtime's `--float-support` result to omit float and double when
+CVM_FLOAT is disabled. With testing enabled, run `cmake --build build
+--target test-binaries` followed by `ctest --test-dir build -L benchmark`
+to check each workload separately. Tests check results without enforcing
+a machine-dependent timing threshold.
+
+### What the rows measure
+
+* **fixed** uses the [portable Q16.16 library](fixed.md). **fixed_hal**
+  links the same C program with `-lfixed_hal`. The native service uses
+  integer operations and preserves rounding and overflow behavior.
+* **inline** uses bounded integer shortcuts, including 3/2 for the constant
+  1.5. This variant truncates sensor calculations and omits overflow
+  checks. There is no comparable integer shortcut for the math sweep.
+* **float** and **double** use the [floating services](floating-point.md).
+  Float math wrappers call the double library and narrow the result.
+
+[Arithmetic](../benchmarks/numeric/arithmetic.c) alternates 3 and 6 for
+4,000 iterations, adding, multiplying or dividing by 1.5, or interpolating
+one quarter of the way toward 6. Each iteration accumulates its answer.
+The exact expected total is checked as a Q16.16 word. Timings include loop
+control, accumulation and function calls.
+
+The [sensor](../benchmarks/numeric/sensor.c) and
+[math](../benchmarks/numeric/math.c) variants use the same input sequences
+as the fixed-point workloads above. An untimed build writes the exact
+little-endian representation of each result. The Python driver checks
+every sample against a binary64 reference and calculates the expected
+checksum for the timed build. Both fixed libraries must also match the
+established checksums. The reported maximum absolute error is in output
+units, before checksum quantization. For arithmetic, zero indicates the
+exact total matched.
+
+### Reading the report
+
+All guests use `-O2 --gc-sections`. The driver verifies each image against
+the same resource limits as benchmark-fixed. `cvmbench --numeric` binds
+the numeric services and profiles and warms up the VM before timing.
+Each trial takes nine CPU-time samples. Short runs repeat whole executions
+in batches targeting at least 3.5 million guest instructions, capped at
+1,024 runs per batch. Each execution checks the full 32-bit result.
+The table reports milliseconds per execution, using the median of three
+trial medians with reproducibly shuffled order. Speedup is the portable
+fixed time divided by the row's time.
+
+Image bytes, guest instructions, register words, stack bytes and frames
+describe guest resource use. Timing includes native work. The guest
+instruction count excludes native code, and image size excludes the
+firmware needed to provide the services.
+
+### Example desktop measurements
+
+Release build on a Ryzen 9 5900X under Linux, pinned to one logical CPU.
+Values are milliseconds per workload. Rerun on the intended target before
+using these results to estimate a hardware budget.
+
+| Workload | Portable fixed | HAL fixed | HAL speedup | Inline | Float | Double |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Addition | 1.421 | 0.887 | 1.60× | 0.363 | 0.605 | 0.999 |
+| Multiplication | 3.682 | 0.891 | 4.13× | 0.333 | 0.599 | 0.995 |
+| Division | 11.037 | 0.998 | 11.06× | 0.332 | 0.600 | 0.989 |
+| Interpolation | 4.430 | 0.998 | 4.44× | 0.438 | 1.081 | 1.520 |
+| Sensor filter | 16.285 | 1.876 | 8.68× | 0.290 | 1.168 | 1.421 |
+| Math sweep | 7.768 | 5.784 | 1.34× | — | 0.386 | 0.338 |
+
+The sensor image shrank from 3,608 to 844 bytes with the HAL and peak
+guest stack fell from 48 to 24 bytes. Both fixed builds had a maximum
+sensor error of 0.0000234. The inline version reached 0.0000442. The math
+sweep still computes trigonometry, vector length and much of the logarithm
+in guest code, which limits the gain from accelerating its primitives.
