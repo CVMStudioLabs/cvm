@@ -5,6 +5,7 @@
  */
 #ifndef CVM_GEN_FLOAT_H
 #define CVM_GEN_FLOAT_H
+#include "alu.h"
 #include "cvm_devices.h"
 #include "fp_ops.h"
 
@@ -56,27 +57,93 @@ static Value real_immediate(double value, Type *type) {
   }
 }
 
-static double real_constant(Node *n) {
+/* Preserve the type at every step of a static initializer. Integers use
+   the same 32-bit ALU as executable expressions until promoted. */
+typedef struct {
+  int width, uns;
+  Word bits;
+  double real;
+} InitialNumber;
+
+static double as_real(InitialNumber x) {
+  if (x.width)
+    return x.real;
+  if (!x.uns && (x.bits & SIGN))
+    return -(double)(0u - x.bits);
+  return (double)x.bits;
+}
+
+static InitialNumber initial_number(Node *n) {
+  InitialNumber x = {0, 0, 0, 0}, y;
+  int op;
   Type *t;
-  if (IS(n, "num") && real_literal(n->s))
-    return decimal_literal(n->s, &t);
-  if (IS(n, "unary") && EQS(n->s, "-"))
-    return -real_constant(n->a);
-  if (IS(n, "unary") && EQS(n->s, "+"))
-    return real_constant(n->a);
-  if (IS(n, "binary")) {
-    double a = real_constant(n->a), b = real_constant(n->b);
+  char *name;
+  double a, b;
+  if (IS(n, "num") && real_literal(n->s)) {
+    x.real = decimal_literal(n->s, &t);
+    x.width = t->size;
+  } else if (IS(n, "cast")) {
+    t = shape(n->b, base_type(n->a), &name);
+    if (t->kind != 'd')
+      error("expected floating initializer cast");
+    x = initial_number(n->c);
+    x.real = as_real(x);
+    x.width = t->size;
+    if (x.width == 4)
+      x.real = (float)x.real;
+  } else if (IS(n, "unary") && (EQS(n->s, "-") || EQS(n->s, "+"))) {
+    x = initial_number(n->a);
+    if (EQS(n->s, "-")) {
+      if (x.width)
+        x.real = -x.real;
+      else
+        x.bits = 0u - x.bits;
+    }
+  } else if (IS(n, "binary")) {
+    x = initial_number(n->a);
+    y = initial_number(n->b);
     if (EQS(n->s, "+"))
-      return a + b;
-    if (EQS(n->s, "-"))
-      return a - b;
-    if (EQS(n->s, "*"))
-      return a * b;
-    if (EQS(n->s, "/") && b != 0)
-      return a / b;
-    error("invalid floating initializer");
+      op = ADD;
+    else if (EQS(n->s, "-"))
+      op = SUB;
+    else if (EQS(n->s, "*"))
+      op = MUL;
+    else if (EQS(n->s, "/"))
+      op = x.uns || y.uns ? UDIV : SDIV;
+    else {
+      error("invalid floating initializer");
+      return x;
+    }
+    if (!x.width && !y.width) {
+      if (arithmetic_error(op, y.bits))
+        error("invalid integer initializer");
+      x.bits = calculate(op, x.bits, y.bits);
+      x.uns |= y.uns;
+      return x;
+    }
+    a = as_real(x);
+    b = as_real(y);
+    if (y.width > x.width)
+      x.width = y.width;
+    if (x.width == 4) {
+      a = (float)a;
+      b = (float)b;
+    }
+    if (op == ADD)
+      x.real = a + b;
+    else if (op == SUB)
+      x.real = a - b;
+    else if (op == MUL)
+      x.real = a * b;
+    else
+      x.real = a / b;
+    if (x.width == 4)
+      x.real = (float)x.real;
+  } else {
+    x.bits = constant(n);
+    x.uns = IS(n, "num") && (strpbrk(n->s, "uU") || x.bits > 2147483647UL);
   }
-  return (double)constant(n);
+  return x;
 }
 
 static int wide_real(Type *t) { return t->kind == 'd' && t->size == 8; }

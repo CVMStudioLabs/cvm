@@ -45,10 +45,12 @@ destination. Bit 8 selects double inputs (or the result for integer to
 real conversion). The HAL checks every double address. See
 [operation numbers](../src/fp_ops.h). The CVM2 image version is unchanged.
 
-Static initialization supports decimal literals and simple arithmetic.
+Static floating initialization supports decimal literals, floating casts,
+unary signs and the four basic arithmetic operations. Each intermediate
+uses the operand types. For example, `double x = 1 / 2` gives zero and
+`double y = 1.0 / 2` gives 0.5. See [rounding steps](../examples/float/rounding_steps.c).
 The compiler does not implement extended precision, a floating environment
-API or general constant folding. Use executable expressions for calculations
-that depend on intermediate rounding.
+API or general constant folding.
 
 ## Math library
 

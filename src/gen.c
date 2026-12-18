@@ -11,7 +11,7 @@
 typedef struct Type Type;
 typedef struct Sym Sym;
 
-/* Type kinds: i integer, v void, p pointer, a array, f function, s record.
+/* Type kinds: i integer, d real, v void, p pointer, a array, f function, s record.
    A Value carries a register and its type. place() yields an address,
    load() converts it to an rvalue. Struct values travel by address. */
 struct Type {
@@ -602,11 +602,52 @@ static int pack_args(Type *function, int *argv, Type **types, int count) {
   }
   return count;
 }
+/* Defer the end of the true branch until both types are known. This keeps
+   conversions in the selected branch even when optimizing a direct return. */
+static Value conditional(Node *n, int returning) {
+  char *other = label(), *done = returning ? NULL : label();
+  int r = returning ? 0 : regno++;
+  Record **split, **end, *second;
+  Value x, y;
+  Type *common = NULL;
+
+  zero(truth(eval(n->a)), other);
+  x = eval(n->b);
+  split = tail;
+  mark(other);
+  y = eval(n->c);
+  if (x.t->kind == 'd' || y.t->kind == 'd')
+    common = common_real(x.t, y.t);
+  if (noemit)
+    return val(r, common ? common : x.t);
+
+  second = *split;
+  end = tail;
+  tail = split;
+  if (common) x = convert(x, common);
+  if (returning)
+    ins(RET, convert(x, ret_type).r, 0, 0);
+  else {
+    ins(MOV, r, x.r, 0);
+    jump(done);
+  }
+  *tail = second;
+  tail = end;
+  if (common) y = convert(y, common);
+  if (returning)
+    ins(RET, convert(y, ret_type).r, 0, 0);
+  else {
+    ins(MOV, r, y.r, 0);
+    mark(done);
+  }
+  return val(r, x.t);
+}
+
 static int va_register;
 static char *va_last;
 static Value eval(Node *n) {
   Value x, y;
-  char *s, *a, *b, *name, op[8];
+  char *s, *a, *name, op[8];
   int r, i, k, argv[128];
   Type *arg_types[128];
   Type *t;
@@ -749,34 +790,8 @@ static Value eval(Node *n) {
     ins(CALL, r, x.r, 0);
     return val(r, x.t->base->base);
   }
-  if (IS(n, "choose")) {
-    Record **before_move, **end, *move;
-    a = label();
-    b = label();
-    r = regno++;
-    zero(truth(eval(n->a)), a);
-    x = eval(n->b);
-    before_move = tail;
-    move = ins(MOV, r, x.r, 0);
-    jump(b);
-    mark(a);
-    y = eval(n->c);
-    if (x.t->kind == 'd' || y.t->kind == 'd') {
-      /* Both types are known now. Insert the first conversion in its
-         own branch so only the selected operand is evaluated. */
-      t = common_real(x.t, y.t);
-      end = tail;
-      tail = before_move;
-      x = convert(x, t);
-      if (!noemit) *tail = move;
-      tail = end;
-      move->b = x.r;
-      y = convert(y, t);
-    }
-    ins(MOV, r, y.r, 0);
-    mark(b);
-    return val(r, x.t);
-  }
+  if (IS(n, "choose"))
+    return conditional(n, 0);
   if (IS(n, "binary")) {
     x = eval(n->a);
     if (EQS(s, "&&") || EQS(s, "||")) {
@@ -1008,7 +1023,7 @@ static void initializer(Type *t, Node *n, int dest, int off) {
     return;
   }
   if (t->kind == 'd') {
-    real_data(off, real_constant(n), t);
+    real_data(off, as_real(initial_number(n)), t);
     return;
   }
   /* A casted integer zero (including stddef.h NULL) needs no relocation. */
@@ -1144,11 +1159,7 @@ struct Case {
 static Case **cases;
 static void scalar_return(Node *n) {
   if (level && IS(n, "choose")) {
-    char *other = label();
-    zero(truth(eval(n->a)), other);
-    scalar_return(n->b);
-    mark(other);
-    scalar_return(n->c);
+    conditional(n, 1);
   } else {
     Value result = convert(eval(n), ret_type);
     ins(RET, result.r, 0, 0);
