@@ -487,3 +487,13 @@ unless assigned to another action.
 Desktop Run and Debug can optionally [access host files](libc.md#desktop-files).
 Enable **Allow host file access** only for trusted code. The setting resets
 when you open a project and grants access beyond the project folder.
+
+## Fixed-point projects
+
+In Project settings → Linker choose **Add fixed-point library** and apply.
+The button copies target defaults into an explicit list when needed and
+adds fixed once. If you later switch boards, review that explicit list.
+Include fixed.h in your source. Open **Help → Fixed-point math** for the
+API. To inspect a signed word, use **Debug → Add fixed-point watch…** at
+a stop and specify its fractional bit count. See the
+[debugger guide](debugger.md#fixed-point-values).

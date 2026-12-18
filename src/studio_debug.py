@@ -20,6 +20,7 @@ class Inspector:
         for name, fn in [('Pause', self.pause), ('Run to cursor', lambda: self.location('until')),
                          ('Conditional breakpoint…', lambda: self.location('break')),
                          ('Add expression…', lambda: self.ask('observe', 'Expression')),
+                         ('Add fixed-point watch…', self.fixed_watch),
                          ('Watch writes…', lambda: self.ask('addwatch', 'Object')),
                          ('Set value…', self.assign),
                          ('Memory…', lambda: self.ask('mem', 'Offset and byte count', '0 32'))]:
@@ -55,6 +56,20 @@ class Inspector:
             arg = simpledialog.askstring('Debugger', title, initialvalue=initial, parent=self.app.root)
             if arg:
                 self.app.send(command + ' ' + arg)
+
+    def fixed_watch(self):
+        if not self.app.ready:
+            return
+        expr = simpledialog.askstring('Fixed-point watch', 'Integer expression',
+                                      parent=self.app.root)
+        if not expr or not expr.strip():
+            return
+        bits = simpledialog.askinteger('Fixed-point watch', 'Fractional bits (0–31)',
+                                       initialvalue=16, minvalue=0, maxvalue=31,
+                                       parent=self.app.root)
+        if bits is not None:
+            self.app.logs.select(self.boxes['probe'])
+            self.app.send(f'observeq {bits} {expr.strip()}')
 
     def location(self, command):
         if self.app.ready:

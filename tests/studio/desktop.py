@@ -96,6 +96,8 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     wait(lambda: not app.job)
     assert '-0.0625 C' in app.views['Console'].get('1.0', 'end')
     settings = Settings(app)
+    settings.add_fixed()
+    assert settings.entries('libraries') == ['peripherals', 'fixed']
     settings.oled.set('0x3c')
     settings.apply()
     root.update()
@@ -115,6 +117,13 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     assert any('sample' in line for line in app.locals)
     boxes = app.inspector.boxes
     assert boxes['frame'].size() and boxes['point'].size()
+    from unittest.mock import patch
+    with patch('studio_debug.simpledialog.askstring', return_value='sample + 1556480'), \
+         patch('studio_debug.simpledialog.askinteger', return_value=16):
+        app.inspector.fixed_watch()
+    wait(lambda: app.ready)
+    assert 'Q16.16 23.7500' in boxes['probe'].get(0), boxes['probe'].get(0)
+    command('unobserve')
     command('observe sample')
     command('set sample = 1')
     assert 'sample = 1' in boxes['probe'].get(0), boxes['probe'].get(0)
@@ -190,6 +199,11 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     assert app.host.winfo_ismapped() and not app.sim.winfo_ismapped()
     editor = app.editors[0]
     assert not app.allow_files.get()
+    options = Settings(app)
+    options.add_fixed()
+    options.add_fixed()
+    assert options.entries('libraries') == ['guest', 'fixed']
+    options.destroy()
     editor.text.delete('1.0', 'end')
     editor.text.insert('1.0', '#include <stdio.h>\nint main(void) { FILE *f = fopen("check.txt","w"); '
                        'if (!f) return 1; fprintf(f, "%d", 42); return fclose(f); }')

@@ -97,6 +97,7 @@ class Settings(tk.Toplevel):
         self.defaults = tk.BooleanVar(self, 'libraries' not in build)
         ttk.Checkbutton(linker, text='Use target defaults (guest on desktop, peripherals on boards)',
                         variable=self.defaults, command=self.library_state).pack(anchor='w')
+        ttk.Button(linker, text='Add fixed-point library', command=self.add_fixed).pack(anchor='w')
         self.lines(linker, 'libraries', 'Library names in link order', build)
         self.library_state()
         sim = self.page('Simulator')
@@ -153,6 +154,19 @@ class Settings(tk.Toplevel):
         box.pack(fill='both', expand=True, pady=(0, 5))
         box.insert('1.0', '\n'.join(map(str, data.get(key, []))))
         self.inputs[key] = box
+
+    def add_fixed(self):
+        if self.defaults.get():
+            names = ['guest' if TARGETS[self.target.get()] == 'vm' else 'peripherals']
+        else:
+            names = self.entries('libraries')
+        if 'fixed' not in names:
+            names.append('fixed')
+        self.defaults.set(False)
+        self.library_state()
+        box = self.inputs['libraries']
+        box.delete('1.0', 'end')
+        box.insert('1.0', '\n'.join(names))
 
     def library_state(self):
         self.inputs['libraries'].configure(state='disabled' if self.defaults.get() else 'normal')

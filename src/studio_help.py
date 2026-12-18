@@ -73,7 +73,7 @@ def install(app, menu):
     menu.add_cascade(label='Help', menu=help_menu)
     for label, topic in [('Studio manual', 'studio'), ('Debugger', 'debugger'),
                          ('Simulator', 'simulation'), ('Compiler', 'compiler'),
-                         ('Desktop C library', 'libc')]:
+                         ('Desktop C library', 'libc'), ('Fixed-point math', 'fixed')]:
         help_menu.add_command(label=label, command=lambda t=topic: manual(app, t))
     help_menu.add_command(label='About', command=lambda: messagebox.showinfo(
         'CVM Studio', 'CVM Studio %s\nANSI C compiler and VM\nPython %s · Tk %s' %

@@ -574,7 +574,32 @@ static void studio_local(void *context, const char *text) {
 
 /* Display-only expressions are distinct from write watchpoints. */
 static char probes[16][256];
+static int probe_bits[16];
 static unsigned probe_count;
+
+/* A negative scale selects the normal expression display. */
+static int observe(char *line) {
+  int bits = -1;
+  char *expr = line + 8;
+  if (probe_count == 16)
+    return -1;
+  line[strcspn(line, "\r\n")] = 0;
+  if (line[7] == 'q') {
+    Word q;
+    expr = strchr(line + 9, ' ');
+    if (!expr)
+      return -1;
+    *expr++ = 0;
+    if (!number(line + 9, &q) || q > 31)
+      return -1;
+    bits = (int)q;
+  }
+  if (!*expr)
+    return -1;
+  probe_bits[probe_count] = bits;
+  strcpy(probes[probe_count++], expr);
+  return 0;
+}
 
 static void studio_snapshot(void) {
   View v = view();
@@ -604,7 +629,9 @@ static void studio_snapshot(void) {
     DValue result;
     int ok = state.status == CVM_READY && evaluate(&v, probes[x], 0, &result);
     fprintf(stderr, "\036probe %s = ", probes[x]);
-    if (ok)
+    if (ok && probe_bits[x] >= 0 && result.type->kind == 'i')
+      show_fixed(result.value, probe_bits[x]);
+    else if (ok && probe_bits[x] < 0)
       value_show(&v, result);
     else
       fputs("<unavailable>", stderr);
@@ -766,10 +793,9 @@ int main(int argc, char **argv) {
         ch = getc(commands);
       } while (ch != EOF && ch != '\n');
       action = -1;
-    } else if (studio && !strncmp(line, "observe ", 8) && probe_count < 16) {
-      line[strcspn(line, "\r\n")] = 0;
-      strcpy(probes[probe_count++], line + 8);
-      action = 0;
+    } else if (studio && (!strncmp(line, "observe ", 8) ||
+                          !strncmp(line, "observeq ", 9))) {
+      action = observe(line);
     } else if (studio && !strncmp(line, "unobserve\n", 10)) {
       probe_count = 0;
       action = 0;

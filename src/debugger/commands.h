@@ -2,7 +2,26 @@
  * @brief Command handlers share the session owned by dbg.c. */
 #ifndef CVM_COMMANDS_H
 #define CVM_COMMANDS_H
+/* Render the exact binary fraction, even on hosts with 32-bit long.
+   Left-aligning the remainder gives the next digit in the high word of
+   remainder * 10. Split the product into half words to recover that digit. */
+static void show_fixed(Word raw, int bits) {
+  int negative = (raw >> 31) != 0;
+  Word magnitude = negative ? 0u - raw : raw;
+  Word fraction = bits ? magnitude << (32 - bits) : 0;
+  int digits = 0;
+  fprintf(stderr, "0x%08lx Q%d.%d %s%lu.", U(raw), 32 - bits, bits,
+          negative ? "-" : "", U(magnitude >> bits));
+  while (fraction || digits < 4) {
+    Word high = (fraction >> 16) * 10 + (((fraction & 65535u) * 10) >> 16);
+    fputc('0' + (int)(high >> 16), stderr);
+    fraction *= 10;
+    digits++;
+  }
+}
+
 static void help(void) {
+  fputs("fixed fractional-bits expression | signed Q format (0..31 bits)\n", stderr);
   fputs("break|tbreak location [if condition] | info breakpoints | "
         "enable|disable ID\n"
         "watch|addwatch|rwatch|cwatch object | info watches | unwatch [ID]\n",
@@ -36,6 +55,17 @@ static int command(char *line) {
   Word x = state.pc, y = 1, i;
   if (!cmd || *cmd == '#')
     return 0;
+  if (EQ(cmd, "fixed")) {
+    View v = view();
+    DValue value;
+    if (!number(strtok(NULL, sep), &x) || x > 31 ||
+        !evaluate(&v, strtok(NULL, "\r\n"), 0, &value) ||
+        value.type->kind != 'i')
+      return -1;
+    show_fixed(value.value, (int)x);
+    fputc('\n', stderr);
+    return 0;
+  }
   if (EQ(cmd, "print") || EQ(cmd, "p") || EQ(cmd, "ptype") || EQ(cmd, "set")) {
     View v = view();
     DValue value;

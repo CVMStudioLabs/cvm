@@ -127,3 +127,12 @@ convert the sensor's four fractional bits to Q16.16 and fx_to_string to
 generate the digits for both displays. Run `bin/cvmlab run thermometer`.
 Its manifest links peripherals and fixed. Previously copied Studio projects
 keep their own sources and library settings.
+
+## Studio and debugger
+
+Add the library from the Linker tab in Project settings. Set a breakpoint
+on the call to fx_to_string in the thermometer project. At that stop try
+`fixed 16 celsius` or add a fixed-point watch in the Debug menu. Use four
+fractional bits to inspect the original sensor count named value. Both
+interpretations should show the same temperature. The [debugger
+guide](debugger.md#fixed-point-values) explains the output.
