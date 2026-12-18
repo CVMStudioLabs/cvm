@@ -94,3 +94,16 @@ Very small results round to zero. Very large positive exponents outside
 the reduction interval (32 times ln 2) signal overflow and return the
 saturation endpoint or zero in checked and wrap modes. Use checked mode
 when the range is uncertain.
+
+## Angles
+
+fx_sin, fx_cos and fx_tan take radians. fx_atan and fx_atan2(y, x)
+return radians, with atan2 in (-pi, pi]. The zero vector returns zero
+with FX_DOMAIN. Each function has an explicit _q form. Choose enough
+integer bits for the angle and the result. In Q1.31 even +1 saturates.
+
+The guest uses a 31-step CORDIC rotation or vectoring loop. The quarter
+turn and angles are stored in Q2.30. Tangent divides before rescaling.
+Near odd multiples of pi/2 it is very sensitive to angle quantization.
+A computed zero cosine follows the division-by-zero policy. Do not rely
+on a rounded input to represent an exact pole.

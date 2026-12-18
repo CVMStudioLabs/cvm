@@ -103,4 +103,30 @@ fixed_t fx_log(fixed_t x);
 fixed_t fx_log10(fixed_t x);
 fixed_t fx_pow(fixed_t x, fixed_t y);
 #endif
+fixed_t fx_sin_q(fixed_t angle, int bits);
+fixed_t fx_cos_q(fixed_t angle, int bits);
+fixed_t fx_tan_q(fixed_t angle, int bits);
+fixed_t fx_atan_q(fixed_t x, int bits);
+fixed_t fx_atan2_q(fixed_t y, fixed_t x, int bits);
+#ifdef CVM_CUSTOM_FIXED_SCALE
+static fixed_t fx_sin(fixed_t angle) {
+  return fx_sin_q(angle, FIXED_FRAC_BITS);
+}
+static fixed_t fx_cos(fixed_t angle) {
+  return fx_cos_q(angle, FIXED_FRAC_BITS);
+}
+static fixed_t fx_tan(fixed_t angle) {
+  return fx_tan_q(angle, FIXED_FRAC_BITS);
+}
+static fixed_t fx_atan(fixed_t x) { return fx_atan_q(x, FIXED_FRAC_BITS); }
+static fixed_t fx_atan2(fixed_t y, fixed_t x) {
+  return fx_atan2_q(y, x, FIXED_FRAC_BITS);
+}
+#else
+fixed_t fx_sin(fixed_t angle);
+fixed_t fx_cos(fixed_t angle);
+fixed_t fx_tan(fixed_t angle);
+fixed_t fx_atan(fixed_t x);
+fixed_t fx_atan2(fixed_t y, fixed_t x);
+#endif
 #endif
