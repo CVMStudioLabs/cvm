@@ -500,3 +500,11 @@ Include fixed.h in your source. Open **Help → Fixed-point math** for the
 API. To inspect a signed word, use **Debug → Add fixed-point watch…** at
 a stop and specify its fractional bit count. See the
 [debugger guide](debugger.md#fixed-point-values).
+
+### Shortcut ownership
+
+Use Ctrl+O for Open and Ctrl+H for Search and replace (Command on macOS).
+Cancelling either leaves the source intact. F1 opens help and F12 looks up
+definitions. Preferences offers F2 through F11 and Escape for custom bindings.
+Conflicting hand-edited preferences fall back to defaults. Restart after
+changing preferences to refresh the welcome screen and bindings.

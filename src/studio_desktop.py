@@ -152,8 +152,8 @@ class Desktop:
                    ).pack(anchor='w', pady=(12, 0))
         ttk.Button(self.welcome, text='Open Pico 2 thermometer', style='Run.TButton',
                    command=lambda: self.example('thermometer')).pack(anchor='w', pady=18)
-        ttk.Label(self.welcome, text='F5   Run      F6   Debug      F10   Next      F11   Step\n'
-                  'Click a line number to set a breakpoint before Debug.', foreground=self.theme['muted']
+        ttk.Label(self.welcome, text='{Run}   Run      {Debug}   Debug      {Next}   Next      {Step}   Step\n'
+                  'Click a line number to set a breakpoint before Debug.'.format(**self.prefs['keys']), foreground=self.theme['muted']
                   ).pack(anchor='w', pady=8)
         ttk.Button(self.welcome, text='Browse offline manuals', command=lambda: studio_help.manual(self)
                    ).pack(anchor='w', pady=5)
@@ -217,6 +217,22 @@ class Desktop:
         menu.add_cascade(label='Source',menu=source)
         source.add_command(label='Search and replace…', command=self.replace_dialog)
         root.bind('<%s-h>' % mod,self.replace_dialog)
+        # Text class bindings on X11 edit the buffer before toplevel bindings.
+        def shortcut(action):
+            def invoke(event):
+                action()
+                return 'break'
+            return invoke
+
+        self.shortcuts = {
+            '<%s-%s>' % (mod, key): shortcut(action)
+            for key, action in [('o', self.buttons['Open'].invoke),
+                                ('s', self.buttons['Save'].invoke),
+                                ('h', self.replace_dialog), ('f', self.find), ('g', self.goto)]
+        }
+        for widget in (self.stdin, self.arguments, self.entry):
+            for event, handler in self.shortcuts.items():
+                widget.bind(event, handler)
         for label,mode in [('Indent','indent'),('Unindent','unindent'),('Toggle comment','comment'),
                            ('Trim trailing spaces','trim'),('Use LF','LF'),('Use CRLF','CRLF')]:
             source.add_command(label=label,command=lambda m=mode:editing.transform(self,m))

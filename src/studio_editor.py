@@ -65,6 +65,8 @@ class Editor:
         t.bind('<Control-Shift-Tab>', lambda e: app.cycle(-1))
         if t.tk.call('tk', 'windowingsystem') == 'x11':
             t.bind('<Control-ISO_Left_Tab>', lambda e: app.cycle(-1))
+        for event, handler in app.shortcuts.items():
+            t.bind(event, handler)
         t.bind('<Return>', self.newline)
         self.gutter.bind('<Button-1>', self.toggle)
         app.tabs.add(self.frame, text=buf.path.name)
