@@ -433,4 +433,22 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
             prefs.import_file()
             error.assert_called_once()
     prefs.destroy()
+    app.find()
+    bar = app.findbar
+    bar.entry.delete(0, 'end')
+    bar.entry.insert(0, 'RETURN')
+    bar.count()
+    assert bar.total.get() == '0 matches'
+    bar.case.set(False)
+    bar.next()
+    assert bar.total.get() == '1 matches'
+    assert 'Selected 6' in app.location.get()
+    bar.previous()
+    bar.close()
+    t = app.editors[0].text
+    t.insert('1.0', 'int = ;\n')
+    root.update()
+    run('build')
+    assert app.logs.select() == str(app.problems)
+    assert app.problems.get_children() and 'Build time' in app.session.build
     root.destroy()

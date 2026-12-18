@@ -164,6 +164,7 @@ class Editor:
         t.edit_modified(False)
         if self.point_marks:
             self.points = {int(t.index(mark).split('.')[0]) for mark in self.point_marks}
+        self.app.findbar.count()
         self.buf.text = t.get('1.0', 'end-1c')
         self.app.labels()
         self.app.session.issues = []
