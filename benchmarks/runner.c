@@ -29,7 +29,7 @@ int main(int argc, char **argv) {
   FILE *f;
   CvmProfile profile = {0};
   unsigned char *image;
-  long length;
+  long length = 0;
   unsigned long expected;
   int i, j;
   char *end;
