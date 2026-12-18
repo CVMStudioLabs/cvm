@@ -47,7 +47,10 @@ def transform(app, mode):
         lines = [e.unit+s for s in lines]
     else:
         lines = [re.sub(r'^(?:\t| {1,%d})' % app.prefs['indent'], '', s) for s in lines]
+    # These operations preserve line count. Keep line anchors even when
+    # Tk relocates every mark in the replaced range to its final character.
     replace(t, start, end, '\n'.join(lines))
+    e.anchor_points()
     if mode != 'trim':
         t.tag_add('sel', start, '%d.end' % (int(start.split('.')[0])+len(lines)-1))
 
@@ -149,6 +152,7 @@ class Search(tk.Toplevel):
                 data = e.text.get('1.0','end-1c')
                 if term in data:
                     replace(e.text,'1.0','end-1c',data.replace(term,self.value.get()))
+                    e.anchor_points()
             self.scan()
 
 

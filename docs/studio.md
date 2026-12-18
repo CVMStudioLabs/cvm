@@ -518,3 +518,13 @@ Checkpoints contain UTF-8 JSON with the text, newline convention and the
 original file digest. Automatic saves retire checkpoints immediately. If a
 checkpoint predates the disk version or lacks a digest, Studio preserves it
 as a private conflict file and reports its location for manual comparison.
+
+### Reading the breakpoint gutter
+
+A hollow circle requests a stop on the next Debug. A filled circle confirms
+an active breakpoint. A slash means disabled and × means inactive, for
+example a blank line or a header compiled into multiple units. Inspect the
+Breakpoints tab for IDs and hit counts. The debugger sends Studio a startup
+map of PC, translation unit, line and full path. Studio sets the first PC
+for each unambiguous location, including names with spaces and repeated
+basenames. Formatting preserves the requested line numbers.

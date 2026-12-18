@@ -1,6 +1,7 @@
 """Process ownership and asynchronous debugger transport."""
 import codecs
 import os
+from pathlib import Path
 import queue
 import subprocess
 import threading
@@ -18,6 +19,7 @@ class Job:
         self.arguments = ''
         self.interactive = False
         self.files = False
+        self.sites = {}
         self.lines = queue.Queue(32)
 
     def stop(self):
@@ -111,7 +113,12 @@ class Job:
                 line = decode(raw).rstrip('\r\n')
                 if line.startswith('\x1e'):
                     key, _, value = line[1:].partition(' ')
-                    self.messages.put((key, value))
+                    if key == 'site':
+                        pc, unit, row, path = value.split(' ', 3)
+                        units = self.sites.setdefault((Path(path), int(row)), {})
+                        units.setdefault(unit, pc)
+                    else:
+                        self.messages.put((key, value))
                 else:
                     self.messages.put(('debug', line + '\n'))
             reader.join()
