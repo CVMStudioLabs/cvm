@@ -191,7 +191,11 @@ static int command(char *line) {
     }
   }
   if (locations && EQ(cmd, "until") && a && !b) {
-    if (number(a, &x) && mapped(state.pc)) {
+    if (*a == '@') {
+      if (!number(a + 1, &x) || !mapped(x))
+        return -1;
+      until_pc = x;
+    } else if (number(a, &x) && mapped(state.pc)) {
       Word i;
       for (i = 1; i < state.size; i++)
         if (mapped(i) && locations[i].line == x &&

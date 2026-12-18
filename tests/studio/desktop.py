@@ -131,6 +131,11 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     command('c')
     assert app.editors[0].text.index('insert') == '35.0'
     assert any('sample' in line for line in app.locals)
+    app.values.selection_set(next(i for i,v in enumerate(app.locals) if 'sample' in v))
+    app.inspector.watch_local()
+    wait(lambda: app.ready)
+    assert 'sample' in app.inspector.boxes['probe'].get(0)
+    command('unobserve')
     boxes = app.inspector.boxes
     assert boxes['frame'].size() and boxes['point'].size()
     from unittest.mock import patch
@@ -405,6 +410,12 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     wait(lambda: app.ready and not app.pending)
     assert app.inspector.boxes['point'].size() == 3
     assert all(e.states == {2:'enabled', 4:'rejected'} for e in app.editors[1:])
+    app.tabs.select(app.editors[1].frame)
+    root.update()
+    app.editors[1].text.mark_set('insert', '2.0')
+    app.inspector.location('until')
+    wait(lambda: app.ready)
+    assert app.session.active == 1
     command('disable 1')
     assert app.editors[1].states[2] == 'disabled'
     app.stop()
@@ -451,4 +462,13 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     run('build')
     assert app.logs.select() == str(app.problems)
     assert app.problems.get_children() and 'Build time' in app.session.build
+    root.geometry('850x560')
+    root.update()
+    assert app.values.winfo_ismapped() and app.values.winfo_height() > 20
+    app.toggle_panel(app.side)
+    workspace.remember(app)
+    app.toggle_panel(app.side)
+    workspace.restore(app)
+    root.update()
+    assert str(app.side) not in app.layout.panes()
     root.destroy()

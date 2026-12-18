@@ -34,6 +34,31 @@ def target_name(board):
     return next(name for name, target in TARGETS.items() if target == board)
 
 
+def scroll_body(parent, background, width, height):
+    # Keep controls at their natural height, even with large system fonts.
+    canvas = tk.Canvas(parent, width=width, height=height, highlightthickness=0,
+                       bg=background)
+    bar = ttk.Scrollbar(parent, command=canvas.yview)
+    bar.pack(side='right', fill='y')
+    canvas.configure(yscrollcommand=bar.set)
+    canvas.pack(fill='both', expand=True)
+    body = ttk.Frame(canvas)
+    item = canvas.create_window(0, 0, window=body, anchor='nw')
+    canvas.bind('<Configure>', lambda ev: canvas.itemconfigure(item, width=ev.width))
+    body.bind('<Configure>', lambda ev: canvas.configure(scrollregion=canvas.bbox('all')))
+
+    def reveal(event):
+        widget = event.widget
+        if not str(widget).startswith(str(body) + '.') or not widget.winfo_ismapped():
+            return
+        y = widget.winfo_rooty() - canvas.winfo_rooty()
+        if y < 0 or y + widget.winfo_height() > canvas.winfo_height():
+            canvas.yview_moveto((canvas.canvasy(0) + y) / max(body.winfo_height(), 1))
+
+    parent.winfo_toplevel().bind('<FocusIn>', reveal, add='+')
+    return body
+
+
 class Settings(tk.Toplevel):
     def __init__(self, app):
         super().__init__(app.root)
@@ -130,8 +155,10 @@ class Settings(tk.Toplevel):
         self.grab_set()
 
     def page(self, name):
-        page = ttk.Frame(self.tabs, padding=16)
-        self.tabs.add(page, text=name)
+        frame = ttk.Frame(self.tabs)
+        self.tabs.add(frame, text=name)
+        page = scroll_body(frame, self.app.theme['background'], 540, 320)
+        page.configure(padding=16)
         return page
 
     def select(self, parent, label, values, current):

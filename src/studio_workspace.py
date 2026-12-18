@@ -74,7 +74,9 @@ def remember(app):
             name = e.buf.path.relative_to(app.session.path.parent).as_posix()
             files[name] = dict(cursor=e.text.index('insert'), points=sorted(e.points),
                                digest=fingerprint(e.buf))
-        save_json(state_file(app.session), dict(active=app.tabs.index('current'),
+        panels = {key: widget.winfo_width() if str(widget) in app.layout.panes() else 0
+                  for key, widget in [('project', app.side), ('target', app.right)]}
+        save_json(state_file(app.session), dict(panels=panels, active=app.tabs.index('current'),
                   divider=app.center.sashpos(0), files=files))
     except (OSError, ValueError, tk.TclError):
         app.status.set('Unable to write workspace state')
@@ -82,6 +84,8 @@ def remember(app):
 
 def restore(app):
     data = read_state(state_file(app.session))
+    if isinstance(data.get('panels'), dict):
+        app.restore_panels(data['panels'])
     if not isinstance(data.get('files'), dict):
         return
     for e in app.editors:

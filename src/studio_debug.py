@@ -15,8 +15,12 @@ class Inspector:
             self.boxes[key] = box
         self.boxes['frame'].bind('<Double-1>', self.frame)
         app.values.bind('<Double-1>', self.assign)
+        app.values.bind('<Return>', self.assign)
+        app.values.bind('<Control-w>', self.watch_local)
+        self.boxes['frame'].bind('<Return>', self.frame)
         debug = tk.Menu(menu, tearoff=False)
         menu.add_cascade(label='Debug', menu=debug)
+        debug.add_command(label='Watch selected local', command=self.watch_local)
         for name, fn in [('Pause', self.pause), ('Run to cursor', lambda: self.location('until')),
                          ('Conditional breakpoint…', lambda: self.location('break')),
                          ('Add expression…', lambda: self.ask('observe', 'Expression')),
@@ -44,6 +48,14 @@ class Inspector:
         selection = event.widget.curselection()
         if selection:
             self.app.send('frame %d' % selection[0])
+
+    def watch_local(self, event=None):
+        box = self.app.values
+        if self.app.ready and box.curselection():
+            name = box.get(box.curselection()[0]).split(' = ')[0].split()[-1]
+            self.app.logs.select(self.boxes['probe'])
+            self.app.send('observe ' + name)
+        return 'break'
 
     def assign(self, event=None):
         name = ''
@@ -75,7 +87,12 @@ class Inspector:
         if self.app.ready:
             editor = self.app.editors[self.app.session.active]
             line = editor.text.index('insert').split('.')[0]
-            target = '%s %s:%s' % (command, editor.buf.path.name, line)
+            sites = self.app.job.sites.get((editor.buf.path, int(line)), {})
+            if len(sites) != 1:
+                self.app.status.set('Choose an unambiguous executable line')
+                return
+            pc = next(iter(sites.values()))
+            target = 'break ' + pc if command == 'break' else 'until @' + pc
             if command == 'break':
                 self.ask(target + ' if', 'Stop when expression is true')
             else:
