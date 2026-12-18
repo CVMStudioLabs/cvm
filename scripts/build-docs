@@ -8,6 +8,7 @@ mkdir -p build doc/out
 PROJECT_NAME = CVM
 INPUT = README.md docs src include libraries tests/README.md
 RECURSIVE = YES
+IMAGE_PATH = docs/images
 FILE_PATTERNS = *.md *.h *.c
 MARKDOWN_ID_STYLE = GITHUB
 EXTRACT_ALL = YES
@@ -24,3 +25,27 @@ DEFAULTS
 } >build/Doxyfile
 doxygen build/Doxyfile
 test -f doc/out/html/index.html
+
+# Doxygen preserves cross-book Markdown fragments as literal .md URLs.
+# Derive its page prefix from the generated manual for this version.
+cd doc/out/html
+for studio in md_docs*studio.html; do
+    [ -f "$studio" ] || continue
+    prefix=${studio%studio.html}
+    for page in index.html "$studio" "${prefix}studio-development.html"; do
+        sed -E "s@href=\"(docs/)?([a-zA-Z0-9-]+)\\.md#@href=\"${prefix}\\2.html#@g" \
+            "$page" >"$page.tmp"
+        mv "$page.tmp" "$page"
+    done
+
+    # Preserve source links when distributing the HTML directory offline.
+    for page in "$studio" "${prefix}studio-development.html"; do
+        sed -E 's@href="\.\./(examples/desktop/|src/|themes/)@href="files/\1@g' "$page" >"$page.tmp"
+        mv "$page.tmp" "$page"
+        grep -Eo 'href="files/[a-zA-Z0-9_/-]+\.(c|h|py|json)"' "$page" |
+        cut -d'"' -f2 | while read -r file; do
+            mkdir -p "$(dirname "$file")"
+            cp "../../../${file#files/}" "$file"
+        done
+    done
+done

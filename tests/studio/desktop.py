@@ -292,7 +292,32 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     root.update()
     from studio_help import manual, manuals
     assert 'studio' in [p.stem for p in manuals()]
-    manual(app).destroy()
+    help_window = manual(app)
+    root.update()
+    reader = next(w for w in help_window.winfo_children() if isinstance(w, tk.Text))
+    assert len(reader.image_names()) == 6
+    assert '#include <stdio.h>' in reader.get('1.0', 'end')
+
+    def follow_link(label):
+        index = reader.search(label, '1.0', stopindex='end')
+        assert index and 'link' in reader.tag_names(index), label
+        reader.see(index)
+        root.update()
+        x, y, width, height = reader.bbox(index)
+        reader.event_generate('<Button-1>', x=x + width//2, y=y + height//2)
+        root.update()
+
+    follow_link('Debug a shopping list')
+    assert reader.get('insert', 'insert lineend') == 'Source debugging'
+    follow_link('View full size')
+    zoom = next(w for w in help_window.winfo_children() if isinstance(w, tk.Toplevel))
+    picture = next(w for w in zoom.winfo_children() if isinstance(w, tk.Canvas))
+    assert picture.picture.width() > 1000
+    zoom.destroy()
+    follow_link('building the SDK')
+    assert reader.get('insert', 'insert lineend') == 'Building Studio'
+    assert not reader.image_names()
+    help_window.destroy()
     app.toggle_panel(app.side)
     assert str(app.side) not in app.layout.panes()
     app.toggle_panel(app.side)
