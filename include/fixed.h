@@ -6,7 +6,9 @@
 #include <stddef.h>
 typedef int fixed_t;
 
-#ifndef FIXED_FRAC_BITS
+#ifdef FIXED_FRAC_BITS
+#define CVM_CUSTOM_FIXED_SCALE 1
+#else
 #define FIXED_FRAC_BITS 16
 #endif
 
@@ -25,4 +27,39 @@ int fx_mode(void);
 int fx_status(void);
 void fx_clear(void);
 int fx_valid_q(int bits);
+
+fixed_t fx_add(fixed_t a, fixed_t b);
+fixed_t fx_sub(fixed_t a, fixed_t b);
+fixed_t fx_neg(fixed_t x);
+fixed_t fx_abs(fixed_t x);
+fixed_t fx_mod(fixed_t a, fixed_t b);
+fixed_t fx_rescale(fixed_t x, int from, int to);
+fixed_t fx_mul_q(fixed_t a, fixed_t b, int bits);
+fixed_t fx_div_q(fixed_t a, fixed_t b, int bits);
+fixed_t fx_from_int_q(int x, int bits);
+int fx_to_int_q(fixed_t x, int bits);
+fixed_t fx_round_q(fixed_t x, int bits);
+fixed_t fx_floor_q(fixed_t x, int bits);
+fixed_t fx_ceil_q(fixed_t x, int bits);
+#ifdef CVM_CUSTOM_FIXED_SCALE
+static fixed_t fx_mul(fixed_t a, fixed_t b) {
+  return fx_mul_q(a, b, FIXED_FRAC_BITS);
+}
+static fixed_t fx_div(fixed_t a, fixed_t b) {
+  return fx_div_q(a, b, FIXED_FRAC_BITS);
+}
+static fixed_t fx_from_int(int x) { return fx_from_int_q(x, FIXED_FRAC_BITS); }
+static int fx_to_int(fixed_t x) { return fx_to_int_q(x, FIXED_FRAC_BITS); }
+static fixed_t fx_round(fixed_t x) { return fx_round_q(x, FIXED_FRAC_BITS); }
+static fixed_t fx_floor(fixed_t x) { return fx_floor_q(x, FIXED_FRAC_BITS); }
+static fixed_t fx_ceil(fixed_t x) { return fx_ceil_q(x, FIXED_FRAC_BITS); }
+#else
+fixed_t fx_mul(fixed_t a, fixed_t b);
+fixed_t fx_div(fixed_t a, fixed_t b);
+fixed_t fx_from_int(int x);
+int fx_to_int(fixed_t x);
+fixed_t fx_round(fixed_t x);
+fixed_t fx_floor(fixed_t x);
+fixed_t fx_ceil(fixed_t x);
+#endif
 #endif
