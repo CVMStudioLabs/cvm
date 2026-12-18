@@ -10,4 +10,5 @@ for opt in -O0 -O1 -O2; do
     bin/cvm --verify "$d/check.cvm"
     bin/cvm "$d/check.cvm" >"$d/out"
     if test "$1" = decimal; then test "$(cat "$d/out")" = 25.00; fi
+    if test "$1" = temperature; then test "$(cat "$d/out")" = "23.75 74.75"; fi
 done

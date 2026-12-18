@@ -24,6 +24,8 @@ for the original Feather and EMC2101 example.
 
 The [thermometer example](../examples/simulation/thermometer.c) takes five
 measurements. Four one-second delays advance virtual time without sleeping.
+The guest uses [fixed-point math](fixed.md) to convert signed sixteenths
+into decimal digits shared by the console and OLED.
 The [trace](../examples/simulation/thermometer.trace) disconnects the sensor at
 two seconds and reconnects it one second later. Expect these lines.
 
@@ -46,7 +48,7 @@ In `bin/cvmlab debug thermometer`, enter these lines at the prompt.
 
 ```text
 controls
-break thermometer.c:62
+break thermometer.c:60
 c
 control 0x48 temperature16 496
 delete #1
@@ -73,7 +75,7 @@ The original `temperature N` shortcut still works.
 ## Direct tool workflow
 
 ```sh
-bin/cvmcc -g examples/simulation/thermometer.c -lperipherals -o build/thermometer.cvm
+bin/cvmcc -g examples/simulation/thermometer.c -lperipherals -lfixed -o build/thermometer.cvm
 bin/cvm --target sim-pico2 --tmp102 23 --ssd1306=0x3d --replay examples/simulation/thermometer.trace --capture build/thermometer.pbm build/thermometer.cvm
 bin/cvmdbg --tui --target sim-pico2 --tmp102 23 --ssd1306=0x3d --replay examples/simulation/thermometer.trace build/thermometer.cvm
 ```

@@ -44,7 +44,7 @@ tmp102-options)
     reject --target sim-pico2 --ssd1306=0x48
     reject --target sim-pico2 --ssd1306 --ssd1306=0x3d;;
 thermometer)
-    bin/cvmcc -g examples/simulation/thermometer.c -lperipherals -o "$img"
+    bin/cvmcc -g examples/simulation/thermometer.c -lperipherals -lfixed -o "$img"
     bin/cvm --target sim-pico2 --tmp102 23 --ssd1306=0x3d \
         --replay examples/simulation/thermometer.trace --capture "$d/panel" "$img" >"$d/out"
     printf '%s\n' '23 C' '-5.0625 C' 'sensor unavailable' '12.5 C' '27 C' >"$d/expected"

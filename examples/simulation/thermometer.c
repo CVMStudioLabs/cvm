@@ -7,6 +7,7 @@
 #include <hal/timer.h>
 #include <sensors/tmp102.h>
 #include <stdio.h>
+#include <fixed.h>
 
 static unsigned char font[][5] = {
     {62, 81, 73, 69, 62}, {0, 66, 127, 64, 0},   {66, 97, 81, 73, 70},
@@ -23,30 +24,27 @@ static void glyph(int index) {
     line[cursor + i] = font[index][i];
   cursor += 6;
 }
-static void number(int n) {
-  if (n >= 10)
-    number(n / 10);
-  glyph(n % 10);
-  putchar('0' + n % 10);
-}
-
-/* Each sixteenth is exactly 625 ten-thousandths. No floating point. */
+/* TMP102 counts are signed Q28.4. Convert once and use exactly the same
+   rounded text for the console and the display. */
 static void show_temperature(int value) {
-  int fraction, divisor;
-  if (value < 0) {
-    glyph(10);
-    putchar('-');
-    value = -value;
-  }
-  number(value / 16);
-  fraction = value % 16 * 625;
-  if (fraction) {
-    glyph(12);
-    putchar('.');
-    for (divisor = 1000; fraction; divisor /= 10) {
-      number(fraction / divisor);
-      fraction %= divisor;
-    }
+  fixed_t celsius = fx_rescale(value, 4, 16);
+  char text[16];
+  int i, length = fx_to_string(celsius, text, sizeof text, 4);
+
+  /* Remove the trailing fractional zeros and an empty decimal point. */
+  while (length > 0 && text[length - 1] == '0')
+    length--;
+  if (length > 0 && text[length - 1] == '.')
+    length--;
+
+  for (i = 0; i < length; i++) {
+    if (text[i] == '-')
+      glyph(10);
+    else if (text[i] == '.')
+      glyph(12);
+    else
+      glyph(text[i] - '0');
+    putchar(text[i]);
   }
   puts(" C");
 }

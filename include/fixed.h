@@ -129,4 +129,18 @@ fixed_t fx_tan(fixed_t angle);
 fixed_t fx_atan(fixed_t x);
 fixed_t fx_atan2(fixed_t y, fixed_t x);
 #endif
+
+fixed_t fx_min(fixed_t a, fixed_t b);
+fixed_t fx_max(fixed_t a, fixed_t b);
+fixed_t fx_clamp(fixed_t x, fixed_t low, fixed_t high);
+fixed_t fx_map(fixed_t x, fixed_t a, fixed_t b, fixed_t low, fixed_t high);
+fixed_t fx_hypot(fixed_t x, fixed_t y);
+fixed_t fx_lerp_q(fixed_t a, fixed_t b, fixed_t t, int bits);
+#ifdef CVM_CUSTOM_FIXED_SCALE
+static fixed_t fx_lerp(fixed_t a, fixed_t b, fixed_t t) {
+  return fx_lerp_q(a, b, t, FIXED_FRAC_BITS);
+}
+#else
+fixed_t fx_lerp(fixed_t a, fixed_t b, fixed_t t);
+#endif
 #endif
