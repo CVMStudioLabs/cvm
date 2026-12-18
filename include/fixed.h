@@ -62,4 +62,22 @@ fixed_t fx_round(fixed_t x);
 fixed_t fx_floor(fixed_t x);
 fixed_t fx_ceil(fixed_t x);
 #endif
+fixed_t fx_from_string_q(const char *s, int bits);
+int fx_to_string_q(fixed_t x, char *s, size_t size, int places, int bits);
+int fx_print_q(fixed_t x, int places, int bits);
+#ifdef CVM_CUSTOM_FIXED_SCALE
+static fixed_t fx_from_string(const char *s) {
+  return fx_from_string_q(s, FIXED_FRAC_BITS);
+}
+static int fx_to_string(fixed_t x, char *s, size_t size, int places) {
+  return fx_to_string_q(x, s, size, places, FIXED_FRAC_BITS);
+}
+static int fx_print(fixed_t x, int places) {
+  return fx_print_q(x, places, FIXED_FRAC_BITS);
+}
+#else
+fixed_t fx_from_string(const char *s);
+int fx_to_string(fixed_t x, char *s, size_t size, int places);
+int fx_print(fixed_t x, int places);
+#endif
 #endif
