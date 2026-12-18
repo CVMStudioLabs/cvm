@@ -17,3 +17,10 @@ int fx_set_mode(int mode) {
   policy = mode;
   return 0;
 }
+
+#ifdef CVM_FIXED_HAL
+#include <cvm_devices.h>
+/* Keep policy and errors in the guest so native and portable operations
+   share the same sticky flags, including after a VM reset. */
+#include "native.h"
+#endif

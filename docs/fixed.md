@@ -20,6 +20,37 @@ identical on a desktop and an embedded board. FPU targets can also use
 [native floating point](floating-point.md). Fixed-point expressions always
 use integer arithmetic.
 
+## Native acceleration
+
+Use the same source and select **one** archive at link time. The portable
+`-lfixed` archive runs on the bare interpreter. The accelerated
+`-lfixed_hal` archive uses native integer arithmetic for fx_add, fx_sub,
+fx_mul, fx_div, fx_lerp, fx_rescale and their explicit-scale variants.
+Other routines remain guest code and can call the accelerated primitives.
+Both support all 32 scales and the same rounding, error flags and modes.
+Neither requires an FPU. The accelerated archive works with CVM_FLOAT=OFF.
+
+```sh
+bin/cvmcc examples/fixed/temperature.c -lfixed_hal -o build/sensor.cvm
+bin/cvm --verify build/sensor.cvm
+bin/cvm build/sensor.cvm
+```
+
+The result is `23.75 74.75`. In Studio select **Project settings → Linker →
+Use HAL fixed point**. Choose **Add fixed-point library** to switch back.
+Rebuild with `-lfixed` for a target without the service. There is no silent
+fallback inside an accelerated image. CVM verifies every retained native call.
+
+The desktop VM, simulator, debugger and agent bind service 23. Embedders
+call `cvm_hal_fixed(&hal, &vm)` after `cvm_hal_init(&hal)` and keep that VM
+alive while bound. Passing NULL for the VM removes the binding. Service 23
+takes seven words in order, the [operation](../include/cvm_fixed_ops.h),
+a, b, interpolation factor, fractional bits, overflow mode and address of
+the four-byte guest error word. Rescaling uses b for the source scale.
+Invalid addresses, operation codes or modes fail the native call. Invalid
+scales return zero with FX_INVALID. The HAL stores no arithmetic state
+between calls. New and existing portable bytecode use the same interpreter.
+
 ## Errors
 
 fx_set_mode selects FX_SATURATE (default), FX_CHECKED or FX_WRAP. It returns
@@ -33,7 +64,7 @@ Other flags are FX_DIVZERO, FX_DOMAIN, FX_INVALID and FX_BUFFER.
 
 ## Intermediate precision
 
-The private arithmetic in libraries/fixed/wide.c uses two unsigned words.
+The private arithmetic in libraries/fixed/wide_impl.h uses two unsigned words.
 Multiplication combines four 16-bit products. Division returns a two-word
 quotient and the exact remainder, including when the dividend exceeds 32
 bits. The divisor must be nonzero. Scaling accepts shifts from 0 to 31.

@@ -98,7 +98,11 @@ class Settings(tk.Toplevel):
         ttk.Checkbutton(linker, text='Use target defaults (guest on desktop, peripherals on boards)',
                         variable=self.defaults, command=self.library_state).pack(anchor='w')
         ttk.Button(linker, text='Add math library', command=lambda: self.add_library('m')).pack(anchor='w')
-        ttk.Button(linker, text='Add fixed-point library', command=self.add_fixed).pack(anchor='w')
+        fixed = ttk.Frame(linker)
+        fixed.pack(anchor='w')
+        ttk.Button(fixed, text='Add fixed-point library', command=self.add_fixed).pack(side='left')
+        ttk.Button(fixed, text='Use HAL fixed point',
+                   command=lambda: self.add_library('fixed_hal')).pack(side='left')
         self.lines(linker, 'libraries', 'Library names in link order', build)
         self.library_state()
         sim = self.page('Simulator')
@@ -164,6 +168,12 @@ class Settings(tk.Toplevel):
             names = ['guest' if TARGETS[self.target.get()] == 'vm' else 'peripherals']
         else:
             names = self.entries('libraries')
+        # These archives export the same symbols. Keep their link position.
+        if name in ('fixed', 'fixed_hal'):
+            other = 'fixed_hal' if name == 'fixed' else 'fixed'
+            if other in names and name not in names:
+                names[names.index(other)] = name
+            names = [item for item in names if item != other]
         if name not in names:
             names.append(name)
         self.defaults.set(False)

@@ -105,9 +105,19 @@ def check(group):
                        for name, mode, q, args, *_ in cases)
     with tempfile.TemporaryDirectory(dir=ROOT/'build') as tmp:
         image = Path(tmp)/'vectors.cvm'
-        subprocess.run([ROOT/'bin/cvmcc', ROOT/'tests/fixed/vectors.c', '-lfixed',
-                        '-o', image], check=True)
-        out = subprocess.check_output([ROOT/'bin/cvm', image], input=payload)
+        def run(library):
+            subprocess.run([ROOT/'bin/cvmcc', ROOT/'tests/fixed/vectors.c', library,
+                            '-o', image], check=True)
+            return subprocess.check_output([ROOT/'bin/cvm', image], input=payload)
+
+        out = run('-lfixed')
+        accelerated = run('-lfixed_hal')
+        if out != accelerated:
+            for i, case in enumerate(cases):
+                part = slice(8*i, 8*i+8)
+                if out[part] != accelerated[part]:
+                    raise AssertionError((case, out[part].hex(), accelerated[part].hex()))
+            raise AssertionError('extra HAL output')
     if len(out) != 8 * len(cases):
         raise AssertionError((len(out), len(cases)))
     worst = {}

@@ -492,7 +492,10 @@ when you open a project and grants access beyond the project folder.
 
 In Project settings → Linker choose **Add fixed-point library** and apply.
 The button copies target defaults into an explicit list when needed and
-adds fixed once. If you later switch boards, review that explicit list.
+adds fixed once. Choose **Use HAL fixed point** to replace `fixed` with
+`fixed_hal` on [targets with native acceleration](fixed.md#native-acceleration).
+The two buttons switch between implementations in the same link position.
+If you later switch boards, review that explicit list.
 Include fixed.h in your source. Open **Help → Fixed-point math** for the
 API. To inspect a signed word, use **Debug → Add fixed-point watch…** at
 a stop and specify its fractional bit count. See the

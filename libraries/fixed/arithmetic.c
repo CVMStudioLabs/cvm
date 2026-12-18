@@ -34,6 +34,7 @@ int fx_zero_divisor(int sign) {
 fixed_t fx_neg(fixed_t x) { return fx_finish(fx_magnitude(x), 0, x > 0); }
 fixed_t fx_abs(fixed_t x) { return fx_finish(fx_magnitude(x), 0, 0); }
 
+#ifndef CVM_FIXED_HAL
 static int combine(int a, int b, int subtract) {
   unsigned x = fx_magnitude(a), y = fx_magnitude(b);
   int neg = a < 0;
@@ -46,6 +47,7 @@ static int combine(int a, int b, int subtract) {
 
 fixed_t fx_add(fixed_t a, fixed_t b) { return combine(a, b, 0); }
 fixed_t fx_sub(fixed_t a, fixed_t b) { return combine(a, b, 1); }
+#endif
 
 fixed_t fx_mod(fixed_t a, fixed_t b) {
   if (!b)
@@ -53,6 +55,7 @@ fixed_t fx_mod(fixed_t a, fixed_t b) {
   return fx_finish(fx_magnitude(a) % fx_magnitude(b), 0, a < 0);
 }
 
+#ifndef CVM_FIXED_HAL
 fixed_t fx_mul_q(fixed_t a, fixed_t b, int bits) {
   FxWide n;
   if (!fx_check(bits))
@@ -87,6 +90,7 @@ fixed_t fx_rescale(fixed_t x, int from, int to) {
     fx_reduce(&n, from - to);
   return fx_finish(n.lo, n.hi, x < 0);
 }
+#endif
 
 fixed_t fx_from_int_q(int x, int bits) { return fx_rescale(x, 0, bits); }
 
@@ -114,8 +118,11 @@ static int directed(int x, int bits, int up) {
 
 fixed_t fx_floor_q(fixed_t x, int bits) { return directed(x, bits, 0); }
 fixed_t fx_ceil_q(fixed_t x, int bits) { return directed(x, bits, 1); }
+#ifndef CVM_FIXED_HAL
 fixed_t fx_mul(fixed_t a, fixed_t b) { return fx_mul_q(a, b, FIXED_FRAC_BITS); }
 fixed_t fx_div(fixed_t a, fixed_t b) { return fx_div_q(a, b, FIXED_FRAC_BITS); }
+#endif
+
 fixed_t fx_from_int(int x) { return fx_from_int_q(x, FIXED_FRAC_BITS); }
 int fx_to_int(fixed_t x) { return fx_to_int_q(x, FIXED_FRAC_BITS); }
 fixed_t fx_round(fixed_t x) { return fx_round_q(x, FIXED_FRAC_BITS); }

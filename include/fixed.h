@@ -12,14 +12,7 @@ typedef int fixed_t;
 #define FIXED_FRAC_BITS 16
 #endif
 
-#define FX_SATURATE 0
-#define FX_CHECKED 1
-#define FX_WRAP 2
-#define FX_OVERFLOW 1
-#define FX_DIVZERO 2
-#define FX_DOMAIN 4
-#define FX_INVALID 8
-#define FX_BUFFER 16
+#include <cvm_fixed_ops.h>
 
 /** Mode and sticky flags belong to the current guest instance. */
 int fx_set_mode(int mode);

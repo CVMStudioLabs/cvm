@@ -50,7 +50,7 @@ target_sources(cvm_core PRIVATE $<TARGET_OBJECTS:cvm_profile>)
 add_library(cvm_step OBJECT src/core.c)
 target_compile_definitions(cvm_step PRIVATE CVM_STEP)
 target_sources(cvm_core PRIVATE $<TARGET_OBJECTS:cvm_step>)
-add_library(cvm_hal STATIC src/hal/floating.c src/hal/hal.c src/hal/events.c src/hal/console.c src/hal/buffer.c
+add_library(cvm_hal STATIC src/hal/fixed.c src/hal/floating.c src/hal/hal.c src/hal/events.c src/hal/console.c src/hal/buffer.c
   src/hal/gpio.c src/hal/uart.c src/hal/timer.c src/hal/spi.c src/hal/i2c.c)
 add_dependencies(cvm_hal output_dirs)
 target_include_directories(cvm_hal PUBLIC src)
@@ -141,12 +141,12 @@ file(GLOB guest_sources CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/src/runtime/*.c
 file(GLOB guest_headers CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/include/*.h")
 if(WIN32)
   # Studio builds from native stages and needs no POSIX command interpreter.
-  foreach(name guest fixed m peripherals)
+  foreach(name guest fixed fixed_hal m peripherals)
     if(name STREQUAL "guest")
       set(units ${guest_sources})
     elseif(name STREQUAL "m")
       set(units ${math_sources})
-    elseif(name STREQUAL "fixed")
+    elseif(name STREQUAL "fixed" OR name STREQUAL "fixed_hal")
       set(units ${fixed_sources})
     else()
       set(units libraries/tmp102/tmp102.c libraries/emc2101/emc2101.c libraries/peripherals_version.c libraries/ssd1306/ssd1306.c)
@@ -169,18 +169,20 @@ else()
 
   # Execute the just-built compiler only on hosts that can run it.
   if(NOT CMAKE_CROSSCOMPILING)
-    add_custom_command(OUTPUT "${lib_dir}/libfixed.cva"
-      COMMAND sh scripts/fixed-library
-      WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
-      DEPENDS cvmcc "${driver}" cvmpp cvmscan cvmparse cvmgen cvmar
-              scripts/fixed-library src/cvmar.sh ${fixed_sources} ${guest_headers}
-              libraries/fixed/internal.h
-      VERBATIM)
-    add_custom_target(fixed_library ALL DEPENDS "${lib_dir}/libfixed.cva")
-    if(BUILD_TESTING)
-      add_dependencies(test-binaries fixed_library)
-    endif()
-    install(FILES "${lib_dir}/libfixed.cva" DESTINATION lib)
+    foreach(name fixed fixed_hal)
+      add_custom_command(OUTPUT "${lib_dir}/lib${name}.cva"
+        COMMAND sh scripts/fixed-library ${name}
+        WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+        DEPENDS cvmcc "${driver}" cvmpp cvmscan cvmparse cvmgen cvmar
+                scripts/fixed-library src/cvmar.sh ${fixed_sources} ${guest_headers}
+                libraries/fixed/internal.h libraries/fixed/native.h libraries/fixed/wide_impl.h
+        VERBATIM)
+      add_custom_target(${name}_library ALL DEPENDS "${lib_dir}/lib${name}.cva")
+      if(BUILD_TESTING)
+        add_dependencies(test-binaries ${name}_library)
+      endif()
+      install(FILES "${lib_dir}/lib${name}.cva" DESTINATION lib)
+    endforeach()
     add_custom_command(OUTPUT "${lib_dir}/libm.cva"
       COMMAND sh scripts/math-library
       WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"

@@ -70,14 +70,15 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
             sample.buffers[0].text = (SDK/'examples/float'/f'{name}.c').read_text()
             result = sample.execute('run')
             assert result == 'Guest exit 0', (name, result, sample.build, sample.runtime)
-    for name in ('temperature', 'scale', 'logarithm', 'rotation', 'ranges'):
-        sample = Session(create('desktop', base/('fixed-' + name)))
-        sample.update(dict(sample.data, build=dict(sample.data['build'], libraries=['fixed'])))
-        sample.buffers[0].text = (SDK/'examples/fixed'/f'{name}.c').read_text()
-        result = sample.execute('run')
-        assert result == 'Guest exit 0', (name, result, sample.build, sample.runtime)
-        if name == 'temperature':
-            assert sample.console.strip() == '23.75 74.75', sample.console
+    for library in ('fixed', 'fixed_hal'):
+        for name in ('temperature', 'scale', 'logarithm', 'rotation', 'ranges'):
+            sample = Session(create('desktop', base/(library + '-' + name)))
+            sample.update(dict(sample.data, build=dict(sample.data['build'], libraries=[library])))
+            sample.buffers[0].text = (SDK/'examples/fixed'/f'{name}.c').read_text()
+            result = sample.execute('run')
+            assert result == 'Guest exit 0', (name, result, sample.build, sample.runtime)
+            if name == 'temperature':
+                assert sample.console.strip() == '23.75 74.75', sample.console
     theme = base/'theme.json'
     theme.write_text('{"keyword":"#102030", "font_size":12}')
     assert load_theme(theme)['keyword'] == '#102030'
@@ -216,6 +217,10 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     assert not app.allow_files.get()
     options = Settings(app)
     options.add_fixed()
+    options.add_fixed()
+    assert options.entries('libraries') == ['guest', 'fixed']
+    options.add_library('fixed_hal')
+    assert options.entries('libraries') == ['guest', 'fixed_hal']
     options.add_fixed()
     assert options.entries('libraries') == ['guest', 'fixed']
     options.destroy()

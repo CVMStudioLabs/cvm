@@ -54,11 +54,13 @@ fixed_t fx_map(fixed_t x, fixed_t a, fixed_t b, fixed_t low, fixed_t high) {
                      (x < a) != (b < a));
 }
 
+#ifndef CVM_FIXED_HAL
 fixed_t fx_lerp_q(fixed_t a, fixed_t b, fixed_t t, int bits) {
   if (!fx_check(bits))
     return 0;
   return interpolate(a, b, fx_magnitude(t), 1u << bits, t < 0);
 }
+#endif
 
 fixed_t fx_hypot(fixed_t x, fixed_t y) {
   FxWide a, b;
@@ -69,6 +71,8 @@ fixed_t fx_hypot(fixed_t x, fixed_t y) {
   a.hi += b.hi + (a.lo < b.lo);
   return fx_finish(fx_root(&a), 0, 0);
 }
+#ifndef CVM_FIXED_HAL
 fixed_t fx_lerp(fixed_t a, fixed_t b, fixed_t t) {
   return fx_lerp_q(a, b, t, FIXED_FRAC_BITS);
 }
+#endif

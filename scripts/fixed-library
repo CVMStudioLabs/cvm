@@ -1,13 +1,19 @@
 #!/bin/sh
-# Keep each translation unit independently selectable by the guest linker.
+# Separate object directories allow both archive builds to run in parallel.
 set -eu
 cd "$(dirname "$0")/.."
-mkdir -p build/fixed lib
+name=${1:-fixed}
+case "$name" in
+    fixed) flag= ;;
+    fixed_hal) flag=-DCVM_FIXED_HAL ;;
+    *) exit 2 ;;
+esac
+mkdir -p "build/$name" lib
 set --
 for source in libraries/fixed/*.c; do
     unit=${source##*/}
-    obj=build/fixed/${unit%.c}.cvo
-    bin/cvmcc -c "$source" -o "$obj"
+    obj=build/$name/${unit%.c}.cvo
+    bin/cvmcc $flag -c "$source" -o "$obj"
     set -- "$@" "$obj"
 done
-bin/cvmar lib/libfixed.cva "$@"
+bin/cvmar "lib/lib$name.cva" "$@"
