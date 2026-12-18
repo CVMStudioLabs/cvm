@@ -1,9 +1,13 @@
+CVM_FLOAT ?= ON
+ifeq ($(CVM_FLOAT),OFF)
+CPPFLAGS += -DCVM_NO_FLOAT
+endif
 LLVM_CONFIG ?= llvm-config
 CFLAGS ?= -O2 -Wall -Wextra -pedantic
 CXXFLAGS ?= -O2 -Wall
 
 TOOLS = bin/cvmpp bin/cvmscan bin/cvmparse bin/cvmgen bin/cvmld
-HEADERS = src/tool_version.h src/cvm_version.h include/cvm_version.h src/checksum.h src/promote.h src/common.h src/tree.h src/lex.h src/isa.h src/cvm.h src/opt.h src/alu.h src/profile.h src/debug.h src/names.h
+HEADERS = src/fp_bits.h src/fp_ops.h src/gen_float.h src/tool_version.h src/cvm_version.h include/cvm_version.h src/checksum.h src/promote.h src/common.h src/tree.h src/lex.h src/isa.h src/cvm.h src/opt.h src/alu.h src/profile.h src/debug.h src/names.h
 
 .PHONY: all clean test check compare llvm
 all: bin/cvmlab bin/cvmstudio lib/libfixed.cva lib/libguest.cva lib/libperipherals.cva bin/cvm bin/cvmagent bin/cvmdbg bin/cvmcc bin/cvmar $(TOOLS) lib
@@ -24,8 +28,8 @@ build/make/profile.o: src/core.c $(HEADERS) | build/make
 build/make/step.o: src/core.c $(HEADERS) | build/make
 	$(CC) $(CPPFLAGS) $(CFLAGS) -std=c89 -pedantic-errors -DCVM_STEP -c $< -o $@
 
-HAL_OBJECTS = $(addprefix build/make/hal/,$(addsuffix .o,hal events console buffer gpio uart timer spi i2c))
-HAL_HEADERS = src/cvm_version.h include/cvm_version.h src/hal/hal.h src/hal/events.h src/cvm.h include/cvm_stream.h include/cvm_devices.h
+HAL_OBJECTS = $(addprefix build/make/hal/,$(addsuffix .o,hal floating events console buffer gpio uart timer spi i2c))
+HAL_HEADERS = src/fp_bits.h src/fp_ops.h src/cvm_version.h include/cvm_version.h src/hal/hal.h src/hal/events.h src/cvm.h include/cvm_stream.h include/cvm_devices.h
 SIM_DIR = platform/linux/sim
 SIM_HEADERS = src/sim/tmp102.h src/sim/i2c.h src/sim/emc2101.h src/sim/ssd1306.h
 build/make/sim_%.o: src/sim/%.c $(SIM_HEADERS) $(HAL_HEADERS) | build/make

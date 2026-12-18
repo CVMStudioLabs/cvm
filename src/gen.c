@@ -3,6 +3,7 @@
  */
 #include "tool_version.h"
 #include "cvm.h"
+#include "fp_bits.h"
 #include "opt.h"
 #include "promote.h"
 #include "tree.h"
@@ -326,6 +327,8 @@ static int alignment(Type *t) {
   Sym *f;
   if (t->kind == 'a')
     return alignment(t->base);
+  if (t->kind == 'd')
+    return 4;
   if (t->kind != 's')
     return t->size;
   for (f = t->fields; f; f = f->next) {
@@ -335,14 +338,26 @@ static int alignment(Type *t) {
   }
   return a;
 }
+static Type *real_type(int size) {
+  if (!compact)
+    error("floating point requires CVM2");
+  if (!fp_supported())
+    error("compiler needs IEEE binary32 and binary64");
+  return type('d', size, NULL);
+}
 static Type *base_type(Node *n) {
   Node *d, *i;
   Type *t, *base, *field;
   Sym *s;
   char *name, tag[LEN + 2];
   int offset, align, largest = 1, val = 0;
-  if (has(n, "float") || has(n, "double"))
-    error("floating point code generation unsupported");
+  if (has(n, "float") || has(n, "double")) {
+    if (has(n, "unsigned") || has(n, "signed") || has(n, "short") ||
+        has(n, "int") || has(n, "char") || has(n, "void") ||
+        (has(n, "float") && (has(n, "double") || has(n, "long"))))
+      error("invalid floating type");
+    return real_type(has(n, "float") ? 4 : 8);
+  }
   for (d = n; d; d = d->next) {
     if (IS(d, "id"))
       return get(d->s)->type;
@@ -418,6 +433,7 @@ static Sym *local(char *name, Type *t);
 static Value location(Sym *s);
 static Value eval(Node *n);
 static Value binary(char *s, Value x, Value y);
+#include "gen_float.h"
 static Value place(Node *n) {
   Sym *s;
   Value x, y;
@@ -466,6 +482,11 @@ static Value load(Value x) {
     return val(x.r, ptr(x.t));
   if (x.t->kind == 's')
     return x;
+  if (wide_real(x.t)) {
+    Value copy = location(local("", x.t));
+    ins(COPY, copy.r, x.r, imm(8));
+    return copy;
+  }
   if (!x.t->size)
     error("unsupported aggregate or void value");
   r = regno++;
@@ -485,7 +506,12 @@ static Value store(Value x, Value y) {
   }
   if (x.t->kind == 'a' || !x.t->size)
     error("invalid assignment");
-  r = narrow(y.r, x.t);
+  y = convert(y, x.t);
+  if (wide_real(x.t)) {
+    ins(COPY, x.r, y.r, imm(8));
+    return y;
+  }
+  r = y.r;
   if (x.direct)
     ins(MOV, x.r, r, 0);
   else
@@ -503,6 +529,8 @@ static Value binary(char *s, Value x, Value y) {
   }
   if (!names[i])
     error("bad operator");
+  if (x.t->kind == 'd' || y.t->kind == 'd')
+    return real_binary(i, x, y);
   op = ops[i];
   u = binary_unsigned(op, word_unsigned(x.t->uns, x.t->size),
                       word_unsigned(y.t->uns, y.t->size));
@@ -538,7 +566,7 @@ static Value binary(char *s, Value x, Value y) {
 }
 /* Keep the VM calling convention fixed. A variadic prototype replaces its
    trailing arguments with one pointer to words in the caller's frame. */
-static int pack_args(Type *function, int *argv, int count) {
+static int pack_args(Type *function, int *argv, Type **types, int count) {
   Node *p;
   int fixed = 0, i, base;
   for (p = function->params; p; p = p->next) {
@@ -548,11 +576,27 @@ static int pack_args(Type *function, int *argv, int count) {
       base = 0;
       if (count > fixed) {
         base = location(local("", type('a', 4 * (count - fixed), &integer))).r;
-        for (i = fixed; i < count; i++)
+        for (i = fixed; i < count; i++) {
+          if (types[i]->kind == 'd' && types[i]->size == 4)
+            argv[i] = convert(val(argv[i], types[i]), real_type(8)).r;
           ins(STORE, argv[i], op2(ADD, base, imm(4 * (i - fixed))), 4);
+        }
       }
       argv[fixed] = count > fixed ? base : imm(0);
       return fixed + 1;
+    }
+    if (fixed < count) {
+      Type *from = types[fixed];
+      Node *spec = p->a;
+      while (spec && !IS(spec, "id")) spec = spec->next;
+      if (from->kind == 'd' || has(p->a, "float") || has(p->a, "double") ||
+          (spec && lookup(symbols, spec->s) &&
+           lookup(symbols, spec->s)->type->kind == 'd')) {
+        char *name;
+        Type *to = shape(p->b, base_type(p->a), &name);
+        if (to->kind == 'd' || from->kind == 'd')
+          argv[fixed] = convert(val(argv[fixed], from), to).r;
+      }
     }
     fixed++;
   }
@@ -564,6 +608,7 @@ static Value eval(Node *n) {
   Value x, y;
   char *s, *a, *b, *name, op[8];
   int r, i, k, argv[128];
+  Type *arg_types[128];
   Type *t;
   Sym *sym;
   Node *p;
@@ -574,6 +619,10 @@ static Value eval(Node *n) {
   line_no = n->line;
   s = n->s;
   if (IS(n, "num") || IS(n, "char")) {
+    if (IS(n, "num") && real_literal(s)) {
+      double d = decimal_literal(s, &t);
+      return real_immediate(d, t);
+    }
     w = constant(n);
     t = &integer;
     if (IS(n, "num") && (strpbrk(s, "uU") || w > 2147483647UL)) {
@@ -608,15 +657,16 @@ static Value eval(Node *n) {
     if (IS(n, "size-type"))
       return num(imm(t->size));
     x = eval(n->c);
-    return val(narrow(x.r, t), t);
+    return convert(x, t);
   }
   if (IS(n, "va-arg")) {
     t = shape(n->c, base_type(n->b), &name);
-    if ((t->kind != 'i' && t->kind != 'p') || t->size != 4)
+    if (!wide_real(t) && ((t->kind != 'i' && t->kind != 'p') || t->size != 4))
       error("va_arg requires a promoted word or pointer");
     x = place(n->a);
     y = load(x);
     store(x, num(op2(ADD, y.r, imm(4))));
+    if (wide_real(t)) y = load(val(y.r, ptr(t)));
     return load(val(y.r, t));
   }
   if (IS(n, "call")) {
@@ -650,6 +700,7 @@ static Value eval(Node *n) {
       x = eval(p);
       if (native && x.t->kind != 'i' && x.t->kind != 'p')
         error("expected scalar native argument");
+      arg_types[k] = x.t;
       argv[k++] = x.r;
     }
     r = regno++;
@@ -673,8 +724,8 @@ static Value eval(Node *n) {
         return num(r);
       }
       if (compact && level && sym && sym->label && sym->type->kind == 'f' &&
-          sym->type->base->kind != 's') {
-        k = pack_args(sym->type, argv, k);
+          sym->type->base->kind != 's' && !wide_real(sym->type->base)) {
+        k = pack_args(sym->type, argv, arg_types, k);
         if (k == 1)
           emit(CALL1, r, 0, argv[0], sym->label);
         else {
@@ -688,8 +739,8 @@ static Value eval(Node *n) {
     x = eval(n->a);
     if (x.t->kind != 'p' || x.t->base->kind != 'f')
       error("expected function");
-    k = pack_args(x.t->base, argv, k);
-    if (x.t->base->base->kind == 's') {
+    k = pack_args(x.t->base, argv, arg_types, k);
+    if (x.t->base->base->kind == 's' || wide_real(x.t->base->base)) {
       y = location(local("", x.t->base->base));
       ins(PUSH, y.r, 0, 0);
     }
@@ -699,15 +750,29 @@ static Value eval(Node *n) {
     return val(r, x.t->base->base);
   }
   if (IS(n, "choose")) {
+    Record **before_move, **end, *move;
     a = label();
     b = label();
     r = regno++;
-    zero(eval(n->a).r, a);
+    zero(truth(eval(n->a)), a);
     x = eval(n->b);
-    ins(MOV, r, x.r, 0);
+    before_move = tail;
+    move = ins(MOV, r, x.r, 0);
     jump(b);
     mark(a);
     y = eval(n->c);
+    if (x.t->kind == 'd' || y.t->kind == 'd') {
+      /* Both types are known now. Insert the first conversion in its
+         own branch so only the selected operand is evaluated. */
+      t = common_real(x.t, y.t);
+      end = tail;
+      tail = before_move;
+      x = convert(x, t);
+      if (!noemit) *tail = move;
+      tail = end;
+      move->b = x.r;
+      y = convert(y, t);
+    }
     ins(MOV, r, y.r, 0);
     mark(b);
     return val(r, x.t);
@@ -718,11 +783,11 @@ static Value eval(Node *n) {
       a = label();
       r = imm(*s == '|');
       if (*s == '|')
-        yes(x.r, a);
+        yes(truth(x), a);
       else
-        zero(x.r, a);
+        zero(truth(x), a);
       y = eval(n->b);
-      ins(NE, r, y.r, imm(0));
+      ins(NE, r, truth(y), imm(0));
       mark(a);
       return num(r);
     }
@@ -770,7 +835,11 @@ static Value eval(Node *n) {
     }
     x = eval(n->a);
     if (*s == '!')
-      return num(op2(EQ, x.r, imm(0)));
+      return num(op2(EQ, truth(x), imm(0)));
+    if (x.t->kind == 'd') {
+      if (*s == '-') return real_op(FP_NEG, x.t, x.t, x.r, x.r);
+      if (*s == '+') return x;
+    }
     if (x.t->kind != 'i')
       error("expected integer operand");
     t = word_unsigned(x.t->uns, x.t->size) ? x.t : &integer;
@@ -842,7 +911,7 @@ static void function(Sym *s, Node *body) {
   fn = ++seq;
   frame = 0;
   ret_type = s->type->base;
-  if (ret_type->kind == 's')
+  if (ret_type->kind == 's' || wide_real(ret_type))
     k = i = 1;
   for (p = s->type->params; p; p = p->next) {
 
@@ -936,6 +1005,10 @@ static void initializer(Type *t, Node *n, int dest, int off) {
   }
   if (dest >= 0) {
     store(val(op2(ADD, dest, imm(off)), t), eval(n));
+    return;
+  }
+  if (t->kind == 'd') {
+    real_data(off, real_constant(n), t);
     return;
   }
   /* A casted integer zero (including stddef.h NULL) needs no relocation. */
@@ -1072,13 +1145,13 @@ static Case **cases;
 static void scalar_return(Node *n) {
   if (level && IS(n, "choose")) {
     char *other = label();
-    zero(eval(n->a).r, other);
+    zero(truth(eval(n->a)), other);
     scalar_return(n->b);
     mark(other);
     scalar_return(n->c);
   } else {
-    int r = eval(n).r;
-    ins(RET, narrow(r, ret_type), 0, 0);
+    Value result = convert(eval(n), ret_type);
+    ins(RET, result.r, 0, 0);
   }
 }
 static void statement(Node *n);
@@ -1111,7 +1184,7 @@ static void statement(Node *n) {
   } else if (IS(n, "return")) {
     if (!n->a && ret_type->kind != 'v')
       error("missing return value");
-    if (ret_type->kind == 's') {
+    if (ret_type->kind == 's' || wide_real(ret_type)) {
       store(val(0, ret_type), eval(n->a));
       ins(RET, 0, 0, 0);
     } else {
@@ -1120,7 +1193,7 @@ static void statement(Node *n) {
   } else if (IS(n, "if")) {
     a = label();
     b = label();
-    zero(eval(n->a).r, a);
+    zero(truth(eval(n->a)), a);
     stmt(n->b);
     jump(b);
     mark(a);
@@ -1136,7 +1209,11 @@ static void statement(Node *n) {
     mark(userlabel(n->s));
     stmt(n->a);
   } else if (IS(n, "switch")) {
-    r = eval(n->a).r;
+    {
+      Value key = eval(n->a);
+      if (key.t->kind == 'd') error("expected integer switch");
+      r = key.r;
+    }
     cases = &head;
     a = label();
     brk = label();
@@ -1177,7 +1254,7 @@ static void statement(Node *n) {
     mark(a);
     if (IS(n, "for")) {
       if (n->b)
-        zero(eval(n->b).r, brk);
+        zero(truth(eval(n->b)), brk);
       stmt(n->c->b);
       mark(cont);
       if (n->c->a)
@@ -1186,9 +1263,9 @@ static void statement(Node *n) {
     } else if (IS(n, "do")) {
       stmt(n->b);
       mark(cont);
-      yes(eval(n->a).r, a);
+      yes(truth(eval(n->a)), a);
     } else {
-      zero(eval(n->a).r, brk);
+      zero(truth(eval(n->a)), brk);
       stmt(n->b);
       mark(cont);
       jump(a);

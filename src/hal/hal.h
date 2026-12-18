@@ -84,7 +84,8 @@ typedef struct {
    unchanged while running. Register only the services the guest may use. */
 typedef struct {
   CvmHost host;
-  CvmNative services[CVM_TIME + 1];
+  CvmNative services[CVM_DECIMAL_OP + 1];
+  const Cvm *float_vm;
   const CvmBoard *board;
   CvmEventQueue *events;
   const Cvm *event_vm;
@@ -99,6 +100,8 @@ typedef struct {
 
 /** Clear the bindings before registering any devices. */
 void cvm_hal_init(CvmHal *hal);
+/** Bind native floating-point arithmetic to this VM. NULL disables it. */
+int cvm_hal_float(CvmHal *hal, const Cvm *vm);
 /** Bind to this VM only. A NULL queue disables guest polling. */
 int cvm_hal_events(CvmHal *hal, const Cvm *vm, CvmEventQueue *queue);
 int cvm_hal_available(const CvmHal *hal, Word service, Word device);

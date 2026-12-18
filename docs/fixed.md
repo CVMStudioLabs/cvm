@@ -16,10 +16,9 @@ at boundaries.
 ## Target policy
 
 Choose fixed point for processors without an FPU. Keep the representation
-identical on a desktop and an embedded board. An FPU-enabled target may
-eventually provide floating-point operations separately. This library never
-rewrites fixed-point expressions to use host floating point. The current
-compiler has no floating-point code generator.
+identical on a desktop and an embedded board. FPU targets can also use
+[native floating point](floating-point.md). Fixed-point expressions always
+use integer arithmetic.
 
 ## Errors
 
