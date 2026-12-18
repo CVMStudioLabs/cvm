@@ -17,7 +17,8 @@ a read-only image with caller-provided memory and optional byte I/O callbacks.
 - [Desktop VM projects](docs/studio.md#desktop-vm-projects) — choose a target and build type, run local programs and [customize the editor](docs/studio.md#appearance).
 - [Simulation lab](docs/simulation.md) — run `bin/cvmlab show thermometer` after building to replay a sensor disconnect and view the virtual OLED.
 - [Peripheral drivers and simulation](docs/peripherals.md) — run a virtual temperature sensor or add an I²C model.
-- [CVM Studio](docs/studio.md) — open the [Tk desktop](docs/studio.md#desktop-quick-start) with `bin/cvmstudio` (Windows uses `python bin/cvmstudio`).
+- [Studio user manual](docs/studio.md) — [first project](docs/studio.md#your-first-program), illustrated [debugging tutorial](docs/studio.md#source-debugging), [shortcuts](docs/studio.md#keyboard-shortcuts) and [index](docs/studio.md#subject-index).
+- [Studio development](docs/studio-development.md) — build the SDK, understand the architecture and qualify desktop changes.
 - [Desktop C library](docs/libc.md) — guest headers, examples and limits.
 - [Floating point](docs/floating-point.md) — optional native arithmetic for FPU targets.
 - [Fixed-point math](docs/fixed.md) — integer-only arithmetic for embedded guests.

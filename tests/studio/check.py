@@ -133,12 +133,31 @@ def check(case, root):
         return
     if case == 'manuals':
         import re
-        for doc in ['studio', 'debugger', 'packaging', 'simulation']:
+        for doc in ['studio', 'studio-development', 'debugger', 'packaging', 'simulation']:
             page = ROOT/'docs'/(doc + '.md')
             for link in re.findall(r'\]\(([^) ]+)\)', page.read_text(encoding='utf-8')):
                 name = link.split('#')[0]
                 if name and '://' not in name:
                     assert (page.parent/name).exists(), (doc, link)
+                if doc.startswith('studio') and '#' in link and '://' not in link:
+                    target = page.parent/name if name else page
+                    titles = re.findall(r'^#{1,4} (.+)$', target.read_text(encoding='utf-8'), re.M)
+                    anchors = {re.sub(r'[^\w -]', '', t.lower()).replace(' ', '-') for t in titles}
+                    assert link.split('#', 1)[1] in anchors, link
+        return
+    if case == 'tutorial':
+        import re
+        text = (ROOT/'docs/studio.md').read_text(encoding='utf-8')
+        program = re.search(r'```c\n(.*?)```', text, re.S).group(1)
+        example = Session(create('desktop', root/'minutes'))
+        example.buffers[0].text = program
+        assert example.execute('run') == 'Guest exit 0', example.build
+        assert example.console.strip() == '7 minutes = 420 seconds'
+        example.buffers[0].text = program.replace('duration = 7;', 'duration = 7')
+        assert example.execute('build') == 'Build failed' and example.issues
+        example.buffers[0].text = program.replace('duration = 7;', 'duration = 12;')
+        assert example.execute('run') == 'Guest exit 0', example.build
+        assert example.console.strip() == '12 minutes = 720 seconds'
         return
     if case == 'layers':
         from unittest.mock import patch
