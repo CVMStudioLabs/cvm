@@ -20,7 +20,7 @@ JSON path. See [desktop setup](#desktop-setup) to build from source.
    `sensor unavailable`, and ending at 27 C. The OLED pane shows the
    last frame from the simulated display. See **Build** for the verified
    image checksum, hosted memory limits and diagnostics.
-3. On an unmodified example, click line number **62** beside
+3. On an unmodified example, click line number **60** beside
    `status = tmp102_sample(&value);`. A red dot marks a requested
    breakpoint. Select **Debug** to build a fresh image and pause at entry.
    Check the Debugger log for breakpoint acceptance, then **Continue**.

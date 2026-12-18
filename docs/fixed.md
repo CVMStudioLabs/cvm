@@ -107,3 +107,23 @@ turn and angles are stored in Q2.30. Tangent divides before rescaling.
 Near odd multiples of pi/2 it is very sensitive to angle quantization.
 A computed zero cosine follows the division-by-zero policy. Do not rely
 on a rounded input to represent an exact pole.
+
+## Sensor and control utilities
+
+fx_min, fx_max and fx_clamp operate on raw values of equal scale.
+An inverted clamp interval sets FX_INVALID and returns zero.
+fx_lerp(a, b, t) returns a + (b - a) * t, including extrapolation.
+fx_lerp_q specifies the scale of t. fx_map(x, a, b, low, high) maps the
+first interval to the second. Either interval can descend. Equal input
+endpoints return zero with FX_DIVZERO. Input and output intervals can
+use different units. The interpolation uses full-width differences and
+rounds only the final value. fx_hypot(x, y) computes the nearest vector
+length using both full squares before rounding.
+
+Try [temperature.c](../examples/fixed/temperature.c) to convert a TMP102
+sample to Celsius and Fahrenheit. The Pico 2
+[thermometer](../examples/simulation/thermometer.c) uses fx_rescale to
+convert the sensor's four fractional bits to Q16.16 and fx_to_string to
+generate the digits for both displays. Run `bin/cvmlab run thermometer`.
+Its manifest links peripherals and fixed. Previously copied Studio projects
+keep their own sources and library settings.
