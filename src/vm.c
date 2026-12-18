@@ -85,7 +85,7 @@ int main(int argc, char **argv) {
   Sim sim;
   const CvmHost *host = NULL;
   const char *usage =
-      "usage: cvm [--files] [--target "
+      "usage: cvm --float-support\n       cvm [--files] [--target "
       "vm|sim|sim-f446re|sim-pico2|sim-feather] [--tmp102 C] [--emc2101 C] [--ssd1306[=0x3c|0x3d]] "
       "[--replay FILE] "
       "[--console stdio|uart] "
@@ -99,6 +99,12 @@ int main(int argc, char **argv) {
   const char *err;
   Cvm vm = {memory,     MEMORY, regs, MAX_REGS, frames,
             CVM_FRAMES, NULL,   NULL, NULL,     0};
+  if (argc == 2 && !strcmp(argv[1], "--float-support")) {
+    CvmHal probe;
+    cvm_hal_init(&probe);
+    puts(cvm_hal_float(&probe, &vm) ? "disabled" : "enabled");
+    return 0;
+  }
   if (version_requested(argc, argv))
     return 0;
   /* A guest can prompt for input without first writing a newline. */

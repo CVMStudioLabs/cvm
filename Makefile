@@ -1,6 +1,8 @@
 CVM_FLOAT ?= ON
 ifeq ($(CVM_FLOAT),OFF)
 CPPFLAGS += -DCVM_NO_FLOAT
+else
+FP_LIBS = -lm
 endif
 LLVM_CONFIG ?= llvm-config
 CFLAGS ?= -O2 -Wall -Wextra -pedantic
@@ -10,7 +12,7 @@ TOOLS = bin/cvmpp bin/cvmscan bin/cvmparse bin/cvmgen bin/cvmld
 HEADERS = src/fp_bits.h src/fp_ops.h src/gen_float.h src/tool_version.h src/cvm_version.h include/cvm_version.h src/checksum.h src/promote.h src/common.h src/tree.h src/lex.h src/isa.h src/cvm.h src/opt.h src/alu.h src/profile.h src/debug.h src/names.h
 
 .PHONY: all clean test check compare llvm
-all: bin/cvmlab bin/cvmstudio lib/libfixed.cva lib/libguest.cva lib/libperipherals.cva bin/cvm bin/cvmagent bin/cvmdbg bin/cvmcc bin/cvmar $(TOOLS) lib
+all: lib/libm.cva bin/cvmlab bin/cvmstudio lib/libfixed.cva lib/libguest.cva lib/libperipherals.cva bin/cvm bin/cvmagent bin/cvmdbg bin/cvmcc bin/cvmar $(TOOLS) lib
 
 bin lib build/make:
 	mkdir -p $@
@@ -29,7 +31,7 @@ build/make/step.o: src/core.c $(HEADERS) | build/make
 	$(CC) $(CPPFLAGS) $(CFLAGS) -std=c89 -pedantic-errors -DCVM_STEP -c $< -o $@
 
 HAL_OBJECTS = $(addprefix build/make/hal/,$(addsuffix .o,hal floating events console buffer gpio uart timer spi i2c))
-HAL_HEADERS = src/fp_bits.h src/fp_ops.h src/cvm_version.h include/cvm_version.h src/hal/hal.h src/hal/events.h src/cvm.h include/cvm_stream.h include/cvm_devices.h
+HAL_HEADERS = src/hal/math_ops.h include/cvm_math_ops.h src/fp_bits.h src/fp_ops.h src/cvm_version.h include/cvm_version.h src/hal/hal.h src/hal/events.h src/cvm.h include/cvm_stream.h include/cvm_devices.h
 SIM_DIR = platform/linux/sim
 SIM_HEADERS = src/sim/tmp102.h src/sim/i2c.h src/sim/emc2101.h src/sim/ssd1306.h
 build/make/sim_%.o: src/sim/%.c $(SIM_HEADERS) $(HAL_HEADERS) | build/make
@@ -75,13 +77,13 @@ build/make/target_agent.o: src/debugger/agent.c | build/make
 build/make/remote.o: src/debugger/remote.c src/debugger/remote.h | build/make
 	$(CC) $(CPPFLAGS) $(CFLAGS) -std=c89 -pedantic-errors -c $< -o $@
 bin/cvmagent: build/make/agent.o build/make/target_agent.o build/make/sim.o build/make/replay.o lib/libcvm_sim.a lib/libcvm_hal.a lib/libcvm_core.a | bin
-	$(CC) $(CFLAGS) $(LDFLAGS) $^ $(LDLIBS) -o $@
+	$(CC) $(CFLAGS) $(LDFLAGS) $^ $(FP_LIBS) $(LDLIBS) -o $@
 
 bin/cvmdbg: build/make/dbg.o build/make/remote.o build/make/source.o build/make/values.o build/make/expr.o build/make/screen.o build/make/sim.o build/make/replay.o lib/libcvm_sim.a lib/libcvm_core.a lib/libcvm_hal.a | bin
-	$(CC) $(CFLAGS) $(LDFLAGS) $^ $(LDLIBS) -o $@
+	$(CC) $(CFLAGS) $(LDFLAGS) $^ $(FP_LIBS) $(LDLIBS) -o $@
 
 bin/cvm: build/make/vm.o build/make/sim.o build/make/replay.o lib/libcvm_sim.a lib/libcvm_core.a lib/libcvm_hal.a | bin
-	$(CC) $(CFLAGS) $(LDFLAGS) $^ $(LDLIBS) -o $@
+	$(CC) $(CFLAGS) $(LDFLAGS) $^ $(FP_LIBS) $(LDLIBS) -o $@
 
 build/make/link.o: src/objects.h
 bin/cvmld: build/make/link.o
@@ -135,6 +137,9 @@ bin/cvmbench: build/make/runner.o lib/libcvm_core.a | bin
 .PHONY: benchmark-python
 benchmark-python: all bin/cvmbench
 	python3 benchmarks/compare_python.py
+
+lib/libm.cva: src/runtime/errno.c scripts/math-library $(wildcard libraries/math/*.[ch] include/*.h) bin/cvmcc bin/cvmar $(TOOLS) | lib
+	sh scripts/math-library
 
 lib/libfixed.cva: scripts/fixed-library $(wildcard libraries/fixed/*.[ch] include/*.h) bin/cvmcc bin/cvmar $(TOOLS) | lib
 	sh scripts/fixed-library

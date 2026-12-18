@@ -39,6 +39,8 @@ static int write_number(const Cvm *vm, Word dest, int wide, double x,
   return 0;
 }
 
+#include "math_ops.h"
+
 static int arithmetic(void *ctx, const Word *args, Word *result) {
   const Cvm *vm = ((CvmHal *)ctx)->float_vm;
   int wide = (args[0] & FP_DOUBLE) != 0;
@@ -112,6 +114,7 @@ static int arithmetic(void *ctx, const Word *args, Word *result) {
 int cvm_hal_float(CvmHal *hal, const Cvm *vm) {
   hal->float_vm = NULL;
   hal->services[CVM_FLOAT_OP].call = NULL;
+  hal->services[CVM_MATH_OP].call = NULL;
   if (!vm)
     return 0;
 #ifndef CVM_NO_FLOAT
@@ -119,6 +122,8 @@ int cvm_hal_float(CvmHal *hal, const Cvm *vm) {
     hal->float_vm = vm;
     hal->services[CVM_FLOAT_OP].arity = 4;
     hal->services[CVM_FLOAT_OP].call = arithmetic;
+    hal->services[CVM_MATH_OP].arity = 5;
+    hal->services[CVM_MATH_OP].call = math_call;
     return 0;
   }
 #endif
