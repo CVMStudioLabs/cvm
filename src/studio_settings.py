@@ -295,7 +295,7 @@ class Wizard(tk.Toplevel):
         self.transient(app.root)
         self.app = app
         self.names = list(EXAMPLES)
-        self.list = tk.Listbox(self, width=56, exportselection=False)
+        self.list = tk.Listbox(self, width=56, height=len(self.names), exportselection=False)
         for name, (description, _) in EXAMPLES.items():
             self.list.insert('end', name + '   ·   ' + description)
         self.list.pack(padx=16, pady=12)
@@ -311,7 +311,7 @@ class Wizard(tk.Toplevel):
         if folder and self.app.confirm():
             try:
                 path = create(name, Path(folder))
-            except OSError as error:
+            except (OSError, ValueError, TypeError, KeyError) as error:
                 messagebox.showerror('New project', str(error), parent=self)
                 return
             self.destroy()

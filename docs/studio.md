@@ -52,8 +52,8 @@ results, blocks execution and selects the first recognized source error.
 
 The editor stays read-only during execution and debugging. Breakpoints
 are per open project and use source line numbers. Recheck them after
-editing lines above a stop. Use unique source filenames without spaces
-for gutter breakpoints. Parent directory names may contain spaces.
+editing lines above a stop. Studio resolves gutter breakpoints by full path,
+including spaces and repeated filenames.
 Use the debugger command field for `bt`, `watch`, `set sample = 1`,
 `restart`, `display`, `q` and other [cvmdbg commands](debugger.md).
 The LED, virtual clock, event count, temperature and OLED update at
@@ -78,6 +78,60 @@ UTF-8 stream at launch, followed by EOF. It is independent of debugger
 commands. Each new session starts at the beginning of the input.
 Input stays in the window until another project is opened.
 For live stdin and program arguments see [Desktop console](#desktop-console).
+
+### Three multi-file desktop examples
+
+Choose **Examples → resistor**, **parts** or **maze**. Each opens a working
+copy under `~/CVM/<name>` with Desktop VM and Debug selected. Leave Program
+input empty and Interactive Run off for the first F5 run. No board, host
+file access or extra libraries are needed. To experiment with another copy,
+choose **File → New from template** and select a fresh directory.
+
+For each exercise, click the line number beside the suggested statement,
+press F6, then Continue. Studio should switch from the entry point in
+`main.c` to the module containing the breakpoint. Stop before editing.
+
+#### Resistor color codes
+
+[main.c](../examples/desktop/resistor/main.c) handles input and diagnostics.
+[bands.c](../examples/desktop/resistor/bands.c) converts an exact resistance
+into color names through the [Bands interface](../examples/desktop/resistor/bands.h).
+The gold band indicates 5% tolerance. The example covers whole-ohm values
+from 10 to 99,000,000 with a black through blue multiplier.
+
+- On empty input the program labels 220, 4700 and 1000000 ohms.
+- Enter `4700`, `101` and `10` on separate lines in Program input. The
+  first label is yellow, violet, red, gold. The middle value needs rounding,
+  so it produces a diagnostic and the last value still gets a label.
+- Break on `ohms /= 10;` in `encode_bands`. Step through the loop and
+  observe how 4700 becomes 47 while the exponent reaches 2.
+
+#### Parts shopping list
+
+[main.c](../examples/desktop/parts/main.c) defines sample stock and prices.
+[order.c](../examples/desktop/parts/order.c) sorts the records using a
+`qsort` callback and calculates shortages. [report.c](../examples/desktop/parts/report.c)
+prints the cost using integer cents. The modules share [order.h](../examples/desktop/parts/order.h).
+
+- The four-kit order costs $49.30. Jumpers already in stock are omitted.
+- Break on `total += cost;`. Inspect `buy`, `cost` and `total` on successive
+  stops. The first purchase is three cables for 450 cents.
+- Change `KITS` from 4 to 1. All components are now in stock, so the
+  total falls to $0.00. Try changing the cable stock and predict the new total.
+
+#### Maze solver
+
+[main.c](../examples/desktop/maze/main.c) holds an editable map,
+[solve.c](../examples/desktop/maze/solve.c) performs breadth-first search
+and [draw.c](../examples/desktop/maze/draw.c) prints the route. The
+[header](../examples/desktop/maze/maze.h) defines the dimensions.
+
+- The original shortest route has 21 moves. Dots mark the intermediate cells.
+- Break on `++search->tail;` in `visit`. Inspect `from` and `next`, then
+  select the caller in Stack to see where the search expands.
+- Replace the space immediately to the right of S with a wall (`#`).
+  Keep the row width unchanged. The program reports `No route.` and exits
+  with code 1. A second S or an incorrect row length produces code 2.
 
 ## Targets and build types
 

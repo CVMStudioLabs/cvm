@@ -315,6 +315,20 @@ if(Python3_Interpreter_FOUND AND NOT CMAKE_CROSSCOMPILING)
 endif()
 
 if(Python3_Interpreter_FOUND AND NOT CMAKE_CROSSCOMPILING)
+  function(studio_project name scenario)
+    add_test(NAME studio.${name}.${scenario} COMMAND "${Python3_EXECUTABLE}"
+      "${CMAKE_CURRENT_SOURCE_DIR}/studio/projects.py" "${name}" "${scenario}")
+    set_tests_properties(studio.${name}.${scenario} PROPERTIES LABELS "studio;vm" TIMEOUT 30)
+  endfunction()
+  foreach(name resistor parts maze)
+    studio_project(${name} Debug)
+    studio_project(${name} Release)
+  endforeach()
+  studio_project(resistor input)
+  studio_project(parts stock)
+  studio_project(maze blocked)
+  studio_project(maze invalid)
+
   foreach(case examples recovery external budget paths invalid create targets modes membership manifest layers cleanup publication denied_save unicode_io limits macros arguments manuals)
     add_test(NAME studio.${case} COMMAND "${Python3_EXECUTABLE}"
       "${CMAKE_CURRENT_SOURCE_DIR}/studio/check.py" "${case}")

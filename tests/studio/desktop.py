@@ -10,7 +10,7 @@ BIN = Path(sys.argv[1]).resolve()
 sys.path.insert(0, str(BIN))
 from studio_desktop import Desktop
 from studio_session import Session, create, new_project
-from studio_settings import Settings, load_theme
+from studio_settings import Settings, Wizard, load_theme
 from cvmproject import SDK, VERSION
 
 commands = [[sys.executable, BIN/name] for name in ('cvmstudio', 'cvmlab')]
@@ -95,6 +95,30 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     root = tk.Tk()
     root.report_callback_exception = lambda typ, exc, tb: sys.exit(str(exc))
     app = Desktop(root, load_theme(SDK/'themes/dark.json'))
+    wizard = Wizard(app)
+    root.update()
+    assert wizard.list.size() <= int(wizard.list.cget('height'))
+    assert {'resistor', 'parts', 'maze'} <= set(wizard.names)
+    wizard.destroy()
+    # Exercise a cross-file stop in each installed Desktop VM template.
+    for name, module, statement in [
+            ('resistor', 'bands.c', 'ohms /= 10;'),
+            ('parts', 'report.c', 'total += cost;'),
+            ('maze', 'solve.c', '++search->tail;')]:
+        app.load(create(name, base/name))
+        root.update()
+        editor = next(e for e in app.editors if e.buf.path.name == module)
+        row = next(i for i, line in enumerate(editor.buf.text.splitlines(), 1)
+                   if statement == line.strip())
+        editor.points.add(row)
+        app.start('debug')
+        wait(lambda: app.ready and not app.pending)
+        assert editor.states[row] == 'enabled'
+        command('c')
+        assert app.tabs.select() == str(editor.frame)
+        assert editor.text.index('insert') == '%d.0' % row
+        app.stop()
+        wait(lambda: not app.job)
     app.load(create('thermometer', base/'thermometer'))
     root.update()
     assert app.board.get() == 'Pico 2'

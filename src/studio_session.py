@@ -27,6 +27,9 @@ EXAMPLES = {
     'emc2101': ('Temperature sensor', 'peripherals/temperature.c'),
     'ssd1306': ('OLED greeting', 'simulation/display.c'),
     'desktop': ('Desktop VM program', 'desktop/main.c'),
+    'resistor': ('Desktop VM: resistor color codes', 'desktop/resistor/project.json'),
+    'parts': ('Desktop VM: parts shopping list', 'desktop/parts/project.json'),
+    'maze': ('Desktop VM: shortest path', 'desktop/maze/project.json'),
 }
 
 
@@ -73,6 +76,18 @@ def create(name, folder):
     """Copy a starter into a new directory. Never edit SDK examples in place."""
     examples = SDK / 'examples'
     source = examples / EXAMPLES[name][1]
+    if source.name == 'project.json':
+        # Copy only declared members. An SDK checkout may also have local
+        # settings, editor recovery files or builds alongside the example.
+        data = json.loads(source.read_text(encoding='utf-8'))
+        root = source.parent.resolve()
+        plan = validate_project(root, data, catalog(SDK))
+        folder.mkdir(parents=True)
+        for member in plan.sources + plan.headers:
+            dest = folder/member.relative_to(root)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(member, dest)
+        return Path(shutil.copyfile(source, folder/'project.json'))
     folder.mkdir(parents=True)
     shutil.copyfile(source, folder / source.name)
     path = folder / 'project.json'

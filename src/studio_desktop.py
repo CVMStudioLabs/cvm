@@ -477,7 +477,7 @@ class Desktop:
         path = folder/'project.json'
         try:
             self.load(path if path.exists() else create(name, folder), confirmed=True)
-        except OSError as error:
+        except (OSError, ValueError, TypeError, KeyError) as error:
             messagebox.showerror('Example', str(error))
 
     def load(self, path, confirmed=False):
