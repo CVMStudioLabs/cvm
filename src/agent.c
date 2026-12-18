@@ -59,7 +59,7 @@ int main(int argc, char **argv) {
   } else {
     memset(&sim.hal, 0, sizeof sim.hal);
     sim.hal.host.natives = sim.hal.services;
-    sim.hal.host.native_count = CVM_FIXED_OP + 1;
+    sim.hal.host.native_count = CVM_FIXED_MATH_OP + 1;
     sim.hal.host.context = &sim.hal;
     cvm_hal_fixed(&sim.hal, &vm);
     cvm_hal_float(&sim.hal, &vm);

@@ -50,6 +50,9 @@ int main(void) {
     case 19: value = fx_log10_q(a, q); break;
     case 20: value = fx_exp_q(a, q); break;
     case 21: value = fx_pow_q(a, b, q); break;
+    case 22: value = fx_min(a, b); break;
+    case 23: value = fx_max(a, b); break;
+    case 24: value = fx_clamp(a, b, c); break;
     default: return 1;
     }
     send(value);

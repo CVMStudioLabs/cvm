@@ -31,7 +31,7 @@ build/make/step.o: src/core.c $(HEADERS) | build/make
 	$(CC) $(CPPFLAGS) $(CFLAGS) -std=c89 -pedantic-errors -DCVM_STEP -c $< -o $@
 
 HAL_OBJECTS = $(addprefix build/make/hal/,$(addsuffix .o,hal fixed floating events console buffer gpio uart timer spi i2c))
-HAL_HEADERS = libraries/fixed/wide_impl.h include/cvm_fixed_ops.h src/hal/decimal.h src/hal/math_ops.h include/cvm_math_ops.h src/fp_bits.h src/fp_ops.h src/cvm_version.h include/cvm_version.h src/hal/hal.h src/hal/events.h src/cvm.h include/cvm_stream.h include/cvm_devices.h
+HAL_HEADERS = src/hal/fixed_math.h $(wildcard libraries/fixed/*_impl.h) include/cvm_fixed_ops.h src/hal/decimal.h src/hal/math_ops.h include/cvm_math_ops.h src/fp_bits.h src/fp_ops.h src/cvm_version.h include/cvm_version.h src/hal/hal.h src/hal/events.h src/cvm.h include/cvm_stream.h include/cvm_devices.h
 SIM_DIR = platform/linux/sim
 SIM_HEADERS = src/sim/tmp102.h src/sim/i2c.h src/sim/emc2101.h src/sim/ssd1306.h
 build/make/sim_%.o: src/sim/%.c $(SIM_HEADERS) $(HAL_HEADERS) | build/make

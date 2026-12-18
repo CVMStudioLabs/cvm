@@ -1,5 +1,5 @@
 /** @file
- * @brief Fixed-point native service using only unsigned 32-bit arithmetic.
+ * @brief Fixed-point native service using 32-bit integer arithmetic.
  */
 #include "../../include/cvm_fixed_ops.h"
 #include "hal.h"
@@ -32,21 +32,46 @@ static Word combine(FxWide *x, Word negative, FxWide y, Word minus) {
   return negative;
 }
 
-static int fixed_call(void *ctx, const Word *args, Word *out) {
-  const Cvm *vm = ((CvmHal *)ctx)->fixed_vm;
-  Word op = args[0], a = args[1], b = args[2], t = args[3], q = args[4];
-  Word mode = args[5], status = args[6], negative = NEG(a);
-  Word divisor, remainder, descending;
-  FxWide n, base;
+typedef struct {
+  Word mode;
   unsigned char *flags;
-  if (op > CVM_FX_RESCALE || mode > FX_WRAP || !status ||
-      status >= vm->memory_size || vm->memory_size - status < 4)
+} FxState;
+
+/* Validate before writing any guest storage. Only the low byte contains
+   sticky flags. All other bits and the policy stay in the guest. */
+static int state_init(FxState *state, const Cvm *vm, Word mode, Word status) {
+  if (mode > FX_WRAP || !status || status >= vm->memory_size ||
+      vm->memory_size - status < 4)
     return -1;
-  /* Only the low byte contains flags. Preserve every other bit. */
-  flags = vm->memory + status;
+  state->mode = mode;
+  state->flags = vm->memory + status;
+  return 0;
+}
+
+static Word finish(FxState *state, FxWide n, Word negative) {
+  if (n.hi || n.lo > (negative ? 0x80000000u : 0x7fffffffu)) {
+    *state->flags |= FX_OVERFLOW;
+    if (state->mode == FX_CHECKED)
+      return 0;
+    if (state->mode == FX_SATURATE)
+      return negative ? 0x80000000u : 0x7fffffffu;
+  }
+  return negative ? 0u - n.lo : n.lo;
+}
+
+static Word zero_divisor(FxState *state, Word a) {
+  *state->flags |= FX_DIVZERO;
+  if (!a || state->mode != FX_SATURATE)
+    return 0;
+  return NEG(a) ? 0x80000000u : 0x7fffffffu;
+}
+
+static Word arithmetic(FxState *state, Word op, Word a, Word b, Word t,
+                       Word q) {
+  Word negative = NEG(a), divisor, remainder, descending;
+  FxWide n, base;
   if (q > 31 || (op == CVM_FX_RESCALE && b > 31)) {
-    *flags |= FX_INVALID;
-    *out = 0;
+    *state->flags |= FX_INVALID;
     return 0;
   }
   switch (op) {
@@ -63,12 +88,8 @@ static int fixed_call(void *ctx, const Word *args, Word *out) {
     fx_reduce(&n, q);
     break;
   case CVM_FX_DIV:
-    if (!b) {
-      *flags |= FX_DIVZERO;
-      *out =
-          mode == FX_SATURATE && a ? (negative ? 0x80000000u : 0x7fffffffu) : 0;
-      return 0;
-    }
+    if (!b)
+      return zero_divisor(state, a);
     negative ^= NEG(b);
     divisor = magnitude(b);
     fx_shift(&n, magnitude(a), (int)q);
@@ -91,19 +112,24 @@ static int fixed_call(void *ctx, const Word *args, Word *out) {
       fx_reduce(&n, (int)(b - q));
     break;
   }
-  *out = negative ? 0u - n.lo : n.lo;
-  if (n.hi || n.lo > (negative ? 0x80000000u : 0x7fffffffu)) {
-    *flags |= FX_OVERFLOW;
-    if (mode == FX_CHECKED)
-      *out = 0;
-    else if (mode == FX_SATURATE)
-      *out = negative ? 0x80000000u : 0x7fffffffu;
-  }
+  return finish(state, n, negative);
+}
+
+static int fixed_call(void *ctx, const Word *args, Word *out) {
+  FxState state;
+  const Cvm *vm = ((CvmHal *)ctx)->fixed_vm;
+  if (args[0] > CVM_FX_RESCALE || state_init(&state, vm, args[5], args[6]))
+    return -1;
+  *out = arithmetic(&state, args[0], args[1], args[2], args[3], args[4]);
   return 0;
 }
 
+#include "fixed_math.h"
+
 void cvm_hal_fixed(CvmHal *hal, const Cvm *vm) {
   hal->fixed_vm = vm;
+  hal->services[CVM_FIXED_MATH_OP].arity = 8;
+  hal->services[CVM_FIXED_MATH_OP].call = vm ? fixed_math_call : NULL;
   hal->services[CVM_FIXED_OP].arity = 7;
   hal->services[CVM_FIXED_OP].call = vm ? fixed_call : NULL;
 }
