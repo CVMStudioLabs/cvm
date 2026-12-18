@@ -55,7 +55,9 @@ def scroll_body(parent, background, width, height):
         if y < 0 or y + widget.winfo_height() > canvas.winfo_height():
             canvas.yview_moveto((canvas.canvasy(0) + y) / max(body.winfo_height(), 1))
 
-    parent.winfo_toplevel().bind('<FocusIn>', reveal, add='+')
+    window = parent.winfo_toplevel()
+    binding = window.bind('<FocusIn>', reveal, add='+')
+    body.bind('<Destroy>', lambda event: window.unbind('<FocusIn>', binding))
     return body
 
 

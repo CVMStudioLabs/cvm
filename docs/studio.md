@@ -503,6 +503,8 @@ API. To inspect a signed word, use **Debug → Add fixed-point watch…** at
 a stop and specify its fractional bit count. See the
 [debugger guide](debugger.md#fixed-point-values).
 
+## Everyday editing and debugging
+
 ### Shortcut ownership
 
 Use Ctrl+O for Open and Ctrl+H for Search and replace (Command on macOS).
@@ -585,7 +587,7 @@ python tests/studio/stress.py "build/Studio SDK/bin"
 The installed tests use disposable Desktop VM and simulator projects.
 They cover editing, builds, diagnostic navigation, debugging, interruption,
 recovery, project settings and layout. The stress test loads 65 files and
-edits a 10,000-line source. CTest separately injects denied saves and
+edits a 10,000-line source with enlarged Tk scaling at 850 × 560. CTest separately injects denied saves and
 interrupted receipt writes, and tests Unicode filenames and split UTF-8
 console reads. The hosted desktop jobs run both graphical tests before
 packaging on Linux, Windows and macOS.

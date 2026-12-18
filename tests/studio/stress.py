@@ -28,11 +28,16 @@ with tempfile.TemporaryDirectory(prefix='Studio stress ') as tmp:
     start = perf_counter()
     root = tk.Tk()
     root.report_callback_exception = lambda typ, exc, tb: sys.exit(str(exc))
+    root.tk.call('tk', 'scaling', 2.0)
     app = Desktop(root)
+    root.geometry('850x560')
     app.load(path)
     root.update()
     loaded = perf_counter()
     editor = app.editors[0]
+    for button in app.buttons.values():
+        assert button.winfo_ismapped() and button.winfo_width() >= button.winfo_reqwidth()
+    assert app.values.winfo_ismapped()
     assert len(app.editors) == 65
     assert 'comment' in editor.text.tag_names('10000.3')
     assert 'keyword' in editor.text.tag_names('10003.0')
