@@ -240,7 +240,9 @@ install(PROGRAMS src/cvmlab.py DESTINATION bin RENAME cvmlab)
 install(FILES libraries/ssd1306/device.json DESTINATION share/cvm/libraries/ssd1306)
 install(PROGRAMS src/cvmstudio.py DESTINATION bin RENAME cvmstudio)
 install(FILES ${studio_modules} DESTINATION bin)
-install(DIRECTORY examples/counter examples/desktop examples/libc examples/fixed examples/float DESTINATION share/cvm/examples)
+install(DIRECTORY examples/counter examples/desktop examples/libc examples/fixed examples/float
+        DESTINATION share/cvm/examples
+        PATTERN ".cvmbench" EXCLUDE PATTERN "build" EXCLUDE)
 install(FILES examples/hal/events.c DESTINATION share/cvm/examples/hal)
 install(DIRECTORY themes DESTINATION share/cvm)
 

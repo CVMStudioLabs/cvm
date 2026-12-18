@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "board": "vm",
+  "build_type": "Debug",
+  "source": "main.c",
+  "build": {
+    "sources": [
+      "order.c",
+      "report.c"
+    ],
+    "headers": [
+      "order.h"
+    ],
+    "flags": [
+      "-Wall"
+    ]
+  },
+  "devices": {},
+  "requires": [],
+  "pins": [],
+  "trace": null
+}

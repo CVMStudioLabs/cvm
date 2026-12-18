@@ -13,6 +13,7 @@ a read-only image with caller-provided memory and optional byte I/O callbacks.
 - [Virtual machine](docs/vm.md) — execution model, instruction set, image format and embedding API.
 - [Host interface](docs/host-interface.md) — native calls, controlled MMIO and simulated peripherals.
 - [Embedded reference platform](docs/embedded.md) — Raspberry Pi Pico 2, thermometer wiring, proposed memory budget and hardware checks.
+- [Multi-file desktop examples](docs/studio.md#three-multi-file-desktop-examples) — calculate resistor color codes, price a parts order and solve a maze in Studio.
 - [Desktop VM projects](docs/studio.md#desktop-vm-projects) — choose a target and build type, run local programs and [customize the editor](docs/studio.md#appearance).
 - [Simulation lab](docs/simulation.md) — run `bin/cvmlab show thermometer` after building to replay a sensor disconnect and view the virtual OLED.
 - [Peripheral drivers and simulation](docs/peripherals.md) — run a virtual temperature sensor or add an I²C model.
