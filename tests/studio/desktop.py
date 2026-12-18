@@ -63,6 +63,13 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
             assert sample.console.strip() == 'lines=1 words=3 bytes=13', sample.console
         if name == 'terminate':
             assert sample.console == 'BA', sample.console
+    if subprocess.check_output([BIN/'cvm', '--float-support'], text=True).strip() == 'enabled':
+        for name in ('calls', 'trig', 'parts', 'domain'):
+            sample = Session(create('desktop', base/('float-' + name)))
+            sample.update(dict(sample.data, build=dict(sample.data['build'], libraries=['guest', 'm'])))
+            sample.buffers[0].text = (SDK/'examples/float'/f'{name}.c').read_text()
+            result = sample.execute('run')
+            assert result == 'Guest exit 0', (name, result, sample.build, sample.runtime)
     for name in ('temperature', 'scale', 'logarithm', 'rotation', 'ranges'):
         sample = Session(create('desktop', base/('fixed-' + name)))
         sample.update(dict(sample.data, build=dict(sample.data['build'], libraries=['fixed'])))

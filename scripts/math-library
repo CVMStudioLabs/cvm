@@ -1,0 +1,13 @@
+#!/bin/sh
+# Keep each translation unit independently selectable by the guest linker.
+set -eu
+cd "$(dirname "$0")/.."
+mkdir -p build/math lib
+set --
+for source in libraries/math/*.c src/runtime/errno.c; do
+    unit=${source##*/}
+    obj=build/math/${unit%.c}.cvo
+    bin/cvmcc -c "$source" -o "$obj"
+    set -- "$@" "$obj"
+done
+bin/cvmar lib/libm.cva "$@"

@@ -97,6 +97,7 @@ class Settings(tk.Toplevel):
         self.defaults = tk.BooleanVar(self, 'libraries' not in build)
         ttk.Checkbutton(linker, text='Use target defaults (guest on desktop, peripherals on boards)',
                         variable=self.defaults, command=self.library_state).pack(anchor='w')
+        ttk.Button(linker, text='Add math library', command=lambda: self.add_library('m')).pack(anchor='w')
         ttk.Button(linker, text='Add fixed-point library', command=self.add_fixed).pack(anchor='w')
         self.lines(linker, 'libraries', 'Library names in link order', build)
         self.library_state()
@@ -156,12 +157,15 @@ class Settings(tk.Toplevel):
         self.inputs[key] = box
 
     def add_fixed(self):
+        self.add_library('fixed')
+
+    def add_library(self, name):
         if self.defaults.get():
             names = ['guest' if TARGETS[self.target.get()] == 'vm' else 'peripherals']
         else:
             names = self.entries('libraries')
-        if 'fixed' not in names:
-            names.append('fixed')
+        if name not in names:
+            names.append(name)
         self.defaults.set(False)
         self.library_state()
         box = self.inputs['libraries']

@@ -49,3 +49,39 @@ Static initialization supports decimal literals and simple arithmetic.
 The compiler does not implement extended precision, a floating environment
 API or general constant folding. Use executable expressions for calculations
 that depend on intermediate rounding.
+
+## Math library
+
+Run `bin/cvm --float-support` to check whether this runtime can bind the
+services. This reports the build capability, including any native software
+helpers. In Studio choose **Add math library** in the linker settings.
+The project library name is `m`. From the shell use the guest archive flag
+`-lm` after the source files.
+
+```sh
+bin/cvmcc examples/float/trig.c -lm -o build/trig.cvm
+bin/cvm build/trig.cvm
+```
+
+Include `<math.h>`. Each function has a double version and a float extension
+with an f suffix, such as `sqrtf`. The extensions evaluate using the double
+function and round the result to float. They can require double support even
+on single-precision hardware.
+
+| Group | Functions |
+| --- | --- |
+| Angles in radians | acos, asin, atan, atan2, cos, sin, tan |
+| Hyperbolic | cosh, sinh, tanh |
+| Exponents and logarithms | exp, frexp, ldexp, log, log10 |
+| Powers and roots | pow, sqrt |
+| Rounding and decomposition | ceil, fabs, floor, fmod, modf |
+
+See [parts.c](../examples/float/parts.c) for pointer results.
+Clear `errno` from `<errno.h>` before checking for EDOM or ERANGE.
+Native service 21 translates host errors, NaN results from numeric inputs
+and overflow to infinity from finite inputs. Precision, underflow reporting
+and exceptional inputs follow the platform math library. Final float
+narrowing does not set errno. HUGE_VAL evaluates to positive infinity.
+The archive includes a selectable errno definition so it works alone or
+with `-lguest`. Native embedders linking the enabled HAL may also need
+their toolchain's math library.

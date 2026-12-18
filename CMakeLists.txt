@@ -54,6 +54,9 @@ add_library(cvm_hal STATIC src/hal/floating.c src/hal/hal.c src/hal/events.c src
   src/hal/gpio.c src/hal/uart.c src/hal/timer.c src/hal/spi.c src/hal/i2c.c)
 add_dependencies(cvm_hal output_dirs)
 target_include_directories(cvm_hal PUBLIC src)
+if(CVM_FLOAT AND NOT MSVC)
+  target_link_libraries(cvm_hal PUBLIC m)
+endif()
 
 add_library(cvm_sim STATIC src/sim/i2c.c src/sim/tmp102.c src/sim/emc2101.c src/sim/ssd1306.c)
 add_dependencies(cvm_sim output_dirs)
@@ -131,14 +134,18 @@ add_custom_target(docs
   WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
   VERBATIM)
 
+file(GLOB math_sources CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/libraries/math/*.c")
+list(APPEND math_sources "${PROJECT_SOURCE_DIR}/src/runtime/errno.c")
 file(GLOB fixed_sources CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/libraries/fixed/*.c")
 file(GLOB guest_sources CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/src/runtime/*.c")
 file(GLOB guest_headers CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/include/*.h")
 if(WIN32)
   # Studio builds from native stages and needs no POSIX command interpreter.
-  foreach(name guest fixed peripherals)
+  foreach(name guest fixed m peripherals)
     if(name STREQUAL "guest")
       set(units ${guest_sources})
+    elseif(name STREQUAL "m")
+      set(units ${math_sources})
     elseif(name STREQUAL "fixed")
       set(units ${fixed_sources})
     else()
@@ -173,6 +180,18 @@ else()
       add_dependencies(test-binaries fixed_library)
     endif()
     install(FILES "${lib_dir}/libfixed.cva" DESTINATION lib)
+    add_custom_command(OUTPUT "${lib_dir}/libm.cva"
+      COMMAND sh scripts/math-library
+      WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+      DEPENDS cvmcc "${driver}" cvmpp cvmscan cvmparse cvmgen cvmar
+              scripts/math-library src/cvmar.sh ${math_sources} ${guest_headers}
+              libraries/math/internal.h
+      VERBATIM)
+    add_custom_target(math_library ALL DEPENDS "${lib_dir}/libm.cva")
+    if(BUILD_TESTING)
+      add_dependencies(test-binaries math_library)
+    endif()
+    install(FILES "${lib_dir}/libm.cva" DESTINATION lib)
     add_custom_command(OUTPUT "${lib_dir}/libguest.cva"
       COMMAND sh scripts/guest-library
       WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"

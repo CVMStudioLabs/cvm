@@ -149,7 +149,7 @@ printf 'one two\nthree' | bin/cvm build/words.cvm
 ## Compatibility limits
 
 This is a C89-oriented library for CVM2. It does not claim full ISO C
-conformance. Floating-point I/O, math.h, atof, strtod, difftime,
+conformance. Floating-point I/O, atof, strtod, difftime,
 setjmp/longjmp, host environment access and command execution are absent.
 No gets or tmpnam is provided. Use fgets and tmpfile. There is no general
 dynamic loader. Native libraries need explicit bindings. The embedded core
