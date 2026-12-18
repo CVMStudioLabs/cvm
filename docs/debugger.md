@@ -623,3 +623,19 @@ Device records depend on the profile and attached models. Read through
 `ready` before sending another command. EOF ends the session. This is
 a local adapter for matching SDK versions. The remote wire protocol
 is unchanged.
+
+## Fixed-point values
+
+At a stop, enter `fixed 16 temperature` to interpret an integer expression
+as a signed word with 16 fractional bits. The count ranges from 0 through
+31. Example output for a raw value of 1556480 is
+`0x0017c000 Q16.16 23.7500`. The debugger prints the exact decimal value
+with at least four fractional digits. Expression evaluation follows the
+normal integer rules. The display does not change the program or evaluate
+guest functions. The scale is explicit because a fixed_t has the same
+representation as int.
+
+In Studio, select **Debug → Add fixed-point watch…**. Enter an expression
+and a fractional bit count. The Watches tab refreshes the value at stops,
+including after a frame change. Use **Clear expressions** to remove the
+watches. The Studio command field accepts `observeq 16 temperature`.
