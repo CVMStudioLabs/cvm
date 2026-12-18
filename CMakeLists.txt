@@ -136,6 +136,7 @@ add_custom_target(docs
 
 file(GLOB math_sources CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/libraries/math/*.c")
 list(APPEND math_sources "${PROJECT_SOURCE_DIR}/src/runtime/errno.c")
+file(GLOB fixed_headers CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/libraries/fixed/*.h")
 file(GLOB fixed_sources CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/libraries/fixed/*.c")
 file(GLOB guest_sources CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/src/runtime/*.c")
 file(GLOB guest_headers CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/include/*.h")
@@ -175,7 +176,7 @@ else()
         WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
         DEPENDS cvmcc "${driver}" cvmpp cvmscan cvmparse cvmgen cvmar
                 scripts/fixed-library src/cvmar.sh ${fixed_sources} ${guest_headers}
-                libraries/fixed/internal.h libraries/fixed/native.h libraries/fixed/wide_impl.h
+                ${fixed_headers}
         VERBATIM)
       add_custom_target(${name}_library ALL DEPENDS "${lib_dir}/lib${name}.cva")
       if(BUILD_TESTING)

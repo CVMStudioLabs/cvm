@@ -177,7 +177,7 @@ const CvmHost *hosted_init(Sim *s, Cvm *vm, const HostOptions *options,
   if (!options->profile) {
     memset(&s->hal, 0, sizeof s->hal);
     s->hal.host.natives = s->hal.services;
-    s->hal.host.native_count = CVM_FIXED_OP + 1;
+    s->hal.host.native_count = CVM_FIXED_MATH_OP + 1;
     s->hal.host.context = &s->hal;
     runtime_services(&s->hal);
     cvm_hal_fixed(&s->hal, vm);

@@ -1,6 +1,14 @@
 /* Guest scalar and constants for the same calculations in each format. */
 #ifdef SINGLE
 typedef float Number;
+#define ONE 1.0f
+#define DELTA 0.015625f
+#define TANGENT tanf
+#define ATAN atanf
+#define ATAN2 atan2f
+#define EXP expf
+#define LOG10 log10f
+#define POWER powf
 #define THREE 3.0f
 #define FACTOR 1.5f
 #define SIX 6.0f
@@ -19,6 +27,14 @@ typedef float Number;
 #else
 #ifdef DOUBLE
 typedef double Number;
+#define ONE 1.0
+#define DELTA 0.015625
+#define TANGENT tan
+#define ATAN atan
+#define ATAN2 atan2
+#define EXP exp
+#define LOG10 log10
+#define POWER pow
 #define THREE 3.0
 #define FACTOR 1.5
 #define SIX 6.0
@@ -38,6 +54,17 @@ typedef double Number;
 #include <fixed.h>
 typedef fixed_t Number;
 #define ONE 65536
+#define DELTA 1024
+#define SINE fx_sin
+#define COSINE fx_cos
+#define TANGENT fx_tan
+#define ATAN fx_atan
+#define ATAN2 fx_atan2
+#define EXP fx_exp
+#define LOG fx_log
+#define LOG10 fx_log10
+#define POWER fx_pow
+#define ROOT fx_sqrt
 #define THREE 196608
 #define FACTOR 98304
 #define SIX 393216

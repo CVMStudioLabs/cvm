@@ -182,6 +182,11 @@ must never silently replace a mask in an existing call.
 | 14 | Logical GPIO read | device ID, returns logical input level |
 | 15 | I²C receive | address, register, RAM offset, count |
 | 16 | I²C send | address, register, RAM offset, count |
+| 23 | Fixed-point arithmetic | operation, a, b, factor, scale, mode, status address |
+| 24 | Fixed-point math and vectors | operation, five argument slots, mode, status address |
+
+See [fixed-point acceleration](fixed.md#native-acceleration) for argument
+layouts, binding and runtime compatibility. Both services use integer math.
 
 See [recoverable transfers](peripherals.md#recoverable-transfers) for the
 two optional services and their packed status and byte count.

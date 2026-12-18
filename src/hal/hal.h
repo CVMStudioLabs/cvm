@@ -84,7 +84,7 @@ typedef struct {
    unchanged while running. Register only the services the guest may use. */
 typedef struct {
   CvmHost host;
-  CvmNative services[CVM_FIXED_OP + 1];
+  CvmNative services[CVM_FIXED_MATH_OP + 1];
   const Cvm *fixed_vm;
   const Cvm *float_vm;
   const CvmBoard *board;
@@ -101,7 +101,7 @@ typedef struct {
 
 /** Clear the bindings before registering any devices. */
 void cvm_hal_init(CvmHal *hal);
-/** Enable integer fixed-point operations for one VM. NULL detaches. */
+/** Bind fixed arithmetic and math to one VM. NULL detaches both services. */
 void cvm_hal_fixed(CvmHal *hal, const Cvm *vm);
 /** Bind native floating-point arithmetic to this VM. NULL disables it. */
 int cvm_hal_float(CvmHal *hal, const Cvm *vm);

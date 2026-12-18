@@ -266,3 +266,43 @@ CASE(fixed_validation) {
   CHECK(memory[61] == 0xa5 && memory[63] == 0xa5);
   return 0;
 }
+
+CASE(fixed_math_binding) {
+  setup();
+  CHECK(!cvm_hal_available(&hal, CVM_FIXED_MATH_OP, 0));
+  cvm_hal_fixed(&hal, &vm);
+  CHECK(cvm_hal_available(&hal, CVM_FIXED_MATH_OP, 0));
+  CHECK(hal.services[CVM_FIXED_MATH_OP].arity == 8);
+  cvm_hal_fixed(&hal, NULL);
+  CHECK(!cvm_hal_available(&hal, CVM_FIXED_MATH_OP, 0));
+  return 0;
+}
+
+CASE(fixed_math_validation) {
+  Word args[] = {CVM_FX_LOG, 0, 0, 16, 0, 0, FX_WRAP, 61};
+  Word out = 42;
+  CvmNative *fn;
+  setup();
+  cvm_hal_fixed(&hal, &vm);
+  fn = &hal.services[CVM_FIXED_MATH_OP];
+  CHECK(fn->call(&hal, args, &out) < 0);
+  args[7] = 0;
+  CHECK(fn->call(&hal, args, &out) < 0);
+  args[7] = 60;
+  args[6] = FX_WRAP + 1;
+  CHECK(fn->call(&hal, args, &out) < 0);
+  args[6] = FX_CHECKED;
+  args[0] = 99;
+  CHECK(fn->call(&hal, args, &out) < 0);
+  CHECK(out == 42 && memory[60] == 0xa5);
+  memory[60] = FX_DIVZERO;
+  args[0] = CVM_FX_LOG;
+  args[3] = 0xffffffffu;
+  CHECK(!fn->call(&hal, args, &out) && !out);
+  CHECK(memory[60] == (FX_INVALID | FX_DIVZERO));
+  args[3] = 16;
+  CHECK(!fn->call(&hal, args, &out) && !out);
+  CHECK(memory[60] == (FX_INVALID | FX_DIVZERO | FX_DOMAIN));
+  CHECK(memory[59] == 0xa5 && memory[61] == 0xa5);
+  return 0;
+}

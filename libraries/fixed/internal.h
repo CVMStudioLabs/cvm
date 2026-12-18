@@ -18,4 +18,11 @@ int fx_check(int bits);
 int fx_finish(unsigned low, unsigned high, int negative);
 int fx_zero_divisor(int sign);
 unsigned fx_root(FxWide *value);
+/* The guest keeps policy in its own address space. The native build
+   supplies a per-call context to the same integer algorithms. */
+#define FX_SCOPE
+#define FX_CONTEXT
+#define FX_PASS
+#define FxWord unsigned
+#define FxInt int
 #endif

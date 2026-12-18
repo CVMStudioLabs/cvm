@@ -24,9 +24,21 @@ use integer arithmetic.
 
 Use the same source and select **one** archive at link time. The portable
 `-lfixed` archive runs on the bare interpreter. The accelerated
-`-lfixed_hal` archive uses native integer arithmetic for fx_add, fx_sub,
-fx_mul, fx_div, fx_lerp, fx_rescale and their explicit-scale variants.
-Other routines remain guest code and can call the accelerated primitives.
+`-lfixed_hal` archive runs the following functions and their explicit-scale
+variants in native code. Existing source and Studio settings work unchanged
+after rebuilding the program and updating the runtime together.
+
+| Group | Accelerated functions |
+| --- | --- |
+| Arithmetic | fx_add, fx_sub, fx_mul, fx_div, fx_lerp, fx_rescale |
+| Angles | fx_sin, fx_cos, fx_tan, fx_atan, fx_atan2 |
+| Powers and logarithms | fx_sqrt, fx_exp, fx_log, fx_log10, fx_pow |
+| Vectors and ranges | fx_hypot, fx_map, fx_min, fx_max, fx_clamp |
+
+The portable and native builds share the integer algorithms. Each accelerated
+call crosses the VM boundary once, including functions that internally use
+other fixed-point operations. Decimal conversion and other helpers remain
+guest code and can call the accelerated primitives.
 Both support all 32 scales and the same rounding, error flags and modes.
 Neither requires an FPU. The accelerated archive works with CVM_FLOAT=OFF.
 
@@ -41,12 +53,26 @@ Use HAL fixed point**. Choose **Add fixed-point library** to switch back.
 Rebuild with `-lfixed` for a target without the service. There is no silent
 fallback inside an accelerated image. CVM verifies every retained native call.
 
-The desktop VM, simulator, debugger and agent bind service 23. Embedders
+The desktop VM, simulator, debugger and agent bind services 23 and 24. Embedders
 call `cvm_hal_fixed(&hal, &vm)` after `cvm_hal_init(&hal)` and keep that VM
-alive while bound. Passing NULL for the VM removes the binding. Service 23
+alive while bound. Passing NULL for the VM removes both bindings. Service 23
 takes seven words in order, the [operation](../include/cvm_fixed_ops.h),
 a, b, interpolation factor, fractional bits, overflow mode and address of
 the four-byte guest error word. Rescaling uses b for the source scale.
+
+Service 24 handles angles, powers, roots, vectors and ranges. Its eight words
+are the operation number, five argument slots, overflow mode and guest
+error address. The first two slots carry the operands and the third carries
+the scale for scaled functions. For example, atan2 uses y, x and scale.
+Unscaled functions take their arguments in declaration order. Mapping uses
+all five slots. Unused slots are zero. The service returns the raw result
+and ORs any errors into the guest's existing flags.
+
+Older images using only service 23 continue to work. An older runtime
+cannot verify a new image that retains service 24. Use `--gc-sections`
+to remove unused wrappers. Rebuild native embedders after updating the
+HAL headers because the service table grew.
+
 Invalid addresses, operation codes or modes fail the native call. Invalid
 scales return zero with FX_INVALID. The HAL stores no arithmetic state
 between calls. New and existing portable bytecode use the same interpreter.
@@ -137,7 +163,7 @@ return radians, with atan2 in (-pi, pi]. The zero vector returns zero
 with FX_DOMAIN. Each function has an explicit _q form. Choose enough
 integer bits for the angle and the result. In Q1.31 even +1 saturates.
 
-The guest uses a 31-step CORDIC rotation or vectoring loop. The quarter
+Both libraries use a 31-step CORDIC rotation or vectoring loop. The quarter
 turn and angles are stored in Q2.30. Tangent divides before rescaling.
 Near odd multiples of pi/2 it is very sensitive to angle quantization.
 A computed zero cosine follows the division-by-zero policy. Do not rely
@@ -202,3 +228,11 @@ units (1/65536). The limit is eight units for exp and one for other sampled
 functions. In the initial hosted run the maxima were four for exp, one for
 pow and zero for the other sampled operations. The tolerances apply only to the sampled points. See [benchmarks](benchmarks.md#fixed-point-workloads)
 for the timing method and resource counts.
+
+The parity test compares 19,584 additional result and status pairs between
+the two archives, covering all valid scales, invalid scales 32 and 255,
+three modes, signed limits and deterministic random inputs. This checks
+agreement between implementations independently of the reference tolerances.
+The [custom scale test](../tests/fixed/math_scale.c) also checks the VM profile
+for one native call per function in the accelerated build and none in the
+portable build.

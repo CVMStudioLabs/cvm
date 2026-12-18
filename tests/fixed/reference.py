@@ -10,7 +10,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 LOW, HIGH = -(1 << 31), (1 << 31) - 1
 NAMES = ('add sub mul div mod rescale floor ceil round sqrt hypot lerp map '
-         'sin cos tan atan atan2 log log10 exp pow').split()
+         'sin cos tan atan atan2 log log10 exp pow min max clamp').split()
 
 
 def nearest(n, d):
@@ -84,6 +84,17 @@ def functions(group):
                 yield 'pow', (x, 98304), real ** 1.5, 1
 
 
+def parity_vectors():
+    """Stress native word conversions, rounding, range reduction and status."""
+    rng = random.Random(24)
+    for q in [*range(32), 32, 255]:
+        for a in [LOW, LOW+1, -1, 0, 1, HIGH, *(rng.randint(LOW, HIGH) for _ in range(6))]:
+            b, c, d, e = [rng.randint(LOW, HIGH) for _ in range(4)]
+            for name in NAMES[9:]:
+                for mode in range(3):
+                    yield name, mode, q, (a, b, c, d, e)
+
+
 def vectors(group):
     if group in ('angles', 'functions'):
         for name, args, value, tolerance in functions(group):
@@ -99,7 +110,7 @@ def vectors(group):
 
 
 def check(group):
-    cases = list(vectors(group))
+    cases = list(parity_vectors() if group == "parity" else vectors(group))
     payload = b''.join(struct.pack('<BBB5i', NAMES.index(name), mode, q, *args,
                                    *([0] * (5-len(args))))
                        for name, mode, q, args, *_ in cases)
@@ -120,6 +131,9 @@ def check(group):
             raise AssertionError('extra HAL output')
     if len(out) != 8 * len(cases):
         raise AssertionError((len(out), len(cases)))
+    if group == "parity":
+        print(len(cases), "result and status pairs match")
+        return
     worst = {}
     for case, (got, flags) in zip(cases, struct.iter_unpack('<iI', out)):
         name, mode, q, args, expected, status, tolerance = case

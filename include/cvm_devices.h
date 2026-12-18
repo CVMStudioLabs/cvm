@@ -27,6 +27,7 @@
 #define CVM_MATH_OP 21
 #define CVM_DECIMAL_OP 22
 #define CVM_FIXED_OP 23
+#define CVM_FIXED_MATH_OP 24
 #define CVM_I2C_MAX 128
 #define CVM_I2C_OK 0
 #define CVM_I2C_UNAVAILABLE 1

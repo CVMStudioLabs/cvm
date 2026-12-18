@@ -172,7 +172,8 @@ cmake --build build --target benchmark-numeric
 
 For a shorter run after building, try
 `python3 benchmarks/compare_numeric.py --workload sensor --trials 1`.
-Choose addition, multiply, divide, lerp, sensor or math. The driver uses
+Choose addition, multiply, divide, lerp, sensor, math, circular, growth
+or vector. The driver uses
 the runtime's `--float-support` result to omit float and double when
 CVM_FLOAT is disabled. With testing enabled, run `cmake --build build
 --target test-binaries` followed by `ctest --test-dir build -L benchmark`
@@ -206,6 +207,22 @@ established checksums. The reported maximum absolute error is in output
 units, before checksum quantization. For arithmetic, zero indicates the
 exact total matched.
 
+Three [function sweeps](../benchmarks/numeric/sweep.c) use 128 inputs
+from -1 through 63/64, spaced 1/64 apart. Each output is checked separately
+before timing. For a focused run use
+`python3 benchmarks/compare_numeric.py --workload vector`.
+
+| Workload | Results per input x | Fixed checksum |
+| --- | --- | ---: |
+| circular | sin, cos, tan, atan and atan2(1, x) in radians | 1427627387 |
+| growth | exp(x), log and log10 of x + 1.5, and (x + 1.5) raised to 1.5 | 3575957187 |
+| vector | sqrt(x + 1.5), length of (x, 1), descending range map, min, max and clamp | 3635222724 |
+
+The vector sweep maps [-1, 1] to [3, -3] and uses bounds of ±0.25.
+Floating versions use arithmetic and comparisons for range operations
+and a square root of the sum of squares for length. All sweep times include
+loop and checksum work. There is no inline variant of these three sweeps.
+
 ### Reading the report
 
 All guests use `-O2 --gc-sections`. The driver verifies each image against
@@ -231,15 +248,46 @@ using these results to estimate a hardware budget.
 
 | Workload | Portable fixed | HAL fixed | HAL speedup | Inline | Float | Double |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Addition | 1.421 | 0.887 | 1.60× | 0.363 | 0.605 | 0.999 |
-| Multiplication | 3.682 | 0.891 | 4.13× | 0.333 | 0.599 | 0.995 |
-| Division | 11.037 | 0.998 | 11.06× | 0.332 | 0.600 | 0.989 |
-| Interpolation | 4.430 | 0.998 | 4.44× | 0.438 | 1.081 | 1.520 |
-| Sensor filter | 16.285 | 1.876 | 8.68× | 0.290 | 1.168 | 1.421 |
-| Math sweep | 7.768 | 5.784 | 1.34× | — | 0.386 | 0.338 |
+| Addition | 1.434 | 0.887 | 1.62× | 0.360 | 0.605 | 1.020 |
+| Multiplication | 3.729 | 0.915 | 4.08× | 0.333 | 0.599 | 1.027 |
+| Division | 11.229 | 1.001 | 11.22× | 0.334 | 0.599 | 1.025 |
+| Interpolation | 4.364 | 1.061 | 4.11× | 0.437 | 1.078 | 1.534 |
+| Sensor filter | 16.318 | 1.909 | 8.55× | 0.288 | 1.161 | 1.437 |
+| Math sweep | 7.803 | 0.256 | 30.48× | — | 0.390 | 0.349 |
+| Circular | 4.932 | 0.178 | 27.71× | — | 0.334 | 0.269 |
+| Growth | 6.118 | 0.160 | 38.24× | — | 0.284 | 0.240 |
+| Vector | 3.553 | 0.257 | 13.82× | — | 0.306 | 0.335 |
 
-The sensor image shrank from 3,608 to 844 bytes with the HAL and peak
-guest stack fell from 48 to 24 bytes. Both fixed builds had a maximum
-sensor error of 0.0000234. The inline version reached 0.0000442. The math
-sweep still computes trigonometry, vector length and much of the logarithm
-in guest code, which limits the gain from accelerating its primitives.
+The mixed math sweep produced the same checksum and maximum error
+(0.0000215) with both fixed libraries. All three new fixed sweeps stayed
+within half a Q16.16 step on these inputs. Float and double yielded smaller
+errors. These measurements cover the sampled range only.
+
+For a direct comparison with the earlier arithmetic-only HAL, the same
+machine ran three alternating trials of the mixed math sweep using
+revision `128a55f` and the extended HAL. Both used Release builds,
+`-O2 --gc-sections`, `-lfixed_hal` and checksum 3622231510.
+
+| HAL version | Median ms | Guest image bytes | Guest instructions | Peak stack bytes |
+| --- | ---: | ---: | ---: | ---: |
+| Arithmetic only | 5.787 | 4,600 | 1,079,773 | 60 |
+| Arithmetic, math and vectors | 0.255 | 780 | 32,411 | 28 |
+
+The extended HAL was 22.7× faster in the paired run. The portable baseline
+in the larger table measures a different comparison. Moving these routines
+into the HAL also increases native code size, so budget firmware space
+separately on embedded targets.
+
+For a firmware size estimate, Clang 22.1.8 compiled `src/hal/fixed.c`
+at `-O2 -std=c89 -ffreestanding` for two 32-bit targets. GNU `size`
+reported these text sizes for the relocatable objects, including
+read-only data. Both data and BSS were zero. The objects had no undefined
+helper symbols. Final firmware size depends on the linker and toolchain.
+
+| Native target | Arithmetic only | Extended HAL | Increase |
+| --- | ---: | ---: | ---: |
+| Cortex-M33 Thumb, soft-float ABI | 1,276 B | 6,976 B | 5,700 B |
+| RV32IMAC, ILP32 | 1,034 B | 5,666 B | 4,632 B |
+
+These are cross-compilation measurements. No physical board timings are
+included.

@@ -14,7 +14,9 @@ SOURCES = ROOT / 'benchmarks'
 # Exact Q16.16 sums of 4,000 alternating inputs. Each pair uses 3 and 6.
 OPS = {'addition': ('fx_add', 12), 'multiply': ('fx_mul', 13.5),
        'divide': ('fx_div', 6), 'lerp': ('fx_lerp', 9.75)}
-CHECKSUM = {'sensor': 2031868658, 'math': 3622231510}
+SWEEPS = ('circular', 'growth', 'vector')
+CHECKSUM = {'sensor': 2031868658, 'math': 3622231510, 'circular': 1427627387,
+            'growth': 3575957187, 'vector': 3635222724}
 FORMATS = {'fixed': 'i', 'fixed_hal': 'i', 'inline': 'i', 'float': 'f', 'double': 'd'}
 
 
@@ -25,6 +27,18 @@ def reference(work):
             reading = ((17*i % 1800) - 640) / 16
             value += (reading * 9 / 5 + 32 - value) / 4
             yield value
+    elif work in SWEEPS:
+        for i in range(-64, 64):
+            x = i / 64
+            a = x + 1.5
+            if work == 'circular':
+                yield from (math.sin(x), math.cos(x), math.tan(x),
+                            math.atan(x), math.atan2(1, x))
+            elif work == 'growth':
+                yield from (math.exp(x), math.log(a), math.log10(a), a ** 1.5)
+            else:
+                yield from (math.sqrt(a), math.hypot(x, 1), -3*x, min(x, .25),
+                            max(x, -.25), min(.25, max(-.25, x)))
     else:
         for i in range(-100, 100):
             angle = i / 16
@@ -66,6 +80,9 @@ def prepare(folder, work, mode):
         op, pair = OPS[work]
         flags.extend(['-D' + work.upper(), '-DOP=' + op])
         source = 'numeric/arithmetic.c'
+    elif work in SWEEPS:
+        flags.append('-D' + work.upper())
+        source = 'numeric/sweep.c'
     elif library:
         source = 'fixed.c' if work == 'sensor' else 'fixed_math.c'
     else:
@@ -92,7 +109,9 @@ def compare(folder, workloads, trials):
     jobs = {}
     for work in workloads:
         for mode, fmt in FORMATS.items():
-            if (work == 'math' and mode == 'inline') or (floating == 'disabled' and fmt != 'i'):
+            if mode == 'inline' and work not in OPS and work != 'sensor':
+                continue
+            if floating == 'disabled' and fmt != 'i':
                 continue
             jobs[work, mode] = prepare(folder, work, mode)
     timings = {key: [] for key in jobs}
