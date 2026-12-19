@@ -206,6 +206,12 @@ and [draw.c](../examples/desktop/maze/draw.c) prints the route. The
 
 ## Startup and layout
 
+Welcome offers New file and Open file for standalone programs, project
+commands, Browse examples, Getting started and the Studio manual. The three
+most recent files and projects have direct shortcuts. **File → Open recent**
+shows the longer history. Close the last standalone tab to return here.
+Closing all tabs inside a project leaves the project open.
+
 Choose **Welcome**, **Empty document** or **Restore workspace** under
 **Preferences → Editor → On startup**. An explicit command-line path takes
 precedence. On macOS use the application menu for Preferences and Quit.
