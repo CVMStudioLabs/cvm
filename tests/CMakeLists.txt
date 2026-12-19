@@ -381,7 +381,7 @@ if(TARGET cvmcc AND NOT WIN32 AND NOT CMAKE_CROSSCOMPILING)
   set_tests_properties(sdk.guest_versions PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
 endif()
 if(Python3_Interpreter_FOUND AND NOT CMAKE_CROSSCOMPILING)
-  foreach(case baseline header tag packages stable prerelease)
+  foreach(case icons baseline header tag packages stable prerelease)
     add_test(NAME release.${case} COMMAND "${Python3_EXECUTABLE}" -B
       "${CMAKE_CURRENT_SOURCE_DIR}/release_checks.py" Release.test_${case})
   endforeach()

@@ -83,3 +83,10 @@ Check console input, stopping a waiting program, reopening a project,
 editing a watched variable and replaying a trace. Verify uninstall leaves
 projects intact. Record OS, architecture and artifact checksum with the
 results. CI smoke tests on build runners cover only part of this checklist.
+
+### Studio identity
+
+`themes/studio.svg` defines the bracket and slash mark. Keep the Tk PNG,
+multi-size Windows ICO and Apple ICNS alongside it in sync when changing
+the mark. The packaged macOS identifier is `io.github.embedded-vm.cvmstudio`.
+The executable remains CVMStudio for compatibility with existing scripts.

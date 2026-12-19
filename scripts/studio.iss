@@ -1,5 +1,8 @@
 [Setup]
 AppName=CVM Studio
+AppPublisher=Embedded VM
+AppSupportURL=https://github.com/embedded-vm/cvm/issues
+SetupIconFile=..\themes\studio.ico
 AppVersion={#CvmVersion}
 VersionInfoVersion={#NumericVersion}.0
 DefaultDirName={localappdata}\Programs\CVMStudio

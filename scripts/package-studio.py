@@ -24,11 +24,7 @@ def linux(app, output, runtime, name):
     (app/'studio.desktop').write_text(
         '[Desktop Entry]\nType=Application\nName=CVM Studio\nExec=AppRun\n'
         'Icon=studio\nCategories=Development;IDE;\n')
-    (app/'studio.svg').write_text(
-        '<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128">'
-        '<rect width="128" height="128" rx="24" fill="#102330"/>'
-        '<path d="M50 30L16 64L50 98M78 30L112 64L78 98" stroke="#71e2c0" '
-        'stroke-width="12" fill="none"/></svg>')
+    shutil.copyfile(ROOT/'themes/studio.svg', app/'studio.svg')
     shutil.make_archive(str(output/name), 'gztar', app.parent, app.name)
     image = output/(name + '.AppImage')
     run('mksquashfs', app, image, '-noappend', '-offset', str(runtime.stat().st_size),
@@ -64,6 +60,11 @@ def package(sdk, output, runtime):
     with tempfile.TemporaryDirectory(dir=output) as tmp:
         work = Path(tmp)
         flags = ['--windowed'] if mac else (['--hide-console', 'hide-early'] if win else [])
+        if mac:
+            flags.extend(['--icon', ROOT/'themes/studio.icns',
+                          '--osx-bundle-identifier', 'io.github.embedded-vm.cvmstudio'])
+        if win:
+            flags.extend(['--icon', ROOT/'themes/studio.ico'])
         run(sys.executable, '-m', 'PyInstaller', '--noconfirm', '--onedir', *flags,
             '--name', 'CVMStudio', '--distpath', work/'dist', '--workpath', work/'work',
             '--specpath', work, 'src/cvmstudio.py')
@@ -73,7 +74,8 @@ def package(sdk, output, runtime):
         if mac:
             plist = app/'Contents/Info.plist'
             info = plistlib.loads(plist.read_bytes())
-            info.update(LSMinimumSystemVersion=MACOS, CFBundleVersion=numeric, CFBundleShortVersionString=numeric,
+            info.update(CFBundleDisplayName='CVM Studio', CFBundleName='CVM Studio',
+                        LSMinimumSystemVersion=MACOS, CFBundleVersion=numeric, CFBundleShortVersionString=numeric,
                         CVMVersion=version)
             plist.write_bytes(plistlib.dumps(info))
             run('codesign', '--force', '--deep', '--sign', '-', app)

@@ -29,6 +29,11 @@ class Release(unittest.TestCase):
             path.write_bytes(suffix.encode())
         return path
 
+    def test_icons(self):
+        folder = Path(__file__).resolve().parents[1]/'themes'
+        for suffix, magic in [('png', b'\x89PNG'), ('ico', b'\0\0\1\0'), ('icns', b'icns')]:
+            self.assertTrue((folder/('studio.'+suffix)).read_bytes().startswith(magic))
+
     def test_baseline(self):
         from compatibility import check_versions
         for mac, good, bad in [(True, 'minos 12.0', 'minos 15.0'),

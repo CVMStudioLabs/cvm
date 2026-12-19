@@ -54,6 +54,11 @@ class Desktop(FileCommands):
             self.mono.configure(family=self.prefs['family'])
         self.mono.configure(size=self.prefs['size'] or self.theme['font_size'])
         root.title('CVM Studio')
+        from cvmproject import SDK
+        icon = SDK/'themes/studio.png'
+        if icon.is_file() and sys.platform != 'darwin':
+            self.icon = tk.PhotoImage(file=str(icon))
+            root.iconphoto(True, self.icon)
         root.geometry('%dx%d' % (min(1150, root.winfo_screenwidth()-30),
                                  min(750, root.winfo_screenheight()-80)))
         root.minsize(850, 560)

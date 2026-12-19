@@ -69,13 +69,12 @@ def check(case, root):
     if case == 'installation':
         from unittest.mock import patch
         import studio_health
-        with patch('studio_workspace.preferences', return_value={'project_directory': str(folder)}):
-            assert not studio_health.problems(True), studio_health.report()
-            assert not folder.exists()
-            with patch('cvmproject.BIN', folder):
-                assert 'Missing or disabled tool cvmdbg' in studio_health.problems()
-            with patch('studio_health.writable', return_value=False):
-                assert 'Projects folder is not writable' in studio_health.report()
+        assert not studio_health.problems(True, folder)
+        assert not folder.exists()
+        with patch('cvmproject.BIN', folder):
+            assert 'Missing or disabled tool cvmdbg' in studio_health.problems()
+        with patch('studio_health.writable', return_value=False):
+            assert 'Projects folder is not writable' in studio_health.problems(True, folder)
         return
     if case == 'pico_share':
         import shutil
