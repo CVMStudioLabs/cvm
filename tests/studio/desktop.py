@@ -92,6 +92,9 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
         raise AssertionError('invalid theme accepted')
     import studio_workspace as workspace
     workspace.user_directory = lambda: base/'private'
+    import studio_session, studio_modules, studio_settings
+    studio_session.user_directory = studio_modules.user_directory = workspace.user_directory
+    studio_settings.user_directory = workspace.user_directory
     root = tk.Tk()
     root.report_callback_exception = lambda typ, exc, tb: sys.exit(str(exc))
     app = Desktop(root, load_theme(SDK/'themes/dark.json'))
@@ -352,8 +355,16 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     run('run')
     assert app.session.console.strip() == '7 minutes = 420 seconds'
     assert not any(isinstance(child, Settings) for child in root.winfo_children())
+    main_editor = app.editors[0]
+    main_editor.points = {11}
     app.start('debug')
     wait(lambda: app.ready)
+    command('c')
+    assert 'duration = 7' in app.values.get(0, 'end')
+    command('step')
+    assert app.session.active == 1
+    command('delete #1')
+    main_editor.points.clear()
     converter = app.editors[1]
     app.tabs.select(converter.frame)
     root.update()
@@ -371,16 +382,25 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     app.buttons['Continue'].invoke()
     wait(lambda: app.ready)
     assert 'result = 420' in app.values.get(0, 'end')
+    command('frame 1')
+    assert 'duration = 7' in app.values.get(0, 'end')
     app.tabs.select(0)
     root.update()
     app.menus['Debug'].invoke('Return to current instruction')
     wait(lambda: app.ready)
     assert app.session.active == 1
+    command('observe result + 1')
+    assert app.inspector.boxes['probe'].get(0).endswith('421')
+    command('set result = 421')
+    assert app.inspector.boxes['probe'].get(0).endswith('422')
     app.breakpoints()
     wait(lambda: app.ready)
     assert not app.active_points and not converter.points
+    command('finish')
+    assert app.session.active == 0
     command('c')
     assert 'exit code 0' in app.status.get(), app.status.get()
+    wait(lambda: '421 seconds' in app.views['Console'].get('1.0', 'end'))
     command('restart')
     app.stop()
     wait(lambda: not app.job)
@@ -397,6 +417,18 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     assert len(app.session.buffers) == 5
     run('run')
     assert '420 seconds' in app.session.console
+    display = next(e for e in app.editors if e.buf.path.name == 'display.c')
+    display.text.insert('end', '\nint main(void) { return 0; }\n')
+    root.update()
+    run('build')
+    assert {i.path.name for i in app.session.issues} == {'main.c', 'display.c'}, app.session.build
+    assert 'Duplicate main' in app.status.get(), app.status.get()
+    assert len(app.problems.get_children()) == 2
+    display.text.edit_undo()
+    root.update()
+    run('rebuild')
+    assert app.session.artifact.is_file()
+    assert app.explorer.tree.get_children('outputs')
     collision = app.request_file()
     collision.name.set('main')
     collision.kind.set('Source and header')
@@ -404,6 +436,17 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
         collision.create()
         assert error.called and not (folder/'main.h').exists()
     collision.destroy()
+    template = workspace.user_directory()/'module-header.txt'
+    template.write_text('$begin/* $file $module $guard */\n$end')
+    custom = app.request_file('.h')
+    custom.name.set('custom')
+    custom.guards.set(False)
+    custom.member.set(False)
+    custom.create()
+    root.update()
+    assert (folder/'custom.h').read_text() == '/* custom.h custom CUSTOM_H */\n'
+    assert len(app.session.buffers) == 5
+    template.unlink()
     additions = [folder/'extra.h', folder/'extra.c']
     for item in additions:
         item.write_text('/* extra */')
@@ -629,7 +672,7 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     help_window = manual(app)
     root.update()
     reader = next(w for w in help_window.winfo_children() if isinstance(w, tk.Text))
-    assert len(reader.image_names()) == 9
+    assert len(reader.image_names()) == 12
     assert '#include <stdio.h>' in reader.get('1.0', 'end')
 
     def follow_link(label):
@@ -643,6 +686,8 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
 
     follow_link('First launch')
     assert reader.get('insert', 'insert lineend') == 'First launch'
+    follow_link('Build and debug a multi-file project')
+    assert reader.get('insert', 'insert lineend') == 'Build and debug a multi-file project'
     follow_link('Debug a shopping list')
     assert reader.get('insert', 'insert lineend') == 'Source debugging'
     follow_link('View full size')

@@ -11,7 +11,7 @@ choose a [startup mode](#startup-and-layout).
 
 1. [Start Studio and explore the workspace](#desktop-quick-start)
 2. [Create your first Desktop VM project](#desktop-vm-projects)
-3. [Try three multi-file projects](#three-multi-file-desktop-examples)
+3. [Build and debug a multi-file project](#build-and-debug-a-multi-file-project) or [try three examples](#three-multi-file-desktop-examples)
 4. [Manage files and move a project](#managing-a-project)
 5. [Set the project folder and editor preferences](#preferences-and-workspace-restoration)
 6. [Edit, search and recover source](#source-tools)
@@ -172,9 +172,95 @@ The missing semicolon belongs immediately after the 7 on line 8 (3).
    Select **Stop** if the debugger is still open. Clear the gutter mark
    by clicking its line number again.
 
-Project Build, Run and Debug save edited project members. Other open files stay independent. To check syntax without
+Project Build, Run and Debug save edited members. Studio also checks for
+[unsaved local dependencies](#managing-a-project). To check syntax without
 saving, use **Build → Check buffers**. To resume later, open
 `minutes/project.json` using **Project → Open project** or choose it under **File → Open recent**.
+
+### Build and debug a multi-file project
+
+Open this exercise from **Help → Multi-file tutorial**. Build a time
+converter, stop inside its calculation and change the answer
+in the debugger. Then add a second module and fix a missing implementation.
+
+#### Create the converter
+
+Choose **Project → New project**. Enter `TimeConverter` (1), choose
+**Desktop VM** (2) and **Debug**, and select **Multi-file application** (3).
+Choose **Create** (4). If the folder already exists, use another name.
+
+![New project dialog for the Desktop VM converter with Debug selected.](images/studio-wizard.png)
+
+Open these files in Project Explorer. The links below show the originals.
+
+| File | What it does |
+| --- | --- |
+| [main.c](../examples/desktop/converter/main.c) | Sets the duration to seven minutes and calls seconds. |
+| [convert.h](../examples/desktop/converter/convert.h) | Declares the function so both source files agree on its arguments and return type. |
+| [convert.c](../examples/desktop/converter/convert.c) | Defines the function and computes the result. |
+
+Press **F7** to build. The Build tab lists both C sources. The preprocessor
+reads the header through each include. The linker combines the compiled
+modules. Expand **Build outputs** to find the VM image. Press **F5** and
+look for `7 minutes = 420 seconds` in Console.
+
+#### Step across a file boundary
+
+1. Open main.c and click the gutter at `int total = seconds(duration);`.
+   Press **F6** to pause at entry, then **F5** to reach the call.
+2. Press **F11** to step into seconds. Project Explorer (1) follows you
+   into convert.c. Click the gutter at `return result;` (2) while paused
+   and press **F5** to reach it.
+3. Select **Stack**. The top frame is seconds. The next frame is its
+   caller, main (3). In **Locals / Arguments** (4) confirm that minutes
+   is 7 and result is 420.
+
+![The converter paused in convert.c with two stack frames and the result visible.](images/studio-converter.png)
+
+4. Double-click the caller in Stack. Find duration in Locals. Choose
+   **Debug → Return to current instruction** to inspect seconds again.
+   Choose **Debug → Watches → Add expression** and enter `result + 1`.
+   Watches should show 421.
+5. Choose **Debug → Set value** and enter `result = 421`. The watch becomes
+   422. Press **Shift+F11** to step out, then continue to completion.
+   Console now says `7 minutes = 421 seconds`. The change was temporary.
+6. Choose **Stop**, then **Debug → Clear all breakpoints**. Run again
+   and confirm the original 420. A watch that refers to a local variable
+   may become unavailable after its function returns.
+
+#### Add a source and header together
+
+Choose **Project → New file**. Enter `display` (1), choose **Source and
+header** (2) and keep **Add to current project** (3) selected. Leave
+the comments and guards enabled (4). Choose **Create**.
+
+![Create a display module with project membership, documentation and header guards.](images/studio-module.png)
+
+1. In display.h add `int rounded_minutes(int value);` immediately before
+   the final `#endif`. In main.c add `#include "display.h"` with the other
+   includes. Change `int duration = 7;` to `int duration = rounded_minutes(420);`.
+2. Press **F7**. This time the declaration is valid, but the linker cannot
+   find the implementation. Open **Problems** for the missing symbol and
+   **Build** for the original linker message. If the implementation already
+   exists, check that its source appears under Source files.
+3. Append this definition to display.c below the generated include.
+
+```c
+/** Round a short, nonnegative duration to the nearest minute. */
+int rounded_minutes(int value)
+{
+  return (value + 30) / 60;
+}
+```
+
+4. Press **F5**. Expect 420 seconds again. Remove the semicolon after
+   `return (value + 30) / 60` and build. Double-click the diagnostic in
+   Problems to open display.c. Restore the semicolon and choose **Build →
+   Rebuild**.
+5. Set a breakpoint on the return line in display.c. Close its tab, choose
+   **Project → Close project**, then reopen TimeConverter through **Project →
+   Open recent project**. Press **F6** and continue. The closed module
+   should reopen at your breakpoint with value equal to 420.
 
 ### Three multi-file desktop examples
 
@@ -291,7 +377,7 @@ After stopping Debug you can type in the active editor immediately.
 Use the × on a document tab or middle-click it to close. Right-click for
 **Close others** or **Close all**. Hover to see the full path. The sidebar
 lists all project members, even when closed. Select a member to reopen it.
-Other open files lists unrelated documents. **File → Open recent** separates files
+Look under Other open files for unrelated documents. **File → Open recent** separates files
 and projects. Removing a recent entry leaves the original on disk.
 
 Studio stores standalone recovery copies in the user configuration folder
@@ -360,7 +446,7 @@ add them in sequence. Earlier additions remain if a later one fails. Select the 
 - Select an editor tab or project file, or use Ctrl+Tab and Ctrl+Shift+Tab
   to cycle between files. Each open buffer keeps its edits and undo history.
 - Use **Project** to create or add a C source or header in the project tree,
-  rename it, or remove it from the project. These operations save edited project members. Removal keeps the disk copy. The primary source can be renamed
+  rename it, or remove it from the project. Adding existing files, renaming and removing save edited project members. Removal keeps the disk copy. The primary source can be renamed
   and must remain in the project. Update any affected include directives
   after renaming headers.
 - **Project → Open recent project** switches among the last ten projects opened on this computer.
@@ -833,7 +919,7 @@ are dimmed. The application menu on macOS contains Preferences and Quit.
 
 | Command | Use |
 | --- | --- |
-| New header file | Start a blank header. Save it with a .h extension before including it. |
+| New header file | Start a blank standalone header or preselect C header in the project file dialog. |
 | New file / Open file | Start an untitled file or, in a project, choose file type and membership. Open leaves membership unchanged. |
 | Open recent / Open examples | Revisit files and projects or start an editable example copy. |
 | Close file / Close all files | Close tabs, prompting for unsaved changes. Project members stay in the build. |
@@ -939,7 +1025,7 @@ Choose from the last ten files and ten projects. A missing entry offers removal.
 ### File → Open examples
 
 Each item opens the named working copy or creates it on first use.
-Use **Project → New project** to make another independent copy.
+Use **Project → New project → Copy an example** to make another independent copy.
 
 | Items | Exercise |
 | --- | --- |
@@ -1004,7 +1090,7 @@ to the editor history.
 | --- | --- |
 | Studio fails to start | From a checkout, check `python -m tkinter` and run the built launcher in a graphical session. With a package, keep all extracted files together and run the executable with `--self-test`. |
 | The picker shows only JSON | Use File → Open file for a source. Project → Open project accepts a manifest. To include a file in the build, use Project → Add existing file. |
-| An example opens my edited copy | Use Project → New project with a fresh destination. Check the [project folder](#default-project-folder) if earlier work seems missing. |
+| An example opens my edited copy | Use Project → New project → Copy an example with a fresh destination. Check the [project folder](#default-project-folder) if earlier work seems missing. |
 | Cannot create a project | Choose a new directory name under a writable parent. Check the folder in Preferences and available disk space. |
 | My changes cannot be saved | Use [Compare with disk](#resolving-external-changes) for source changes. Reopen if the manifest or local settings changed externally. |
 | Debug is unavailable | Select a C file or project, stop the active task and switch Build type to Debug. |

@@ -236,6 +236,8 @@ def install(app, menu):
     menu.add_cascade(label='Help', menu=help_menu)
     help_menu.add_command(label='Studio manual', accelerator='F1', command=lambda: manual(app))
     help_menu.add_command(label='Getting started', command=lambda: manual(app, section='working-with-individual-files'))
+    help_menu.add_command(label='Multi-file tutorial',
+                          command=lambda: manual(app, section='build-and-debug-a-multi-file-project'))
     help_menu.add_separator()
     for label, topic in [('Debugger', 'debugger'), ('Simulator', 'simulation'), ('Compiler', 'compiler')]:
         help_menu.add_command(label=label, command=lambda t=topic: manual(app, t))

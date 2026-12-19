@@ -121,6 +121,21 @@ dialogs and clipboard behavior. Help → Copy diagnostic report puts version,
 OS, display, target and diagnostic count on the clipboard. Review before
 sharing. It excludes source, paths, arguments and console text.
 
+### Multi-file desktop acceptance walkthrough
+
+Use the [converter exercise](studio.md#build-and-debug-a-multi-file-project)
+with the installed SDK. The wizard copies three documented source files
+from examples/desktop/converter. The installed desktop test uses the wizard,
+editor controls, debugger and offline reader. The small CTest cases
+`studio.duplicate_main`, `studio.missing_module` and `studio.converter_module`
+check the linker messages and the extension from the manual separately.
+
+When changing file actions, check a nonmember header, a closed module with
+a breakpoint and a project path containing spaces. Check that browsing at a
+pause leaves editors read-only. Verify Release and Debug switches while idle
+and that both toolbar and menu prevent changes during execution. Check the
+native folder opener on each desktop when qualifying installers.
+
 ### Standalone acceptance walkthrough
 
 Use a disposable user configuration and the installed SDK. Follow

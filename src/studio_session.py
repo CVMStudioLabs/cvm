@@ -205,7 +205,7 @@ def diagnostics(log):
 
 def linker_diagnostics(log, buffers):
     """Suggest matching source lines. The linker reports object line numbers."""
-    for kind, symbol in re.findall(r'^(duplicate|undefined) symbol: (?:line \d+: )?(\w+)$', log, re.M):
+    for kind, symbol in re.findall(r'^(duplicate|undefined) symbol: (?:line \d+: )?(\w+)\r?$', log, re.M):
         duplicate = kind == 'duplicate'
         message = ('Duplicate symbol %s. Keep one definition.' if duplicate else
                    'Undefined symbol %s. Check project sources and libraries.') % symbol
