@@ -197,7 +197,43 @@ def decode(output):
     return output.decode('utf-8', errors='replace')
 
 
-class Session:
+class Documents:
+    """Open tabs have their own order and lifetime, independent of build inputs."""
+
+    def __init__(self, members=()):
+        self.buffers = list(members)
+        self.documents = list(members)
+        self.active = 0
+
+    def show(self, buf):
+        if buf not in self.documents:
+            self.documents.append(buf)
+        self.active = self.documents.index(buf)
+        return buf
+
+    def open_file(self, path):
+        path = path.resolve()
+        for buf in self.documents + self.buffers:
+            if buf.path == path:
+                return self.show(buf)
+        return self.show(Buffer(path))
+
+    def close_file(self, buf):
+        require(not buf.dirty, 'Save or discard changes before closing')
+        current = self.documents[self.active]
+        self.documents.remove(buf)
+        self.active = (self.documents.index(current) if current in self.documents
+                       else max(0, min(self.active, len(self.documents)-1)))
+
+    def title(self, buf):
+        if buf in self.buffers:
+            return buf.path.relative_to(self.path.parent).as_posix()
+        return buf.path.name
+
+
+class Session(Documents):
+    project = True
+
     def __init__(self, path):
         self.path = path.resolve()
         self.local = local_settings(self.path)
@@ -205,8 +241,7 @@ class Session:
         self.data = project_data(self.path)
         self.plan = validate_project(self.path.parent, self.data, catalog(SDK))
         self.manifest = Buffer(self.path)
-        self.buffers = [Buffer(p) for p in self.plan.sources + self.plan.headers]
-        self.active = 0
+        super().__init__([Buffer(p) for p in self.plan.sources + self.plan.headers])
         self.reset()
 
     def settings_bytes(self):
@@ -298,12 +333,13 @@ class Session:
             elif action == 'rename':
                 new.rename(old)
             raise
-        kept = {buf.path: buf for buf in self.buffers}
+        kept = {buf.path: buf for buf in self.buffers + self.documents}
         if action == 'rename':
             kept[new] = kept.pop(old)
             kept[new].path = new
         self.buffers = [kept.get(p) or Buffer(p) for p in self.plan.sources + self.plan.headers]
-        self.active = next((i for i, buf in enumerate(self.buffers) if buf.path == new), 0)
+        if action != 'remove':
+            self.open_file(new)
 
     def reset(self):
         self.build = self.console = self.runtime = self.display = ''
@@ -333,7 +369,8 @@ class Session:
         item = self.issues[self.issue]
         for index, buf in enumerate(self.buffers):
             if item.path == buf.path:
-                self.active = index
+                if buf in self.documents:
+                    self.active = self.documents.index(buf)
                 buf.goto(item.row - 1, item.col - 1)
                 return item.message
         return '%s:%d %s' % (item.path.name, item.row, item.message)

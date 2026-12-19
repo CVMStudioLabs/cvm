@@ -628,7 +628,7 @@ class Desktop:
         kept = {e.buf: e for e in self.editors}
         for editor in self.editors:
             self.tabs.forget(editor.frame)
-            if editor.buf not in self.session.buffers:
+            if editor.buf not in self.session.documents:
                 if editor.pending:
                     editor.text.after_cancel(editor.pending)
                 editor.frame.destroy()
@@ -636,8 +636,8 @@ class Desktop:
             self.tabs.forget(self.welcome)
         self.editors = []
         self.files.delete(0, 'end')
-        for buf in self.session.buffers:
-            title = buf.path.relative_to(self.session.path.parent).as_posix()
+        for buf in self.session.documents:
+            title = self.session.title(buf)
             self.files.insert('end', title)
             editor = kept.get(buf)
             if editor:
@@ -646,8 +646,18 @@ class Desktop:
                 editor = Editor(self, buf)
             self.editors.append(editor)
         self.labels()
+        if self.editors:
+            self.tabs.select(self.session.active)
+            self.tab_changed(None)
+        else:
+            self.tabs.add(self.welcome, text='Start')
+
+    def show_document(self, buf):
+        self.session.show(buf)
+        if not any(e.buf is buf for e in self.editors):
+            self.refresh_files()
         self.tabs.select(self.session.active)
-        self.tab_changed(None)
+        self.editors[self.session.active].text.focus_set()
 
     def manage(self, action):
         if not self.session or self.job:
@@ -703,12 +713,15 @@ class Desktop:
     def labels(self):
         self.position()
         for editor in self.editors:
-            title = editor.buf.path.relative_to(self.session.path.parent).as_posix()
+            title = self.session.title(editor.buf)
             self.tabs.tab(editor.frame, text=title + (' *' if editor.buf.dirty else ''))
 
     def save(self):
         try:
-            self.session.save()
+            for buf in self.session.documents:
+                buf.check()
+            for buf in self.session.documents:
+                buf.save()
             editing.discard(self)
             self.labels()
             self.status.set('Saved all files')
@@ -750,6 +763,12 @@ class Desktop:
 
     def locate(self, path, line, col=1, tag='current'):
         self.clear_marks()
+        for buf in self.session.buffers:
+            if buf.path == path and buf not in self.session.documents:
+                self.show_document(buf)
+                if self.job:
+                    self.editors[self.session.active].text.configure(state='disabled')
+                break
         for editor in self.editors:
             if path == editor.buf.path and line:
                 self.tabs.select(editor.frame)
@@ -785,8 +804,8 @@ class Desktop:
 
         def select(event):
             item = tree.focus()
-            if session is self.session and item.isdigit() and int(item) < len(self.editors):
-                self.tabs.select(int(item))
+            if session is self.session and item.isdigit() and int(item) < len(session.buffers):
+                self.show_document(session.buffers[int(item)])
                 window.destroy()
         tree.bind('<Double-1>', select)
         tree.bind('<Return>', select)

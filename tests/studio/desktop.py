@@ -415,7 +415,8 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     app.session.change_file('remove', helper)
     app.refresh_files()
     root.update()
-    assert len(app.editors) == 3 and helper.exists()
+    assert len(app.editors) == 4 and helper.exists()
+    assert app.editors[3].buf not in app.session.buffers
     app.editors[1].points = {4}
     app.editors[1].text.mark_set('insert','5.1')
     app.tabs.select(1)
