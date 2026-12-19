@@ -334,6 +334,9 @@ class Desktop(FileCommands):
         command(project, 'Project tree…', self.tree)
         command(project, 'Project settings…', self.preferences)
         self.inspector = Inspector(self, menu)
+        self.point_locations = []
+        for event in ('<Double-1>', '<Return>'):
+            self.inspector.boxes['point'].bind(event, self.visit_point)
         self.panes = Layout(self)
         self.visibility = {}
         for label, widget in [('Toolbar', tools), ('Status bar', bottom),
@@ -393,6 +396,8 @@ class Desktop(FileCommands):
                 self.logs.hide(page)
 
     def show_output(self, page):
+        if str(page) == str(self.inspector.boxes['point']):
+            self.list_points()
         self.logs.add(page)
         if not self.visible(self.lower):
             self.toggle_panel(self.lower)
@@ -513,6 +518,7 @@ class Desktop(FileCommands):
                 enabled = not idle
             button.configure(state='normal' if enabled else 'disabled')
         self.menu_states(idle)
+        self.list_points()
         for widget in (self.spin, self.apply):
             widget.configure(state='normal' if self.ready and
                              {'tmp102', 'emc2101'}.intersection(self.session.plan.devices) else 'disabled')
@@ -549,7 +555,7 @@ class Desktop(FileCommands):
             elif name == 'Pause':
                 allowed = not idle and self.job.action == 'debug' and not self.ready
             elif name in ('Toggle breakpoint', 'Clear all breakpoints'):
-                allowed = idle and self.editors
+                allowed = idle and (self.editors or name.startswith('Clear'))
             enable(debug, (i,), allowed)
         files = self.menus['File']
         enable(files, ('New file', 'New header file', 'Open file…', 'Open examples'), idle)
@@ -597,10 +603,34 @@ class Desktop(FileCommands):
             except (ValueError, OSError, TypeError, RecursionError) as error:
                 messagebox.showerror('Cannot create project', str(error))
 
+    def point_buffers(self):
+        if not self.session:
+            return []
+        return self.session.buffers if self.session.project else self.session.documents
+
+    def list_points(self):
+        if self.job:
+            return
+        box = self.inspector.boxes['point']
+        box.delete(0, 'end')
+        self.point_locations = []
+        for buf in self.point_buffers():
+            for row in sorted(buf.points):
+                box.insert('end', '%s:%d' % (self.session.title(buf), row))
+                self.point_locations.append((buf.path, row))
+
+    def visit_point(self, event):
+        selection = event.widget.curselection()
+        if selection and selection[0] < len(self.point_locations):
+            self.locate(*self.point_locations[selection[0]], tag='cursorline')
+
     def breakpoints(self, clear=False):
-        if self.job or not self.editors:
+        if self.job or (not clear and not self.editors):
             return
         if clear:
+            for buf in self.point_buffers():
+                buf.points.clear()
+            self.list_points()
             for editor in self.editors:
                 editor.points.clear()
                 editor.anchor_points()
@@ -725,6 +755,7 @@ class Desktop(FileCommands):
         self.settings()
         self.root.update_idletasks()
         workspace.restore(self)
+        self.list_points()
         editing.recover(self)
         self.status.set(str(session.path))
 
@@ -1238,6 +1269,8 @@ class Desktop(FileCommands):
             elif key == 'point':
                 fields = value.split()
                 self.active_points[fields[3]] = fields[1]
+                self.point_locations.append(next(((path, row) for (path, row), sites
+                    in self.job.sites.items() if fields[3] in sites.values()), (None, 0)))
                 self.inspector.boxes[key].insert('end', value)
             elif key in self.inspector.boxes:
                 self.inspector.boxes[key].insert('end', value)
@@ -1252,6 +1285,7 @@ class Desktop(FileCommands):
                 table.delete(*table.get_children())
                 self.inspector.clear()
                 self.active_points.clear()
+                self.point_locations = []
                 pc, row, path = value.split(' ', 2)
                 self.pc = pc
                 self.locals = []
@@ -1296,17 +1330,21 @@ class Desktop(FileCommands):
 
     def sync_points(self):
         rejected = []
-        for editor in self.editors:
-            for row in sorted(editor.points):
-                sites = self.job.sites.get((editor.buf.path, row), {})
+        editors = {e.buf: e for e in self.editors}
+        for buf in self.point_buffers():
+            editor = editors.get(buf)
+            for row in sorted(buf.points):
+                sites = self.job.sites.get((buf.path, row), {})
                 pc = next(iter(sites.values())) if len(sites) == 1 else None
                 if self.install_points and pc:
                     self.pending.append('break ' + pc)
                 state = self.active_points.get(pc, 'rejected')
                 if state == 'rejected':
-                    rejected.append('%s:%d' % (editor.buf.path.name, row))
-                editor.states[row] = state if not self.pending else 'requested'
-            editor.lines()
+                    rejected.append('%s:%d' % (buf.path.name, row))
+                if editor:
+                    editor.states[row] = state if not self.pending else 'requested'
+            if editor:
+                editor.lines()
         self.install_points = False
         if rejected and not self.pending:
             self.status.set('Inactive breakpoints: ' + ', '.join(rejected))

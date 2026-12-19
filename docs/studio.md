@@ -664,6 +664,12 @@ state. It leaves the source file unchanged. Restart for a clean run.
 
 ### Reading the breakpoint gutter
 
+Project breakpoints stay with the file when you close its tab or rename
+it through Studio. Reopening the project restores stops for unchanged files,
+including closed members. **View → Output → Breakpoints** lists stops.
+Double-click a row to open its file. **Clear all breakpoints** includes
+closed members.
+
 The gutter is the strip beside the line numbers. A hollow circle requests a stop on the next Debug. A filled circle confirms
 an active breakpoint. A slash means disabled and × means inactive, for
 example a blank line or a header compiled into multiple units. Inspect the

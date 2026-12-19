@@ -430,6 +430,22 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
         assert editor.text.index('insert') == '%d.0' % row
         app.stop()
         wait(lambda: not app.job)
+    # Close the stopped module and reload the project with that tab closed.
+    app.close_files()
+    root.update()
+    app.load(base/'maze/project.json')
+    root.update()
+    assert module not in [e.buf.path.name for e in app.editors]
+    assert any(module in item for item in app.inspector.boxes['point'].get(0, 'end'))
+    app.start('debug')
+    wait(lambda: app.ready and not app.pending)
+    command('c')
+    assert app.editors[app.session.active].buf.path.name == module
+    app.stop()
+    wait(lambda: not app.job)
+    app.close_files()
+    app.breakpoints(True)
+    assert not any(b.points for b in app.session.buffers)
     app.load(create('thermometer', base/'thermometer'))
     root.update()
     assert app.board.get() == 'Pico 2'

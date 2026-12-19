@@ -59,9 +59,9 @@ class Editor:
         t.edit_reset()
         t.edit_modified(False)
         self.pending = None
-        self.points = set()
         self.states = {}
         self.point_marks = []
+        self.anchor_points()
         self.highlight()
         t.bind('<<Modified>>', self.changed)
         t.bind('<Configure>', self.lines)
@@ -83,6 +83,14 @@ class Editor:
         t.bind('<braceright>', self.close_brace)
         self.gutter.bind('<Button-1>', self.toggle)
         app.tabs.add(self.frame, text=buf.path.name)
+
+    @property
+    def points(self):
+        return self.buf.points
+
+    @points.setter
+    def points(self, rows):
+        self.buf.points = rows
 
     def edit_command(self, name):
         self.app.edit(name)
@@ -174,6 +182,7 @@ class Editor:
         index = '@0,%d' % event.y if event else 'insert'
         line = int(self.text.index(index).split('.')[0])
         self.points.symmetric_difference_update({line})
+        self.app.list_points()
         self.anchor_points()
         self.lines()
         self.app.status.set('Breakpoints apply on Debug')

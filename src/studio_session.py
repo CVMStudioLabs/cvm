@@ -129,6 +129,7 @@ class Buffer:
     def __init__(self, path):
         self.path = path
         self.untitled = False
+        self.points = set()
         self.original = path.read_bytes()
         raw = self.original.decode('utf-8')
         self.saved_eol = self.eol = '\r\n' if '\r\n' in raw else '\n'
