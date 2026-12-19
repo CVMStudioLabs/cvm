@@ -231,7 +231,7 @@ class Desktop(FileCommands):
                                 ('Getting started', ('hello', 'counter')),
                                 ('Displays', ('ssd1306', 'thermometer')),
                                 ('Sensors', ('tmp102', 'weather', 'emc2101')),
-                                ('GPIO and timing', ('led', 'timer', 'events'))]:
+                                ('GPIO and timing', ('led', 'blink', 'timer', 'events'))]:
             group = submenu(examples, category)
             for name in names:
                 command(group, name + '    ' + EXAMPLES[name][0], lambda n=name: self.example(n))

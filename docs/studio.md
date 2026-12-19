@@ -123,7 +123,10 @@ Use **Top** to return to the contents. Choose **View full size** below a screens
 
 New project starts with your saved target and build type. The name becomes
 a new directory under Location. Use **Single-file application** for the
-target's greeting. Desktop VM also offers **Empty project** (blank main.c),
+target's greeting. Select **Pico 2** to reveal **Blink LED**, **Virtual timer**,
+**Temperature sensor**, **OLED display** and **Digital thermometer**.
+These starters include their device configuration. The blink program
+toggles GP25 four times in one second of virtual time. All targets offer **Empty project** (blank main.c),
 **Multi-file application** (a runnable converter with main.c, convert.c and
 convert.h) and **Import existing files**. Choose **Copy an example** for
 another independent copy with that example's target and settings.
