@@ -669,6 +669,8 @@ static void studio_snapshot(void) {
       fputc('\n', stderr);
     }
   }
+  if (state.status == CVM_HALTED)
+    fprintf(stderr, "\036result %lu\n", U(vm.result));
   fprintf(stderr, "\036ready %s\n", state.status == CVM_READY ? "paused" :
           state.status == CVM_HALTED ? "halted" : "trapped");
   fflush(stderr);
