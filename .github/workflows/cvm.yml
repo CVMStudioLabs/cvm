@@ -99,6 +99,12 @@ jobs:
       - name: Package and test desktop
         if: runner.os != 'Linux'
         run: python scripts/package-studio.py "build/Studio SDK"
+      - name: Check extracted downloads and desktop integration
+        if: runner.os == 'Linux'
+        run: xvfb-run -a python tests/studio/delivery.py build/packages
+      - name: Check extracted downloads in a clean profile
+        if: runner.os != 'Linux'
+        run: python tests/studio/delivery.py build/packages
       - name: Install, reinstall and remove the Windows package
         if: runner.os == 'Windows'
         shell: pwsh
