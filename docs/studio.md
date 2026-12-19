@@ -39,7 +39,7 @@ choose a [startup mode](#startup-and-layout).
 | Linux | Make the AppImage executable and run it, or extract the archive and start AppRun. |
 | Built checkout | Run `bin/cvmstudio` from the repository root on Linux or macOS. On Windows use `python bin/cvmstudio`. |
 
-Keep the installed files together. See [package instructions](packaging.md)
+Keep the installed files together. See [installation instructions](install.md)
 for system requirements and [building the SDK](studio-development.md#building-studio)
 for a source checkout. Use **Help → About** to identify your version.
 
@@ -1377,4 +1377,4 @@ Choose **Help → Check installation** to check native tool versions, required
 files and writable folders. This stays offline. Use **Copy diagnostic report**
 for a summary of your environment. For an incomplete download, extract the
 whole package again into a fresh folder. If the launcher itself cannot start,
-use the [package troubleshooting guide](packaging.md).
+use the [installation troubleshooting guide](install.md#troubleshooting).

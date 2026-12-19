@@ -306,13 +306,13 @@ def check(case, root):
         return
     if case == 'manuals':
         import re
-        for doc in ['studio', 'studio-development', 'debugger', 'packaging', 'simulation']:
+        for doc in ['install', 'studio', 'studio-development', 'debugger', 'packaging', 'simulation']:
             page = ROOT/'docs'/(doc + '.md')
             for link in re.findall(r'\]\(([^) ]+)\)', page.read_text(encoding='utf-8')):
                 name = link.split('#')[0]
                 if name and '://' not in name:
                     assert (page.parent/name).exists(), (doc, link)
-                if doc.startswith('studio') and '#' in link and '://' not in link:
+                if (doc.startswith('studio') or doc == 'install') and '#' in link and '://' not in link:
                     target = page.parent/name if name else page
                     titles = re.findall(r'^#{1,4} (.+)$', target.read_text(encoding='utf-8'), re.M)
                     anchors = {re.sub(r'[^\w -]', '', t.lower()).replace(' ', '-') for t in titles}

@@ -1,5 +1,7 @@
 # Offline Studio packages
 
+For desktop users, start with [Install CVM Studio](install.md).
+
 Each desktop CI job builds for its own OS and architecture. Download the
 matching Studio workflow artifact and extract the outer archive. These are
 development builds without publisher signing or notarization. Distribution

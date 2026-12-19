@@ -1,0 +1,112 @@
+# Install CVM Studio
+
+Studio runs C programs on a desktop VM and simulates a Pico 2 with sensors
+and a display. The download includes the compiler, debugger, examples,
+manuals, Python and Tk. You can work offline without a board or an account.
+
+## Choose a download
+
+Start at [GitHub Releases](https://github.com/embedded-vm/cvm/releases).
+Open a version and expand **Assets**. Pick one Studio file from the table.
+The automatically generated source archives are for building Studio yourself.
+
+| Your computer | Recommended file ending | Alternative |
+| --- | --- | --- |
+| Windows 10 or 11, x64 | windows-x86_64-setup.exe | windows-x86_64.zip |
+| Linux x86-64, glibc 2.35+, graphical X11 or XWayland session | linux-x86_64.tar.gz | linux-x86_64.AppImage |
+| macOS 12+, Apple silicon | macos-arm64.dmg | macos-arm64.zip |
+
+These are build targets. There is no Intel Mac or ARM Linux package.
+On a Mac check **About This Mac → Chip**. On Windows see **Settings →
+System → About → System type**. For release checksums see
+[verify downloads](releases.md).
+
+### Before the first release
+
+If Releases is empty, development packages are available from
+[successful master builds](https://github.com/embedded-vm/cvm/actions/workflows/cvm.yml?query=branch%3Amaster+is%3Asuccess).
+Sign in to GitHub, open a successful **CVM** run on **master** and scroll to
+**Artifacts**. Choose **Studio-windows-latest**, **Studio-ubuntu-24.04**
+or **Studio-macos-15**. These names identify the build machines.
+Extract the outer ZIP first. It contains both choices for your platform.
+These temporary downloads expire. If an artifact has expired, choose a newer run.
+
+Development packages lack publisher signing and Apple notarization. If your
+system blocks a package, check the origin and follow your organization's
+policy. Do not disable system protection. Wait for a trusted release if needed.
+
+## Windows
+
+1. Open the setup executable. Choose a location under your account.
+2. Optionally select the desktop shortcut and Explorer commands for C
+   files and headers. Existing editor defaults are preserved.
+3. Select **Launch CVM Studio** on Finish or use the Start menu.
+
+For the portable ZIP, choose **Extract All** first. Open the extracted
+CVMStudio folder and run **CVMStudio.exe**. Keep the sdk and _internal
+folders beside it.
+
+## Linux
+
+1. Extract the tar.gz using your file manager. Open **CVMStudio**.
+2. Run **AppRun**. If asked whether to show the script or run it, choose Run.
+   The equivalent terminal command from the extracted folder is `./AppRun`.
+3. To keep Studio in your applications menu, use **Help → Install or update
+   Studio**. The optional terminal command is `cvmstudio` in ~/.local/bin.
+
+For the AppImage, open Properties and allow execution as a program. Run
+the file. If mounting fails, use the tar.gz or run the following command
+from a folder containing just the downloaded Studio AppImage.
+
+```sh
+chmod +x CVMStudio-*.AppImage
+./CVMStudio-*.AppImage --appimage-extract-and-run
+```
+
+## macOS
+
+1. Open the DMG. Drag CVM Studio onto the Applications shortcut.
+2. Eject the disk image. Launch CVM Studio from Applications.
+3. For the ZIP alternative, expand it and move the entire app to Applications.
+
+## Your first two runs
+
+![Welcome with New file, Projects, Browse examples and Recent work marked.](images/studio-welcome.png)
+
+1. Select **New file** (1), then **Run**. The default greeting appears in
+   Console. Use the toolbar if your keyboard assigns F5 to another function.
+2. Close the untitled file to return to Welcome. Select **Open thermometer**,
+   then **Run**. Studio copies the example into your project folder. The
+   third reading deliberately disconnects the sensor. The last reading on
+   the OLED is 27 C. Choose **Help → Pico 2 tutorial** to debug it.
+
+![The thermometer run finishes at 27 C after the simulated sensor reconnects.](images/studio-thermometer.png)
+
+**Set up Studio** is optional. Under Projects you can change the default
+project folder from CVM in your home directory. Keep your projects outside
+the installed application. See the [Studio manual](studio.md#first-launch).
+
+## Troubleshooting
+
+| Symptom | What to check |
+| --- | --- |
+| No window or missing Python library | Extract the entire download again to a fresh directory. Check the OS and processor above. |
+| Linux reports GLIBC or FUSE errors | Check the glibc minimum. For mount failures try the archive or extraction fallback. |
+| Window opens but Run fails | Use Help → Check installation and inspect the Build tab. Confirm the project folder and temporary directory are writable. |
+| Empty console | Check the exit code. Choose Hello World under Preferences → Editor → New C files. |
+| Example contains old edits | Studio reopens working copies. Copy the example into a fresh project via Project → New project. |
+| Still stuck | Use Help → Copy diagnostic report. Review the text for private information before sharing it. |
+
+Report reproducible issues at https://github.com/embedded-vm/cvm/issues.
+Include the package filename and whether the problem occurs on a new profile.
+
+## Update or remove
+
+Close Studio before updating. Back up projects. Run Windows setup again,
+replace the Mac app, or launch a new Linux bundle and choose **Help →
+Install or update Studio**. For a portable copy, extract into a new folder.
+
+To uninstall, use Windows Settings → Apps, move the Mac app to Trash or
+choose **Help → Remove local installation** in Linux Studio. For a portable
+copy, remove its folder after checking for personal files. Preferences
+and projects are separate. See [configuration locations](studio.md#configuration-locations).

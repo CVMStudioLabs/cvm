@@ -179,7 +179,7 @@ def manual(app, topic='studio', section=''):
         except (OSError, UnicodeError) as error:
             data = str(error)
         fenced = False
-        for line in manual_lines(data, page.stem == 'studio'):
+        for line in manual_lines(data, page.stem in ('studio', 'install')):
             if line.startswith('```'):
                 fenced = not fenced
                 continue
@@ -194,7 +194,7 @@ def manual(app, topic='studio', section=''):
                 text.insert('end', title + '\n', 'h%d' % len(heading[1]))
             elif picture:
                 illustration(page, picture[2], picture[1])
-            elif page.stem != 'studio':
+            elif page.stem not in ('studio', 'install'):
                 text.insert('end', line + '\n', 'code' if line.startswith('|') else '')
             elif line.startswith('|'):
                 if not re.fullmatch(r'[| -]+', line):
@@ -235,6 +235,7 @@ def install(app, menu):
     help_menu = tk.Menu(menu, tearoff=False)
     menu.add_cascade(label='Help', menu=help_menu)
     help_menu.add_command(label='Studio manual', accelerator='F1', command=lambda: manual(app))
+    help_menu.add_command(label='Installation guide', command=lambda: manual(app, 'install'))
     help_menu.add_command(label='Getting started', command=lambda: manual(app, section='working-with-individual-files'))
     help_menu.add_command(label='Multi-file tutorial',
                           command=lambda: manual(app, section='build-and-debug-a-multi-file-project'))
