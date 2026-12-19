@@ -136,19 +136,28 @@ class Settings(tk.Toplevel):
                    command=lambda: self.add_library('fixed_hal')).pack(side='left')
         self.lines(linker, 'libraries', 'Library names in link order', build)
         self.library_state()
-        sim = self.page('Simulator')
+        sim = self.page('Hardware')
+        self.hardware = ttk.Label(sim, wraplength=490)
+        self.hardware.pack(anchor='w', pady=5)
+        ttk.Button(sim, text='Add drivers and devices from source includes',
+                   command=self.detect_devices).pack(anchor='w', pady=5)
         self.models = catalog(SDK)
         self.devices = {}
         for name, model in self.models.items():
             self.devices[name] = tk.BooleanVar(self, name in data['devices'])
-            label = model['name']
+            label = model['name'] + '   ·   I²C'
             if name != 'ssd1306':
                 label += '    0x%02x' % model['address']
             ttk.Checkbutton(sim, text=label,
                             variable=self.devices[name]).pack(anchor='w')
+            ttk.Label(sim, text='    <%s>   ·   %s' % (model['header'], model['version'])
+                      ).pack(anchor='w')
         default_address = 0x3c if 'ssd1306' in data['devices'] else 0x3d
         self.oled = self.select(sim, 'OLED address', ['0x3c', '0x3d'],
                                 hex(data.get('oled_address') or default_address))
+        for option in [self.target, self.oled, *self.devices.values()]:
+            option.trace_add('write', self.hardware_status)
+        self.hardware_status()
         self.trace = tk.StringVar(self, data['trace'] or '')
         row = ttk.Frame(sim)
         row.pack(fill='x', pady=10)
@@ -159,6 +168,37 @@ class Settings(tk.Toplevel):
         self.lines(sim, 'requires', 'Required HAL services', data)
         ttk.Label(sim, text='Leave this page empty for Desktop VM.').pack(anchor='w')
         self.grab_set()
+
+    def hardware_status(self, *args):
+        board = self.target.get()
+        title = board + ('   ·   GP25 LED   ·   I²C0 GP4/GP5' if board == 'Pico 2' else '')
+        active = [k for k, v in self.devices.items() if v.get()]
+        if active and board == 'Desktop VM':
+            detail = 'Select a board to use simulated devices.'
+        elif active:
+            detail = 'Driver library: peripherals. ' + ', '.join(
+                k.upper() + ' ' + (self.oled.get() if k == 'ssd1306'
+                                   else hex(self.models[k]['address'])) for k in active)
+        else:
+            detail = 'No external devices selected.'
+        self.hardware.configure(text=title + '\n' + detail)
+
+    def detect_devices(self):
+        """Suggest catalog entries from literal includes in project buffers."""
+        if self.target.get() == 'Desktop VM':
+            messagebox.showinfo('Hardware', 'Select a board on General first.', parent=self)
+            return
+        headers = set()
+        for buf in self.session.buffers:
+            headers.update(re.findall(r'^\s*#\s*include\s*[<"]([^>"]+)[>"]', buf.text, re.M))
+        for key, model in self.models.items():
+            if model['header'] in headers:
+                self.devices[key].set(True)
+        if any(v.get() for v in self.devices.values()):
+            self.add_library('peripherals')
+        if 'fixed.h' in headers and 'fixed_hal' not in self.entries('libraries'):
+            self.add_fixed()
+        self.hardware.configure(text=self.hardware.cget('text') + '\nReview libraries on Linker before saving.')
 
     def page(self, name):
         frame = ttk.Frame(self.tabs)
@@ -281,6 +321,9 @@ class Settings(tk.Toplevel):
                         devices={k: self.models[k]['version'] for k, v in self.devices.items()
                                  if v.get()})
             data['oled_address'] = int(self.oled.get(), 16) if 'ssd1306' in data['devices'] else None
+            if data['devices']:
+                require('peripherals' in build.get('libraries', ['peripherals']),
+                        'Selected devices need peripherals. Add it on Linker or use target defaults.')
             self.session.update(data)
         except (ValueError, TypeError, OSError) as error:
             messagebox.showerror('Cannot save project', str(error), parent=self)

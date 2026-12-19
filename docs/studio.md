@@ -648,7 +648,7 @@ on **General**. Scroll a page or press Tab to reach lower controls.
 1. **Settings tabs.** General selects the target and build type. Compiler
    sets warnings, debug optimization and header search paths. Linker sets
    the image format, unused section removal, library paths and link order.
-   Simulator selects devices, addresses, pins, a replay trace and required
+   Hardware selects devices, addresses, pins, a replay trace and required
    services. Enter list items one per line.
 2. **Definitions.** On Execution, enter one macro per line, such as
    `SAMPLES=8`. Leave fields blank to keep their defaults.
@@ -836,6 +836,17 @@ instead stops execution on a write. Registers, Memory, Disassemble and Globals
 write to the Debugger transcript. Restart resets guest execution. Stop closes
 the session. See [the command reference](debugger.md) for expression syntax.
 
+### Configure hardware from C sources
+
+In **Project settings → Hardware**, check the device names or choose
+**Add drivers and devices from source includes**. Studio scans literal
+include lines in project members, including headers. It adds matching
+catalog devices and the peripherals library, and recognizes `fixed.h`
+for programs such as the thermometer. It does not evaluate conditional
+compilation. Review the devices, OLED address and Linker list before saving.
+On Pico 2, GP4 and GP5 are reserved for I²C0 and GP25 drives the LED.
+Use **Save shared project configuration** to distribute the setup.
+
 ## Simulator instruments
 
 ### Control the Pico 2 thermometer
@@ -856,7 +867,7 @@ the session. See [the command reference](debugger.md) for expression syntax.
 4. Use **Breakpoints** to look up the breakpoint ID. Enter `delete #1`
    for ID 1, then **Continue**. Open Console and compare the first reading
    with the original 23 C. Later trace events still supply the other readings.
-5. Stop the session and clear the gutter mark. **Project settings → Simulator**
+5. Stop the session and clear the gutter mark. **Project settings → Hardware**
    shows the trace and the OLED address, `0x3d` for this example.
 
 ### Record and replay input
@@ -869,7 +880,7 @@ moves virtual time. Devices, Events and History use the debugger transcript.
 
 Save input trace exports acknowledged control, GPIO and event commands at
 their virtual timestamps. Save under the project, then select the file in
-Project settings → Simulator for replay. Export before starting another
+Project settings → Hardware for replay. Export before starting another
 session or restarting. The trace captures interactive inputs only. It omits
 the original trace, debugger commands, clock advancement and guest state.
 Replay applies changes by virtual time, so execution between two stops at

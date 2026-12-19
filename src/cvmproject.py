@@ -170,8 +170,13 @@ def validate_project(base, config, entries):
     pins = set(BOARDS[board])
     require(isinstance(config['pins'], list), 'pins must be a list')
     for pin in config['pins']:
-        require(type(pin) is int and 0 <= pin <= 31 and pin not in pins,
-                'invalid or conflicting pin')
+        require(type(pin) is int and 0 <= pin <= 31, 'Use a GPIO number from 0 to 31')
+        owner = 'another reservation'
+        if pin in BOARDS[board]:
+            owner = board
+            if board == 'sim-pico2':
+                owner = {25: 'onboard LED', 4: 'I2C0 SDA', 5: 'I2C0 SCL'}[pin]
+        require(pin not in pins, 'GP%d is already assigned to %s' % (pin, owner))
         pins.add(pin)
     available = SERVICES.copy()
     if board in ('sim', 'sim-f446re'):

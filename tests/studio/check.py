@@ -93,6 +93,12 @@ def check(case, root):
         from studio_session import new_project
         with patch('studio_session.defaults', return_value={'build': {'flags': ['-Wall']}}):
             app = Session(new_project(folder, 'sim-pico2'))
+        try:
+            app.update(dict(app.data, pins=[25]))
+        except ValueError as error:
+            assert 'GP25' in str(error) and 'LED' in str(error)
+        else:
+            raise AssertionError('GP25 conflict missed')
         app.buffers[0].text = (ROOT/'examples/simulation/led.c').read_text()
         assert app.execute('run') == 'Guest exit 0', app.build
         assert 'LED on' in app.console
