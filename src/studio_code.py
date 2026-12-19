@@ -7,6 +7,7 @@ import threading
 import tkinter as tk
 
 from cvmproject import BIN, SDK
+from studio_session import diagnostics
 
 IDENT = re.compile(r'[A-Za-z_]\w*')
 FUNCTION = re.compile(r'^[ \t]*(?:[A-Za-z_]\w*[ \t*]+)+([A-Za-z_]\w*)\s*\([^;{}]*\)\s*\{', re.M)
@@ -53,6 +54,7 @@ class Code:
     def __init__(self, app, menu):
         self.app = app
         self.timer = None
+        self.explicit = False
         self.busy = False
         self.version = 0
         self.symbols = {}
@@ -69,13 +71,23 @@ class Code:
         app.logs.add(self.results, text='References')
         self.results.bind('<Double-1>', self.jump)
 
-    def schedule(self):
+    def invalidate(self):
         self.version += 1
+        self.explicit = False
+        if self.timer:
+            self.app.root.after_cancel(self.timer)
+            self.timer = None
+
+    def request(self):
+        self.explicit = True
+        self.app.show_output(self.app.views['Check'])
+        self.start()
+
+    def schedule(self):
+        self.invalidate()
         self.symbols.clear()
         self.matches = []
         self.results.delete(0, 'end')
-        if self.timer:
-            self.app.root.after_cancel(self.timer)
         self.timer = self.app.root.after(1100, self.start)
 
     def start(self):
@@ -86,7 +98,7 @@ class Code:
         if not app.session or not app.session.plan or app.job:
             return
         if self.busy:
-            self.schedule()
+            self.timer = app.root.after(150, self.start)
             return
         self.busy = True
         version = self.version
@@ -109,6 +121,12 @@ class Code:
         if version == self.version and session is self.app.session and not self.app.job:
             self.symbols = symbols
             self.app.log('Check', message or 'No frontend errors\n', True)
+            session.issues = list(diagnostics(message))
+            session.issue = -1
+            self.app.display_issues(session.issues, 'Check')
+            if self.explicit and session.issues:
+                self.app.show_output(self.app.problems)
+            self.explicit = False
 
     def word(self):
         editor = self.app.editors[self.app.session.active]
@@ -153,7 +171,7 @@ class Code:
                     for m in re.finditer(r'\b' + word + r'\b', line):
                         self.matches.append((buf.path, row, m.start()+1))
                         self.results.insert('end', '%s:%d  %s' % (buf.path.name, row, line.strip()))
-            self.app.logs.select(self.results)
+            self.app.show_output(self.results)
 
     def jump(self, event):
         selection = self.results.curselection()

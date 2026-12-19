@@ -200,6 +200,7 @@ class Desktop(FileCommands):
         self.problems.column('line', width=65, stretch=False)
         self.problems.heading('message', text='Diagnostic')
         self.problems.bind('<Double-1>', self.problem)
+        self.problems.bind('<Return>', self.problem)
         self.logs.add(self.problems, text='Problems')
         keys = self.prefs['keys']
         for name, key in keys.items():
@@ -272,7 +273,7 @@ class Desktop(FileCommands):
         self.recent_projects = submenu(project, 'Open recent project')
         command(project, 'Close project', self.close_project)
         project.add_separator()
-        command(build, 'Check buffers', lambda: self.code.start())
+        command(build, 'Check buffers', lambda: self.code.request())
         build.add_separator()
         command(build, 'Build', self.buttons['Build'].invoke, keys['Build'])
         command(build, 'Rebuild', lambda: self.start('rebuild'))
@@ -359,6 +360,7 @@ class Desktop(FileCommands):
         studio_commands.install(self, primary, mod)
         self.welcome = Welcome(self, examples)
         self.welcome.pack(fill='both', expand=True)
+        self.output_mode()
         self.controls()
 
     def program_input(self):
@@ -374,7 +376,23 @@ class Desktop(FileCommands):
         parent = self.center if panel == self.lower else self.layout
         return str(panel) in parent.panes()
 
+    def output_mode(self, debugging=False):
+        # Hide rather than destroy pages so View can reopen the complete transcript.
+        names = {'Console', 'Build', 'Problems'}
+        if debugging:
+            names = {'Console', 'Debugger', 'Stack', 'Breakpoints', 'Watches'}
+            if self.session.plan.devices:
+                names.add('Inputs')
+        if self.views['Stderr'].compare('end-1c', '>', '1.0'):
+            names.add('Stderr')
+        for page in self.logs.tabs():
+            if self.logs.tab(page, 'text') in names:
+                self.logs.add(page)
+            else:
+                self.logs.hide(page)
+
     def show_output(self, page):
+        self.logs.add(page)
         if not self.visible(self.lower):
             self.toggle_panel(self.lower)
         self.logs.select(page)
@@ -903,6 +921,8 @@ class Desktop(FileCommands):
 
     def log(self, name, text, clear=False):
         view = self.views[name]
+        if name == 'Stderr' and text:
+            self.logs.add(view)
         view.configure(state='normal')
         if clear:
             view.delete('1.0', 'end')
@@ -914,13 +934,21 @@ class Desktop(FileCommands):
         view.see('end')
         view.configure(state='disabled')
 
-    def reset(self):
+    def display_issues(self, issues, origin='Build'):
         self.problems.delete(*self.problems.get_children())
+        self.problems.heading('message', text=origin + ' diagnostic')
+        for i, issue in enumerate(issues):
+            self.problems.insert('', 'end', str(i), text=issue.path.name,
+                                 values=(issue.row, issue.message))
+
+    def reset(self):
+        self.display_issues([])
         self.inspector.clear()
         self.instruments.reset()
         self.clear_marks()
         for name in self.views:
             self.log(name, '', True)
+        self.output_mode()
         self.values.delete(0, 'end')
         self.clock.set('Waiting for a session')
         self.led.configure(text='●', foreground=self.theme['muted'])
@@ -1012,6 +1040,7 @@ class Desktop(FileCommands):
         if action == 'debug' and not context.plan.debuggable:
             self.status.set('Select Debug before starting the debugger')
             return
+        self.code.invalidate()
         self.reset()
         self.panes.enter(action if action in ('run', 'debug') else 'build')
         self.logs.select(self.views['Build'])
@@ -1194,6 +1223,7 @@ class Desktop(FileCommands):
                     self.inspector.resume()
                     continue
                 self.inspector.pause()
+                self.output_mode(debugging=True)
                 self.labels()
                 self.values.delete(0, 'end')
                 for local in self.locals:
@@ -1236,6 +1266,7 @@ class Desktop(FileCommands):
         s = self.job.session
         self.job = None
         self.panes.enter('edit')
+        self.output_mode()
         if self.panes.choices.get(self.panes.mode + '/output') is not False or status == 'Build failed':
             self.show_output(self.views['Build'])
         self.ready = False
@@ -1259,9 +1290,7 @@ class Desktop(FileCommands):
                 self.session.artifact = s.artifact
                 self.select_source()
         self.log('Build', s.build, True)
-        for i, issue in enumerate(s.issues):
-            self.problems.insert('', 'end', str(i), text=issue.path.name,
-                                 values=(issue.row, issue.message))
+        self.display_issues(s.issues)
         if status == 'Build failed':
             self.logs.select(self.problems if s.issues else self.views['Build'])
             self.next_error()
@@ -1271,7 +1300,10 @@ class Desktop(FileCommands):
             self.pixels(s.pixels)
             self.clock.set('Image   /   ' + s.resources['checksum'])
         elif action == 'debug' and s.resources:
-            self.logs.select(self.views['Debugger' if status.startswith('Action failed') else 'Console'])
+            if status.startswith('Action failed'):
+                self.show_output(self.views['Debugger'])
+            else:
+                self.logs.select(self.views['Console'])
 
     def close(self):
         if self.job:
