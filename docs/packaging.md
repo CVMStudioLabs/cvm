@@ -7,7 +7,8 @@ matching Studio workflow artifact and extract the outer archive. These are
 development builds without publisher signing or notarization. Distribution
 requires a separate review of licensing, signatures and platform trust.
 
-* Linux x86-64 ships a tar.gz directory with AppRun and a single AppImage.
+* Linux x86-64 uses the AppImage as its primary release download.
+  The tar.gz archive with AppRun is the alternative.
   Make the AppImage executable after download. If FUSE is unavailable, run
   it with `--appimage-extract-and-run`. A graphical desktop, compatible
   system libraries and standard shell tools are required.

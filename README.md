@@ -15,7 +15,7 @@ Development packages are unsigned by a publisher.
 | Platform | Start here | Portable alternative |
 | --- | --- | --- |
 | Windows x64 | [Per-user installer](docs/install.md#windows) | ZIP |
-| Linux x86-64 | [Extract and run AppRun](docs/install.md#linux) | AppImage |
+| Linux x86-64 | [Run the AppImage](docs/install.md#linux) | tar.gz archive |
 | macOS Apple silicon | [Drag from DMG](docs/install.md#macos) | ZIP |
 
 ![Debugging the simulated thermometer in Studio](docs/images/studio-pico-debug.png)

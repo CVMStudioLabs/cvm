@@ -13,7 +13,7 @@ The automatically generated source archives are for building Studio yourself.
 | Your computer | Recommended file ending | Alternative |
 | --- | --- | --- |
 | Windows 10 or 11, x64 | windows-x86_64-setup.exe | windows-x86_64.zip |
-| Linux x86-64, glibc 2.35+, graphical X11 or XWayland session | linux-x86_64.tar.gz | linux-x86_64.AppImage |
+| Linux x86-64, glibc 2.35+, graphical X11 or XWayland session | linux-x86_64.AppImage | linux-x86_64.tar.gz |
 | macOS 12+, Apple silicon | macos-arm64.dmg | macos-arm64.zip |
 
 These are build targets. There is no Intel Mac or ARM Linux package.
@@ -48,20 +48,30 @@ folders beside it.
 
 ## Linux
 
-1. Extract the tar.gz using your file manager. Open **CVMStudio**.
-2. Run **AppRun**. If asked whether to show the script or run it, choose Run.
-   The equivalent terminal command from the extracted folder is `./AppRun`.
-3. To keep Studio in your applications menu, use **Help → Install or update
-   Studio**. The optional terminal command is `cvmstudio` in ~/.local/bin.
+1. Download the **AppImage**. For a development build, extract it from
+   the GitHub artifact ZIP first.
+2. In the file's Properties, allow execution as a program. Double-click
+   the AppImage to start Studio. No installation is required.
+3. Optionally select **Help → Install or update Studio** to add a copy
+   to the applications menu. You can also create a terminal command in
+   `~/.local/bin/cvmstudio`.
 
-For the AppImage, open Properties and allow execution as a program. Run
-the file. If mounting fails, use the tar.gz or run the following command
-from a folder containing just the downloaded Studio AppImage.
+To launch from a terminal, open the folder containing the downloaded
+AppImage. If you have several versions, use the exact filename.
 
 ```sh
 chmod +x CVMStudio-*.AppImage
+./CVMStudio-*.AppImage
+```
+
+If FUSE cannot mount the AppImage, run it without mounting.
+
+```sh
 ./CVMStudio-*.AppImage --appimage-extract-and-run
 ```
+
+The **tar.gz** archive is an alternative. Extract it, open the CVMStudio
+folder and run `./AppRun`.
 
 ## macOS
 
@@ -104,11 +114,12 @@ Include the package filename and whether the problem occurs on a new profile.
 
 Close Studio before updating. Back up projects. Run Windows setup again,
 replace the Mac app, or launch a new Linux bundle and choose **Help →
-Install or update Studio**. For a portable copy, extract into a new folder.
+Install or update Studio**. For a portable AppImage, run the new file. For a
+portable archive, extract into a new folder.
 
 To uninstall, use Windows Settings → Apps, move the Mac app to Trash or
 choose **Help → Remove local installation** in Linux Studio. For a portable
-copy, remove its folder after checking for personal files. Preferences
+copy, delete the AppImage or remove its extracted folder after checking for personal files. Preferences
 and projects are separate. See [configuration locations](studio.md#configuration-locations).
 
 ## Identify your build
