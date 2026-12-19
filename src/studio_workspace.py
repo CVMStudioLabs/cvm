@@ -91,7 +91,7 @@ def remember(app):
     try:
         save_json(user_directory()/'windows.json',
                   dict(geometry=app.root.geometry(), paths=list(map(str, app.paths))))
-        if not app.session or app.session.local.parent.is_symlink():
+        if not app.session or not app.session.project or app.session.local.parent.is_symlink():
             return
         files = {}
         for e in app.editors:

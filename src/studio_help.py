@@ -14,7 +14,7 @@ def diagnostic_report(app):
              'Architecture ' + platform.machine(), 'Python ' + sys.version.split()[0],
              'Tk ' + app.root.tk.call('info', 'patchlevel'),
              'Display %d x %d' % (app.root.winfo_screenwidth(), app.root.winfo_screenheight())]
-    if app.session:
+    if app.session and app.session.plan:
         plan = app.session.plan
         lines.extend(['Target ' + plan.options[1], 'Build ' + plan.build_type,
                       'Source diagnostics %d' % len(app.session.issues)])

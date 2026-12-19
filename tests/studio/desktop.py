@@ -123,6 +123,27 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     with patch('studio_desktop.filedialog.askopenfilename', return_value='') as choose:
         app.open()
         assert choose.call_args.kwargs['initialdir'] == projects
+    app.new_file()
+    root.update()
+    first = app.editors[0]
+    first.text.insert('1.0', 'int main(void) { return 0; }')
+    root.update()
+    saved = projects/'standalone.c'
+    with patch('studio_desktop.filedialog.asksaveasfilename', return_value=str(saved)):
+        assert app.save_file()
+    assert saved.read_text() == first.buf.text and not first.buf.untitled
+    app.open_file(saved)
+    assert len(app.editors) == 1 and not (projects/'project.json').exists()
+    app.new_file()
+    app.editors[1].text.insert('1.0', 'new')
+    first.text.insert('1.0', 'changed')
+    root.update()
+    with patch('studio_desktop.messagebox.askyesnocancel', side_effect=[False, None]):
+        app.close_files('all')
+    assert len(app.editors) == 2 and all(e.buf.dirty for e in app.editors)
+    with patch('studio_desktop.messagebox.askyesnocancel', return_value=False):
+        app.close_files('all')
+    assert not app.editors and saved.read_text().startswith('int')
     wizard = Wizard(app)
     root.update()
     with patch('studio_settings.filedialog.asksaveasfilename', return_value='') as choose:

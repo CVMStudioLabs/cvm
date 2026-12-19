@@ -162,7 +162,7 @@ def recovery_file(e):
 
 
 def checkpoint(app):
-    if app.session and not app.job and not app.session.local.parent.is_symlink():
+    if app.session and app.session.project and not app.job and not app.session.local.parent.is_symlink():
         for e in app.editors:
             path = recovery_file(e)
             try:
@@ -211,8 +211,10 @@ def recover(app):
                 app.status.set('Cannot read recovery copy')
 
 
-def discard(app):
-    for e in app.editors:
+def discard(app, editors=None):
+    if not app.session or not app.session.project:
+        return
+    for e in app.editors if editors is None else editors:
         path = recovery_file(e)
         if not path.parent.is_symlink():
             try:

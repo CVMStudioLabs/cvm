@@ -66,7 +66,10 @@ def main():
         return
     app = Desktop(root, theme, fixed_theme=bool(args.theme))
     if args.project:
-        app.load(args.project)
+        if args.project.suffix.lower() == '.json':
+            app.load(args.project)
+        else:
+            app.open_file(args.project)
     elif app.prefs['reopen'] and app.paths and app.paths[0].is_file():
         app.load(app.paths[0])
     root.mainloop()
