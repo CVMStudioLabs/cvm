@@ -20,7 +20,10 @@ from studio_session import EXAMPLES, Session, create, new_project
 from studio_settings import Wizard, Settings, scroll_body, TARGETS, load_theme, target_name
 
 
-class Desktop:
+from studio_documents import FileCommands
+
+
+class Desktop(FileCommands):
     def __init__(self, root, theme=None, fixed_theme=False):
         self.prefs = workspace.preferences()
         self.base_theme = theme or load_theme()
@@ -92,7 +95,7 @@ class Desktop:
         tools = ttk.Frame(root, padding=(9, 8))
         tools.pack(fill='x')
         self.buttons = {}
-        for name, callback in [('Open', self.open), ('Save', self.save),
+        for name, callback in [('Open', self.open), ('Save', self.save_file),
                                ('Build', lambda: self.start('build')),
                                ('Run', lambda: self.start('run')),
                                ('Debug', lambda: self.start('debug')),
@@ -221,6 +224,8 @@ class Desktop:
         self.menus = {title: submenu(menu, title) for title in
                       ('File', 'Edit', 'View', 'Project', 'Build')}
         file, source, view, project, build = self.menus.values()
+        command(file, 'New file', self.new_file, primary+'N')
+        command(file, 'Open file…', self.open, primary+'O')
         self.recent = submenu(file, 'Open recent')
         examples = submenu(file, 'Open examples')
         for category, names in [('Desktop VM', ('desktop', 'resistor', 'parts', 'maze')),
@@ -232,7 +237,12 @@ class Desktop:
             for name in names:
                 command(group, name + '    ' + EXAMPLES[name][0], lambda n=name: self.example(n))
         file.add_separator()
-        command(file, 'Save all', self.buttons['Save'].invoke, primary+'S')
+        command(file, 'Close file', self.close_files, primary+'W')
+        command(file, 'Close all files', lambda: self.close_files('all'))
+        file.add_separator()
+        command(file, 'Save', self.save_file, primary+'S')
+        command(file, 'Save as…', self.save_as, primary+'Shift+S')
+        command(file, 'Save all', self.save)
         file.add_separator()
         command(file, 'Compare with disk…', lambda: editing.compare_disk(self))
         command(file, 'Reload from disk', lambda: editing.reload_file(self))
@@ -257,7 +267,7 @@ class Desktop:
         command(new, 'From defaults…', self.new)
         command(new, 'Desktop VM…', lambda: self.new('desktop'))
         command(new, 'Simulator…', lambda: self.new('hello'))
-        command(project, 'Open project…', self.open, primary+'O')
+        command(project, 'Open project…', self.open_project, primary+'Shift+O')
         project.add_separator()
         command(build, 'Check buffers', lambda: self.code.start())
         build.add_separator()
@@ -279,10 +289,14 @@ class Desktop:
 
         self.shortcuts = {
             '<%s-%s>' % (mod, key): shortcut(action)
-            for key, action in [('o', self.buttons['Open'].invoke),
+            for key, action in [('n', self.new_file), ('w', self.close_files),
+                                ('Shift-O', self.open_project), ('Shift-S', self.save_as),
+                                ('o', self.buttons['Open'].invoke),
                                 ('s', self.buttons['Save'].invoke),
                                 ('h', self.replace_dialog), ('f', self.find), ('g', self.goto)]
         }
+        for event, handler in self.shortcuts.items():
+            root.bind(event, handler)
         for widget in (self.stdin, self.arguments, self.entry):
             for event, handler in self.shortcuts.items():
                 widget.bind(event, handler)
@@ -403,10 +417,10 @@ class Desktop:
     def controls(self):
         idle = self.job is None
         for box in self.selectors:
-            box.configure(state='readonly' if idle and self.session else 'disabled')
+            box.configure(state='readonly' if idle and self.session and self.session.project else 'disabled')
         self.stdin.configure(state='normal' if idle else 'disabled')
         for name, button in self.buttons.items():
-            enabled = idle and (name == 'Open' or bool(self.session))
+            enabled = idle and (name == 'Open' or (bool(self.editors) if name == 'Save' else bool(self.session and self.session.plan)))
             if name == 'Debug':
                 enabled = enabled and self.session.plan.debuggable
             if name in ('Continue', 'Next', 'Step'):
@@ -500,7 +514,7 @@ class Desktop:
                 t.focus_set()
         return 'break'
 
-    def open(self):
+    def open_project(self):
         folder = workspace.project_directory(self.prefs['project_directory'])
         name = filedialog.askopenfilename(initialdir=folder if folder.is_dir() else Path.home(),
                                           filetypes=[('CVM project', '*.json')])
@@ -610,7 +624,7 @@ class Desktop:
         self.controls()
 
     def preferences(self):
-        if self.session and not self.job:
+        if self.session and self.session.project and not self.job:
             Settings(self)
         else:
             self.status.set('Open a project and stop execution to edit its settings')
@@ -658,11 +672,14 @@ class Desktop:
             self.refresh_files()
         self.tabs.select(self.session.active)
         self.editors[self.session.active].text.focus_set()
+        self.controls()
 
     def manage(self, action):
-        if not self.session or self.job:
+        if not self.session or not self.session.project or self.job:
             return
-        path = self.editors[self.tabs.index('current')].buf.path
+        if action in ('rename', 'remove') and not self.editors:
+            return
+        path = self.editors[self.tabs.index('current')].buf.path if self.editors else None
         folder = self.session.path.parent
         destination = None
         if action == 'remove':
@@ -717,18 +734,20 @@ class Desktop:
             self.tabs.tab(editor.frame, text=title + (' *' if editor.buf.dirty else ''))
 
     def save(self):
+        if self.job or not self.session:
+            return False
         try:
             for buf in self.session.documents:
-                buf.check()
-            for buf in self.session.documents:
-                buf.save()
-            editing.discard(self)
-            self.labels()
-            self.status.set('Saved all files')
-            return True
+                if not buf.untitled:
+                    buf.check()
         except (OSError, ValueError) as error:
-            messagebox.showerror('Cannot save project', str(error))
+            messagebox.showerror('Cannot save files', str(error))
             return False
+        for buf in list(self.session.documents):
+            if buf.dirty and not self.save_file(buf):
+                return False
+        self.status.set('Saved all files')
+        return True
 
     def log(self, name, text, clear=False):
         view = self.views[name]
@@ -785,7 +804,7 @@ class Desktop:
             self.locate(issue.path, issue.row, issue.col, 'error')
 
     def tree(self):
-        if not self.session:
+        if not self.session or not self.session.project:
             return
         window = tk.Toplevel(self.root)
         window.title('Project files')
@@ -824,7 +843,7 @@ class Desktop:
             self.allow_files.set(False)
 
     def start(self, action):
-        if self.job or not self.session:
+        if self.job or not self.session or not self.session.plan:
             return
         self.reset()
         self.logs.select(self.views['Build'])

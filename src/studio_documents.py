@@ -1,0 +1,127 @@
+"""File commands shared by standalone and project workspaces."""
+from pathlib import Path
+import tempfile
+from tkinter import filedialog, messagebox
+
+import studio_editing as editing
+import studio_workspace as workspace
+from studio_session import Buffer, Documents
+
+TYPES = [('C sources and headers', '*.c *.h'), ('All files', '*')]
+
+
+class FileCommands:
+    def ensure_workspace(self):
+        if not self.session:
+            self.session = Documents()
+            self.project.set('Standalone files')
+        if not hasattr(self, 'scratch'):
+            self.scratch = tempfile.TemporaryDirectory(prefix='studio-files-')
+            self.serial = 0
+
+    def new_file(self):
+        if self.job:
+            return
+        self.ensure_workspace()
+        self.serial += 1
+        path = Path(self.scratch.name)/('Untitled-%d.c' % self.serial)
+        path.touch()
+        buf = Buffer(path)
+        buf.untitled = True
+        self.show_document(buf)
+
+    def open(self):
+        if self.job:
+            return
+        folder = workspace.project_directory(self.prefs['project_directory'])
+        name = filedialog.askopenfilename(initialdir=folder if folder.is_dir() else Path.home(),
+                                          title='Open file', filetypes=TYPES)
+        if name:
+            self.open_file(Path(name))
+
+    def open_file(self, path):
+        if self.job:
+            return
+        try:
+            self.ensure_workspace()
+            buf = self.session.open_file(path)
+            self.show_document(buf)
+            self.status.set(str(buf.path))
+        except (OSError, ValueError) as error:
+            messagebox.showerror('Cannot open file', str(error))
+
+    def save_as(self, buf=None):
+        if self.job or not self.editors:
+            return False
+        buf = buf or self.editors[self.tabs.index('current')].buf
+        name = filedialog.asksaveasfilename(title='Save file as', initialfile=buf.path.name,
+                    defaultextension='.c', filetypes=TYPES,
+                    initialdir=workspace.project_directory(self.prefs['project_directory'])
+                    if buf.untitled else buf.path.parent)
+        if not name:
+            return False
+        path = Path(name).resolve()
+        if path == buf.path:
+            return self.save_file(buf) if not buf.untitled else False
+        session = self.session
+        try:
+            if path in [b.path for b in session.documents + session.buffers] or (
+                    session.project and path == session.path):
+                raise ValueError('That path already belongs to an open document or project.')
+            if path.exists():
+                copy = Buffer(path)
+                copy.text, copy.eol = buf.text, buf.eol
+                copy.save()
+            else:
+                with path.open('xb') as out:
+                    out.write(buf.text.replace('\n', buf.eol).encode('utf-8'))
+                copy = Buffer(path)
+            if buf in session.buffers:
+                # Save a separate copy without redirecting a project member.
+                self.show_document(copy)
+            else:
+                old = next(e for e in self.editors if e.buf is buf)
+                editing.discard(self, [old])
+                buf.__dict__.update(vars(copy))
+                self.refresh_files()
+            self.status.set('Saved ' + str(path))
+            return True
+        except (OSError, ValueError) as error:
+            messagebox.showerror('Cannot save file', str(error))
+            return False
+
+    def save_file(self, buf=None):
+        if self.job or not self.editors:
+            return False
+        buf = buf or self.editors[self.tabs.index('current')].buf
+        if buf.untitled:
+            return self.save_as(buf)
+        try:
+            buf.save()
+            editing.discard(self, [e for e in self.editors if e.buf is buf])
+            self.labels()
+            self.status.set('Saved ' + str(buf.path))
+            return True
+        except (OSError, ValueError) as error:
+            messagebox.showerror('Cannot save file', str(error))
+            return False
+
+    def close_files(self, mode='current'):
+        if self.job or not self.editors:
+            return
+        current = self.editors[self.tabs.index('current')]
+        closing = [e for e in self.editors if mode == 'all' or
+                   (e is current) == (mode == 'current')]
+        # Defer all discards until every prompt has succeeded.
+        for e in closing:
+            if e.buf.dirty:
+                answer = messagebox.askyesnocancel('Close file', 'Save changes to '+e.buf.path.name+'?')
+                if answer is None or (answer and not self.save_file(e.buf)):
+                    return
+        editing.discard(self, closing)
+        for e in closing:
+            buf = e.buf
+            buf.text, buf.eol = buf.saved, buf.saved_eol
+            self.session.close_file(buf)
+        self.refresh_files()
+        self.controls()

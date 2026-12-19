@@ -176,6 +176,14 @@ and [draw.c](../examples/desktop/maze/draw.c) prints the route. The
   Keep the row width unchanged. The program reports `No route.` and exits
   with code 1. A second S or an incorrect row length produces code 2.
 
+## Working with individual files
+
+Use **File → New file** or **Open file** to edit a document without a project.
+**Save** writes the active tab. **Save as** names a new document or opens a
+separate copy of a project member without changing membership. **Save all**
+writes all edited documents. Close one or all tabs from File. Cancelling a
+close keeps the tabs open. Open a project JSON with **Project → Open project**.
+
 ## Managing a project
 
 A tab represents an open document. Project membership determines which files
@@ -751,14 +759,15 @@ below use Control. Some keyboards require Fn for function keys.
 
 | Keys | Action |
 | --- | --- |
-| Ctrl+O / Ctrl+S | Open a project / save all buffers. |
+| Ctrl+O / Ctrl+S | Open a file / save the current file. |
 | Ctrl+F / Ctrl+G / Ctrl+H | Find / go to line / search and replace. |
 | Enter / Shift+Enter | Next / previous match in the Find bar. |
 | Escape | Close the Find bar or search dialog when it has focus. In the main workspace, stop the active session. |
 | Ctrl+Tab / Ctrl+Shift+Tab | Next / previous project file. |
 | Tab / Shift+Tab | Insert indentation or indent a selection / unindent. |
 | Ctrl+Space | Complete a name in source. |
-| Ctrl+W | Add the selected local to Watches while paused. |
+| Ctrl+N / Ctrl+W | New file / close file (Ctrl+W in Locals adds a watch). |
+| Ctrl+Shift+O / Ctrl+Shift+S | Open project / Save as. |
 | Enter | Submit the command field, select a Stack frame, edit a selected local or search offline Help, depending on focus. |
 | F1 | Open Studio help, or debugger help when paused. |
 | F5 / F6 / F7 | Run / debug / build. |

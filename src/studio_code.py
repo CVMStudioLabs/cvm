@@ -83,7 +83,7 @@ class Code:
         if self.timer:
             app.root.after_cancel(self.timer)
             self.timer = None
-        if not app.session or app.job:
+        if not app.session or not app.session.plan or app.job:
             return
         if self.busy:
             self.schedule()
