@@ -9,6 +9,7 @@ from tkinter import filedialog, messagebox, simpledialog, ttk
 from tkinter import font as tkfont
 
 import studio_help
+import studio_tabs
 import studio_workspace as workspace
 import studio_editing as editing
 from studio_editor import Editor
@@ -54,6 +55,8 @@ class Desktop(FileCommands):
         root.minsize(850, 560)
         root.protocol('WM_DELETE_WINDOW', self.close)
         self.paths = workspace.window_state(root)
+        self.history = workspace.read_state(workspace.user_directory()/'windows.json')
+        self.file_paths = workspace.paths(self.history.get('recent_files'))
         self.widgets()
         self.recent_menu()
         root.after(30, self.poll)
@@ -128,7 +131,7 @@ class Desktop(FileCommands):
         self.side = side = ttk.Frame(self.layout, padding=8)
         self.layout.add(side, weight=0)
         ttk.Label(tools, textvariable=self.hint, foreground=self.theme['muted']).pack(side='right')
-        self.heading(side, 'PROJECT FILES')
+        self.heading(side, 'PROJECT / OPEN FILES')
         self.files = tk.Listbox(side, width=16, height=4, relief='flat', fg=self.theme['text'],
                                 bg=self.theme['background'], selectforeground=self.theme['button_text'],
                                 selectbackground=self.theme['accent'], activestyle='none', exportselection=False)
@@ -161,6 +164,7 @@ class Desktop(FileCommands):
         self.layout.add(self.right, weight=0)
         self.tabs = ttk.Notebook(center)
         center.add(self.tabs, weight=4)
+        studio_tabs.install(self)
         self.tabs.bind('<<NotebookTabChanged>>', self.tab_changed)
         self.welcome = ttk.Frame(self.tabs, padding=18)
         ttk.Label(self.welcome, text='Start a C project', foreground=self.theme['accent'],
@@ -571,6 +575,7 @@ class Desktop(FileCommands):
             self.mono.configure(size=self.prefs['size'] or palette['font_size'])
             self.widgets()
         self.session = session
+        workspace.restore_members(session)
         self.stdin.delete('1.0', 'end')
         self.arguments.delete(0, "end")
         self.allow_files.set(False)
@@ -591,25 +596,35 @@ class Desktop(FileCommands):
         for submenu in self.recent.winfo_children():
             submenu.destroy()
         forget = tk.Menu(self.recent, tearoff=False)
+        for item in self.file_paths:
+            label = str(item) + ('' if item.is_file() else ' (missing)')
+            self.recent.add_command(label=label, command=lambda p=item: self.open_recent(p, True))
+            forget.add_command(label=str(item), command=lambda p=item: self.forget_recent(p, True))
+        if self.paths and self.file_paths:
+            self.recent.add_separator()
+            forget.add_separator()
         for item in self.paths:
             label = str(item) + ('' if item.is_file() else ' (missing)')
             self.recent_projects.add_command(label=label, command=lambda p=item: self.open_recent(p))
             self.recent.add_command(label=label, command=lambda p=item: self.open_recent(p))
             forget.add_command(label=str(item), command=lambda p=item: self.forget_recent(p))
-        if self.paths:
+        if self.paths or self.file_paths:
             self.recent.add_separator()
             self.recent.add_cascade(label='Remove from list', menu=forget)
 
-    def forget_recent(self, path):
-        self.paths.remove(path)
+    def forget_recent(self, path, document=False):
+        (self.file_paths if document else self.paths).remove(path)
         self.recent_menu()
         workspace.remember(self)
 
-    def open_recent(self, path):
+    def open_recent(self, path, document=False):
         if path.is_file():
-            self.load(path)
-        elif messagebox.askyesno('Missing project', 'Remove missing project from list?\n' + str(path)):
-            self.forget_recent(path)
+            if document:
+                self.open_file(path)
+            else:
+                self.load(path)
+        elif messagebox.askyesno('Missing path', 'Remove missing path from list?\n' + str(path)):
+            self.forget_recent(path, document)
 
     def settings(self):
         plan = self.session.plan
@@ -660,9 +675,13 @@ class Desktop(FileCommands):
             self.tabs.forget(self.welcome)
         self.editors = []
         self.files.delete(0, 'end')
+        self.rows = list(self.session.buffers)
+        self.rows.extend(b for b in self.session.documents if b not in self.rows)
+        for buf in self.rows:
+            prefix = '↗ ' if self.session.project and buf not in self.session.buffers else ''
+            self.files.insert('end', prefix + self.session.title(buf))
         for buf in self.session.documents:
             title = self.session.title(buf)
-            self.files.insert('end', title)
             editor = kept.get(buf)
             if editor:
                 self.tabs.add(editor.frame, text=title)
@@ -675,6 +694,8 @@ class Desktop(FileCommands):
             self.tab_changed(None)
         else:
             self.tabs.add(self.welcome, text='Start')
+            self.root.title('CVM Studio — ' + self.project.get())
+            self.location.set('')
 
     def show_document(self, buf):
         self.session.show(buf)
@@ -730,8 +751,8 @@ class Desktop(FileCommands):
     def switch_file(self, event):
         if self.files.curselection():
             index = self.files.curselection()[0]
-            self.tabs.select(index)
-            self.editors[index].text.focus_set()
+            if not self.job:
+                self.show_document(self.rows[index])
 
     def tab_changed(self, event):
         if self.editors and self.tabs.select():
@@ -739,8 +760,10 @@ class Desktop(FileCommands):
             index = self.tabs.index('current')
             self.session.active = index
             self.select_source()
-            self.files.selection_set(index)
-            self.files.see(index)
+            row = self.rows.index(self.editors[index].buf)
+            self.files.selection_set(row)
+            self.files.see(row)
+            self.root.title('CVM Studio — ' + self.project.get() + ' — ' + self.editors[index].buf.path.name)
             self.position()
             self.findbar.count()
 

@@ -70,8 +70,11 @@ def main():
             app.load(args.project)
         else:
             app.open_file(args.project)
-    elif app.prefs['reopen'] and app.paths and app.paths[0].is_file():
-        app.load(app.paths[0])
+    elif app.prefs['reopen']:
+        from studio_workspace import reopen
+        reopen(app)
+    from studio_editing import recover_drafts
+    recover_drafts(app)
     root.mainloop()
 
 

@@ -70,13 +70,21 @@ class FileCommands:
         if name:
             self.open_file(Path(name))
 
+    def remember_file(self, path):
+        self.file_paths = [path] + [p for p in self.file_paths if p != path][:9]
+        self.recent_menu()
+
     def open_file(self, path):
         if self.job:
             return
         try:
             self.ensure_workspace()
+            open_paths = {e.buf.path for e in self.editors}
             buf = self.session.open_file(path)
             self.show_document(buf)
+            self.remember_file(buf.path)
+            if buf.path not in open_paths:
+                editing.recover(self, [self.editors[self.session.active]])
             self.status.set(str(buf.path))
         except (OSError, ValueError) as error:
             messagebox.showerror('Cannot open file', str(error))
@@ -114,7 +122,9 @@ class FileCommands:
                 old = next(e for e in self.editors if e.buf is buf)
                 editing.discard(self, [old])
                 buf.__dict__.update(vars(copy))
+                self.allow_files.set(False)
                 self.refresh_files()
+            self.remember_file(path)
             self.status.set('Saved ' + str(path))
             return True
         except (OSError, ValueError) as error:

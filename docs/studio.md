@@ -184,6 +184,20 @@ separate copy of a project member without changing membership. **Save all**
 writes all edited documents. Close one or all tabs from File. Cancelling a
 close keeps the tabs open. Open a project JSON with **Project → Open project**.
 
+### Tabs and recovery
+
+Use the × on a document tab or middle-click it to close. Right-click for
+**Close others** or **Close all**. Hover to see the full path. The sidebar
+lists all project members, even when closed. Select a member to reopen it.
+An arrow marks unrelated documents. **File → Open recent** separates files
+and projects. Removing a recent entry leaves the original on disk.
+
+Studio stores standalone recovery copies in the user configuration folder
+under `recovery`. After an unexpected exit it offers to recover untitled
+drafts at startup and named files when reopened. Project recovery stays
+in local settings. Restoring the workspace reopens named tabs, with cursor
+positions and breakpoints for unchanged files.
+
 ### Run a single C file
 
 Use **File → New file** and type `int main(void) { return 42; }`. Press
