@@ -101,7 +101,7 @@ def standalone_location(editor):
 
 def remember(app):
     try:
-        state = dict(geometry=app.root.geometry(), paths=list(map(str, app.paths)),
+        state = dict(geometry=app.root.geometry(), panes=app.panes.choices, paths=list(map(str, app.paths)),
                      recent_files=list(map(str, app.file_paths)))
         if app.session:
             app.store_inputs()

@@ -146,6 +146,12 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     assert not app.editors
     app.menus['File'].invoke('New file')
     root.update()
+    assert app.side.winfo_viewable() and not app.project_settings.winfo_viewable()
+    assert not app.visible(app.right) and not app.visible(app.lower)
+    app.input_button.invoke()
+    root.update()
+    assert app.host.winfo_viewable() and not app.locals_panel.winfo_viewable()
+    app.menus['View'].invoke('Target and locals')
     first = app.editors[0]
     first.text.insert('1.0', 'int main(void) { return 0; }')
     root.update()
@@ -154,8 +160,12 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     app.start('debug')
     wait(lambda: app.ready or not app.job)
     assert app.ready and first.text.tag_ranges('current'), app.status.get()
+    assert app.values.winfo_viewable() and app.values.winfo_height() > 20
+    assert not app.sim.winfo_viewable()
     app.stop()
     wait(lambda: not app.job)
+    assert not app.visible(app.right) and not app.locals_panel.winfo_viewable()
+    assert app.visible(app.lower)
     assert root.focus_lastfor() == first.text
     projects.rmdir()
     saved = projects/'standalone.c'
@@ -790,7 +800,7 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     assert app.problems.get_children() and 'Build time' in app.session.build
     root.geometry('850x560')
     root.update()
-    assert app.values.winfo_ismapped() and app.values.winfo_height() > 20
+    assert not app.values.winfo_viewable()
     app.toggle_panel(app.side)
     workspace.remember(app)
     app.toggle_panel(app.side)

@@ -37,7 +37,11 @@ with tempfile.TemporaryDirectory(prefix='Studio stress ') as tmp:
     editor = app.editors[0]
     for button in app.buttons.values():
         assert button.winfo_ismapped() and button.winfo_width() >= button.winfo_reqwidth()
-    assert app.values.winfo_ismapped()
+    assert app.host.winfo_viewable() and not app.values.winfo_viewable()
+    app.panes.enter("debug")
+    root.update()
+    assert app.values.winfo_viewable()
+    app.panes.enter("edit")
     assert len(app.editors) == 65
     assert 'comment' in editor.text.tag_names('10000.3')
     assert 'keyword' in editor.text.tag_names('10003.0')
