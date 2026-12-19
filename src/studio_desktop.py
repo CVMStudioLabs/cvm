@@ -262,12 +262,10 @@ class Desktop(FileCommands):
         command(source, 'Search and replace…', self.replace_dialog, primary+'H')
         command(source, 'Go to line…', self.goto, primary+'G')
         source.add_separator()
-        new = submenu(project, 'New project')
-        command(new, 'From template…', lambda: Wizard(self) if not self.job else None)
-        command(new, 'From defaults…', self.new)
-        command(new, 'Desktop VM…', lambda: self.new('desktop'))
-        command(new, 'Simulator…', lambda: self.new('hello'))
+        command(project, 'New project…', lambda: Wizard(self) if not self.job else None)
         command(project, 'Open project…', self.open_project, primary+'Shift+O')
+        self.recent_projects = submenu(project, 'Open recent project')
+        command(project, 'Close project', self.close_project)
         project.add_separator()
         command(build, 'Check buffers', lambda: self.code.start())
         build.add_separator()
@@ -312,7 +310,9 @@ class Desktop(FileCommands):
         for label, action in [('New file…', 'create'), ('Add existing file…', 'add'),
                               ('Rename current file…', 'rename'), ('Remove from project…', 'remove')]:
             files.add_command(label=label, command=lambda a=action: self.manage(a))
+        command(project, 'Add current file', lambda: self.manage('current'))
         files.add_separator()
+        command(project, 'Create project from file…', self.convert_file)
         command(project, 'Project tree…', self.tree)
         command(project, 'Project settings…', self.preferences)
         self.inspector = Inspector(self, menu)
@@ -437,14 +437,16 @@ class Desktop(FileCommands):
         for widget in (self.event,):
             widget.configure(state='normal' if self.ready else 'disabled')
 
-    def confirm(self):
+    def confirm(self, exclude=None):
         if self.job:
             self.status.set('Stop the active session first')
             return False
-        if not any(e.buf.dirty for e in self.editors):
+        if not any(e.buf.dirty for e in self.editors if e.buf is not exclude):
             return True
         choice = messagebox.askyesnocancel('CVM Studio', 'Save changes before continuing?')
-        return choice is False or (choice is True and self.save())
+        return choice is False or (choice is True and
+            (self.save() if exclude is None else all(self.save_file(e.buf) for e in self.editors
+                                                     if e.buf is not exclude and e.buf.dirty)))
 
     def choose_project_folder(self, parent, suggested):
         folder = workspace.project_directory(self.prefs['project_directory'])
@@ -584,12 +586,14 @@ class Desktop(FileCommands):
         self.status.set(str(session.path))
 
     def recent_menu(self):
+        self.recent_projects.delete(0, 'end')
         self.recent.delete(0, 'end')
         for submenu in self.recent.winfo_children():
             submenu.destroy()
         forget = tk.Menu(self.recent, tearoff=False)
         for item in self.paths:
             label = str(item) + ('' if item.is_file() else ' (missing)')
+            self.recent_projects.add_command(label=label, command=lambda p=item: self.open_recent(p))
             self.recent.add_command(label=label, command=lambda p=item: self.open_recent(p))
             forget.add_command(label=str(item), command=lambda p=item: self.forget_recent(p))
         if self.paths:
@@ -683,12 +687,18 @@ class Desktop(FileCommands):
     def manage(self, action):
         if not self.session or not self.session.project or self.job:
             return
-        if action in ('rename', 'remove') and not self.editors:
+        if action in ('rename', 'remove', 'current') and not self.editors:
             return
         path = self.editors[self.tabs.index('current')].buf.path if self.editors else None
         folder = self.session.path.parent
         destination = None
-        if action == 'remove':
+        if action == 'current':
+            buf = self.editors[self.tabs.index('current')].buf
+            if buf.untitled and not self.save_as(buf):
+                return
+            path = buf.path
+            action = 'add'
+        elif action == 'remove':
             if not messagebox.askyesno('Remove from project', 'Keep %s on disk and remove it '
                                        'from this project?' % path.name):
                 return

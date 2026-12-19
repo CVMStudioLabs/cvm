@@ -21,6 +21,18 @@ def rejected(action):
 
 def check(case, root):
     folder = root / 'project with spaces'
+    if case == 'import_sources':
+        from studio_session import import_project
+        folder = root/'new folder'
+        units = [('main.c', b'#include "value.h"\nint main(void) { return value(); }'),
+                 ('value.h', b'int value(void);'), ('value.c', b'int value(void) { return 23; }')]
+        for bad in (units[1:2], units + units, [('../bad.c', b'')]):
+            rejected(lambda: import_project(folder, bad))
+            assert not folder.exists()
+        project = import_project(folder, units)
+        assert Session(project).execute('run') == 'Guest exit 23'
+        rejected(lambda: import_project(folder, units))
+        return
     if case == 'examples':
         for name, output in [('led', 'LED on'), ('hello', 'Hello'), ('timer', '250 ms'),
                              ('weather', 'sensor unavailable'), ('emc2101', '23 C'),

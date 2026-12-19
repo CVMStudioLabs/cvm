@@ -329,7 +329,7 @@ if(Python3_Interpreter_FOUND AND NOT CMAKE_CROSSCOMPILING)
   studio_project(maze blocked)
   studio_project(maze invalid)
 
-  foreach(case examples recovery external budget paths invalid create targets modes membership manifest layers cleanup publication denied_save unicode_io limits macros arguments manuals tutorial)
+  foreach(case examples recovery external budget paths invalid create targets modes membership import_sources manifest layers cleanup publication denied_save unicode_io limits macros arguments manuals tutorial)
     add_test(NAME studio.${case} COMMAND "${Python3_EXECUTABLE}"
       "${CMAKE_CURRENT_SOURCE_DIR}/studio/check.py" "${case}")
     set_tests_properties(studio.${case} PROPERTIES LABELS "simulation;studio" TIMEOUT 30)

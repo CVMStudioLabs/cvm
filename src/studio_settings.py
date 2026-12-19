@@ -294,9 +294,12 @@ class Wizard(tk.Toplevel):
         self.title('New project')
         self.transient(app.root)
         self.app = app
-        self.names = list(EXAMPLES)
+        choices = {'empty': ('Empty Desktop VM source', None),
+                   'defaults': ('Use saved defaults', None),
+                   'sources': ('Copy existing C files and headers', None), **EXAMPLES}
+        self.names = list(choices)
         self.list = tk.Listbox(self, width=56, height=len(self.names), exportselection=False)
-        for name, (description, _) in EXAMPLES.items():
+        for name, (description, _) in choices.items():
             self.list.insert('end', name + '   ·   ' + description)
         self.list.pack(padx=16, pady=12)
         self.list.selection_set(self.names.index('desktop'))
@@ -304,12 +307,26 @@ class Wizard(tk.Toplevel):
         self.grab_set()
 
     def choose(self):
-        from studio_session import create
+        from studio_session import create, new_project, import_project
+        if not self.list.curselection():
+            return
         name = self.names[self.list.curselection()[0]]
+        if name == 'sources':
+            paths = filedialog.askopenfilenames(parent=self, title='Copy sources into a new project',
+                                                filetypes=[('C files', '*.c *.h')])
+            if not paths:
+                return
         folder = self.app.choose_project_folder(self, name)
         if folder and self.app.confirm():
             try:
-                path = create(name, Path(folder))
+                if name == 'defaults':
+                    path = new_project(Path(folder))
+                elif name in ('empty', 'sources'):
+                    selected = [('main.c', b'')] if name == 'empty' else [
+                        (Path(p).name, Path(p).read_bytes()) for p in paths]
+                    path = import_project(Path(folder), selected)
+                else:
+                    path = create(name, Path(folder))
             except (OSError, ValueError, TypeError, KeyError) as error:
                 messagebox.showerror('New project', str(error), parent=self)
                 return
