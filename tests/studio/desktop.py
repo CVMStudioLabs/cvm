@@ -347,7 +347,7 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     wizard.mode.set('Debug')
     wizard.choose()
     root.update()
-    assert app.session.path.parent == projects/'First converter'
+    assert app.session.path.parent.samefile(projects/'First converter')
     assert len(app.session.buffers) == 3
     run('run')
     assert app.session.console.strip() == '7 minutes = 420 seconds'
