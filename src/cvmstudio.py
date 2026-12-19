@@ -57,6 +57,12 @@ def main():
         from studio_help import manuals
         from studio_session import Session
         root.withdraw()
+        if getattr(sys, 'frozen', False):
+            from cvmproject import SDK
+            notices = next((p for p in manuals() if p.name == 'notices.md'), None)
+            if (not (SDK/'build.txt').is_file() or not notices
+                    or f'## Studio {VERSION} ' not in notices.read_text(encoding='utf-8')):
+                parser.error('Missing package identification or component inventory')
         def debug(command):
             result = subprocess.run([command[0], '--studio', *command[2:]],
                                     input=b'c\nq\n', capture_output=True, timeout=30)

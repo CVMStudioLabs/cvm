@@ -744,6 +744,10 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     root.update()
     from studio_help import manual, manuals
     assert 'studio' in [p.stem for p in manuals()]
+    from studio_updates import check
+    with patch('tkinter.messagebox.askokcancel', return_value=False), patch('studio_updates.lookup') as lookup:
+        check(app, VERSION)
+        lookup.assert_not_called()
     guide = manual(app, 'install')
     root.update()
     page = next(w for w in guide.winfo_children() if isinstance(w, tk.Text))

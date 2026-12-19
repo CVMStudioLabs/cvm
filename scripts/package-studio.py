@@ -2,6 +2,7 @@
 import argparse
 import os
 from compatibility import MACOS, check_app
+from studio_metadata import describe
 from pathlib import Path
 import platform
 import plistlib
@@ -75,6 +76,7 @@ def package(sdk, output, runtime):
         app = work/'dist'/('CVMStudio.app' if mac else 'CVMStudio')
         dest = app/'Contents/Resources' if mac else app
         shutil.copytree(sdk, dest/'sdk', ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
+        describe(app, dest/'sdk', version, system, arch)
         if mac:
             plist = app/'Contents/Info.plist'
             info = plistlib.loads(plist.read_bytes())

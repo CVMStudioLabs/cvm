@@ -29,6 +29,42 @@ class Release(unittest.TestCase):
             path.write_bytes(suffix.encode())
         return path
 
+    def test_updates(self):
+        from unittest.mock import patch
+        from studio_updates import compare, lookup
+        self.assertIn('newer stable release is available', compare('0.1.0-dev.1', 'v0.1.0'))
+        self.assertIn('newer stable release is available', compare('0.9.1', 'v0.10.0'))
+        self.assertIn('No newer', compare('1.0.0', 'v1.0.0'))
+        self.assertIn('No newer', compare('1.0.0-dev.2', 'v0.9.0'))
+        with patch('studio_updates.http.client.HTTPSConnection') as factory:
+            response = factory.return_value.getresponse.return_value
+            response.status = 404
+            self.assertIn('No stable', lookup('0.1.0'))
+            response.status = 200
+            response.read.return_value = b'{"tag_name":"v2.0.0"}'
+            self.assertIn('v2.0.0', lookup('0.1.0'))
+            response.read.return_value = b'{"tag_name":"unexpected"}'
+            self.assertRaises(ValueError, lookup, '1.0.0')
+            factory.return_value.close.assert_called()
+
+    def test_metadata(self):
+        from unittest.mock import patch
+        from studio_metadata import describe
+        import types
+        tkinter = types.SimpleNamespace(TclVersion=8.6, TkVersion=8.6,
+            Tcl=lambda: types.SimpleNamespace(eval=lambda name: str(self.root)))
+        sdk = self.root/'sdk'
+        (sdk/'share/cvm').mkdir(parents=True)
+        docs = sdk/'share/doc/cvm'
+        docs.mkdir(parents=True)
+        (self.root/'libsample.so.1').touch()
+        with patch.dict(sys.modules, tkinter=tkinter), patch('studio_metadata.metadata.distribution') as package, patch.dict(
+                'os.environ', GITHUB_SHA=self.commit):
+            package.return_value.files = []
+            describe(self.root, sdk, '1.2.3', 'example', 'x86_64')
+        self.assertIn(self.commit[:12], (sdk/'share/cvm/build.txt').read_text(encoding='utf-8'))
+        self.assertIn('libsample.so.1', (docs/'notices.md').read_text(encoding='utf-8'))
+
     def test_dmg(self):
         import runpy
         script = Path(__file__).resolve().parents[1]/'scripts/dmg-settings.py'
@@ -82,6 +118,8 @@ class Release(unittest.TestCase):
         self.assertFalse(manifest['prerelease'])
         self.assertEqual(manifest['commit'], self.commit)
         self.assertEqual(len(manifest['packages']), 6)
+        for name in manifest['packages']:
+            self.assertEqual(manifest['sizes'][name], (self.output/name).stat().st_size)
         lines = (self.output/'SHA256SUMS').read_text().splitlines()
         self.assertEqual(len(lines), 7)
         for line in lines:

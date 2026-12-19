@@ -5,12 +5,19 @@ import sys
 import tkinter as tk
 from tkinter import messagebox, ttk
 
-from cvmproject import ROOT, VERSION
+from cvmproject import ROOT, SDK, VERSION
+
+
+def build_label():
+    try:
+        return (SDK/'build.txt').read_text(encoding='utf-8').strip()
+    except (OSError, UnicodeError):
+        return 'Local SDK'
 
 
 def diagnostic_report(app):
     """Include only reproducibility metadata, never editor or console contents."""
-    lines = ['CVM Studio ' + VERSION, 'OS ' + platform.system() + ' ' + platform.release(),
+    lines = ['CVM Studio ' + VERSION, build_label(), 'OS ' + platform.system() + ' ' + platform.release(),
              'Architecture ' + platform.machine(), 'Python ' + sys.version.split()[0],
              'Tk ' + app.root.tk.call('info', 'patchlevel'),
              'Display %d x %d' % (app.root.winfo_screenwidth(), app.root.winfo_screenheight())]
@@ -258,9 +265,12 @@ def install(app, menu):
     help_menu.add_command(label='Check installation', command=lambda: messagebox.showinfo(
         'Check installation', report(), parent=app.root))
     help_menu.add_command(label='Copy diagnostic report', command=lambda: copy_report(app))
+    from studio_updates import check
+    help_menu.add_command(label='Check for updates…', command=lambda: check(app, VERSION))
+    help_menu.add_command(label='Component notices', command=lambda: manual(app, 'notices'))
     help_menu.add_command(label='About', command=lambda: messagebox.showinfo(
-        'CVM Studio', 'CVM Studio %s\nANSI C compiler and VM\nPython %s · Tk %s' %
-        (VERSION, sys.version.split()[0], app.root.tk.call('info', 'patchlevel'))))
+        'CVM Studio', 'CVM Studio %s\n%s\nANSI C compiler and VM\nPython %s · Tk %s' %
+        (VERSION, build_label(), sys.version.split()[0], app.root.tk.call('info', 'patchlevel'))))
     used = app.prefs['keys'].values()
     if 'F1' not in used:
         app.root.bind('<F1>', lambda event: manual(app, 'debugger' if app.ready else 'studio'))
