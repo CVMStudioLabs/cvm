@@ -96,6 +96,10 @@ jobs:
       - name: Package and test desktop
         if: runner.os != 'Linux'
         run: python scripts/package-studio.py "build/Studio SDK"
+      - name: Install, reinstall and remove the Windows package
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./tests/studio/windows.ps1
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: Studio-${{ matrix.os }}

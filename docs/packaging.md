@@ -90,3 +90,16 @@ results. CI smoke tests on build runners cover only part of this checklist.
 multi-size Windows ICO and Apple ICNS alongside it in sync when changing
 the mark. The packaged macOS identifier is `io.github.embedded-vm.cvmstudio`.
 The executable remains CVMStudio for compatibility with existing scripts.
+
+### Windows installer
+
+Choose the x64 setup executable. Setup installs for your account under
+%LOCALAPPDATA%\Programs\CVMStudio and creates a Start menu shortcut.
+Desktop shortcut and Explorer **Open with CVM Studio** for C files and
+headers are optional. Existing default editors stay in place. On Windows 11
+the command may appear under **Show more options**. Finish can start Studio.
+
+Close Studio and run the newer installer over the same folder to update.
+Use Settings → Apps to uninstall. Keep projects outside the install folder.
+For portable use extract the entire ZIP to a new folder and keep the
+_internal and sdk directories next to CVMStudio.exe.
