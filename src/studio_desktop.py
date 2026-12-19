@@ -10,6 +10,7 @@ from tkinter import font as tkfont
 
 import studio_help
 import studio_tabs
+from studio_explorer import Explorer
 from studio_layout import Layout
 from studio_welcome import Welcome
 import studio_commands
@@ -147,10 +148,7 @@ class Desktop(FileCommands):
         self.project_tools = ttk.Frame(side)
         self.project_settings = ttk.Button(self.project_tools, text='Project settings…', command=self.preferences)
         self.project_settings.pack(fill='x', pady=3)
-        self.heading(self.project_tools, 'EXAMPLES')
-        for name in ('desktop', 'thermometer', 'counter', 'hello', 'led', 'timer'):
-            ttk.Button(self.project_tools, text=name, command=lambda n=name: self.example(n)).pack(
-                fill='x', pady=1)
+        self.explorer = Explorer(self, side)
         self.simulator()
         self.host = ttk.Frame(self.target_body)
         self.heading(self.host, 'DESKTOP VM')
@@ -779,6 +777,7 @@ class Desktop(FileCommands):
             self.forget_recent(path, document)
 
     def settings(self):
+        self.explorer.inventory()
         plan = self.session.plan
         self.board.set(target_name(plan.options[1]))
         self.mode.set(plan.build_type)
@@ -846,6 +845,7 @@ class Desktop(FileCommands):
         for buf in self.rows:
             prefix = '↗ ' if self.session.project and buf not in self.session.buffers else ''
             self.files.insert('end', prefix + self.titles[buf])
+        self.explorer.refresh()
         for buf in self.session.documents:
             title = self.titles[buf]
             editor = kept.get(buf)
@@ -894,13 +894,26 @@ class Desktop(FileCommands):
                 return
             path = buf.path
             action = 'add'
+        elif action == 'add':
+            names = filedialog.askopenfilenames(initialdir=folder, title='Add project files',
+                                                  filetypes=[('C sources and headers', '*.c *.h')])
+            if not names:
+                return
+            try:
+                for name in names:
+                    self.session.change_file('add', Path(name))
+                self.status.set('Added %d project files' % len(names))
+            except (OSError, ValueError, TypeError) as error:
+                messagebox.showerror('Project files', '%s: %s' % (name, error))
+            self.refresh_files()
+            self.reset()
+            return
         elif action == 'remove':
             if not messagebox.askyesno('Remove from project', 'Keep %s on disk and remove it '
                                        'from this project?' % path.name):
                 return
         else:
-            dialog = filedialog.askopenfilename if action == 'add' else filedialog.asksaveasfilename
-            name = dialog(initialdir=folder, title=action.title() + ' project file',
+            name = filedialog.asksaveasfilename(initialdir=folder, title=action.title() + ' project file',
                           filetypes=[('C sources and headers', '*.c *.h')])
             if not name:
                 return
@@ -937,6 +950,7 @@ class Desktop(FileCommands):
             row = self.rows.index(self.editors[index].buf)
             self.files.selection_set(row)
             self.files.see(row)
+            self.explorer.select(self.editors[index].buf)
             buf = self.editors[index].buf
             if not self.job and getattr(self, 'status_path', None) != buf.path:
                 self.status.set('Unsaved document · ' + buf.path.name if buf.untitled else str(buf.path))
@@ -946,6 +960,7 @@ class Desktop(FileCommands):
             self.findbar.count()
 
     def labels(self):
+        self.explorer.labels()
         self.position()
         self.update_title()
         for editor in self.editors:
@@ -1038,28 +1053,9 @@ class Desktop(FileCommands):
     def tree(self):
         if not self.session or not self.session.project:
             return
-        window = tk.Toplevel(self.root)
-        window.title('Project files')
-        tree = ttk.Treeview(window, show='tree')
-        tree.pack(fill='both', expand=True)
-        session = self.session
-        for i, buf in enumerate(session.buffers):
-            relative = buf.path.relative_to(session.path.parent)
-            parent = ''
-            for part in relative.parts[:-1]:
-                key = parent + '/' + part
-                if not tree.exists(key):
-                    tree.insert(parent, 'end', key, text=part, open=True)
-                parent = key
-            tree.insert(parent, 'end', str(i), text=relative.name)
-
-        def select(event):
-            item = tree.focus()
-            if session is self.session and item.isdigit() and int(item) < len(session.buffers):
-                self.show_document(session.buffers[int(item)])
-                window.destroy()
-        tree.bind('<Double-1>', select)
-        tree.bind('<Return>', select)
+        if not self.visible(self.side):
+            self.toggle_panel(self.side)
+        self.explorer.tree.focus_set()
 
     def problem(self, event):
         if self.session and self.problems.focus():
@@ -1317,6 +1313,7 @@ class Desktop(FileCommands):
             self.status.set('Inactive breakpoints: ' + ', '.join(rejected))
 
     def finish(self, status):
+        self.explorer.inventory()
         self.inspector.pause()
         self.live = False
         action = self.job.action

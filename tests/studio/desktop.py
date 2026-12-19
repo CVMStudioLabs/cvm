@@ -372,6 +372,13 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
         collision.create()
         assert error.called and not (folder/'main.h').exists()
     collision.destroy()
+    additions = [folder/'extra.h', folder/'extra.c']
+    for item in additions:
+        item.write_text('/* extra */')
+    with patch('studio_desktop.filedialog.askopenfilenames', return_value=list(map(str, additions))):
+        app.manage('add')
+    root.update()
+    assert all(path in [b.path for b in app.session.buffers] for path in additions)
     app.example('parts')
     root.update()
     original = projects/'parts'/'main.c'
@@ -699,16 +706,18 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     assert app.theme == app.base_theme
     app.cycle(1)
     root.update()
-    assert app.tabs.index('current') == 1 and app.files.curselection() == (1,)
-    app.files.selection_clear(0, 'end')
-    app.files.selection_set(2)
-    app.switch_file(None)
+    tree = app.explorer.tree
+    assert tree.winfo_ismapped() and not app.files.winfo_ismapped()
+    assert app.tabs.index('current') == 1 and tree.selection() == ('file1',)
+    assert tree.parent('file2') == 'headers'
+    tree.selection_set('file2')
+    root.update()
     assert app.tabs.index('current') == 2
     app.close_files()
+    root.update()
     assert len(app.editors) == 2 and len(app.rows) == 3
-    app.files.selection_clear(0, 'end')
-    app.files.selection_set(2)
-    app.switch_file(None)
+    tree.selection_set('file2')
+    root.update()
     assert len(app.editors) == 3
     helper = app.session.path.parent/'extra.h'
     app.session.change_file('create', helper)
@@ -719,6 +728,7 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     app.refresh_files()
     root.update()
     assert len(app.editors) == 4 and helper.exists()
+    assert tree.parent('file3') == 'other'
     assert app.editors[3].buf not in app.session.buffers
     app.editors[1].points = {4}
     app.editors[1].text.mark_set('insert','5.1')

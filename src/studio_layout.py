@@ -26,13 +26,17 @@ class Layout:
             app.locals_panel.pack(side='bottom', fill='x', before=app.target_view)
         else:
             app.locals_panel.pack_forget()
-        app.file_heading.configure(text='PROJECT / OPEN FILES' if project else 'OPEN FILES')
+        app.file_heading.configure(text='PROJECT EXPLORER' if project else 'OPEN FILES')
         app.files.configure(height=4 if project else 10)
         if project:
-            app.project_tools.pack(fill='x')
+            app.files.pack_forget()
+            app.project_tools.pack(side='bottom', fill='x')
+            app.explorer.pack(fill='both', expand=True)
             app.input_button.pack_forget()
         else:
             app.project_tools.pack_forget()
+            app.explorer.pack_forget()
+            app.files.pack(fill='x', pady=(0, 15))
             app.input_button.pack(fill='x', pady=4)
         defaults = {'files': True, 'target': project or activity in ('debug', 'run'),
                     'output': project or activity != 'edit'}
