@@ -38,6 +38,9 @@ def check(case, root):
             buf.text = 'int main(void) { return 2 }'
             assert session.execute('run') == 'Build failed'
             assert session.issues[0].path.samefile(src)
+            buf.text = ''
+            assert session.execute('build') == 'Build failed'
+            assert 'undefined symbol' in session.build and '0 errors' not in session.build
         else:
             src.write_text('/* external */')
             buf.text = 'int main(void) { return 4; }'

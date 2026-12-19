@@ -1,5 +1,6 @@
 """File commands shared by standalone and project workspaces."""
 from pathlib import Path
+import re
 import tempfile
 from cvmproject import read_settings
 from tkinter import filedialog, messagebox
@@ -9,6 +10,34 @@ import studio_workspace as workspace
 from studio_session import Buffer, Documents, SingleFile
 
 TYPES = [('C sources and headers', '*.c *.h'), ('All files', '*')]
+
+
+def edited_includes(source, documents):
+    """Follow quoted local includes, preferring open text over disk snapshots."""
+    opened = {b.path: b for b in documents if not b.untitled}
+    if not any(b.dirty and b is not source for b in opened.values()):
+        return []
+    pending = [(source.path, source.text, 0)]
+    seen = {source.path}
+    modified = []
+    while pending:
+        parent, text, depth = pending.pop()
+        if depth >= 24:
+            continue
+        for name in re.findall(r'^[ \t]*#[ \t]*include\s*"([^"\n]+)"', text, re.M):
+            try:
+                path = (parent.parent/name).resolve()
+                if path in seen or not path.is_file():
+                    continue
+                seen.add(path)
+                buf = opened.get(path)
+                if buf and buf.dirty:
+                    modified.append(buf)
+                pending.append((path, buf.text if buf else path.read_text(encoding='utf-8'), depth+1))
+            except (OSError, ValueError, RuntimeError):
+                # The compiler reports unreadable include paths.
+                continue
+    return modified
 
 
 class FileCommands:
@@ -32,6 +61,18 @@ class FileCommands:
             return SingleFile(buf, Path(self.scratch.name).resolve(), mode, options)
         except (ValueError, OSError, TypeError, AttributeError) as error:
             self.status.set('Cannot prepare file: ' + str(error))
+
+    def save_includes(self, context):
+        dirty = edited_includes(context.buffers[0], self.session.documents)
+        if not dirty:
+            return True
+        names = '\n'.join(str(b.path) for b in dirty)
+        if not messagebox.askokcancel('Save included files',
+                'Save these edited includes before building? Cancel stops the build.\n\n' + names,
+                parent=self.root):
+            self.status.set('Build cancelled. Included files have unsaved changes.')
+            return False
+        return all(self.save_file(b) for b in dirty)
 
     def select_source(self):
         if self.session.project or self.job:

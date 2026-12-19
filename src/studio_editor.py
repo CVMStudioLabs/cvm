@@ -219,7 +219,7 @@ class Editor:
         self.app.session.issues = []
         self.app.code.schedule()
         self.app.clear_marks()
-        self.app.status.set('Edited   /   Build, Run and Debug save all files')
+        self.app.status.set('Edited   /   ' + self.buf.path.name)
         if self.pending:
             t.after_cancel(self.pending)
         self.pending = t.after(120, self.highlight)

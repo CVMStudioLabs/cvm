@@ -241,7 +241,12 @@ Use **File → New file** and type `int main(void) { return 42; }`. Press
 **F5** to see **Guest exit 42**. F7 builds and F6 starts the source debugger
 in Debug mode. Untitled code and build outputs stay in temporary storage.
 Save the file to keep your work. Studio saves a named source before running.
-Quoted includes resolve relative to that file. Save edited headers first.
+Quoted includes resolve relative to that file. Before Build, Run or Debug,
+Studio asks to save edited local includes, including nested headers. Cancel
+leaves your edits alone and stops the build. This check scans literal quoted
+includes and can also find lines inside conditional blocks. The compiler
+decides which branches are active. Linker failures such as a missing `main`
+count as errors even without a source location.
 
 Standalone files use the Desktop VM, with the default build type, flags and
 definitions. Select Debug or Release on the toolbar. While a project is open,
