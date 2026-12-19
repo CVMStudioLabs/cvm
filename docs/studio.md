@@ -176,6 +176,15 @@ and [draw.c](../examples/desktop/maze/draw.c) prints the route. The
   Keep the row width unchanged. The program reports `No route.` and exits
   with code 1. A second S or an incorrect row length produces code 2.
 
+## Startup and layout
+
+Choose **Welcome**, **Empty document** or **Restore workspace** under
+**Preferences → Editor → On startup**. An explicit command-line path takes
+precedence. On macOS use the application menu for Preferences and Quit.
+**View** toggles the toolbar, status bar, sidebar, target and output panels.
+Use **Reset window layout** to bring them back. Zoom changes the current font
+size. Right-click an editor, Console, Stderr or Inputs for related commands.
+
 ## Working with individual files
 
 Use **File → New file** or **Open file** to edit a document without a project.
@@ -516,7 +525,7 @@ Keep Desktop VM and Debug selected.
    **Continue**. Studio selects `report.c` and highlights the statement
    it is about to execute.
 3. In **Locals / Arguments**, check `buy = 3`, `cost = 450` and `total = 0`.
-   Choose **Debug → Add expression**, enter `total + cost` and open
+   Choose **Debug → Watches → Add expression**, enter `total + cost` and open
    **Watches**. The value is 450 cents for three cables.
 
 ![Parts paused before adding the first purchase. Locals show cost 450 and total 0. Watches shows their sum.](images/studio-debugger.png)
@@ -539,7 +548,7 @@ Keep Desktop VM and Debug selected.
 2. Choose **Debug → Conditional breakpoint** and enter `cost > 1500`.
    Check **Breakpoints** and choose **Continue**.
 3. The first matching purchase is the SSD1306. Verify `cost = 1995`.
-   Choose **Debug → Watch writes** and enter `total`. Continue and inspect
+   Choose **Debug → Watches → Watch writes** and enter `total`. Continue and inspect
    the write report in **Debugger**. The new total is 3445 cents.
 4. Enter `unwatch` to clear data watches. Use **Stop** to end the session.
    A conditional breakpoint created through the menu lasts for this session.

@@ -72,10 +72,17 @@ class Editor:
             t.bind('<Control-ISO_Left_Tab>', lambda e: app.cycle(-1))
         for event, handler in app.shortcuts.items():
             t.bind(event, handler)
+        from studio_commands import popup
+        popup(t, app.menus['Edit'])
+        t.bind('<Control-y>', lambda e: self.redo())
         t.bind('<Return>', self.newline)
         t.bind('<braceright>', self.close_brace)
         self.gutter.bind('<Button-1>', self.toggle)
         app.tabs.add(self.frame, text=buf.path.name)
+
+    def redo(self):
+        self.app.edit('Redo')
+        return 'break'
 
     def newline(self, event):
         if not self.app.job:
@@ -160,7 +167,8 @@ class Editor:
         if self.app.job:
             self.app.status.set('Stop before changing gutter breakpoints')
             return
-        line = int(self.text.index('@0,%d' % event.y).split('.')[0])
+        index = '@0,%d' % event.y if event else 'insert'
+        line = int(self.text.index(index).split('.')[0])
         self.points.symmetric_difference_update({line})
         self.anchor_points()
         self.lines()

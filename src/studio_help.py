@@ -74,7 +74,7 @@ def manual_lines(data, reflow):
         yield ' '.join(pending)
 
 
-def manual(app, topic='studio'):
+def manual(app, topic='studio', section=''):
     paths = {p.stem: p for p in manuals()}
     if not paths:
         messagebox.showerror('Help', 'SDK manuals are missing. Reinstall the SDK.')
@@ -225,6 +225,8 @@ def manual(app, topic='studio'):
     ttk.Button(controls, text='Top', command=jump).pack(side='right')
     ttk.Button(controls, text='Find next', command=find).pack(side='right')
     show()
+    if section:
+        jump(section)
     query.focus_set()
     return win
 
@@ -232,11 +234,19 @@ def manual(app, topic='studio'):
 def install(app, menu):
     help_menu = tk.Menu(menu, tearoff=False)
     menu.add_cascade(label='Help', menu=help_menu)
-    for label, topic in [('Studio manual', 'studio'), ('Debugger', 'debugger'),
-                         ('Simulator', 'simulation'), ('Compiler', 'compiler'),
-                         ('Desktop C library', 'libc'), ('Floating point', 'floating-point'),
-                         ('Fixed-point math', 'fixed')]:
+    help_menu.add_command(label='Studio manual', accelerator='F1', command=lambda: manual(app))
+    help_menu.add_command(label='Getting started', command=lambda: manual(app, section='working-with-individual-files'))
+    help_menu.add_separator()
+    for label, topic in [('Debugger', 'debugger'), ('Simulator', 'simulation'), ('Compiler', 'compiler')]:
         help_menu.add_command(label=label, command=lambda t=topic: manual(app, t))
+    library = tk.Menu(help_menu, tearoff=False)
+    help_menu.add_cascade(label='Runtime library', menu=library)
+    for label, topic in [('Desktop C library', 'libc'), ('Floating point', 'floating-point'),
+                         ('Fixed-point math', 'fixed')]:
+        library.add_command(label=label, command=lambda t=topic: manual(app, t))
+    help_menu.add_separator()
+    help_menu.add_command(label='Keyboard shortcuts', command=lambda: manual(app, section='keyboard-shortcuts'))
+    help_menu.add_separator()
     help_menu.add_command(label='Copy diagnostic report', command=lambda: copy_report(app))
     help_menu.add_command(label='About', command=lambda: messagebox.showinfo(
         'CVM Studio', 'CVM Studio %s\nANSI C compiler and VM\nPython %s · Tk %s' %

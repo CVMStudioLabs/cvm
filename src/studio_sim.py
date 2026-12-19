@@ -15,6 +15,8 @@ class Instruments:
         app.logs.add(self.table, text='Inputs')
         sim = tk.Menu(menu, tearoff=False)
         menu.add_cascade(label='Simulator', menu=sim)
+        from studio_commands import popup
+        popup(self.table, sim)
         for label, cmd in [('Advance milliseconds…', 'advance'), ('GPIO input mask…', 'gpio'),
                            ('Inject event…', 'event')]:
             sim.add_command(label=label, command=lambda c=cmd: self.inject(c))

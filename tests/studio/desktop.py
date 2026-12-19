@@ -99,6 +99,8 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     # effect immediately and must not transfer a personal path on export.
     from unittest.mock import patch
     private = workspace.user_directory()/'preferences.json'
+    workspace.save_json(private, {'indent': 3, 'reopen': True})
+    assert workspace.preferences()['startup'] == 'Restore workspace'
     workspace.save_json(private, {'indent': 3})
     prefs = workspace.Preferences(app)
     location = prefs.values['project_directory']
@@ -537,8 +539,26 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     assert [menu.entrycget(i, 'label') for i in range(menu.index('end')+1)] == [
         'File', 'Edit', 'View', 'Project', 'Build', 'Debug', 'Help']
     file_menu = app.menus['File']
-    assert file_menu.type(file_menu.index('Preferences…')-1) == 'separator'
-    assert file_menu.type(file_menu.index('Quit')-1) == 'separator'
+    if sys.platform != 'darwin':
+        assert file_menu.type(file_menu.index('Preferences…')-1) == 'separator'
+        assert file_menu.type(file_menu.index('Quit')-1) == 'separator'
+    for menu in app.menus.values():
+        root.tk.call(menu.cget('postcommand'))
+    assert app.menus['Project'].entrycget('Close project', 'state') == 'normal'
+    app.menus['Debug'].invoke('Toggle breakpoint')
+    assert app.editors[1].points
+    app.menus['Debug'].invoke('Clear all breakpoints')
+    assert not any(e.points for e in app.editors)
+    app.menus['View'].invoke('Toolbar')
+    app.menus['View'].invoke('Output panel')
+    assert not app.visible(app.tools) and not app.visible(app.lower)
+    app.menus['View'].invoke('Reset window layout')
+    assert app.visible(app.tools) and app.visible(app.lower)
+    initial = app.mono.cget('size')
+    app.menus['View'].invoke('Zoom in')
+    assert app.mono.cget('size') == initial + 1
+    app.menus['View'].invoke('Reset zoom')
+    assert app.mono.cget('size') == initial
     # Exercise widget/class binding order, including cancelled dialogs.
     t = app.editors[1].text
     t.focus_force()
