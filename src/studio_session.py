@@ -212,6 +212,30 @@ class RunSettings:
     arguments: str = ''
 
 
+def local_includes(source, text, edits, root=None):
+    """Yield quoted dependencies once, following the current editor text."""
+    pending = [(source, text, 0)]
+    seen = {source}
+    while pending:
+        parent, text, depth = pending.pop()
+        if depth >= 24:
+            continue
+        for name in re.findall(r'^[ \t]*#[ \t]*include\s*"([^"\n]+)"', text, re.M):
+            try:
+                path = (parent.parent/name).resolve()
+                if path in seen or not path.is_file():
+                    continue
+                seen.add(path)
+                if root is not None and root not in path.parents:
+                    continue
+                content = edits[path] if path in edits else path.read_text(encoding='utf-8')
+                yield path, content
+                pending.append((path, content, depth+1))
+            except (OSError, ValueError, RuntimeError):
+                # The compiler reports unreadable include paths.
+                continue
+
+
 class Documents:
     """Open tabs have their own order and lifetime, independent of build inputs."""
 

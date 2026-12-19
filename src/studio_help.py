@@ -286,7 +286,7 @@ def toolbar_help(app):
         label.configure(text=descriptions[name] + ('  ·  ' + key if key else ''))
 
         def show():
-            if button.winfo_viewable():
+            if button.winfo_exists() and button.winfo_viewable():
                 x = min(button.winfo_rootx(), button.winfo_screenwidth()-label.winfo_reqwidth())
                 y = button.winfo_rooty()+button.winfo_height()+4
                 tip.geometry('+%d+%d' % (max(0, x), max(0, y)))

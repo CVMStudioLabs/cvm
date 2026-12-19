@@ -7,37 +7,18 @@ from tkinter import filedialog, messagebox
 
 import studio_editing as editing
 import studio_workspace as workspace
-from studio_session import Buffer, Documents, SingleFile
+from studio_session import Buffer, Documents, SingleFile, local_includes
 
 TYPES = [('C sources and headers', '*.c *.h'), ('All files', '*')]
 
 
 def edited_includes(source, documents):
-    """Follow quoted local includes, preferring open text over disk snapshots."""
-    opened = {b.path: b for b in documents if not b.untitled}
-    if not any(b.dirty and b is not source for b in opened.values()):
+    """Return only the open dependencies that need saving before a build."""
+    opened = {b.path: b for b in documents if not b.untitled and b.dirty and b is not source}
+    if not opened:
         return []
-    pending = [(source.path, source.text, 0)]
-    seen = {source.path}
-    modified = []
-    while pending:
-        parent, text, depth = pending.pop()
-        if depth >= 24:
-            continue
-        for name in re.findall(r'^[ \t]*#[ \t]*include\s*"([^"\n]+)"', text, re.M):
-            try:
-                path = (parent.parent/name).resolve()
-                if path in seen or not path.is_file():
-                    continue
-                seen.add(path)
-                buf = opened.get(path)
-                if buf and buf.dirty:
-                    modified.append(buf)
-                pending.append((path, buf.text if buf else path.read_text(encoding='utf-8'), depth+1))
-            except (OSError, ValueError, RuntimeError):
-                # The compiler reports unreadable include paths.
-                continue
-    return modified
+    edits = {p: b.text for p, b in opened.items()}
+    return [opened[p] for p, _ in local_includes(source.path, source.text, edits) if p in opened]
 
 
 class FileCommands:
