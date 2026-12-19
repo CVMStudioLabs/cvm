@@ -172,3 +172,14 @@ The following is a proposed interaction, including controls that have yet to shi
 5. Select **Debug**. Reuse the local source and map against the matching
    remote image. Show the current target and distinguish virtual input
    controls from real measurements. Disable unavailable operations.
+
+### Pico 2 acceptance check
+
+With testing enabled, build `test-binaries` and run
+`ctest --test-dir build -R studio.pico --output-on-failure`. The LED and
+transfer checks use the SDK without a display. Linux with Tk, Xvfb and xauth
+also runs `studio.pico_walkthrough`. It exercises blank, imported, multi-file
+and device starters, detects dependencies in an edited source, steps over
+a sensor read, disconnects the device, exports a trace and runs a clean
+copy of the shared project. Packaging CI runs the exercise against the installed SDK on Linux, Windows and macOS. Repeat the Help tutorial on native window
+systems to check keyboard focus, sizing and platform file dialogs.

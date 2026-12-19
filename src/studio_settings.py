@@ -401,7 +401,7 @@ class Wizard(tk.Toplevel):
         self.fields['Template'].configure(values=choices)
         if kind not in choices:
             self.template.set('Single-file application')
-            return
+            kind = self.template.get()
         for name in ('Target', 'Build type'):
             for widget in (self.labels[name], self.fields[name]):
                 if example:
@@ -412,7 +412,9 @@ class Wizard(tk.Toplevel):
                              ('Target', not example)]:
             self.fields[key].configure(state='readonly' if enabled else 'disabled')
         self.hint.configure(text={
-            'Multi-file application': 'Convert minutes to seconds in main.c, convert.c and convert.h.',
+            'Multi-file application': ('Convert minutes to seconds in main.c, convert.c and convert.h.'
+                                       if self.target.get() == 'Desktop VM' else
+                                       'Build a counter in main.c, counter.c and counter.h.'),
             'Import existing files': 'After Create, select C sources and headers to copy.',
             'Empty project': 'Start with a blank main.c on the selected target.',
             'Copy an example': 'Uses the example settings for ' + (
@@ -447,8 +449,10 @@ class Wizard(tk.Toplevel):
             elif kind == 'Empty project':
                 sources = [('main.c', b'')]
             elif kind == 'Multi-file application':
-                starter = SDK/'examples/desktop/converter'
-                sources = [(n, (starter/n).read_bytes()) for n in ('main.c', 'convert.c', 'convert.h')]
+                desktop = self.target.get() == 'Desktop VM'
+                starter = SDK/('examples/desktop/converter' if desktop else 'examples/counter')
+                module = 'convert' if desktop else 'counter'
+                sources = [(n, (starter/n).read_bytes()) for n in ('main.c', module+'.c', module+'.h')]
             if not self.app.confirm():
                 return
             if kind == 'Copy an example':

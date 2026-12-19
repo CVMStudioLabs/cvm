@@ -165,6 +165,7 @@ def check(case, root):
                              ('ssd1306', ''), ('events', '')]:
             path = create(name, root / name)
             studio = Session(path)
+            studio.buffers[0].text = '#include <hal/board.h>\n' + studio.buffers[0].text
             assert studio.execute('run') == 'Guest exit 0', studio.build
             assert output in studio.console
             if name in ('weather', 'ssd1306'):
