@@ -65,6 +65,28 @@ def check(case, root):
             rejected(lambda: session.execute('run'))
             assert src.read_text() == '/* external */'
         return
+    if case == 'converter_module':
+        import re
+        from studio_session import import_project
+        starter = ROOT/'examples/desktop/converter'
+        sources = [(name, (starter/name).read_bytes()) for name in ('main.c', 'convert.c', 'convert.h')]
+        app = Session(import_project(folder, sources))
+        assert app.execute('run') == 'Guest exit 0'
+        original = app.console
+        app.create_files({'display.h': 'int rounded_minutes(int value);\n',
+                          'display.c': '#include "display.h"\n'})
+        main = app.buffers[0]
+        main.text = '#include "display.h"\n' + main.text.replace('duration = 7;', 'duration = rounded_minutes(420);')
+        assert app.execute('build') == 'Build failed'
+        assert 'rounded_minutes' in app.issues[0].message
+        text = (ROOT/'docs/studio.md').read_text(encoding='utf-8')
+        example = re.search(r'```c\n([^`]*int rounded_minutes\(int value\)[^`]*)```', text)[1]
+        module = next(buf for buf in app.buffers if buf.path.name == 'display.c')
+        module.text += example
+        assert app.execute('run') == 'Guest exit 0' and app.console == original
+        module.text = module.text.replace('/ 60;', '/ 60')
+        assert app.execute('build') == 'Build failed' and app.issues[0].path == module.path
+        return
     if case in ('duplicate_main', 'missing_module'):
         from studio_session import import_project
         source = b'int main(void) { return 0; }'
@@ -73,6 +95,9 @@ def check(case, root):
         app = Session(import_project(folder, units))
         assert app.execute('build') == 'Build failed'
         assert {item.path.name for item in app.issues} == {name for name, _ in units}, app.build
+        from studio_session import linker_diagnostics
+        windows_log = app.build.replace('\r\n', '\n').replace('\n', '\r\n')
+        assert list(linker_diagnostics(windows_log, app.buffers)) == app.issues
         assert ('Duplicate main' if case == 'duplicate_main' else 'Undefined symbol missing') in app.issues[0].message
         return
     if case == 'import_sources':
