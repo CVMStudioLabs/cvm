@@ -338,6 +338,41 @@ class Session(Documents):
         self.data, self.plan = current, plan
         self.reset()
 
+    def create_files(self, files, member=True):
+        """Publish a whole module with one manifest change. Never replace a file."""
+        self.check_settings()
+        root = self.path.parent
+        data = json.loads(self.manifest.saved)
+        paths = []
+        for name in files:
+            path = root/name
+            require(path.parent == root and not path.exists() and not path.is_symlink(),
+                    'Choose a new filename: ' + name)
+            require(path not in [b.path for b in self.buffers + self.documents], 'Already open')
+            if member:
+                require(path.suffix in ('.c', '.h'), 'Only C files and headers are project members')
+                key = 'sources' if path.suffix == '.c' else 'headers'
+                data.setdefault('build', {}).setdefault(key, []).append(name)
+            paths.append(path)
+        created = []
+        try:
+            for path in paths:
+                with path.open('x', encoding='utf-8') as handle:
+                    created.append(path)
+                    handle.write(files[path.name])
+            buffers = [Buffer(path) for path in paths]
+            if member:
+                self.update_membership(data)
+        except Exception:
+            for path in created:
+                path.unlink(missing_ok=True)
+            raise
+        if member:
+            by_path = {b.path: b for b in self.buffers + buffers}
+            self.buffers = [by_path[p] for p in self.plan.sources + self.plan.headers]
+        for buf in buffers:
+            self.show(buf)
+
     def change_file(self, action, path, destination=None):
         """Change membership without deleting a removed file from disk."""
         self.check_settings()

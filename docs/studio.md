@@ -324,6 +324,22 @@ file on the Desktop VM with host file access disabled in a project.
 
 ## Managing a project
 
+### Add a module
+
+With a project open, Ctrl+N, the New button and **Project → New file** open
+the same dialog. Enter a base name such as `display`. Choose **Source and
+header** for display.c and display.h with a matching include. Select Doxygen
+comments and header guards as needed. New modules have no second main.
+Clear **Add to current project** to keep the files outside the build.
+Text files are always outside the build. Files are created in the project
+root and existing files are never replaced.
+
+Customize the UTF-8 files `module-source.txt`, `module-header.txt` and
+`module-comment.txt` in your user configuration folder. Missing files use
+built-in defaults. A source template can contain `$comment` and `$include`.
+A header can contain `$comment`, `$begin` and `$end` for optional guards.
+Use `$file`, `$module` and `$guard` for the filename, stem and guard name.
+
 Build, Run and Debug also check for unsaved files outside the member list
 reached by literal quoted includes, including nested headers and configured
 include folders. Save the listed dependencies or cancel. Inactive conditional
@@ -747,7 +763,7 @@ the same timestamp may differ. See [trace format](simulation.md#trace-files).
 
 | Button | What happens |
 | --- | --- |
-| New | Start an untitled C document. |
+| New | Start a C document or add files to the open project. |
 | Open | Select an individual file. A project stays open. |
 | Save | Write the active document. Choose a name for an untitled file. |
 | Build | Compile, link, verify and publish the selected configuration. |
@@ -800,7 +816,7 @@ are dimmed. The application menu on macOS contains Preferences and Quit.
 | Command | Use |
 | --- | --- |
 | New header file | Start a blank header. Save it with a .h extension before including it. |
-| New file / Open file | Create an untitled C file or open a document without changing project membership. |
+| New file / Open file | Start an untitled file or, in a project, choose file type and membership. Open leaves membership unchanged. |
 | Open recent / Open examples | Revisit files and projects or start an editable example copy. |
 | Close file / Close all files | Close tabs, prompting for unsaved changes. Project members stay in the build. |
 | Save / Save as / Save all | Save the active document, choose another path or save all edited tabs. |
