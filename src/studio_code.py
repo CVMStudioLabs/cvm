@@ -57,7 +57,7 @@ class Code:
         self.version = 0
         self.symbols = {}
         menu.add_separator()
-        for label, fn in [('Check buffers', self.start), ('Go to definition', self.definition),
+        for label, fn in [('Go to definition', self.definition),
                           ('Find references', self.references), ('Complete name', self.complete),
                           ('Show signature', self.signature)]:
             menu.add_command(label=label, command=fn)
