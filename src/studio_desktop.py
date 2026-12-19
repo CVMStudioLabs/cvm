@@ -103,7 +103,7 @@ class Desktop(FileCommands):
         self.tools = tools = ttk.Frame(self.workbench, padding=(9, 8))
         tools.pack(fill='x')
         self.buttons = {}
-        for name, callback in [('New', self.new_file), ('Open', self.open), ('Save', self.save_file),
+        for name, callback in [('New', self.request_file), ('Open', self.open), ('Save', self.save_file),
                                ('Build', lambda: self.start('build')),
                                ('Run', lambda: self.start('run')),
                                ('Debug', lambda: self.start('debug')),
@@ -222,8 +222,8 @@ class Desktop(FileCommands):
         self.menus = {title: submenu(menu, title) for title in
                       ('File', 'Edit', 'View', 'Project', 'Build')}
         file, source, view, project, build = self.menus.values()
-        command(file, 'New file', self.new_file, primary+'N')
-        command(file, 'New header file', lambda: self.new_file('.h'))
+        command(file, 'New file', self.request_file, primary+'N')
+        command(file, 'New header file', lambda: self.request_file('.h'))
         command(file, 'Open file…', self.open, primary+'O')
         self.recent = submenu(file, 'Open recent')
         examples = submenu(file, 'Open examples')
@@ -301,7 +301,7 @@ class Desktop(FileCommands):
 
         self.shortcuts = {
             '<%s-%s>' % (mod, key): shortcut(action)
-            for key, action in [('n', self.new_file), ('q', self.close),
+            for key, action in [('n', self.request_file), ('q', self.close),
                                 ('Shift-F', lambda: self.replace_dialog(entire=True)), ('w', self.close_files),
                                 ('Shift-O', self.open_project), ('Shift-S', self.save_as),
                                 ('o', self.buttons['Open'].invoke),
@@ -527,48 +527,13 @@ class Desktop(FileCommands):
             widget.configure(state='normal' if self.ready else 'disabled')
 
     def menu_states(self, idle):
-        """Use the same execution state for menu commands and toolbar actions."""
-        def enable(menu, names, allowed):
-            for name in names:
-                menu.entryconfigure(name, state='normal' if allowed else 'disabled')
-
-        project = self.session and self.session.project
-        buildable = idle and self.session and self.session.plan
-        build = self.menus['Build']
-        enable(build, ('Check buffers', 'Build', 'Rebuild', 'Clean', 'Run', 'Build type'), buildable)
-        enable(build, ('Target',), idle and project)
+        for title, menu in self.menus.items():
+            self.refresh_menu(title, menu)
         for name, menu in self.build_choices.items():
-            allowed = buildable if name == 'Build type' else idle and project
-            enable(menu, range(menu.index('end') + 1), allowed)
-        enable(build, ('Run current file',), idle and self.editors)
-        enable(build, ('Stop',), not idle)
-        debug = self.menus['Debug']
-        for i in range(debug.index('end') + 1):
-            if debug.type(i) == 'separator':
-                continue
-            name = debug.entrycget(i, 'label')
-            allowed = self.ready
-            if name == 'Start debugging':
-                allowed = self.buttons['Debug'].instate(['!disabled'])
-            elif name == 'Stop':
-                allowed = not idle
-            elif name == 'Pause':
-                allowed = not idle and self.job.action == 'debug' and not self.ready
-            elif name in ('Toggle breakpoint', 'Clear all breakpoints'):
-                allowed = idle and (self.editors or name.startswith('Clear'))
-            enable(debug, (i,), allowed)
-        files = self.menus['File']
-        enable(files, ('New file', 'New header file', 'Open file…', 'Open examples'), idle)
-        enable(files, ('Close file', 'Close all files', 'Save', 'Save as…', 'Save all',
-                       'Reload from disk'), idle and self.editors)
-        menu = self.menus['Project']
-        enable(menu, ('New project…', 'Open project…', 'Open recent project'), idle)
-        enable(menu, ('Project tree…',), project)
-        enable(menu, ('New file…', 'Add existing file…', 'Close project', 'Project settings…'),
-               idle and project)
-        enable(menu, ('Add current file', 'Rename current file…', 'Remove from project…'),
-               idle and project and self.editors)
-        enable(menu, ('Create project from file…',), idle and self.editors)
+            enabled = idle and self.session and self.session.plan and (
+                name == 'Build type' or self.session.project)
+            for index in range(menu.index('end') + 1):
+                menu.entryconfigure(index, state='normal' if enabled else 'disabled')
 
     def confirm(self, exclude=None):
         if self.job:
@@ -914,6 +879,8 @@ class Desktop(FileCommands):
         self.controls()
 
     def manage(self, action):
+        if action == 'create':
+            return self.request_file()
         if not self.session or not self.session.project or self.job:
             return
         if action in ('rename', 'remove', 'current') and not self.editors:

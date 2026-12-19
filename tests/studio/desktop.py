@@ -352,6 +352,26 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     run('run')
     assert app.session.console.strip() == '7 minutes = 420 seconds'
     assert not any(isinstance(child, Settings) for child in root.winfo_children())
+    from studio_modules import NewModule
+    app.menus['File'].invoke('New file')
+    module = next(child for child in root.winfo_children() if isinstance(child, NewModule))
+    module.name.set('display')
+    module.kind.set('Source and header')
+    module.create()
+    root.update()
+    folder = app.session.path.parent
+    assert '#include "display.h"' in (folder/'display.c').read_text()
+    assert '#ifndef DISPLAY_H' in (folder/'display.h').read_text()
+    assert len(app.session.buffers) == 5
+    run('run')
+    assert '420 seconds' in app.session.console
+    collision = app.request_file()
+    collision.name.set('main')
+    collision.kind.set('Source and header')
+    with patch('studio_modules.messagebox.showerror') as error:
+        collision.create()
+        assert error.called and not (folder/'main.h').exists()
+    collision.destroy()
     app.example('parts')
     root.update()
     original = projects/'parts'/'main.c'

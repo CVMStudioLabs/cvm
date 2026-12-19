@@ -81,7 +81,9 @@ def install(app, primary, mod):
                 if item in ('Next file', 'Previous file'):
                     enabled = len(app.editors) > 1
             elif name == 'Project':
-                if item == 'Create project from file…':
+                if item == 'Project tree…':
+                    enabled = project
+                elif item == 'Create project from file…':
                     enabled = idle and source
                 elif item == 'Open recent project':
                     enabled = idle and bool(app.paths)
@@ -110,9 +112,10 @@ def install(app, primary, mod):
                 elif item == 'Pause':
                     enabled = app.inspector.running
                 elif item in ('Toggle breakpoint', 'Clear all breakpoints'):
-                    enabled = idle and has
+                    enabled = idle and (has or (project and item.startswith('Clear')))
             menu.entryconfigure(i, state='normal' if enabled else 'disabled')
 
+    app.refresh_menu = refresh
     for title, menu in app.menus.items():
         menu.configure(postcommand=lambda m=menu, n=title: refresh(n, m))
 

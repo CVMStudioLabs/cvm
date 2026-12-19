@@ -138,6 +138,14 @@ class FileCommands:
                     'printf("Hello, world!\\n");\n' + unit + 'return 0;\n}\n'), '5.end'
         return 'int main(void)\n{\n' + unit + '\n' + unit + 'return 0;\n}\n', '3.end'
 
+    def request_file(self, suffix='.c'):
+        if self.job:
+            return
+        if self.session and self.session.project:
+            from studio_modules import NewModule
+            return NewModule(self, 'C header' if suffix == '.h' else 'C source')
+        self.new_file(suffix)
+
     def new_file(self, suffix='.c', blank=False):
         if self.job:
             return
