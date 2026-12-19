@@ -700,6 +700,17 @@ the same timestamp may differ. See [trace format](simulation.md#trace-files).
 
 ### Output tabs
 
+Console, Build and Problems are the normal output tabs. During a debug
+pause Studio shows Console, Debugger, Stack, Breakpoints and Watches.
+Device simulations also show Inputs. References appears on a search,
+Stderr on error output and Check on **Build → Check buffers**.
+**View → Output** can open a hidden tab at any time.
+
+Problems lists source locations from the latest check or build. The column
+heading identifies the producer. An edit clears outdated results. Background
+checks leave the cursor alone. Explicit checks show Problems for source errors.
+Double-click a row or select it and press Enter to jump to the source.
+
 Choose **View → Output** to reach any tab. The entry below the tabs
 accepts program input during Interactive Run and debugger commands while
 paused. The status strip shows the session state, one-based cursor position,
@@ -712,7 +723,7 @@ selection length, UTF-8 encoding and line ending.
 | Debugger | Commands, responses, stops, memory and register displays. |
 | Stderr | Standard error from Desktop VM Run. |
 | Check | Background checks of unsaved buffers. |
-| Problems | Source diagnostics from the last build. Double-click to go to a location. |
+| Problems | Source diagnostics from the latest check or build. Double-click to go to a location. |
 | References | Text matches across project files. Double-click to open a match. |
 | Stack | Calling frames. Double-click or press Enter to inspect a frame. |
 | Breakpoints | Installed locations, enabled state, conditions and hit counts. |

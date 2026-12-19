@@ -152,7 +152,21 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     root.update()
     assert app.host.winfo_viewable() and not app.locals_panel.winfo_viewable()
     app.menus['View'].invoke('Target and locals')
+    def output_names():
+        return {app.logs.tab(p, 'text') for p in app.logs.tabs()
+                if app.logs.tab(p, 'state') == 'normal'}
+
+    assert output_names() == {'Build', 'Console', 'Problems'}
     first = app.editors[0]
+    first.text.insert('1.0', 'int main(void) { return 0 }')
+    root.update()
+    app.menus['Build'].invoke('Check buffers')
+    wait(lambda: not app.code.busy)
+    assert app.logs.select() == str(app.problems) and app.session.issues
+    assert 'Check' in output_names()
+    first.text.delete('1.0', 'end')
+    root.update()
+    assert not app.problems.get_children()
     first.text.insert('1.0', 'int main(void) { return 0; }')
     root.update()
     run('run')
@@ -161,12 +175,14 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     wait(lambda: app.ready or not app.job)
     assert app.ready and first.text.tag_ranges('current'), app.status.get()
     assert app.values.winfo_viewable() and app.values.winfo_height() > 20
+    assert output_names() == {'Console', 'Debugger', 'Stack', 'Breakpoints', 'Watches'}
     assert not app.sim.winfo_viewable()
     app.stop()
     wait(lambda: not app.job)
     assert not app.visible(app.right) and not app.locals_panel.winfo_viewable()
     assert app.visible(app.lower)
     assert root.focus_lastfor() == first.text
+    assert output_names() == {'Build', 'Console', 'Problems'}
     projects.rmdir()
     saved = projects/'standalone.c'
     with patch('studio_desktop.filedialog.asksaveasfilename', return_value=str(saved)):

@@ -120,6 +120,8 @@ class FileCommands:
         if self.session.project or self.job:
             return
         buf = self.editors[self.tabs.index('current')].buf if self.editors else None
+        changed = (self.last_source is not buf or
+                   (buf is not None and getattr(self.session, "path", None) != buf.path))
         self.switch_inputs(buf)
         context = self.single_file(buf) if buf else None
         self.session.plan = context.plan if context else None
@@ -129,7 +131,10 @@ class FileCommands:
         self.sim.pack_forget()
         self.host.pack(fill='x')
         self.controls()
-        self.code.schedule()
+        if changed:
+            self.session.issues = []
+            self.display_issues([])
+            self.code.schedule()
 
     def new_file(self):
         if self.job:
