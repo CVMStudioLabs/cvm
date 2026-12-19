@@ -10,6 +10,7 @@ from tkinter import font as tkfont
 
 import studio_help
 import studio_tabs
+from studio_layout import Layout
 from studio_welcome import Welcome
 import studio_commands
 import studio_workspace as workspace
@@ -138,17 +139,19 @@ class Desktop(FileCommands):
         self.side = side = ttk.Frame(self.layout, padding=8)
         self.layout.add(side, weight=0)
         ttk.Label(tools, textvariable=self.hint, foreground=self.theme['muted']).pack(side='right')
-        self.heading(side, 'PROJECT / OPEN FILES')
+        self.file_heading = self.heading(side, 'OPEN FILES')
         self.files = tk.Listbox(side, width=16, height=4, relief='flat', fg=self.theme['text'],
                                 bg=self.theme['background'], selectforeground=self.theme['button_text'],
                                 selectbackground=self.theme['accent'], activestyle='none', exportselection=False)
         self.files.pack(fill='x', pady=(0, 15))
         self.files.bind('<<ListboxSelect>>', self.switch_file)
-        self.project_settings = ttk.Button(side, text='Project settings…', command=self.preferences)
+        self.input_button = ttk.Button(side, text='Program input…', command=self.program_input)
+        self.project_tools = ttk.Frame(side)
+        self.project_settings = ttk.Button(self.project_tools, text='Project settings…', command=self.preferences)
         self.project_settings.pack(fill='x', pady=3)
-        self.heading(side, 'EXAMPLES')
+        self.heading(self.project_tools, 'EXAMPLES')
         for name in ('desktop', 'thermometer', 'counter', 'hello', 'led', 'timer'):
-            ttk.Button(side, text=name, command=lambda n=name: self.example(n)).pack(
+            ttk.Button(self.project_tools, text=name, command=lambda n=name: self.example(n)).pack(
                 fill='x', pady=1)
         self.simulator()
         self.host = ttk.Frame(self.target_body)
@@ -329,13 +332,15 @@ class Desktop(FileCommands):
         command(project, 'Project tree…', self.tree)
         command(project, 'Project settings…', self.preferences)
         self.inspector = Inspector(self, menu)
+        self.panes = Layout(self)
         self.visibility = {}
         for label, widget in [('Toolbar', tools), ('Status bar', bottom),
                               ('Project sidebar', self.side), ('Target and locals', self.right),
                               ('Output panel', lower)]:
             var = self.visibility[widget] = tk.BooleanVar(value=True)
-            view.add_checkbutton(label=label, variable=var, command=lambda w=widget: self.toggle_panel(w))
+            view.add_checkbutton(label=label, variable=var, command=lambda w=widget: self.panes.change(w))
         view.add_separator()
+        command(view, 'Program input…', self.program_input)
         self.instruments = Instruments(self, view)
         console = submenu(view, 'Console')
         for label, action in [('Load stdin…', 'load'), ('Send EOF', 'eof'),
@@ -355,6 +360,13 @@ class Desktop(FileCommands):
         self.welcome = Welcome(self, examples)
         self.welcome.pack(fill='both', expand=True)
         self.controls()
+
+    def program_input(self):
+        if not self.job and self.session and (not self.session.project or self.session.plan.desktop):
+            if not self.visible(self.right):
+                self.panes.change(self.right)
+            self.target_body.master.yview_moveto(0)
+            self.stdin.focus_set()
 
     def visible(self, panel):
         if panel in (self.tools, self.bottom):
@@ -404,8 +416,9 @@ class Desktop(FileCommands):
                     self.layout.sashpos(len(self.layout.panes())-2, total-width)
 
     def heading(self, parent, text):
-        ttk.Label(parent, text=text, foreground=self.theme['muted'], font=('TkDefaultFont', 9, 'bold')
-                  ).pack(anchor='w', pady=(5, 9))
+        heading = ttk.Label(parent, text=text, foreground=self.theme['muted'], font=('TkDefaultFont', 9, 'bold'))
+        heading.pack(anchor='w', pady=(5, 9))
+        return heading
 
     def simulator(self):
         self.right = ttk.Frame(self.layout, padding=8)
@@ -435,7 +448,6 @@ class Desktop(FileCommands):
                                 command=lambda: self.send('event 1 2 65'))
         self.event.pack(fill='x', pady=4)
         self.locals_panel = panel = ttk.Frame(self.right)
-        panel.pack(side='bottom', fill='x', before=self.target_view)
         self.heading(panel, 'LOCALS  /  ARGUMENTS')
         vertical = ttk.Scrollbar(panel)
         vertical.pack(side='right', fill='y')
@@ -636,6 +648,7 @@ class Desktop(FileCommands):
         self.last_source = None
         self.apply_palette(palette)
         self.session = session
+        self.panes.mode = None
         workspace.restore_members(session)
         self.stdin.delete('1.0', 'end')
         self.arguments.delete(0, "end")
@@ -752,6 +765,8 @@ class Desktop(FileCommands):
                 editor.frame.destroy()
         if str(self.no_tabs) in self.tabs.tabs():
             self.tabs.forget(self.no_tabs)
+        if not self.job:
+            self.panes.enter('edit')
         if self.session.documents or self.session.project:
             self.welcome.pack_forget()
             self.workbench.pack(fill='both', expand=True)
@@ -998,7 +1013,8 @@ class Desktop(FileCommands):
             self.status.set('Select Debug before starting the debugger')
             return
         self.reset()
-        self.show_output(self.views['Build'])
+        self.panes.enter(action if action in ('run', 'debug') else 'build')
+        self.logs.select(self.views['Build'])
         self.status.set('Building and verifying…')
         self.pending = []
         for editor in self.editors:
@@ -1219,6 +1235,9 @@ class Desktop(FileCommands):
         action = self.job.action
         s = self.job.session
         self.job = None
+        self.panes.enter('edit')
+        if self.panes.choices.get(self.panes.mode + '/output') is not False or status == 'Build failed':
+            self.show_output(self.views['Build'])
         self.ready = False
         for editor in self.editors:
             editor.text.configure(state='normal')

@@ -219,6 +219,18 @@ precedence. On macOS use the application menu for Preferences and Quit.
 Use **Reset window layout** to bring them back. Zoom changes the current font
 size. Right-click an editor, Console, Stderr or Inputs for related commands.
 
+### Panels while editing and running
+
+Standalone editing starts with the file list and editor. **Program input**
+in the sidebar or View opens the Desktop VM input and argument controls.
+Run shows output and the target panel. Debug adds locals and arguments.
+Stop returns to editing with the last result available. A failed build
+reveals its diagnostics. Simulator hardware appears only on board targets.
+
+Use View to change panel visibility. Studio remembers your choices separately
+for editing, running and debugging. **Reset window layout** clears those
+choices. Project settings and sidebar example buttons appear inside projects.
+
 ## Working with individual files
 
 Use **File → New file** or **Open file** to edit a document without a project.

@@ -34,6 +34,9 @@ def install(app, primary, mod):
         root.bind('<%s-%s>' % (mod, key), lambda e, d=delta: zoom(d))
 
     def reset_layout():
+        app.panes.reset()
+        if app.session:
+            app.panes.enter(app.job.action if app.job else "edit")
         for w in (app.tools, app.bottom, app.lower):
             if not app.visible(w):
                 app.toggle_panel(w)
@@ -71,6 +74,8 @@ def install(app, primary, mod):
                 enabled = has and (idle or item in ('Copy', 'Find…', 'Select all', 'Go to line…'))
             elif name == 'View':
                 enabled = bool(has or project)
+                if item == 'Program input…':
+                    enabled = idle and (has or project) and (not project or app.session.plan.desktop)
                 if item == 'Simulator':
                     enabled = project and not app.session.plan.desktop
                 if item in ('Next file', 'Previous file'):
