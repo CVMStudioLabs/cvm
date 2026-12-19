@@ -34,19 +34,30 @@ jobs:
 
   desktop:
     runs-on: ${{ matrix.os }}
+    # Keep the Linux userspace baseline independent of the runner image.
+    container: ${{ matrix.os == 'ubuntu-24.04' && 'ubuntu:22.04' || '' }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, windows-latest, macos-15]
     steps:
+      - name: Prepare Linux baseline
+        if: runner.os == 'Linux'
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          apt-get update
+          apt-get install -y git curl build-essential cmake ninja-build python3-pip python3-tk python-is-python3 xvfb xauth fonts-dejavu-core squashfs-tools
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-python@v6
+        if: runner.os != 'Linux'
         with:
           python-version: '3.12'
       - name: Configure desktop SDK
         run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
         env:
+          MACOSX_DEPLOYMENT_TARGET: '12.0'
           CC: ${{ runner.os == 'macOS' && 'clang' || 'gcc' }}
       - name: Build and install
         run: |
@@ -72,7 +83,6 @@ jobs:
       - name: Package Linux and exercise AppImage without FUSE
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get install -y squashfs-tools
           curl -fLsS --retry 3 https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-x86_64 -o build/runtime
           echo "617aa77314d57c8b8e4fae9c3f0b35af7b30d5529cb69e98f64f92510ed98a46  build/runtime" | sha256sum -c -
           xvfb-run -a python scripts/package-studio.py "build/Studio SDK" --runtime build/runtime

@@ -29,6 +29,13 @@ class Release(unittest.TestCase):
             path.write_bytes(suffix.encode())
         return path
 
+    def test_baseline(self):
+        from compatibility import check_versions
+        for mac, good, bad in [(True, 'minos 12.0', 'minos 15.0'),
+                               (False, 'GLIBC_2.9 GLIBC_2.35', 'GLIBC_2.38')]:
+            check_versions('runtime', good, mac)
+            self.assertRaises(ValueError, check_versions, 'runtime', bad, mac)
+
     def test_header(self):
         header = self.root/'include/cvm_version.h'
         header.parent.mkdir()

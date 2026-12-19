@@ -20,6 +20,16 @@ with `--self-test` from a graphical session to create Tk, check manuals and
 build and run temporary desktop, thermometer and weather examples. A successful test
 exits with status zero. No guest hardware or network is needed at runtime.
 
+## Desktop compatibility
+
+Target Windows 10/11 x64, Apple silicon macOS 12 or later and Linux x86-64
+with glibc 2.35 or later and an X11 or XWayland desktop. CI builds Linux
+packages inside Ubuntu 22.04 and checks symbol versions throughout the
+bundle. Use the same environment when packaging locally. On macOS set
+`MACOSX_DEPLOYMENT_TARGET=12.0` before configuring a clean build. Packaging
+checks native deployment commands and declares the minimum in Info.plist.
+The version gates do not replace testing on the oldest supported OS.
+
 ## Building packages
 
 From the repository root, use a Python environment with Tk. Install
