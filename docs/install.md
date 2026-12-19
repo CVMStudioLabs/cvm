@@ -110,3 +110,10 @@ To uninstall, use Windows Settings → Apps, move the Mac app to Trash or
 choose **Help → Remove local installation** in Linux Studio. For a portable
 copy, remove its folder after checking for personal files. Preferences
 and projects are separate. See [configuration locations](studio.md#configuration-locations).
+
+## Identify your build
+
+**Help → About** shows the version and packaged build identifier.
+**Help → Component notices** lists included runtimes and available notices.
+**Help → Check for updates** asks before contacting GitHub for a stable
+release. Installation is always manual. You can use Studio entirely offline.

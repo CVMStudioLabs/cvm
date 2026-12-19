@@ -85,3 +85,24 @@ produced those packages. The script runs offline.
 python3 scripts/release.py build/packages build/release --commit "$(git rev-parse HEAD)"
 (cd build/release && sha256sum -c SHA256SUMS)
 ```
+
+## Preflight before publishing
+
+- Check the package inventory in **Help → Component notices**. Review
+  outstanding licenses and redistribution notices for each delivered
+  binary and the platform installers. This inventory is a starting point.
+- Compare **Help → About** with the version, system, architecture and
+  commit under test. The manifest records byte sizes as well as SHA-256
+  digests. Verify checksums again after downloading the release.
+- Check signing, notarization, installation from a browser download and
+  upgrading from the previous version on clean systems. Test the documented
+  minimum versions before advertising compatibility.
+- Keep the release tag and publication under maintainer control. A normal
+  branch build rehearses assembly only.
+
+## Optional update check
+
+**Help → Check for updates** asks permission each time before querying
+the public GitHub latest stable release endpoint. It sends no project
+data. GitHub sees the usual network request. No requests run on startup.
+The check ignores prereleases and never downloads or installs software.

@@ -1,0 +1,21 @@
+# Studio component notices
+
+The downloadable application includes the CVM tools, Studio, headers,
+examples and documentation. It also bundles components from other projects.
+The list below identifies their sources. The build appends native library
+filenames and available notice texts to the packaged copy of this page.
+
+- Python and its standard library — https://www.python.org/
+- Tcl and Tk — https://www.tcl-lang.org/
+- PyInstaller bootloader — https://pyinstaller.org/
+- Linux AppImage runtime — https://github.com/AppImage/type2-runtime
+- Windows setup program — https://jrsoftware.org/isinfo.php
+- Platform components can include OpenSSL, zlib, bzip2, XZ, SQLite,
+  Unicode data and, on Linux, X11 libraries, fontconfig and FreeType.
+
+## Distribution review
+
+This inventory supports the maintainer's review. Check the actual package
+and applicable notices for each platform before distribution. The project
+license, third-party permissions and publisher credentials are separate
+maintainer decisions. This list does not assign a license to CVM.

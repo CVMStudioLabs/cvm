@@ -44,7 +44,7 @@ def assemble(source, output, version, commit, tag=None):
         shutil.copyfile(source/name, output/name)
         hashes[name] = digest(output/name)
     manifest = dict(version=version, commit=commit, prerelease='-' in version,
-                    packages=hashes)
+                    packages=hashes, sizes={name: (output/name).stat().st_size for name in hashes})
     (output/'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n', encoding='ascii')
     hashes['manifest.json'] = digest(output/'manifest.json')
     (output/'SHA256SUMS').write_text(''.join(f'{sha}  {name}\n' for name, sha in hashes.items()),
