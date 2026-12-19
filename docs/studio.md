@@ -255,7 +255,11 @@ decides which branches are active. Linker failures such as a missing `main`
 count as errors even without a source location.
 
 Standalone files use the Desktop VM, with the default build type, flags and
-definitions. Select Debug or Release on the toolbar. While a project is open,
+definitions. Each standalone tab keeps its own Debug or Release choice,
+program arguments, standard input and Interactive Run switch. Restoring
+the workspace restores build type and interactive mode for unchanged files.
+Arguments and input stay in memory. Switching standalone documents turns
+off host file access. While a project is open,
 F5 runs that project. **Build → Run current file** runs only the selected C
 file on the Desktop VM with host file access disabled in a project.
 

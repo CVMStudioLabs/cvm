@@ -1,5 +1,6 @@
 """Editor and simulator session. This module also runs without a terminal."""
 from dataclasses import dataclass
+from functools import cached_property
 import hashlib
 import json
 import os
@@ -135,6 +136,10 @@ class Buffer:
         self.pos = self.top = self.left = 0
         self.history = []
 
+    @cached_property
+    def execution(self):
+        return RunSettings()
+
     @property
     def dirty(self):
         return self.text != self.saved or self.eol != self.saved_eol
@@ -198,6 +203,15 @@ def decode(output):
     return output.decode('utf-8', errors='replace')
 
 
+@dataclass
+class RunSettings:
+    """Per-document Desktop VM inputs. Only mode and interactive may be restored."""
+    mode: str = ''
+    interactive: bool = False
+    stdin: str = ''
+    arguments: str = ''
+
+
 class Documents:
     """Open tabs have their own order and lifetime, independent of build inputs."""
 
@@ -208,7 +222,7 @@ class Documents:
     def __init__(self, members=()):
         self.issues = []
         self.buffers = list(members)
-        self.documents = list(members)
+        self.documents = list(self.buffers)
         self.active = 0
 
     def show(self, buf):
