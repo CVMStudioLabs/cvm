@@ -277,6 +277,7 @@ class Desktop(FileCommands):
         build.add_separator()
         for name in ('Run', 'Stop'):
             command(build, name, self.buttons[name].invoke, keys[name])
+        command(build, 'Run current file', lambda: self.start('run', current=True))
         build.add_separator()
         command(build, 'Next diagnostic', self.next_error, keys['Next error'])
         root.bind('<%s-h>' % mod,self.replace_dialog)
@@ -416,8 +417,9 @@ class Desktop(FileCommands):
 
     def controls(self):
         idle = self.job is None
-        for box in self.selectors:
-            box.configure(state='readonly' if idle and self.session and self.session.project else 'disabled')
+        for index, box in enumerate(self.selectors):
+            enabled = idle and self.session and (self.session.project or (index == 0 and self.session.plan))
+            box.configure(state='readonly' if enabled else 'disabled')
         self.stdin.configure(state='normal' if idle else 'disabled')
         for name, button in self.buttons.items():
             enabled = idle and (name == 'Open' or (bool(self.editors) if name == 'Save' else bool(self.session and self.session.plan)))
@@ -630,6 +632,10 @@ class Desktop(FileCommands):
             self.status.set('Open a project and stop execution to edit its settings')
 
     def configure(self, event=None):
+        if not self.session.project:
+            self.single_mode = self.mode.get()
+            self.select_source()
+            return
         try:
             self.session.configure(self.mode.get(), TARGETS[self.board.get()])
             self.status.set('Project settings saved')
@@ -722,6 +728,7 @@ class Desktop(FileCommands):
             self.files.selection_clear(0, 'end')
             index = self.tabs.index('current')
             self.session.active = index
+            self.select_source()
             self.files.selection_set(index)
             self.files.see(index)
             self.position()
@@ -799,8 +806,9 @@ class Desktop(FileCommands):
 
     def next_error(self, event=None):
         if self.session and not self.job and self.session.issues:
-            self.status.set(self.session.jump())
+            self.session.issue = (self.session.issue + 1) % len(self.session.issues)
             issue = self.session.issues[self.session.issue]
+            self.status.set(issue.message)
             self.locate(issue.path, issue.row, issue.col, 'error')
 
     def tree(self):
@@ -838,12 +846,22 @@ class Desktop(FileCommands):
         if self.allow_files.get() and not messagebox.askyesno(
                 'Allow host file access?',
                 'This program can read, change and delete files anywhere your account can. '
-                'Only allow trusted code. Relative paths start in the project folder.',
+                'Only allow trusted code. Relative paths start in the project or source folder.',
                 default='no', parent=self.root):
             self.allow_files.set(False)
 
-    def start(self, action):
-        if self.job or not self.session or not self.session.plan:
+    def start(self, action, current=False):
+        if self.job or not self.session:
+            return
+        context = self.session
+        if current or not context.project:
+            if not self.editors:
+                return
+            context = self.single_file(self.editors[self.tabs.index('current')].buf)
+            if not context:
+                return
+        if action == 'debug' and not context.plan.debuggable:
+            self.status.set('Select Debug before starting the debugger')
             return
         self.reset()
         self.logs.select(self.views['Build'])
@@ -853,10 +871,10 @@ class Desktop(FileCommands):
             editor.text.configure(state='disabled')
         self.install_points = action == 'debug'
         self.active_points = {}
-        data = self.stdin.get('1.0', 'end-1c').encode() if self.session.plan.desktop else b''
-        self.job = Job(self.session, action, self.messages, data)
-        if self.session.plan.desktop:
-            self.job.files = self.allow_files.get()
+        data = self.stdin.get('1.0', 'end-1c').encode() if context.plan.desktop else b''
+        self.job = Job(context, action, self.messages, data)
+        if context.plan.desktop:
+            self.job.files = self.allow_files.get() and not (current and self.session.project)
             self.job.interactive = self.live_mode.get()
             self.job.arguments = self.arguments.get()
         self.controls()
@@ -1030,7 +1048,7 @@ class Desktop(FileCommands):
                     self.values.insert('end', local)
                 self.status.set('%s   /   PC %s   /   Enter a debugger command below' %
                                 (value.capitalize(), self.pc))
-                self.log('Build', self.session.build, True)
+                self.log('Build', self.job.session.build, True)
                 self.logs.select(self.inspector.boxes.get(self.inspector.tab, self.views['Debugger']))
                 self.controls()
                 self.sync_points()
@@ -1061,6 +1079,7 @@ class Desktop(FileCommands):
         self.inspector.pause()
         self.live = False
         action = self.job.action
+        s = self.job.session
         self.job = None
         self.ready = False
         for editor in self.editors:
@@ -1071,7 +1090,14 @@ class Desktop(FileCommands):
         self.clear_marks()
         self.controls()
         self.status.set(status)
-        s = self.session
+        if s is not self.session:
+            self.session.issues = s.issues
+            self.session.issue = -1
+            self.session.build = s.build
+            self.session.console = s.console
+            if not self.session.project:
+                self.session.artifact = s.artifact
+                self.select_source()
         self.log('Build', s.build, True)
         for i, issue in enumerate(s.issues):
             self.problems.insert('', 'end', str(i), text=issue.path.name,

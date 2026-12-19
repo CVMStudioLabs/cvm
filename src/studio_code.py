@@ -23,7 +23,7 @@ def check(root, plan, texts):
         if plan.desktop:
             (folder/'cvm_args.h').write_text('#define CVM_ARGC 0\n')
         flags = [f for f in plan.flags if f.startswith(('-I', '-D'))]
-        includes = ['-I' + folder.as_posix(), *flags]
+        includes = ['-I' + folder.as_posix(), *flags, '-I' + root.as_posix()]
         for flag in flags:
             if flag.startswith('-I'):
                 includes.insert(0, '-I' + (folder/Path(flag[2:]).relative_to(root)).as_posix())
@@ -91,12 +91,14 @@ class Code:
         self.busy = True
         version = self.version
         session = app.session
-        snapshot = {b.path: b.text for b in session.buffers}
+        root = session.path.parent
+        snapshot = {b.path: b.text for b in session.buffers} if session.project else {
+            session.path: session.documents[session.active].text}
         plan = session.plan
 
         def worker():
             try:
-                message, symbols = check(session.path.parent, plan, snapshot)
+                message, symbols = check(root, plan, snapshot)
             except (OSError, ValueError, subprocess.TimeoutExpired) as error:
                 message, symbols = str(error), {}
             app.messages.put(('analysis', (version, session, message, symbols)))
@@ -115,7 +117,7 @@ class Code:
     def declarations(self, word):
         if not IDENT.fullmatch(word):
             return
-        for buf in self.app.session.buffers:
+        for buf in self.app.session.buffers or self.app.session.documents:
             for m in FUNCTION.finditer(buf.text):
                 if m[1] == word:
                     yield buf, m
@@ -146,7 +148,7 @@ class Code:
         self.matches = []
         self.results.delete(0, 'end')
         if IDENT.fullmatch(word):
-            for buf in self.app.session.buffers:
+            for buf in self.app.session.buffers or self.app.session.documents:
                 for row, line in enumerate(buf.text.splitlines(), 1):
                     for m in re.finditer(r'\b' + word + r'\b', line):
                         self.matches.append((buf.path, row, m.start()+1))
@@ -162,7 +164,7 @@ class Code:
         if self.app.editors and not self.app.job:
             text = self.app.editors[self.app.session.active].text
             prefix = re.search(r'\w*$', text.get('insert linestart', 'insert'))[0]
-            names = {name for b in self.app.session.buffers for name in IDENT.findall(b.text)
+            names = {name for b in self.app.session.buffers or self.app.session.documents for name in IDENT.findall(b.text)
                      if name.startswith(prefix) and name != prefix}
             popup = tk.Menu(text, tearoff=False)
             for name in sorted(names)[:30]:
