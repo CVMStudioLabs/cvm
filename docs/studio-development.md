@@ -121,6 +121,22 @@ dialogs and clipboard behavior. Help → Copy diagnostic report puts version,
 OS, display, target and diagnostic count on the clipboard. Review before
 sharing. It excludes source, paths, arguments and console text.
 
+### Standalone acceptance walkthrough
+
+Use a disposable user configuration and the installed SDK. Follow
+[First launch](studio.md#first-launch) with a small window, then maximize it.
+
+1. Start at Welcome. Check keyboard access to New file, examples and help.
+   Run the untouched starter and the greeting. Expect exit codes 0 and 42.
+2. Save a source and edit a nested local header. Check buffers should see
+   the edits without saving. Cancel Run at the save prompt, then accept it
+   and verify the new result.
+3. Switch between two files with different arguments and input. Debug one,
+   stop and type in the editor. Confirm that the cursor returned to source.
+4. Open the offline manual, follow First launch and enlarge a screenshot.
+   Close the final tab and verify Welcome returns. Repeat with a project
+   open and verify that closing all tabs keeps the project open.
+
 ## Planned hardware workflow
 
 The current workspace targets the desktop VM and local simulation. Board discovery, physical

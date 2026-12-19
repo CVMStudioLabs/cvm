@@ -21,6 +21,24 @@ def rejected(action):
 
 def check(case, root):
     folder = root / 'project with spaces'
+    if case in ('standalone_cycle', 'standalone_scope'):
+        from studio_session import local_includes
+        folder.mkdir()
+        source = folder/'main.c'
+        header = folder/'local.h'
+        other = root/'local.h'
+        source.write_text('#include "local.h"')
+        header.write_text('#include "../local.h"')
+        other.write_text('old')
+        edits = {other: 'new'}
+        if case == 'standalone_cycle':
+            edits[header] = '#include "main.c"\n#include "../local.h"'
+            assert list(local_includes(source, source.read_text(), edits)) == [
+                (header, edits[header]), (other, 'new')]
+        else:
+            assert dict(local_includes(source, source.read_text(), edits, folder)) == {
+                header: header.read_text()}
+        return
     if case in ('standalone_outputs', 'standalone_errors', 'standalone_disk'):
         from studio_session import SingleFile, Buffer
         src = root/'program.c'

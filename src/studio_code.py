@@ -7,7 +7,7 @@ import threading
 import tkinter as tk
 
 from cvmproject import BIN, SDK
-from studio_session import diagnostics
+from studio_session import diagnostics, local_includes
 
 IDENT = re.compile(r'[A-Za-z_]\w*')
 FUNCTION = re.compile(r'^[ \t]*(?:[A-Za-z_]\w*[ \t*]+)+([A-Za-z_]\w*)\s*\([^;{}]*\)\s*\{', re.M)
@@ -106,10 +106,17 @@ class Code:
         root = session.path.parent
         snapshot = {b.path: b.text for b in session.buffers} if session.project else {
             session.path: session.documents[session.active].text}
+        source = session.path
+        edits = {} if session.project else {
+            b.path: b.text for b in session.documents
+            if b.dirty and not b.untitled and b.path != source and root in b.path.parents}
         plan = session.plan
 
         def worker():
             try:
+                if edits:
+                    # Copy intermediate headers too so nested includes stay in the snapshot.
+                    snapshot.update(local_includes(source, snapshot[source], edits, root))
                 message, symbols = check(root, plan, snapshot)
             except (OSError, ValueError, subprocess.TimeoutExpired) as error:
                 message, symbols = str(error), {}

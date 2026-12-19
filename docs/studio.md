@@ -6,7 +6,7 @@ The screenshots show Studio on Linux. The numbered labels are annotations.
 
 ## Contents
 
-Start with [one file and no project](#working-with-individual-files) or
+Explore [First launch](#first-launch), start with [one file and no project](#working-with-individual-files) or
 choose a [startup mode](#startup-and-layout).
 
 1. [Start Studio and explore the workspace](#desktop-quick-start)
@@ -43,9 +43,26 @@ Keep the installed files together. See [package instructions](packaging.md)
 for system requirements and [building the SDK](studio-development.md#building-studio)
 for a source checkout. Use **Help → About** to identify your version.
 
+### First launch
+
+![Welcome with file and project actions, examples and recent work.](images/studio-welcome.png)
+
+Choose **New file** (1) to try a program immediately. Use **Open file**
+for an existing source. The project buttons (2) are for programs with a
+project definition. **Browse examples** (3) opens the sample catalog.
+Recent files and projects (4) fill in as you work.
+
+![A new C file with the cursor inside main and Program input in the sidebar.](images/studio-starter.png)
+
+Check that **Desktop VM** (1) is selected. Start typing at the cursor (2)
+or press **F5** to run the starter unchanged. It prints nothing and exits
+with code zero. **Program input** (3) opens the argument and input fields.
+The untitled tab (4) stays open after a run. To change the starter, see
+[new file contents](#new-file-contents).
+
 ### Try a program without a project
 
-1. Choose **File → New file** in a fresh window. Check for **Standalone
+1. Use the starter tab or choose **File → New file**. Check for **Standalone
    files** (1) in the header. If a project is active, close it first.
 2. Replace the starter text with the short program below. Press **F5** (2) to run the untitled
    tab (3). The asterisk means your edits still need saving.
@@ -442,6 +459,8 @@ diagnostic or Build if the failure has no source location.
 
 After an idle edit, Studio checks a temporary copy of the active standalone
 source or the project's sources and headers with the SDK preprocessor, scanner, parser and code generator.
+For a saved standalone source, Check also uses edited local headers reached
+through quoted includes inside the source folder. It leaves them unsaved.
 Open the Check output tab for messages or choose Build → Check buffers. Changes made while
 a check runs invalidate its results. Use Build for linker diagnostics,
 optimization settings, warnings and a verified image.
@@ -753,6 +772,7 @@ are dimmed. The application menu on macOS contains Preferences and Quit.
 
 | Command | Use |
 | --- | --- |
+| New header file | Start a blank header. Save it with a .h extension before including it. |
 | New file / Open file | Create an untitled C file or open a document without changing project membership. |
 | Open recent / Open examples | Revisit files and projects or start an editable example copy. |
 | Close file / Close all files | Close tabs, prompting for unsaved changes. Project members stay in the build. |

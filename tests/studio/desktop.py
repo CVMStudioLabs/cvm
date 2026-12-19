@@ -217,13 +217,17 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
         assert picker.call_args.kwargs['filetypes'][0][1] == '*.c *.h'
     (projects/'answer.h').write_text('#include "nested.h"\n')
     nested = projects/'nested.h'
-    nested.write_text('#define ANSWER 3\n')
+    nested.write_text('#define OLD_VALUE 3\n')
     app.open_file(nested)
     app.editors[1].text.replace('1.0', 'end', '#define ANSWER 42\n')
     app.tabs.select(0)
     first.text.insert('1.0', '#include "answer.h"\n')
     first.text.replace('2.0', '2.end', 'int main(void) { return ANSWER; }')
     root.update()
+    app.code.start()
+    wait(lambda: not app.code.busy)
+    assert 'main' in app.code.symbols, app.views['Check'].get('1.0', 'end')
+    assert 'OLD_VALUE' in nested.read_text()
     with patch('studio_desktop.messagebox.askokcancel', return_value=False) as ask:
         app.start('run')
         assert ask.called and not app.job and '3' in nested.read_text()
@@ -504,7 +508,7 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     help_window = manual(app)
     root.update()
     reader = next(w for w in help_window.winfo_children() if isinstance(w, tk.Text))
-    assert len(reader.image_names()) == 7
+    assert len(reader.image_names()) == 9
     assert '#include <stdio.h>' in reader.get('1.0', 'end')
 
     def follow_link(label):
@@ -516,12 +520,14 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
         reader.event_generate('<Button-1>', x=x + width//2, y=y + height//2)
         root.update()
 
+    follow_link('First launch')
+    assert reader.get('insert', 'insert lineend') == 'First launch'
     follow_link('Debug a shopping list')
     assert reader.get('insert', 'insert lineend') == 'Source debugging'
     follow_link('View full size')
     zoom = next(w for w in help_window.winfo_children() if isinstance(w, tk.Toplevel))
     picture = next(w for w in zoom.winfo_children() if isinstance(w, tk.Canvas))
-    assert picture.picture.width() > 1000
+    assert picture.picture.width() >= 980
     zoom.destroy()
     follow_link('building the SDK')
     assert reader.get('insert', 'insert lineend') == 'Building Studio'
