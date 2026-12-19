@@ -6,9 +6,13 @@ import re
 import tkinter as tk
 from tkinter import ttk
 
+LITERAL = r'"(?:[^"\\]|\\[\s\S])*"|' r"'(?:[^'\\]|\\[\s\S])*'"
+BLOCK_TOKENS = re.compile(
+    r'/\*[\s\S]*?(?:\*/|(?P<unfinished>\Z))|//[^\n]*|' + LITERAL + r'|[{}]')
+
 TOKENS = re.compile(
-    r'(?P<comment>/\*[\s\S]*?\*/|//[^\n]*)|(?P<string>"(?:[^"\\]|\\.)*"|'
-    r"'(?:[^'\\]|\\.)*')|(?P<include>#[ \t]*\w+)|"
+    r'(?P<comment>/\*[\s\S]*?\*/|//[^\n]*)|(?P<string>' + LITERAL + r')|'
+    r'(?P<include>#[ \t]*\w+)|'
     r'(?P<keyword>\b(?:auto|break|case|char|const|continue|default|do|double|else|'
     r'enum|extern|float|for|goto|if|int|long|register|return|short|signed|sizeof|'
     r'static|struct|switch|typedef|union|unsigned|void|volatile|while)\b)|'
@@ -69,6 +73,7 @@ class Editor:
         for event, handler in app.shortcuts.items():
             t.bind(event, handler)
         t.bind('<Return>', self.newline)
+        t.bind('<braceright>', self.close_brace)
         self.gutter.bind('<Button-1>', self.toggle)
         app.tabs.add(self.frame, text=buf.path.name)
 
@@ -80,6 +85,38 @@ class Editor:
             spaces = re.match(r'[ \t]*', line).group()
             self.text.insert('insert', '\n' + spaces + (self.unit if line.rstrip().endswith('{') else ''))
             self.text.see('insert')
+        return 'break'
+
+    def close_brace(self, event):
+        """Align a leading closing brace with its block in one undo step."""
+        t = self.text
+        if self.app.job:
+            return 'break'
+        indent = t.get('insert linestart', 'insert')
+        if t.tag_ranges('sel') or not indent or indent.strip(' \t'):
+            return
+
+        # Highlight tags can lag behind typing. Read the current buffer,
+        # including any unfinished comment surrounding the insertion point.
+        source = t.get('1.0', 'insert')
+        stack = []
+        for token in BLOCK_TOKENS.finditer(source):
+            if token[0] == '{':
+                stack.append(token.start())
+            elif token[0] == '}':
+                if stack:
+                    stack.pop()
+            elif token['unfinished'] is not None:
+                return
+        if stack:
+            start = source.rfind('\n', 0, stack[-1]) + 1
+            target = re.match(r'[ \t]*', source[start:stack[-1]]).group()
+        else:
+            target = re.sub(r'(?:\t| {1,%d})$' % self.app.prefs['indent'], '', indent)
+        if len(target) >= len(indent) or not indent.startswith(target):
+            return
+        editing.replace(t, 'insert linestart', 'insert', target + '}')
+        t.see('insert')
         return 'break'
 
     def unindent(self):
