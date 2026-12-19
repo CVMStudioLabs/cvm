@@ -59,7 +59,10 @@ def main():
         root.withdraw()
         if getattr(sys, 'frozen', False):
             from cvmproject import SDK
-            notices = next((p for p in manuals() if p.name == 'notices.md'), None)
+            pages = {p.name: p for p in manuals()}
+            notices = pages.get('notices.md')
+            if 'LICENSE' not in pages or not pages['LICENSE'].read_text(encoding='utf-8').startswith('MIT License'):
+                parser.error('Missing or invalid CVM license')
             if (not (SDK/'build.txt').is_file() or not notices
                     or f'## Studio {VERSION} ' not in notices.read_text(encoding='utf-8')):
                 parser.error('Missing package identification or component inventory')

@@ -2,7 +2,8 @@
 
 Write and debug C programs on your desktop or simulate a Raspberry Pi Pico 2.
 Try a temperature sensor and OLED without buying hardware. The desktop
-packages include the toolchain, examples and offline help.
+packages include the toolchain, examples and offline help. CVM is released
+under the [MIT License](LICENSE).
 
 **[Download releases](https://github.com/embedded-vm/cvm/releases)** ·
 **[Development builds](docs/install.md#before-the-first-release)** ·

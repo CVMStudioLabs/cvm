@@ -36,7 +36,15 @@ def copy_report(app):
 
 def manuals():
     docs = ROOT / 'share/doc/cvm'
-    return sorted((docs if docs.is_dir() else ROOT/'docs').glob('*.md'))
+    if docs.is_dir():
+        license_file = docs/'LICENSE'
+    else:
+        docs = ROOT/'docs'
+        license_file = ROOT/'LICENSE'
+    pages = sorted(docs.glob('*.md'))
+    if license_file.is_file():
+        pages.append(license_file)
+    return pages
 
 
 def full_size(parent, image, title):
@@ -267,6 +275,7 @@ def install(app, menu):
     help_menu.add_command(label='Copy diagnostic report', command=lambda: copy_report(app))
     from studio_updates import check
     help_menu.add_command(label='Check for updates…', command=lambda: check(app, VERSION))
+    help_menu.add_command(label='MIT License', command=lambda: manual(app, 'LICENSE'))
     help_menu.add_command(label='Component notices', command=lambda: manual(app, 'notices'))
     help_menu.add_command(label='About', command=lambda: messagebox.showinfo(
         'CVM Studio', 'CVM Studio %s\n%s\nANSI C compiler and VM\nPython %s · Tk %s' %
