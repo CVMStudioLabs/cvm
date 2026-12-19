@@ -154,11 +154,22 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     with patch('studio_desktop.filedialog.askopenfilename', return_value=str(saved)) as picker:
         app.menus['File'].invoke('Open file…')
         assert picker.call_args.kwargs['filetypes'][0][1] == '*.c *.h'
-    (projects/'answer.h').write_text('#define ANSWER 42')
+    (projects/'answer.h').write_text('#include "nested.h"\n')
+    nested = projects/'nested.h'
+    nested.write_text('#define ANSWER 3\n')
+    app.open_file(nested)
+    app.editors[1].text.replace('1.0', 'end', '#define ANSWER 42\n')
+    app.tabs.select(0)
     first.text.insert('1.0', '#include "answer.h"\n')
     first.text.replace('2.0', '2.end', 'int main(void) { return ANSWER; }')
     root.update()
-    run('run')
+    with patch('studio_desktop.messagebox.askokcancel', return_value=False) as ask:
+        app.start('run')
+        assert ask.called and not app.job and '3' in nested.read_text()
+    with patch('studio_desktop.messagebox.askokcancel', return_value=True):
+        run('run')
+    assert '42' in nested.read_text()
+    app.close_files('others')
     assert app.status.get() == 'Guest exit 42', app.session.build
     run('build')
     assert app.session.artifact.exists()

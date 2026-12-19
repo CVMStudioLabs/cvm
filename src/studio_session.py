@@ -410,10 +410,14 @@ class Session(Documents):
                     path.unlink()
         return image, receipt
 
-    def build_summary(self, started):
+    def build_summary(self, started, failed=False):
         self.issues = list(diagnostics(self.build))
         warnings = sum('warning:' in item.message.lower() for item in self.issues)
-        errors = sum('error:' in item.message.lower() for item in self.issues)
+        # Linker and verifier failures may have no source location.
+        errors = sum('error:' in line.lower() or line.startswith('undefined symbol:')
+                     for line in self.build.splitlines())
+        if failed and not errors:
+            errors = 1
         self.build += '\nBuild time %.3f s   %d warnings   %d errors   %d source diagnostics\n' % (
             time.monotonic() - started, warnings, errors, len(self.issues))
 
@@ -451,7 +455,7 @@ class Session(Documents):
                 result = run(command, capture_output=True, stdin=subprocess.DEVNULL)
                 self.build += decode(result.stderr)
                 if result.returncode:
-                    self.build_summary(started)
+                    self.build_summary(started, failed=True)
                     return 'Build failed'
             self.resources = dict(line.split() for line in decode(result.stdout).splitlines())
             self.build += 'Verified ' + self.resources['checksum'] + '\n' + decode(result.stdout)
