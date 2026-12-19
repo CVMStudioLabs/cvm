@@ -55,18 +55,21 @@ def defaults():
     return read_settings(path)
 
 
-def new_project(folder, target=None):
+def new_project(folder, target=None, mode=None, sources=None):
     """Snapshot user defaults. A requested starting target takes precedence."""
     settings = defaults()
     if target:
         settings['board'] = target
+    if mode:
+        settings['build_type'] = mode
     board = settings.get('board', 'vm')
     template = 'desktop' if board == 'vm' else 'hello'
     # Stage the project so malformed defaults cannot leave a partial project.
     require(not folder.exists(), 'Choose a new project directory')
     folder.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=folder.parent) as work:
-        path = create(template, Path(work)/'project')
+        stage = Path(work)/'project'
+        path = create(template, stage) if sources is None else import_project(stage, sources)
         save_json(local_settings(path), settings)
         project(str(path), catalog(SDK))
         path.parent.rename(folder)
