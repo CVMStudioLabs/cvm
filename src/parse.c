@@ -7,7 +7,7 @@
 #include <limits.h>
 #include <setjmp.h>
 
-static int debug;
+static int debug, link_locations;
 static int errors, limit = 20, quiet;
 static Node *last_error;
 static jmp_buf *recovery;
@@ -388,6 +388,7 @@ static Node *stmt(void) {
   Node *start = tok, *n = statement();
   n->file = start->file;
   n->source_line = start->source_line;
+  n->column = start->column;
   return n;
 }
 static Node *statement(void) {
@@ -453,9 +454,11 @@ static Node *statement(void) {
       need(":");
       n->b = stmt();
       return n;
-    } else if (IS(n, "goto"))
+    } else if (IS(n, "goto")) {
+      if (link_locations)
+        n->b = tok;
       n->s = id();
-    else if (IS(n, "return")) {
+    } else if (IS(n, "return")) {
       if (!at(";"))
         n->a = expr(1);
     } else if (!IS(n, "break") && !IS(n, "continue"))
@@ -534,6 +537,7 @@ static Node *guard(enum Context context) {
   }
   result->file = start->file;
   result->source_line = start->source_line;
+  result->column = start->column;
   recovery = outer;
   /* A malformed item must not stall a list. Parameters can be empty
      on failure because their comma or closing parenthesis belongs to the
@@ -545,7 +549,9 @@ static Node *guard(enum Context context) {
 
 static void write_tree(Node *n) {
   for (; n; n = n->next) {
-    if (debug && n->file)
+    if (link_locations && n->file && (IS(n, "id") || IS(n, "label")))
+      printf("@%d:%d %s\n", n->source_line, n->column, n->file);
+    else if (debug && n->file)
       printf("@%d %s\n", n->source_line, n->file);
     printf("%d %s %s\n", n->line, n->kind, n->s);
     write_tree(n->a);
@@ -597,6 +603,8 @@ int main(int argc, char **argv) {
   for (i = 1; i < argc; i++) {
     if (EQS(argv[i], "-g"))
       debug = 1;
+    else if (EQS(argv[i], "--link-locations"))
+      link_locations = 1;
     else if (EQS(argv[i], "--partial"))
       partial = 1;
     else if (EQS(argv[i], "--max-errors") && i + 1 < argc)
@@ -606,7 +614,7 @@ int main(int argc, char **argv) {
       if (!map)
         error("cannot open source map");
     } else
-      error("usage: cvmparse [--locations path] [--max-errors N] [--partial]");
+      error("usage: cvmparse [-g] [--link-locations] [--locations path] [--max-errors N] [--partial]");
   }
   while (fgets(buf, sizeof buf, stdin)) {
     if (sscanf(buf, "%d:%d %15s %n", &line_no, &col, kind, &pos) != 3) {

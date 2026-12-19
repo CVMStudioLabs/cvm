@@ -16,7 +16,7 @@ def stage(name, args, data=b''):
                           check=True).stdout
 
 
-def compile_unit(source, flags, folder, debug):
+def compile_unit(source, flags, folder, debug, sites=True):
     # Forward slashes keep the same include and source-map paths on every host.
     locations = (folder/'locations').as_posix()
     include = ['-I' + Path(s[2:]).as_posix() for s in flags if s.startswith('-I')]
@@ -25,7 +25,8 @@ def compile_unit(source, flags, folder, debug):
                                   locations, *include])
     tokens = stage('cvmscan', [], source_text)
     symbols = ['-g'] if debug else []
-    tree = stage('cvmparse', [*symbols, '--locations', locations], tokens)
+    mapping = ['--link-locations'] if sites else []
+    tree = stage('cvmparse', [*symbols, *mapping, '--locations', locations], tokens)
     options = [s for s in flags if s in ('-Werror', '-O0', '-O1', '-O2', '-mcvm1', '-mcvm2')]
     if '-Wall' in flags or '-Wshadow' in flags:
         options.append('-Wshadow')
@@ -37,7 +38,7 @@ def build(args, folder):
         flags = ['-DCVM_NO_FLOAT'] if os.getenv('CVM_FLOAT') == 'OFF' else []
         if Path(args[1]).name == 'libfixed_hal.cva':
             flags.append('-DCVM_FIXED_HAL')
-        objects = [compile_unit(Path(name), flags, folder, False) for name in args[2:]]
+        objects = [compile_unit(Path(name), flags, folder, False, sites=False) for name in args[2:]]
         Path(args[1]).write_bytes(b'CVA1\n' + b''.join(objects))
         return
     image = Path(args[-1])

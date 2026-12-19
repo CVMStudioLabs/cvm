@@ -53,7 +53,7 @@ static Value real_immediate(double value, Type *type) {
       printf("D %s 8\n", name);
       real_data(0, value, type);
     }
-    return val(addr(name), type);
+    return val(addr(name, NULL), type);
   }
 }
 

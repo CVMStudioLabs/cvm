@@ -179,6 +179,12 @@ program(volatile_word 3)
 program(mutable_copy 81)
 program(dead_division 125 TRAP "division by zero")
 
+foreach(case call_O0 call_O1 call_O2 call_legacy functions globals initializer data macro jump
+             archive legacy_object no_entry image bad_record)
+  add_test(NAME linker.${case} COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/link/check.sh" "${case}")
+  set_tests_properties(linker.${case} PROPERTIES LABELS "linker" TIMEOUT 10)
+endforeach()
+
 foreach(case deps shadow include_order include_spaces quoted nostdinc macros syntax_only
              library_path library bad_opt fold reuse volatile profile_io
              resources limits budget verify profile_trap profile_totals legacy mixed_objects compact_calls wide_target)

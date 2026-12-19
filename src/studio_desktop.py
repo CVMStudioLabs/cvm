@@ -192,8 +192,8 @@ class Desktop(FileCommands):
         self.views['Build'].bind('<Double-1>', self.next_error)
         self.problems = ttk.Treeview(self.logs, columns=('line', 'message'), height=5)
         self.problems.heading('#0', text='File')
-        self.problems.heading('line', text='Line')
-        self.problems.column('line', width=65, stretch=False)
+        self.problems.heading('line', text='Line:Col')
+        self.problems.column('line', width=88, stretch=False)
         self.problems.heading('message', text='Diagnostic')
         self.problems.bind('<Double-1>', self.problem)
         self.problems.bind('<Return>', self.problem)
@@ -1002,12 +1002,20 @@ class Desktop(FileCommands):
         view.see('end')
         view.configure(state='disabled')
 
+    def diagnostic_name(self, path):
+        if self.session and self.session.project:
+            try:
+                return str(path.relative_to(self.session.path.parent))
+            except ValueError:
+                return str(path)
+        return path.name
+
     def display_issues(self, issues, origin='Build'):
         self.problems.delete(*self.problems.get_children())
         self.problems.heading('message', text=origin + ' diagnostic')
         for i, issue in enumerate(issues):
-            self.problems.insert('', 'end', str(i), text=issue.path.name,
-                                 values=(issue.row, issue.message))
+            self.problems.insert('', 'end', str(i), text=self.diagnostic_name(issue.path),
+                                 values=('%d:%d' % (issue.row, issue.col), issue.message))
 
     def reset(self):
         self.display_issues([])
@@ -1040,7 +1048,12 @@ class Desktop(FileCommands):
         for editor in self.editors:
             if path == editor.buf.path and line:
                 self.tabs.select(editor.frame)
-                pos = '%d.%d' % (line, col-1)
+                offset = col - 1
+                if tag == 'error' and offset:
+                    # Preprocessor columns count bytes. Tk indexes characters.
+                    text = editor.text.get('%d.0' % line, '%d.end' % line)
+                    offset = len(text.encode('utf-8')[:offset].decode('utf-8', 'ignore'))
+                pos = '%d.%d' % (line, offset)
                 editor.text.tag_add(tag, '%d.0' % line, '%d.end+1c' % line)
                 editor.text.mark_set('insert', pos)
                 editor.text.see(pos)
@@ -1052,8 +1065,24 @@ class Desktop(FileCommands):
                 self.session.issue = 0
             self.session.issue = (self.session.issue + direction) % len(self.session.issues)
             issue = self.session.issues[self.session.issue]
-            self.locate(issue.path, issue.row, issue.col, 'error')
-            self.status_path = issue.path
+            path = issue.path
+            if path.is_absolute():
+                try:
+                    path = path.resolve()
+                    # A quoted header can be part of the build without being
+                    # listed in the manifest. Stay inside the active project.
+                    if (self.session.project and path.suffix == '.h'
+                            and self.session.path.parent in path.parents
+                            and not any(b.path == path for b in self.rows) and path.is_file()):
+                        self.open_file(path)
+                except (OSError, RuntimeError):
+                    pass
+            self.locate(path, issue.row, issue.col, 'error')
+            # Reopening a closed file schedules a frontend check. Its result
+            # would erase the linker diagnostics even though no edit occurred.
+            if self.session.project:
+                self.code.invalidate()
+            self.status_path = path
             self.status.set(issue.message)
 
     def tree(self):

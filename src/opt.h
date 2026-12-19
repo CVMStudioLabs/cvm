@@ -8,6 +8,7 @@ struct Record {
   Word a, b, c;
   char *label, *file, *function;
   int line;
+  struct Node *site; /* Identifier for a definition or relocation. */
   Record *next;
 };
 /* Internal markers, never serialized as instructions. */

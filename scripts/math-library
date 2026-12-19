@@ -7,7 +7,7 @@ set --
 for source in libraries/math/*.c src/runtime/errno.c; do
     unit=${source##*/}
     obj=build/math/${unit%.c}.cvo
-    bin/cvmcc -c "$source" -o "$obj"
+    bin/cvmcc -fno-link-locations -c "$source" -o "$obj"
     set -- "$@" "$obj"
 done
 bin/cvmar lib/libm.cva "$@"
