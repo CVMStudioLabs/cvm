@@ -4,11 +4,12 @@ import argparse
 from pathlib import Path
 import sys
 
-from cvmproject import VERSION
-from studio_session import EXAMPLES, create, new_project
+import studio_health
 
 
 def main():
+    from cvmproject import VERSION
+    from studio_session import EXAMPLES, create, new_project
     if getattr(sys, 'frozen', False) and sys.argv[1:2] == ['--studio-build']:
         import studio_build
         sys.argv.pop(1)
@@ -29,6 +30,9 @@ def main():
         except (ValueError, TypeError, OSError, RecursionError) as error:
             parser.error(str(error))
         return
+    issues = studio_health.problems()
+    if issues:
+        return studio_health.startup_error('\n'.join(issues))
     try:
         import tkinter as tk
         from studio_desktop import Desktop
@@ -82,4 +86,7 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    try:
+        sys.exit(main())
+    except (OSError, ValueError, ImportError) as error:
+        sys.exit(studio_health.startup_error(str(error)))

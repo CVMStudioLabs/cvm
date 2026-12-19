@@ -1366,3 +1366,11 @@ in older projects when including `hal/board.h` so unused helpers do not
 require extra native services. Verification still rejects calls to missing
 services. Pico 2 supports toggling its onboard LED but has no mapped
 `CVM_GPIO_GET` input. Check the target and service ID in Build output.
+
+### Check installation
+
+Choose **Help → Check installation** to check native tool versions, required
+files and writable folders. This stays offline. Use **Copy diagnostic report**
+for a summary of your environment. For an incomplete download, extract the
+whole package again into a fresh folder. If the launcher itself cannot start,
+use the [package troubleshooting guide](packaging.md).
