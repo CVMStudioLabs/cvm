@@ -1,5 +1,6 @@
 """Build and smoke-test a native offline Studio bundle from a CMake install."""
 import argparse
+from compatibility import MACOS, check_app
 from pathlib import Path
 import platform
 import plistlib
@@ -72,11 +73,13 @@ def package(sdk, output, runtime):
         if mac:
             plist = app/'Contents/Info.plist'
             info = plistlib.loads(plist.read_bytes())
-            info.update(CFBundleVersion=numeric, CFBundleShortVersionString=numeric,
+            info.update(LSMinimumSystemVersion=MACOS, CFBundleVersion=numeric, CFBundleShortVersionString=numeric,
                         CVMVersion=version)
             plist.write_bytes(plistlib.dumps(info))
             run('codesign', '--force', '--deep', '--sign', '-', app)
         exe = (app/'Contents/MacOS' if mac else app)/('CVMStudio.exe' if win else 'CVMStudio')
+        if not win:
+            check_app(app)
         run(exe, '--self-test')
         if win:
             shutil.make_archive(str(output/name), 'zip', app.parent, app.name)
