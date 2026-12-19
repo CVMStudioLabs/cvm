@@ -314,6 +314,13 @@ file on the Desktop VM with host file access disabled in a project.
 
 ## Managing a project
 
+Build, Run and Debug also check for unsaved files outside the member list
+reached by literal quoted includes, including nested headers and configured
+include folders. Save the listed dependencies or cancel. Inactive conditional
+includes can trigger this prompt. Check buffers uses edits under the project
+folder without saving them. Adding a header to the project makes it part of
+the normal project save operation.
+
 A tab represents an open document. Project membership determines which files
 are built. Removing a member keeps its file on disk and its open tab available.
 Use **Project → Project tree** to return to a member.

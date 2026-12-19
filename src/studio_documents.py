@@ -7,18 +7,26 @@ from tkinter import filedialog, messagebox
 
 import studio_editing as editing
 import studio_workspace as workspace
-from studio_session import Buffer, Documents, SingleFile, local_includes
+from studio_session import Buffer, Documents, SingleFile, local_includes, include_dirs
 
 TYPES = [('C sources and headers', '*.c *.h'), ('All files', '*')]
 
 
-def edited_includes(source, documents):
-    """Return only the open dependencies that need saving before a build."""
-    opened = {b.path: b for b in documents if not b.untitled and b.dirty and b is not source}
-    if not opened:
+def edited_includes(context, documents):
+    """Project members already save on build. Prompt for other dependencies."""
+    pending = {b.path: b for b in documents
+               if b.dirty and not b.untitled and b not in context.buffers}
+    if not pending:
         return []
-    edits = {p: b.text for p, b in opened.items()}
-    return [opened[p] for p, _ in local_includes(source.path, source.text, edits) if p in opened]
+    edits = {b.path: b.text for b in documents if not b.untitled}
+    found = {}
+    for source in context.buffers:
+        if source.path in context.plan.sources:
+            for path, _ in local_includes(source.path, source.text, edits,
+                                          directories=include_dirs(context.plan)):
+                if path in pending:
+                    found[path] = pending[path]
+    return list(found.values())
 
 
 class FileCommands:
@@ -65,7 +73,7 @@ class FileCommands:
             self.status.set('Cannot prepare file: ' + str(error))
 
     def save_includes(self, context):
-        dirty = edited_includes(context.buffers[0], self.session.documents)
+        dirty = edited_includes(context, self.session.documents)
         if not dirty:
             return True
         names = '\n'.join(str(b.path) for b in dirty)

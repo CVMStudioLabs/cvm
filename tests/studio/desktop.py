@@ -371,6 +371,27 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     prefs.fill(workspace.DEFAULTS)
     prefs.save()
     assert app.prefs['project_directory'] == '~/CVM'
+    app.load(create('desktop', base/'dependencies'))
+    root.update()
+    folder = app.session.path.parent
+    dep = folder/'value.h'
+    dep.write_text('#define OLD 60\n')
+    (folder/'nested.h').write_text('#include "value.h"\n')
+    app.editors[0].text.replace('1.0', 'end',
+        '#include "nested.h"\nint main(void) { return VALUE; }\n')
+    app.open_file(dep)
+    root.update()
+    app.editors[1].text.replace('1.0', 'end', '#define VALUE 30\n')
+    root.update()
+    app.code.start()
+    wait(lambda: not app.code.busy)
+    assert 'main' in app.code.symbols
+    with patch('studio_desktop.messagebox.askokcancel', return_value=False) as prompt:
+        app.start('debug')
+        assert prompt.called and not app.job and 'OLD' in dep.read_text()
+    with patch('studio_desktop.messagebox.askokcancel', return_value=True):
+        run('run')
+    assert app.status.get().endswith('exit code 30') and '30' in dep.read_text()
     # Exercise a cross-file stop in each installed Desktop VM template.
     for name, module, statement in [
             ('resistor', 'bands.c', 'ohms /= 10;'),

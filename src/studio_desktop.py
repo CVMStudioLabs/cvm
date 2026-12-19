@@ -1036,7 +1036,7 @@ class Desktop(FileCommands):
             context = self.single_file(self.editors[self.tabs.index('current')].buf)
             if not context:
                 return
-        if not context.project and action != 'clean' and not self.save_includes(context):
+        if action != 'clean' and not self.save_includes(context):
             return
         if action == 'debug' and not context.plan.debuggable:
             self.status.set('Select Debug before starting the debugger')
