@@ -223,6 +223,12 @@ close keeps the tabs open. Open a project JSON with **Project → Open project**
 
 ### Tabs and recovery
 
+Studio adds parent folders to distinguish matching filenames. Look in the
+title bar for an asterisk marking edited text and in the status bar for the
+path when switching files. The first Save As creates the default folder if
+needed. In a project it starts in the project directory.
+
+After stopping Debug you can type in the active editor immediately.
 Use the × on a document tab or middle-click it to close. Right-click for
 **Close others** or **Close all**. Hover to see the full path. The sidebar
 lists all project members, even when closed. Select a member to reopen it.

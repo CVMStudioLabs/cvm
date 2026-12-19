@@ -765,11 +765,12 @@ class Desktop(FileCommands):
         self.tabs.configure(style='Documents.TNotebook' if self.session.documents else 'TNotebook')
         self.rows = list(self.session.buffers)
         self.rows.extend(b for b in self.session.documents if b not in self.rows)
+        self.titles = self.document_titles()
         for buf in self.rows:
             prefix = '↗ ' if self.session.project and buf not in self.session.buffers else ''
-            self.files.insert('end', prefix + self.session.title(buf))
+            self.files.insert('end', prefix + self.titles[buf])
         for buf in self.session.documents:
-            title = self.session.title(buf)
+            title = self.titles[buf]
             editor = kept.get(buf)
             if editor:
                 self.tabs.add(editor.frame, text=title)
@@ -785,6 +786,8 @@ class Desktop(FileCommands):
             self.tabs.add(self.welcome, text='Welcome')
             self.root.title('CVM Studio — ' + self.project.get())
             self.location.set('')
+            self.status_path = None
+            self.status.set('Choose a project member' if self.session.project else 'Create or open a file')
 
     def show_document(self, buf):
         self.session.show(buf)
@@ -852,14 +855,19 @@ class Desktop(FileCommands):
             row = self.rows.index(self.editors[index].buf)
             self.files.selection_set(row)
             self.files.see(row)
-            self.root.title('CVM Studio — ' + self.project.get() + ' — ' + self.editors[index].buf.path.name)
+            buf = self.editors[index].buf
+            if not self.job and getattr(self, 'status_path', None) != buf.path:
+                self.status.set('Unsaved document · ' + buf.path.name if buf.untitled else str(buf.path))
+            self.status_path = buf.path
+            self.update_title()
             self.position()
             self.findbar.count()
 
     def labels(self):
         self.position()
+        self.update_title()
         for editor in self.editors:
-            title = self.session.title(editor.buf)
+            title = self.titles[editor.buf]
             self.tabs.tab(editor.frame, text=title + (' *' if editor.buf.dirty else ''))
 
     def save(self):
@@ -995,6 +1003,7 @@ class Desktop(FileCommands):
         self.pending = []
         for editor in self.editors:
             editor.text.configure(state='disabled')
+        self.step_focus = False
         self.install_points = action == 'debug'
         self.active_points = {}
         data = self.stdin.get('1.0', 'end-1c').encode() if context.plan.desktop else b''
@@ -1080,6 +1089,7 @@ class Desktop(FileCommands):
         if len(command.encode()) > 253 or '\n' in command or '\r' in command:
             self.status.set('Command must be one line, at most 253 bytes')
             return
+        self.step_focus = command in ('step', 'next', 'finish', 'si') and self.root.focus_get() != self.entry
         self.entry.delete(0, 'end')
         self.ready = False
         self.controls()
@@ -1180,6 +1190,8 @@ class Desktop(FileCommands):
                 self.sync_points()
                 if self.pending:
                     self.send(self.pending.pop(0))
+                elif self.step_focus and self.editors:
+                    self.editors[self.tabs.index('current')].text.focus_set()
                 else:
                     self.entry.focus_set()
         self.root.after(30, self.poll)
@@ -1216,6 +1228,8 @@ class Desktop(FileCommands):
         self.clear_marks()
         self.controls()
         self.status.set(status)
+        if self.editors and (action == 'debug' or self.root.focus_get() == self.entry):
+            self.editors[self.tabs.index('current')].text.focus_set()
         if s is not self.session:
             editing.discard(self, [e for e in self.editors if e.buf in s.buffers and not e.buf.dirty])
             self.session.issues = s.issues
