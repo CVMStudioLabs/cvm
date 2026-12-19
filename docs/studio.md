@@ -613,6 +613,10 @@ See [Desktop C library](libc.md#desktop-files) for supported file operations.
 
 ## Source debugging
 
+Choose Debug as the build type before starting. During execution the build
+configuration stays locked. Browse other sources from the sidebar, tabs or
+project tree. All remain read-only until Stop, including newly opened tabs.
+
 ### Follow the first purchase
 
 Use an unmodified **parts** project. If you have already edited the example,

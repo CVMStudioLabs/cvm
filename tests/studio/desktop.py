@@ -134,6 +134,8 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     actions = [b for b in start_panel.winfo_children() if isinstance(b, ttk.Button)]
     assert all(b.winfo_ismapped() and b.winfo_y()+b.winfo_height() <= start_panel.winfo_height()
                for b in actions) and len(actions) == 7
+    assert app.menus['Build'].entrycget('Build type', 'state') == 'disabled'
+    app.build_choices['Build type'].invoke('Release')
     actions[0].invoke()
     root.update()
     assert app.editors[0].text.index('insert') == '3.2'
@@ -392,6 +394,23 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     with patch('studio_desktop.messagebox.askokcancel', return_value=True):
         run('run')
     assert app.status.get().endswith('exit code 30') and '30' in dep.read_text()
+    build_menu = app.menus['Build']
+    assert build_menu.entrycget('Build type', 'state') == 'normal'
+    app.tabs.select(0)
+    root.update()
+    app.close_files()
+    root.update()
+    app.start('debug')
+    wait(lambda: app.ready)
+    assert app.editors[-1].text.cget('state') == 'disabled'
+    assert build_menu.entrycget('Build type', 'state') == 'disabled'
+    app.build_choices['Build type'].invoke('Release')
+    assert app.session.plan.build_type == 'Debug'
+    app.stop()
+    wait(lambda: not app.job)
+    assert app.editors[-1].text.cget('state') == 'normal'
+    app.build_choices['Build type'].invoke('Release')
+    assert app.menus['Debug'].entrycget('Start debugging', 'state') == 'disabled'
     # Exercise a cross-file stop in each installed Desktop VM template.
     for name, module, statement in [
             ('resistor', 'bands.c', 'ohms /= 10;'),

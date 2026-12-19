@@ -285,9 +285,11 @@ class Desktop(FileCommands):
         command(build, 'Next diagnostic', self.next_error, keys['Next error'])
         command(build, 'Previous diagnostic', lambda: self.next_error(direction=-1), 'Shift+F8')
         build.add_separator()
+        self.build_choices = {}
         for label, var, choices in [('Build type', self.mode, ('Debug', 'Release')),
                                     ('Target', self.board, TARGETS)]:
             sub = submenu(build, label)
+            self.build_choices[label] = sub
             for value in choices:
                 sub.add_radiobutton(label=value, variable=var, value=value, command=self.configure)
         # Text class bindings on X11 edit the buffer before toplevel bindings.
@@ -510,12 +512,57 @@ class Desktop(FileCommands):
             elif name == 'Stop':
                 enabled = not idle
             button.configure(state='normal' if enabled else 'disabled')
+        self.menu_states(idle)
         for widget in (self.spin, self.apply):
             widget.configure(state='normal' if self.ready and
                              {'tmp102', 'emc2101'}.intersection(self.session.plan.devices) else 'disabled')
         self.entry.configure(state='normal' if self.ready or self.live else 'disabled')
         for widget in (self.event,):
             widget.configure(state='normal' if self.ready else 'disabled')
+
+    def menu_states(self, idle):
+        """Use the same execution state for menu commands and toolbar actions."""
+        def enable(menu, names, allowed):
+            for name in names:
+                menu.entryconfigure(name, state='normal' if allowed else 'disabled')
+
+        project = self.session and self.session.project
+        buildable = idle and self.session and self.session.plan
+        build = self.menus['Build']
+        enable(build, ('Check buffers', 'Build', 'Rebuild', 'Clean', 'Run', 'Build type'), buildable)
+        enable(build, ('Target',), idle and project)
+        for name, menu in self.build_choices.items():
+            allowed = buildable if name == 'Build type' else idle and project
+            enable(menu, range(menu.index('end') + 1), allowed)
+        enable(build, ('Run current file',), idle and self.editors)
+        enable(build, ('Stop',), not idle)
+        debug = self.menus['Debug']
+        for i in range(debug.index('end') + 1):
+            if debug.type(i) == 'separator':
+                continue
+            name = debug.entrycget(i, 'label')
+            allowed = self.ready
+            if name == 'Start debugging':
+                allowed = self.buttons['Debug'].instate(['!disabled'])
+            elif name == 'Stop':
+                allowed = not idle
+            elif name == 'Pause':
+                allowed = not idle and self.job.action == 'debug' and not self.ready
+            elif name in ('Toggle breakpoint', 'Clear all breakpoints'):
+                allowed = idle and self.editors
+            enable(debug, (i,), allowed)
+        files = self.menus['File']
+        enable(files, ('New file', 'New header file', 'Open file…', 'Open examples'), idle)
+        enable(files, ('Close file', 'Close all files', 'Save', 'Save as…', 'Save all',
+                       'Reload from disk'), idle and self.editors)
+        menu = self.menus['Project']
+        enable(menu, ('New project…', 'Open project…', 'Open recent project'), idle)
+        enable(menu, ('Project tree…',), project)
+        enable(menu, ('New file…', 'Add existing file…', 'Close project', 'Project settings…'),
+               idle and project)
+        enable(menu, ('Add current file', 'Rename current file…', 'Remove from project…'),
+               idle and project and self.editors)
+        enable(menu, ('Create project from file…',), idle and self.editors)
 
     def confirm(self, exclude=None):
         if self.job:
@@ -760,6 +807,8 @@ class Desktop(FileCommands):
             self.status.set('Open a project and stop execution to edit its settings')
 
     def configure(self, event=None):
+        if self.job or not self.session or not self.session.plan:
+            return
         if not self.session.project:
             self.editors[self.tabs.index('current')].buf.execution.mode = self.mode.get()
             self.select_source()
@@ -808,6 +857,8 @@ class Desktop(FileCommands):
                 self.tabs.add(editor.frame, text=title)
             else:
                 editor = Editor(self, buf)
+                if self.job:
+                    editor.text.configure(state='disabled')
             self.editors.append(editor)
         self.labels()
         if self.editors:
@@ -877,8 +928,7 @@ class Desktop(FileCommands):
     def switch_file(self, event):
         if self.files.curselection():
             index = self.files.curselection()[0]
-            if not self.job:
-                self.show_document(self.rows[index])
+            self.show_document(self.rows[index])
 
     def tab_changed(self, event):
         if self.editors and self.tabs.select():
