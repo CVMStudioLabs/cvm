@@ -20,6 +20,11 @@ class Inspector:
         self.boxes['frame'].bind('<Return>', self.frame)
         debug = tk.Menu(menu, tearoff=False)
         menu.add_cascade(label='Debug', menu=debug)
+        for name, action in [('Start debugging', 'Debug'), ('Continue', 'Continue'),
+                             ('Stop', 'Stop'), ('Step over', 'Next'), ('Step into', 'Step')]:
+            debug.add_command(label=name, accelerator=app.prefs['keys'].get(action, ''),
+                              command=app.buttons[action].invoke)
+        debug.add_separator()
         debug.add_command(label='Watch selected local', command=self.watch_local)
         for name, fn in [('Pause', self.pause), ('Run to cursor', lambda: self.location('until')),
                          ('Conditional breakpoint…', lambda: self.location('break')),

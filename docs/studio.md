@@ -42,7 +42,7 @@ for a source checkout. Use **Help → About** to identify your version.
 
 ### Run a working example
 
-1. Choose **Examples → parts**. Studio creates an editable copy in your
+1. Choose **File → Open examples → parts**. Studio creates an editable copy in your
    [project folder](#default-project-folder). Later visits reopen that copy.
 2. Check that **Target** shows **Desktop VM** and **Build type** shows **Debug**.
 3. Press **F5**. In the unmodified example, **Console** ends with
@@ -79,7 +79,7 @@ Use **Top** to return to the contents. Choose **View full size** below a screens
 Build a small unit converter. You will edit a file, verify the output,
 fix a compiler error and step into a function.
 
-1. Choose **File → New Desktop VM project**. Enter `minutes` as a new
+1. Choose **Project → New project → Desktop VM**. Enter `minutes` as a new
    folder name. Studio creates `project.json` and opens `main.c`.
 2. Select **Debug** in the build type selector. Replace the contents of
    `main.c` with the following program. Save with Ctrl+S or Command+S.
@@ -118,17 +118,17 @@ The missing semicolon belongs immediately after the 7 on line 8 (3).
    by clicking its line number again.
 
 Build, Run and Debug save **all** edited files. To check syntax without
-saving, use **Source → Check buffers**. To resume later, open
-`minutes/project.json` using **File → Open** or choose it under **Recent**.
+saving, use **Build → Check buffers**. To resume later, open
+`minutes/project.json` using **Project → Open project** or choose it under **Recent**.
 
 ### Three multi-file desktop examples
 
-Choose **Examples → resistor**, **parts** or **maze**. Each opens a working
+Choose **File → Open examples → resistor**, **parts** or **maze**. Each opens a working
 copy in your [project folder](#default-project-folder) under the example name
 with Desktop VM and Debug selected. Leave **Program input** empty
 and **Interactive Run** off for the first F5 run. No board, host
 file access or extra libraries are needed. To experiment with another copy,
-choose **File → New from template** and select a fresh directory.
+choose **Project → New project → From template** and select a fresh directory.
 
 For each exercise, click the line number beside the suggested statement,
 press F6, then Continue. Studio should switch from the entry point in
@@ -230,7 +230,7 @@ outside the bundled examples to keep working copies separate.
 
 New projects and **New from template** start in this folder. You can still
 choose another destination. Studio creates the parent folder on first use.
-**Open** starts there if it exists. **Examples → parts**, for instance,
+**Open** starts there if it exists. **File → Open examples → parts**, for instance,
 creates or reopens `parts/project.json` beneath that folder.
 
 Changing the folder leaves existing projects and edits in place. Use **Recent**
@@ -278,7 +278,7 @@ under `share/cvm/themes`. Personal preferences stay outside project files.
 
 ## Source tools
 
-Use Source for literal project search, replace, block indentation,
+Use Edit for literal project search, replace, block indentation,
 C89 block commenting, trimming trailing spaces, LF or CRLF conversion,
 bookmarks and reloading external edits. Use Ctrl+H (Command+H on macOS) for search and replace.
 The list previews up to 2,000 hits. Replace all covers the chosen scope
@@ -298,7 +298,7 @@ because it can contain unsaved source code.
 
 Ctrl+F (Command+F on macOS) opens a persistent search bar for the current
 file. Toggle Match case, use Enter or Shift+Enter to wrap through matches
-and Escape to return to the editor. Use Source → Search and replace for project-wide edits.
+and Escape to return to the editor. Use Edit → Search and replace for project-wide edits.
 The status strip shows one-based line and column, selected characters,
 UTF-8 and line endings. Build reports elapsed compile and verification time
 and diagnostic counts. A failed build opens Problems at the first source
@@ -308,20 +308,20 @@ diagnostic or Build if the failure has no source location.
 
 After an idle edit, Studio checks a temporary copy of the project's sources
 and headers with the SDK preprocessor, scanner, parser and code generator.
-Open Check for messages or choose Source → Check buffers. Changes made while
+Open Check for messages or choose Build → Check buffers. Changes made while
 a check runs invalidate its results. Use Build for linker diagnostics,
 optimization settings, warnings and a verified image.
 
 Put the cursor inside a name. F12 looks up a function using compiler source
 records, then tries a source declaration and finally lists matches.
-Source → Show signature includes an adjacent Doxygen block. Ctrl+Space
+Edit → Show signature includes an adjacent Doxygen block. Ctrl+Space
 completes a prefix from project words. Find references lists whole-word
 matches including comments and names in other scopes. Double-click one to
 jump. These text searches do not resolve C scopes or macro expansion.
 
 ### Resolving external changes
 
-Save and build check the disk copy. Use Source → Compare with disk to review
+Save and build check the disk copy. Use Edit → Compare with disk to review
 a unified diff. Keep editor acknowledges that snapshot and allows the next
 save to replace it. Reload reads the disk copy. Cancel leaves both unchanged.
 Checkpoints contain UTF-8 JSON with the text, newline convention and the
@@ -424,7 +424,7 @@ The display keeps up to 128 Ki characters and about 2,000 lines. Build reports e
 
 By default the input box supplies all stdin, then EOF. Enable Interactive Run
 to keep stdin open. Type lines below the output and press Enter, or use
-Console → Send EOF. Stop terminates a blocked guest. Debug uses fixed stdin
+View → Console → Send EOF. Stop terminates a blocked guest. Debug uses fixed stdin
 because the command channel belongs to the debugger.
 
 For Run and Debug the arguments field accepts shell-style quoting without
@@ -436,12 +436,12 @@ temporary bytecode. Build always uses zero arguments.
 
 ### Try interactive input
 
-Choose **Examples → resistor**. Leave **Interactive Run** unchecked.
+Choose **File → Open examples → resistor**. Leave **Interactive Run** unchecked.
 Enter `4700` and `101` on separate lines in **Program input / stdin**.
 Run once to see the color code and a validation message. Debug reuses
 the same input from the beginning. To enter values one by one, clear
 the input box, enable **Interactive Run**, press F5 and enter each value
-in the field **below** the output. Choose **Console → Send EOF** to finish.
+in the field **below** the output. Choose **View → Console → Send EOF** to finish.
 
 ### Host file access
 
@@ -456,7 +456,7 @@ See [Desktop C library](libc.md#desktop-files) for supported file operations.
 ### Follow the first purchase
 
 Use an unmodified **parts** project. If you have already edited the example,
-choose **File → New from template → parts** and create a fresh folder.
+choose **Project → New project → From template → parts** and create a fresh folder.
 Keep Desktop VM and Debug selected.
 
 1. In `report.c`, click the line number beside `total += cost;` inside
@@ -526,7 +526,7 @@ the session. See [the command reference](debugger.md) for expression syntax.
 
 ### Control the Pico 2 thermometer
 
-1. Choose **Examples → thermometer**. Confirm **Pico 2** (1) and press F5.
+1. Choose **File → Open examples → thermometer**. Confirm **Pico 2** (1) and press F5.
    Find the call to `tmp102_sample(&value)` (2) in `thermometer.c`.
 2. Check the simulated devices (3), the final OLED frame (4) and the
    five readings in Console (5). The third reading deliberately simulates
@@ -549,7 +549,7 @@ the session. See [the command reference](debugger.md) for expression syntax.
 
 Pause Debug on a simulated board. Inputs lists the attached models' current
 controls and bounds. Double-click to change a value or inject a disconnect
-or timeout. Simulator → GPIO input mask takes a word such as `0x20`.
+or timeout. View → Simulator → GPIO input mask takes a word such as `0x20`.
 Inject event takes three numbers (kind, source, value). Advance milliseconds
 moves virtual time. Devices, Events and History use the debugger transcript.
 
@@ -604,6 +604,13 @@ Commands that need a project, an idle editor or a paused program are
 available in the corresponding state. The menus below follow the order
 in the Studio window.
 
+The seven menus are **File**, **Edit**, **View**, **Project**, **Build**,
+**Debug** and **Help**. File includes Open recent, Open examples, Compare
+with disk and Reload from disk. Project manages project creation and membership.
+Build provides Check buffers, Build, Rebuild, Clean, Run, Stop and Next diagnostic.
+Debug also provides Start debugging, Continue, Stop, Step over and Step into.
+View contains Output, Console, Simulator and file navigation.
+
 ### File
 
 | Command | Use |
@@ -636,7 +643,7 @@ in the Studio window.
 | Project tree | Browse nested project paths and open a member. |
 | Next diagnostic | Jump to the next recognized source issue. |
 
-### Source
+### Edit commands for source
 
 | Command | Use |
 | --- | --- |
@@ -654,7 +661,7 @@ in the Studio window.
 | Complete name | Offer project words beginning with the typed prefix. |
 | Show signature | Display a declaration and adjacent Doxygen description when available. |
 
-### Files
+### Project file commands
 
 | Command | Use |
 | --- | --- |
@@ -683,7 +690,7 @@ in the Studio window.
 | Clear expressions | Empty Watches. Use `unwatch` separately for data watches. |
 | Registers / Disassemble / Globals | Show VM registers, instructions or global variables in Debugger. |
 
-### Simulator
+### View → Simulator
 
 | Command | Use with a simulated target |
 | --- | --- |
@@ -693,7 +700,7 @@ in the Studio window.
 | Devices / Events / History | Inspect attached devices, pending events or past simulator operations. |
 | Save input trace | Export acknowledged input changes for replay. |
 
-### Console
+### View → Console
 
 | Command | Use |
 | --- | --- |
@@ -701,15 +708,15 @@ in the Studio window.
 | Send EOF | Close the input stream of an Interactive Run. |
 | Clear / Copy / Save as | Clear, copy or save the retained Stderr text when that tab is selected. Otherwise these commands act on Console. |
 
-### Recent
+### File → Open recent
 
 Choose one of the last ten project paths. A missing entry offers removal.
 **Remove from list** forgets a path and leaves its files in place.
 
-### Examples
+### File → Open examples
 
 Each item opens the named working copy or creates it on first use.
-Use **File → New from template** to make another independent copy.
+Use **Project → New project → From template** to make another independent copy.
 
 | Items | Exercise |
 | --- | --- |
@@ -766,7 +773,7 @@ to the editor history.
 | Symptom | What to check |
 | --- | --- |
 | Studio fails to start | From a checkout, check `python -m tkinter` and run the built launcher in a graphical session. With a package, keep all extracted files together and run the executable with `--self-test`. |
-| Open shows no C files | Open `project.json`. Use Files → Add existing file for a source inside the project. |
+| Open shows no C files | Open `project.json`. Use Project → Add existing file for a source inside the project. |
 | An example opens my edited copy | Use New from template with a fresh destination. Check the [project folder](#default-project-folder) if earlier work seems missing. |
 | Cannot create a project | Choose a new directory name under a writable parent. Check the folder in Preferences and available disk space. |
 | My changes cannot be saved | Use [Compare with disk](#resolving-external-changes) for source changes. Reopen if the manifest or local settings changed externally. |
@@ -929,17 +936,17 @@ outside Studio and reopen the project to pick up new settings.
 ## Subject index
 
 - **A** — [Arguments](#desktop-console), [appearance](#appearance), [archives and libraries](#work-outside-the-example-picker)
-- **B** — [Bookmarks](#source), [breakpoints](#reading-the-breakpoint-gutter), [build types](#targets-and-build-types)
+- **B** — [Bookmarks](#edit), [breakpoints](#reading-the-breakpoint-gutter), [build types](#targets-and-build-types)
 - **C** — [Clean](#building-a-project), [commands](#menu-reference), [console](#desktop-console), [copy a project](#move-or-share-a-project)
 - **D** — [Debugging](#source-debugging), [default folder](#default-project-folder), [diagnostics](#troubleshooting-studio)
-- **E** — [Editor](#source-tools), [EOF](#try-interactive-input), [examples](#examples), [external changes](#resolving-external-changes)
-- **F** — [Files](#files), [find](#source-tools), [fixed point](#fixed-point-projects)
+- **E** — [Editor](#source-tools), [EOF](#try-interactive-input), [examples](#file--open-examples), [external changes](#resolving-external-changes)
+- **F** — [Files](#project-file-commands), [find](#source-tools), [fixed point](#fixed-point-projects)
 - **G–H** — [Go to definition](#checking-and-navigating-unsaved-code), [help](#use-offline-help), [host files](#host-file-access)
 - **I–K** — [Input](#desktop-console), [installation](#desktop-setup), [JSON](#editing-project-json), [keys](#keyboard-shortcuts)
 - **L–M** — [Library order](#work-outside-the-example-picker), [locals](#follow-the-first-purchase), [maze](#maze-solver), [moving projects](#move-or-share-a-project)
 - **N–O** — [New project](#your-first-program), [OLED](#simulator-instruments), [output tabs](#output-tabs)
 - **P** — [Parts](#parts-shopping-list), [preferences](#preferences-and-workspace-restoration), [project settings](#project-settings)
-- **R** — [Recent](#recent), [recovery](#resolving-external-changes), [resistor](#resistor-color-codes), [run](#building-a-project)
+- **R** — [Recent](#file--open-recent), [recovery](#resolving-external-changes), [resistor](#resistor-color-codes), [run](#building-a-project)
 - **S** — [Search](#source-tools), [shortcuts](#keyboard-shortcuts), [simulator](#simulator-instruments), [stack](#follow-the-first-purchase)
 - **T** — [Targets](#targets-and-build-types), [themes](#appearance), [toolbar](#toolbar), [traces](#simulator-instruments)
 - **U–W** — [Undo](#edit), [view](#view), [watches](#stop-only-on-a-large-purchase), [workspace](#run-a-working-example)

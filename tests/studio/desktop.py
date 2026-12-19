@@ -447,6 +447,12 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     editing.checkpoint(app)
     assert editing.recovery_file(app.editors[1]).exists()
     editing.discard(app)
+    menu = root.nametowidget(root['menu'])
+    assert [menu.entrycget(i, 'label') for i in range(menu.index('end')+1)] == [
+        'File', 'Edit', 'View', 'Project', 'Build', 'Debug', 'Help']
+    file_menu = app.menus['File']
+    assert file_menu.type(file_menu.index('Preferences…')-1) == 'separator'
+    assert file_menu.type(file_menu.index('Quit')-1) == 'separator'
     # Exercise widget/class binding order, including cancelled dialogs.
     t = app.editors[1].text
     t.focus_force()

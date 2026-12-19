@@ -207,32 +207,68 @@ class Desktop:
         root.bind('<%s-g>' % mod, self.goto)
         self.search = ''
         self.findbar = editing.FindBar(self)
-        menu = tk.Menu(root)
+        menu = tk.Menu(root, tearoff=False)
         root.configure(menu=menu)
-        for group, items in [('File', [('New from template…', lambda: Wizard(self) if not self.job else None), ('New project from defaults…', self.new),
-                                       ('New Desktop VM project…', lambda: self.new('desktop')),
-                                       ('New simulator project…', lambda: self.new('hello')), ('Open…', self.open),
-                                       ('Save all', self.buttons['Save'].invoke),
-                                       ('Preferences…', lambda: workspace.Preferences(self)), ('Quit', self.close)]),
-                             ('Edit', [('Undo', lambda: self.edit('Undo')),
-                                       ('Redo', lambda: self.edit('Redo')),
-                                       ('Find…', self.find), ('Go to line…', self.goto)]),
-                             ('Project', [('Project settings…', self.preferences),
-                                          ('Build  ' + keys['Build'], self.buttons['Build'].invoke),
-                                          ('Rebuild', lambda: self.start('rebuild')),
-                                          ('Clean', lambda: self.start('clean')),
-                                          ('Project tree…', self.tree),
-                                          ('Next diagnostic  ' + keys['Next error'], self.next_error),
-                                          ('Run  ' + keys['Run'], self.buttons['Run'].invoke),
-                                          ('Debug  ' + keys['Debug'], self.buttons['Debug'].invoke),
-                                          ('Stop  ' + keys['Stop'], self.stop)])]:
-            sub = tk.Menu(menu, tearoff=False)
-            menu.add_cascade(label=group, menu=sub)
-            for label, action in items:
-                sub.add_command(label=label, command=action)
-        source = tk.Menu(menu,tearoff=False)
-        menu.add_cascade(label='Source',menu=source)
-        source.add_command(label='Search and replace…', command=self.replace_dialog)
+        def submenu(parent, title):
+            child = tk.Menu(parent, tearoff=False)
+            parent.add_cascade(label=title, menu=child)
+            return child
+
+        def command(parent, title, callback, key=''):
+            parent.add_command(label=title, command=callback, accelerator=key)
+
+        primary = 'Cmd+' if sys.platform == 'darwin' else 'Ctrl+'
+        self.menus = {title: submenu(menu, title) for title in
+                      ('File', 'Edit', 'View', 'Project', 'Build')}
+        file, source, view, project, build = self.menus.values()
+        self.recent = submenu(file, 'Open recent')
+        examples = submenu(file, 'Open examples')
+        for category, names in [('Desktop VM', ('desktop', 'resistor', 'parts', 'maze')),
+                                ('Getting started', ('hello', 'counter')),
+                                ('Displays', ('ssd1306', 'thermometer')),
+                                ('Sensors', ('tmp102', 'weather', 'emc2101')),
+                                ('GPIO and timing', ('led', 'timer', 'events'))]:
+            group = submenu(examples, category)
+            for name in names:
+                command(group, name + '    ' + EXAMPLES[name][0], lambda n=name: self.example(n))
+        file.add_separator()
+        command(file, 'Save all', self.buttons['Save'].invoke, primary+'S')
+        file.add_separator()
+        command(file, 'Compare with disk…', lambda: editing.compare_disk(self))
+        command(file, 'Reload from disk', lambda: editing.reload_file(self))
+        file.add_separator()
+        command(file, 'Preferences…', lambda: workspace.Preferences(self))
+        file.add_separator()
+        command(file, 'Quit', self.close)
+        for name in ('Undo', 'Redo'):
+            command(source, name, lambda n=name: self.edit(n))
+        source.add_separator()
+        for name, key in [('Cut', 'X'), ('Copy', 'C'), ('Paste', 'V'),
+                          ('Delete', ''), ('SelectAll', 'A')]:
+            command(source, 'Select all' if name == 'SelectAll' else name,
+                    lambda n=name: self.edit(n), primary+key if key else '')
+        source.add_separator()
+        command(source, 'Find…', self.find, primary+'F')
+        command(source, 'Search and replace…', self.replace_dialog, primary+'H')
+        command(source, 'Go to line…', self.goto, primary+'G')
+        source.add_separator()
+        new = submenu(project, 'New project')
+        command(new, 'From template…', lambda: Wizard(self) if not self.job else None)
+        command(new, 'From defaults…', self.new)
+        command(new, 'Desktop VM…', lambda: self.new('desktop'))
+        command(new, 'Simulator…', lambda: self.new('hello'))
+        command(project, 'Open project…', self.open, primary+'O')
+        project.add_separator()
+        command(build, 'Check buffers', lambda: self.code.start())
+        build.add_separator()
+        command(build, 'Build', self.buttons['Build'].invoke, keys['Build'])
+        command(build, 'Rebuild', lambda: self.start('rebuild'))
+        command(build, 'Clean', lambda: self.start('clean'))
+        build.add_separator()
+        for name in ('Run', 'Stop'):
+            command(build, name, self.buttons[name].invoke, keys[name])
+        build.add_separator()
+        command(build, 'Next diagnostic', self.next_error, keys['Next error'])
         root.bind('<%s-h>' % mod,self.replace_dialog)
         # Text class bindings on X11 edit the buffer before toplevel bindings.
         def shortcut(action):
@@ -253,41 +289,33 @@ class Desktop:
         for label,mode in [('Indent','indent'),('Unindent','unindent'),('Toggle comment','comment'),
                            ('Trim trailing spaces','trim'),('Use LF','LF'),('Use CRLF','CRLF')]:
             source.add_command(label=label,command=lambda m=mode:editing.transform(self,m))
-        source.add_command(label='Compare with disk…', command=lambda: editing.compare_disk(self))
-        source.add_command(label='Reload from disk',command=lambda:editing.reload_file(self))
+        source.add_separator()
         source.add_command(label='Toggle bookmark',command=lambda:self.bookmark(True))
         source.add_command(label='Next bookmark',command=lambda:self.bookmark(False))
         self.code = Code(self, source)
-        files = tk.Menu(menu, tearoff=False)
-        menu.add_cascade(label='Files', menu=files)
+        files = project
         for label, action in [('New file…', 'create'), ('Add existing file…', 'add'),
                               ('Rename current file…', 'rename'), ('Remove from project…', 'remove')]:
             files.add_command(label=label, command=lambda a=action: self.manage(a))
         files.add_separator()
-        files.add_command(label='Next file    Ctrl+Tab', command=lambda: self.cycle(1))
-        files.add_command(label='Previous file    Ctrl+Shift+Tab', command=lambda: self.cycle(-1))
+        command(project, 'Project tree…', self.tree)
+        command(project, 'Project settings…', self.preferences)
         self.inspector = Inspector(self, menu)
-        self.instruments = Instruments(self, menu)
-        console = tk.Menu(menu, tearoff=False)
-        menu.add_cascade(label='Console', menu=console)
+        for label, widget in [('Project sidebar', self.side), ('Target and locals', self.right)]:
+            command(view, label, lambda w=widget: self.toggle_panel(w))
+        view.add_separator()
+        self.instruments = Instruments(self, view)
+        console = submenu(view, 'Console')
         for label, action in [('Load stdin…', 'load'), ('Send EOF', 'eof'),
                               ('Clear', 'clear'), ('Copy', 'copy'), ('Save as…', 'save')]:
             console.add_command(label=label, command=lambda a=action: self.console_action(a))
-        self.recent = tk.Menu(menu, tearoff=False)
-        menu.add_cascade(label='Recent', menu=self.recent)
-        examples = tk.Menu(menu, tearoff=False)
-        menu.add_cascade(label='Examples', menu=examples)
-        for name, (description, _) in EXAMPLES.items():
-            examples.add_command(label=name + '    ' + description,
-                                 command=lambda n=name: self.example(n))
-        view = tk.Menu(menu, tearoff=False)
-        menu.add_cascade(label='View', menu=view)
-        for label, widget in [('Project sidebar', self.side), ('Target and locals', self.right)]:
-            view.add_command(label=label, command=lambda w=widget: self.toggle_panel(w))
         output = tk.Menu(view, tearoff=False)
         view.add_cascade(label='Output', menu=output)
         for page in self.logs.tabs():
             output.add_command(label=self.logs.tab(page, 'text'), command=lambda p=page: self.logs.select(p))
+        view.add_separator()
+        command(view, 'Next file', lambda: self.cycle(1), 'Ctrl+Tab')
+        command(view, 'Previous file', lambda: self.cycle(-1), 'Ctrl+Shift+Tab')
         studio_help.install(self, menu)
         self.controls()
 
