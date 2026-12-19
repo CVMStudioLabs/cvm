@@ -748,6 +748,13 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     with patch('tkinter.messagebox.askokcancel', return_value=False), patch('studio_updates.lookup') as lookup:
         check(app, VERSION)
         lookup.assert_not_called()
+    license_page = manual(app, 'LICENSE')
+    root.update()
+    license_text = next(w for w in license_page.winfo_children() if isinstance(w, tk.Text))
+    content = license_text.get('1.0', 'end')
+    assert 'MIT License' in content and 'Copyright (c) 2026 CVM contributors' in content
+    assert 'OTHER DEALINGS IN THE SOFTWARE.' in content
+    license_page.destroy()
     guide = manual(app, 'install')
     root.update()
     page = next(w for w in guide.winfo_children() if isinstance(w, tk.Text))
