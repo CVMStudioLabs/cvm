@@ -17,8 +17,8 @@ def install(app):
             ('Notebook.tab', {'sticky': 'nswe', 'children': [
                 ('Notebook.padding', {'sticky': 'nswe', 'children': [
                     ('Notebook.label', {'side': 'left'}),
-                    ('documentclose', {'side': 'left'})]})]})])
-    tabs.configure(style='Documents.TNotebook')
+                    ('documentclose', {'side': 'left', 'sticky': ''})]})]})])
+    tabs.configure(style='TNotebook')
     popup = tk.Menu(tabs, tearoff=False)
     for name, fn in [('Save', app.save_file), ('Save as…', app.save_as),
                      ('Close', app.close_files), ('Close others', lambda: app.close_files('others')),

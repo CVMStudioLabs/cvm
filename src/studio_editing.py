@@ -102,7 +102,7 @@ class Search(tk.Toplevel):
                 box.focus_set()
         bar = ttk.Frame(self)
         bar.pack(fill='x',padx=10)
-        ttk.Checkbutton(bar,text='Entire project',variable=self.scope).pack(side='left')
+        ttk.Checkbutton(bar,text='All open files',variable=self.scope).pack(side='left')
         for name, action in [('Find all',self.scan),('Replace',self.one),('Replace all',self.all)]:
             ttk.Button(bar,text=name,command=action).pack(side='left')
         self.results = tk.Listbox(self,width=65,height=13,exportselection=False)

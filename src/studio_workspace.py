@@ -120,7 +120,7 @@ def remember(app):
                   for key, widget in [('project', app.side), ('target', app.right)]}
         save_json(state_file(app.session), dict(panels=panels, tabs=list(files),
                   active=app.tabs.index('current') if app.editors else 0,
-                  divider=app.center.sashpos(0), files=files))
+                  divider=app.center.sashpos(0) if app.visible(app.lower) else 0, files=files))
     except (OSError, ValueError, tk.TclError):
         app.status.set('Unable to write workspace state')
 
@@ -182,7 +182,7 @@ def restore(app):
     if type(n) is int and 0 <= n < len(app.editors):
         app.tabs.select(n)
     pos = data.get('divider')
-    if type(pos) is int and pos > 60:
+    if type(pos) is int and pos > 60 and app.visible(app.lower):
         app.center.sashpos(0, min(pos, max(90, app.center.winfo_height()-95)))
 
 

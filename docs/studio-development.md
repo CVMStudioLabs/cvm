@@ -58,6 +58,20 @@ the session in a worker and drains a bounded queue on the Tk thread.
 the source, locals and device views without interpreting terminal
 escape sequences. Use `cvmdbg --tui` for a terminal debugger.
 
+### Document and build lifetimes
+
+The workspace keeps an ordered list of open documents separately from
+the source and header buffers in a build plan. A shared buffer connects
+the two lists. Opening an editor does not enroll the file in a project.
+Project diagnostics and debugger locations can reopen a closed member.
+
+SingleFile builds a Desktop VM plan directly from the active C source,
+using a stable private source path for untitled buffers. The project and
+single-file paths share verification, budget limits, VM execution and
+debugger protocol. Standalone outputs are scoped to the Studio process.
+Only project builds publish artifacts under the project directory.
+Keep recent file paths and draft recovery records in user settings.
+
 ## Workspace and catalog
 
 Use the [driver and model contract](peripherals.md) to populate the device

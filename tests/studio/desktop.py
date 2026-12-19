@@ -125,7 +125,17 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     with patch('studio_desktop.filedialog.askopenfilename', return_value='') as choose:
         app.open()
         assert choose.call_args.kwargs['initialdir'] == projects
-    app.new_file()
+    app.buttons['New'].invoke()
+    root.update()
+    tabs = app.tabs
+    # Click the themed close element itself, independent of platform font metrics.
+    hit = next((x, y) for y in range(1, min(tabs.winfo_height(), 65), 2)
+               for x in range(1, min(tabs.winfo_width(), 350), 2)
+               if tabs.identify(x, y) == 'documentclose')
+    tabs.event_generate('<Button-1>', x=hit[0], y=hit[1])
+    root.update()
+    assert not app.editors
+    app.menus['File'].invoke('New file')
     root.update()
     first = app.editors[0]
     first.text.insert('1.0', 'int main(void) { return 0; }')
@@ -141,7 +151,9 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     with patch('studio_desktop.filedialog.asksaveasfilename', return_value=str(saved)):
         assert app.save_file()
     assert saved.read_text() == first.buf.text and not first.buf.untitled
-    app.open_file(saved)
+    with patch('studio_desktop.filedialog.askopenfilename', return_value=str(saved)) as picker:
+        app.menus['File'].invoke('Open file…')
+        assert picker.call_args.kwargs['filetypes'][0][1] == '*.c *.h'
     (projects/'answer.h').write_text('#define ANSWER 42')
     first.text.insert('1.0', '#include "answer.h"\n')
     first.text.replace('2.0', '2.end', 'int main(void) { return ANSWER; }')
@@ -169,6 +181,14 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
         app.convert_file()
     assert app.session.project
     app.open_file(saved)
+    app.close_files('others')
+    assert app.session.buffers[0] not in app.session.documents
+    app.start('debug')
+    wait(lambda: app.ready or not app.job)
+    assert app.ready and app.session.buffers[0] in app.session.documents
+    app.stop()
+    wait(lambda: not app.job)
+    app.open_file(saved)
     run('run')
     assert app.status.get() == 'Guest exit 17'
     app.start('run', current=True)
@@ -176,6 +196,7 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     assert app.status.get() == 'Guest exit 42'
     app.close_project()
     assert not app.session.project and app.session.documents[0].path.samefile(saved)
+    assert app.project_settings.instate(['disabled'])
     assert app.file_paths[0].samefile(saved)
     app.editors[0].text.mark_set('insert', '2.4')
     app.editors[0].points = {2}
@@ -376,7 +397,7 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     help_window = manual(app)
     root.update()
     reader = next(w for w in help_window.winfo_children() if isinstance(w, tk.Text))
-    assert len(reader.image_names()) == 6
+    assert len(reader.image_names()) == 7
     assert '#include <stdio.h>' in reader.get('1.0', 'end')
 
     def follow_link(label):

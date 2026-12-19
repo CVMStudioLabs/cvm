@@ -6,6 +6,9 @@ The screenshots show Studio on Linux. The numbered labels are annotations.
 
 ## Contents
 
+Start with [one file and no project](#working-with-individual-files) or
+choose a [startup mode](#startup-and-layout).
+
 1. [Start Studio and explore the workspace](#desktop-quick-start)
 2. [Create your first Desktop VM project](#desktop-vm-projects)
 3. [Try three multi-file projects](#three-multi-file-desktop-examples)
@@ -40,9 +43,34 @@ Keep the installed files together. See [package instructions](packaging.md)
 for system requirements and [building the SDK](studio-development.md#building-studio)
 for a source checkout. Use **Help → About** to identify your version.
 
+### Try a program without a project
+
+1. Choose **File → New file** in a fresh window. Check for **Standalone
+   files** (1) in the header. If a project is active, close it first.
+2. Type the short program below. Press **F5** (2) to run the untitled
+   tab (3). The asterisk means your edits still need saving.
+3. Look for the greeting in Console (4). The status bar reads
+   **Guest exit 42** (5) because the program returned 42.
+
+```c
+#include <stdio.h>
+
+int main(void)
+{
+    printf("Hello from the Desktop VM!\n");
+    return 42;
+}
+```
+
+![An untitled standalone C program running on the Desktop VM and returning 42.](images/studio-standalone.png)
+
+Choose **File → Save as** to keep the source, or close the tab and discard
+the exercise. See [individual files](#working-with-individual-files) for
+debugging, recovery and moving on to a project.
+
 ### Run a working example
 
-1. Choose **File → Open examples → parts**. Studio creates an editable copy in your
+1. Choose **File → Open examples → Desktop VM → parts**. Studio creates an editable copy in your
    [project folder](#default-project-folder). Later visits reopen that copy.
 2. Check that **Target** shows **Desktop VM** and **Build type** shows **Debug**.
 3. Press **F5**. In the unmodified example, **Console** ends with
@@ -56,7 +84,7 @@ for a source checkout. Use **Help → About** to identify your version.
 | --- | --- |
 | 1 | Target and build type belong to the open project. Stop execution before changing either. |
 | 2 | Run starts a fresh build. Debug pauses at entry. Gray buttons become available as the session changes. |
-| 3 | Select a file from Project files. The Examples menu has more starters than the sidebar. |
+| 3 | Select a file from Project / Open files. File → Open examples has more starters than the sidebar. |
 | 4 | Source tabs show the open buffers. An asterisk marks unsaved changes. |
 | 5 | The right panel supplies program input on Desktop VM. Board projects show simulator controls here. |
 | 6 | Console displays program output. Select Build to see compiler messages and resource use. |
@@ -80,7 +108,7 @@ Build a small unit converter. You will edit a file, verify the output,
 fix a compiler error and step into a function.
 
 1. Choose **Project → New project → desktop**. Enter `minutes` as a new
-   folder name. Studio creates `project.json` and opens `main.c`.
+   folder name. Review Project settings and close the dialog to edit `main.c`.
 2. Select **Debug** in the build type selector. Replace the contents of
    `main.c` with the following program. Save with Ctrl+S or Command+S.
 
@@ -117,13 +145,13 @@ The missing semicolon belongs immediately after the 7 on line 8 (3).
    Select **Stop** if the debugger is still open. Clear the gutter mark
    by clicking its line number again.
 
-Build, Run and Debug save **all** edited files. To check syntax without
+Project Build, Run and Debug save edited project members. Other open files stay independent. To check syntax without
 saving, use **Build → Check buffers**. To resume later, open
-`minutes/project.json` using **Project → Open project** or choose it under **Recent**.
+`minutes/project.json` using **Project → Open project** or choose it under **File → Open recent**.
 
 ### Three multi-file desktop examples
 
-Choose **File → Open examples → resistor**, **parts** or **maze**. Each opens a working
+Choose **File → Open examples → Desktop VM → resistor**, **parts** or **maze**. Each opens a working
 copy in your [project folder](#default-project-folder) under the example name
 with Desktop VM and Debug selected. Leave **Program input** empty
 and **Interactive Run** off for the first F5 run. No board, host
@@ -229,8 +257,7 @@ Use **Project → Project tree** to return to a member.
 - Select an editor tab or project file, or use Ctrl+Tab and Ctrl+Shift+Tab
   to cycle between files. Each open buffer keeps its edits and undo history.
 - Use **Project** to create or add a C source or header in the project tree,
-  rename it, or remove it from the project. These operations save open
-  files. Removal keeps the disk copy. The primary source can be renamed
+  rename it, or remove it from the project. These operations save edited project members. Removal keeps the disk copy. The primary source can be renamed
   and must remain in the project. Update any affected include directives
   after renaming headers.
 - **Project → Open recent project** switches among the last ten projects opened on this computer.
@@ -252,8 +279,8 @@ folder. **Close project** closes its members and keeps unrelated tabs open.
 
 Save all files and close Studio. Move the entire folder, including the
 hidden `.cvmbench` directory if you want the local settings, layout and
-breakpoints. Open the moved `project.json` and choose **Project → Rebuild**
-to refresh source locations. Remove the old entry under **Recent**.
+breakpoints. Open the moved `project.json` and choose **Build → Rebuild**
+to refresh source locations. Remove the old entry under **File → Open recent**.
 Source, header, library and trace paths in the manifest are relative.
 Check absolute filenames that your own C code may use.
 
@@ -271,7 +298,7 @@ Restart Studio to apply changes to the editor and shortcuts. Each shortcut must 
 
 Studio stores preferences and recent paths in the user configuration
 directory. Window geometry is restored when it fits the current display.
-Reopening the last project is opt-in. When you switch projects or close
+Restoring a workspace is opt-in. When you switch projects or close
 Studio, the selected tab, editor divider, cursor positions and breakpoints
 are saved under the project's .cvmbench directory. Cursor and breakpoint
 positions are restored only when the source content still matches.
@@ -288,13 +315,13 @@ configuration directory's `preferences.json`. This location is separate
 from the application installation and per-project settings. Choose a folder
 outside the bundled examples to keep working copies separate.
 
-New projects and **New from template** start in this folder. You can still
+New projects and example copies start in this folder. You can still
 choose another destination. Studio creates the parent folder on first use.
-**Open** starts there if it exists. **File → Open examples → parts**, for instance,
+**Open file** starts there if it exists. **File → Open examples → Desktop VM → parts**, for instance,
 creates or reopens `parts/project.json` beneath that folder.
 
-Changing the folder leaves existing projects and edits in place. Use **Recent**
-or **Open** to return to an earlier copy. **Restore defaults** followed by
+Changing the folder leaves existing projects and edits in place. Use **File → Open recent**
+or **Project → Open project** to return to an earlier copy. **Restore defaults** followed by
 **Save** restores `~/CVM` along with the other default preferences.
 The command-line `--new` option continues to use the destination you give it.
 
@@ -348,9 +375,9 @@ after indentation to line it up with the opening brace. Inline braces leave
 the line’s indentation unchanged.
 
 Matching delimiters highlight on cursor movement outside comments and strings.
-Use Reload from disk after an external change. Studio asks before discarding
-dirty text. Dirty buffers are checkpointed every five seconds in the local
-settings directory while idle. After an unexpected exit, reopen the project
+Use File → Reload from disk after an external change. Studio asks before discarding
+dirty text. Studio checkpoints dirty buffers every five seconds while idle.
+See [Tabs and recovery](#tabs-and-recovery) for the storage locations. After an unexpected exit, reopen the project
 to accept or decline each recovery copy. Treat this directory as private
 because it can contain unsaved source code.
 
@@ -358,7 +385,7 @@ because it can contain unsaved source code.
 
 Ctrl+F (Command+F on macOS) opens a persistent search bar for the current
 file. Toggle Match case, use Enter or Shift+Enter to wrap through matches
-and Escape to return to the editor. Use Edit → Search and replace for project-wide edits.
+and Escape to return to the editor. Use Edit → Search and replace for edits across open tabs. Check **All open files** before replacing text.
 The status strip shows one-based line and column, selected characters,
 UTF-8 and line endings. Build reports elapsed compile and verification time
 and diagnostic counts. A failed build opens Problems at the first source
@@ -366,9 +393,9 @@ diagnostic or Build if the failure has no source location.
 
 ### Checking and navigating unsaved code
 
-After an idle edit, Studio checks a temporary copy of the project's sources
-and headers with the SDK preprocessor, scanner, parser and code generator.
-Open Check for messages or choose Build → Check buffers. Changes made while
+After an idle edit, Studio checks a temporary copy of the active standalone
+source or the project's sources and headers with the SDK preprocessor, scanner, parser and code generator.
+Open the Check output tab for messages or choose Build → Check buffers. Changes made while
 a check runs invalidate its results. Use Build for linker diagnostics,
 optimization settings, warnings and a verified image.
 
@@ -381,7 +408,7 @@ jump. These text searches do not resolve C scopes or macro expansion.
 
 ### Resolving external changes
 
-Save and build check the disk copy. Use Edit → Compare with disk to review
+Save and build check the disk copy. Use File → Compare with disk to review
 a unified diff. Keep editor acknowledges that snapshot and allows the next
 save to replace it. Reload reads the disk copy. Cancel leaves both unchanged.
 Checkpoints contain UTF-8 JSON with the text, newline convention and the
@@ -408,7 +435,7 @@ the same values. Stop execution before changing settings.
 locals work across targets. **Release** uses `-O2`, omits source maps
 and disables the Debug action. Switch back to Debug to inspect source.
 
-**Build** verifies and saves `build/Debug/app.cvm` with `app.cvmd` or
+In a project, **Build** verifies and saves `build/Debug/app.cvm` with `app.cvmd` or
 `build/Release/app.cvm` under the project directory. A failed build
 leaves the last successful output on disk. **Run** and **Debug**
 always compile and verify a fresh image before launching it.
@@ -454,7 +481,7 @@ adds fixed once. Choose **Use HAL fixed point** to replace `fixed` with
 The two buttons switch between implementations in the same link position.
 If you later switch boards, review that explicit list.
 Include fixed.h in your source. Open **Help → Fixed-point math** for the
-API. To inspect a signed word, use **Debug → Add fixed-point watch…** at
+API. To inspect a signed word, use **Debug → Watches → Add fixed-point watch…** at
 a stop and specify its fractional bit count. See the
 [debugger guide](debugger.md#fixed-point-values).
 
@@ -478,7 +505,7 @@ Double-click a Problems row to navigate. Stop cancels the active tool.
 
 ## Desktop console
 
-Run streams output to Console and diagnostics to Stderr. The Console menu
+Run streams output to Console and diagnostics to Stderr. The **View → Console** submenu
 can load a UTF-8 input fixture and copy, save or clear the retained text.
 The display keeps up to 128 Ki characters and about 2,000 lines. Build reports elapsed guest process time.
 
@@ -496,7 +523,7 @@ temporary bytecode. Build always uses zero arguments.
 
 ### Try interactive input
 
-Choose **File → Open examples → resistor**. Leave **Interactive Run** unchecked.
+Choose **File → Open examples → Desktop VM → resistor**. Leave **Interactive Run** unchecked.
 Enter `4700` and `101` on separate lines in **Program input / stdin**.
 Run once to see the color code and a validation message. Debug reuses
 the same input from the beginning. To enter values one by one, clear
@@ -586,7 +613,7 @@ the session. See [the command reference](debugger.md) for expression syntax.
 
 ### Control the Pico 2 thermometer
 
-1. Choose **File → Open examples → thermometer**. Confirm **Pico 2** (1) and press F5.
+1. Choose **File → Open examples → Displays → thermometer**. Confirm **Pico 2** (1) and press F5.
    Find the call to `tmp102_sample(&value)` (2) in `thermometer.c`.
 2. Check the simulated devices (3), the final OLED frame (4) and the
    five readings in Console (5). The third reading deliberately simulates
@@ -627,8 +654,9 @@ the same timestamp may differ. See [trace format](simulation.md#trace-files).
 
 | Button | What happens |
 | --- | --- |
-| Open | Choose a project JSON file. You can save, discard or cancel if there are pending edits. |
-| Save | Write all modified project files. |
+| New | Start an untitled C document. |
+| Open | Select an individual file. A project stays open. |
+| Save | Write the active document. Choose a name for an untitled file. |
 | Build | Compile, link, verify and publish the selected configuration. |
 | Run | Build a temporary image and run it immediately. |
 | Debug | Build with source information and stop at entry. Requires the Debug build type. |
@@ -660,78 +688,74 @@ selection length, UTF-8 encoding and line ending.
 
 ## Menu reference
 
-Commands that need a project, an idle editor or a paused program are
-available in the corresponding state. The menus below follow the order
-in the Studio window.
-
-The seven menus are **File**, **Edit**, **View**, **Project**, **Build**,
-**Debug** and **Help**. File includes Open recent, Open examples, Compare
-with disk and Reload from disk. Project manages project creation and membership.
-Build provides Check buffers, Build, Rebuild, Clean, Run, Stop and Next diagnostic.
-Debug also provides Start debugging, Continue, Stop, Step over and Step into.
-View contains Output, Console, Simulator and file navigation.
+Studio groups related commands into seven menus. Unavailable commands
+are dimmed. The application menu on macOS contains Preferences and Quit.
 
 ### File
 
 | Command | Use |
 | --- | --- |
-| New from template | Choose a starter and a new destination, then review its project settings. |
-| New project from defaults | Create a project with your saved target, build type and flags. |
-| New Desktop VM project | Start a local C program with the desktop target. |
-| New simulator project | Start a simulated Pico 2 console greeting. |
-| Open | Select an existing project JSON file. |
-| Save all | Save every edited buffer. |
-| Preferences | Change editor, shortcut and project folder preferences for your account. |
-| Quit | Close Studio. A running session stops before exit. |
+| New file / Open file | Create an untitled C file or open a document without changing project membership. |
+| Open recent / Open examples | Revisit files and projects or start an editable example copy. |
+| Close file / Close all files | Close tabs, prompting for unsaved changes. Project members stay in the build. |
+| Save / Save as / Save all | Save the active document, choose another path or save all edited tabs. |
+| Compare with disk / Reload from disk | Review external changes or reload the saved text. Reload resets undo history and breakpoints for that file. |
+| Preferences | Change editor, startup, shortcut and project folder preferences for your account. |
+| Quit | Stop execution and exit after resolving unsaved changes. |
 
 ### Edit
 
 | Command | Use |
 | --- | --- |
-| Undo / Redo | Reverse or repeat an edit in the current buffer. |
-| Find | Show the current-file search bar with case selection and a match count. |
-| Go to line | Enter a one-based line number in the selected file. |
+| Undo / Redo | Move back or forward through the selected document’s edit history. |
+| Cut / Copy / Paste / Delete / Select all | Work with text and the clipboard. |
+| Find / Find next / Find previous | Open the current-file search and cycle through matches. |
+| Find in files / Search and replace | Search across open tabs or just the current editor. Preview before Replace all. |
+| Go to line | Jump to a one-based line number. |
+| Indent / Unindent | Shift the current line or selected block by one level. |
+| Toggle comment | Add or remove C block comments line by line. |
+| Trim trailing spaces / Line endings | Remove trailing whitespace or choose LF or CRLF for the next save. |
+| Bookmarks | Toggle a mark or move to the next one in this file. |
+| Go to definition / Find references | Locate a function or list name matches in References. |
+| Complete name / Show signature | Complete a prefix or read a function declaration and its nearby Doxygen text. |
+
+### View
+
+Toggle Toolbar, Status bar, Project sidebar, Target and locals, or Output
+panel. Open Simulator and Console commands from this menu. **Output**
+selects a tab and reveals the panel. **Next file** and **Previous file**
+cycle through tabs. Zoom in, Zoom out and Reset zoom adjust the font for
+this session. Reset window layout restores hidden panels and divider sizes.
 
 ### Project
 
 | Command | Use |
 | --- | --- |
-| Project settings | Edit General, Compiler, Execution, Linker and Simulator options. |
-| Build / Run / Debug / Stop | Use the corresponding [toolbar action](#toolbar). |
-| Rebuild | Compile from scratch and replace the output after verification. |
-| Clean | Remove recognized build outputs for the selected configuration. |
-| Project tree | Browse nested project paths and open a member. |
-| Next diagnostic | Jump to the next recognized source issue. |
+| New project | Choose empty, defaults, sources, desktop, hello for the simulator, or another example. Review settings before building. |
+| Open project / Open recent project | Choose a JSON definition or return to a recent project. |
+| Close project | Close the project and retain independent documents. |
+| New file / Add existing file / Add current file | Create a member, register a source or header inside the project folder or add the selected document. |
+| Rename current file / Remove from project | Rename a member or exclude it while keeping its file on disk. |
+| Create project from file | Copy the active source into its own new Desktop VM project. |
+| Project tree / Project settings | Open a member by path or edit target, build, execution, linker and simulator settings. |
 
-### Edit commands for source
-
-| Command | Use |
-| --- | --- |
-| Search and replace | Preview matches, replace one or confirm Replace all. Check the Entire project option first. |
-| Indent / Unindent | Shift the current line or selected block by one level. |
-| Toggle comment | Apply or remove C block comments line by line. |
-| Trim trailing spaces | Remove trailing spaces and tabs throughout the active file. |
-| Use LF / Use CRLF | Choose the line endings written at the next save. |
-| Compare with disk | Review differences before keeping or reloading the editor contents. |
-| Reload from disk | Read the saved file again. This resets undo history and gutter breakpoints in that file. |
-| Toggle bookmark / Next bookmark | Mark the current line or jump to the next mark in this file. |
-| Check buffers | Check the current in-memory project immediately. |
-| Go to definition | Locate a definition for the name under the cursor. |
-| Find references | List matching names in References. |
-| Complete name | Offer project words beginning with the typed prefix. |
-| Show signature | Display a declaration and adjacent Doxygen description when available. |
-
-### Project file commands
+### Build
 
 | Command | Use |
 | --- | --- |
-| New file | Create an empty .c or .h member in the project. |
-| Add existing file | Add a source file or header already inside the project folder. |
-| Rename current file | Move the member within the project, keeping its extension. |
-| Remove from project | Stop including the member while keeping the disk file. |
-| Next file / Previous file | Cycle through editor tabs. |
+| Check buffers | Run the frontend against unsaved source. |
+| Build / Rebuild / Clean | Compile and verify, rebuild from scratch or remove recognized artifacts for the selected configuration. |
+| Run / Stop | Run the project or standalone source, or stop the active job. |
+| Run current file | Run just the selected C source on Desktop VM, even when a project is active. |
+| Next diagnostic / Previous diagnostic | Visit compiler messages with recognized source locations. |
+| Build type / Target | Choose Debug or Release and, for a project, select a VM target. |
 
 ### Debug
+
+Use **Start debugging**, **Continue**, **Stop**, **Step over** and
+**Step into** as on the toolbar. Set gutter stops with **Toggle breakpoint**
+and remove them with **Clear all breakpoints** before starting a session.
+The watch commands below are grouped in **Debug → Watches**.
 
 | Command | Use while debugging |
 | --- | --- |
@@ -770,7 +794,7 @@ View contains Output, Console, Simulator and file navigation.
 
 ### File → Open recent
 
-Choose one of the last ten project paths. A missing entry offers removal.
+Choose from the last ten files and ten projects. A missing entry offers removal.
 **Remove from list** forgets a path and leaves its files in place.
 
 ### File → Open examples
@@ -786,15 +810,11 @@ Use **Project → New project** to make another independent copy.
 | counter / hello | Multiple translation units and a simulator greeting. |
 | led / timer / events | GPIO, virtual time and injected events. |
 
-### View
-
-**Project sidebar** and **Target and locals** toggle the two side panels.
-**Output** selects any of the [output tabs](#output-tabs).
-
 ### Help
 
-**Studio manual**, **Debugger**, **Simulator**, **Compiler**, **Desktop C library**, **Floating point** and **Fixed-point math** open the corresponding
-offline books. **About** shows version information. **Copy diagnostic report**
+**Studio manual**, **Getting started** and **Keyboard shortcuts** open this
+guide. **Debugger**, **Simulator** and **Compiler** open companion manuals.
+**Runtime library** groups Desktop C library, Floating point and Fixed-point math. **About** shows version information. **Copy diagnostic report**
 copies environment details, display size, target, build type and diagnostic
 count. Review it before sharing. It excludes source, arguments, file paths
 and console text.
@@ -802,7 +822,7 @@ and console text.
 ## Keyboard shortcuts
 
 These are the default bindings. On macOS use Command instead of Ctrl for
-Open, Save all, Find, Go to line and Search and replace. Other Ctrl bindings
+file commands, clipboard actions, zoom, Find, Go to line and Search and replace. Other Ctrl bindings
 below use Control. Some keyboards require Fn for function keys.
 
 | Keys | Action |
@@ -811,7 +831,7 @@ below use Control. Some keyboards require Fn for function keys.
 | Ctrl+F / Ctrl+G / Ctrl+H | Find / go to line / search and replace. |
 | Enter / Shift+Enter | Next / previous match in the Find bar. |
 | Escape | Close the Find bar or search dialog when it has focus. In the main workspace, stop the active session. |
-| Ctrl+Tab / Ctrl+Shift+Tab | Next / previous project file. |
+| Ctrl+Tab / Ctrl+Shift+Tab | Next / previous open tab. |
 | Tab / Shift+Tab | Insert indentation or indent a selection / unindent. |
 | Ctrl+Space | Complete a name in source. |
 | Ctrl+N / Ctrl+W | New file / close file (Ctrl+W in Locals adds a watch). |
@@ -819,13 +839,21 @@ below use Control. Some keyboards require Fn for function keys.
 | Enter | Submit the command field, select a Stack frame, edit a selected local or search offline Help, depending on focus. |
 | F1 | Open Studio help, or debugger help when paused. |
 | F5 / F6 / F7 | Run / debug / build. |
-| F8 | Next diagnostic. |
+| F3 / Shift+F3 | Find next / previous. |
+| F8 / Shift+F8 | Next / previous diagnostic. |
+| F9 | Toggle a breakpoint before starting Debug. |
+| Shift+F11 | Step out. |
+| Ctrl+Shift+F | Find in files. |
+| Ctrl+Z / Ctrl+Y | Undo / redo. Use Command+Z and Command+Shift+Z on macOS. |
+| Ctrl+X / Ctrl+C / Ctrl+V / Ctrl+A | Cut, copy, paste or select all. |
+| Ctrl+plus / Ctrl+minus / Ctrl+0 | Zoom in, zoom out or reset zoom. |
+| Ctrl+Q | Quit. |
 | F10 / F11 | Next / Step. |
 | F12 | Go to definition. |
 
 Use **File → Preferences → Shortcuts** to remap Run, Debug, Build, Next
 error, Next, Step and Stop. Choose a different key for each action from
-F2 through F11 or Escape. Save and restart. F1 and F12 are reserved.
+F2 through F11 or Escape. Save and restart. F1 and F12 are reserved. Remapping F3 or F9 takes precedence over its default use.
 Use **Edit → Undo** and **Edit → Redo** for platform-independent access
 to the editor history.
 
@@ -834,11 +862,11 @@ to the editor history.
 | Symptom | What to check |
 | --- | --- |
 | Studio fails to start | From a checkout, check `python -m tkinter` and run the built launcher in a graphical session. With a package, keep all extracted files together and run the executable with `--self-test`. |
-| Open shows no C files | Open `project.json`. Use Project → Add existing file for a source inside the project. |
-| An example opens my edited copy | Use New from template with a fresh destination. Check the [project folder](#default-project-folder) if earlier work seems missing. |
+| The picker shows only JSON | Use File → Open file for a source. Project → Open project accepts a manifest. To include a file in the build, use Project → Add existing file. |
+| An example opens my edited copy | Use Project → New project with a fresh destination. Check the [project folder](#default-project-folder) if earlier work seems missing. |
 | Cannot create a project | Choose a new directory name under a writable parent. Check the folder in Preferences and available disk space. |
 | My changes cannot be saved | Use [Compare with disk](#resolving-external-changes) for source changes. Reopen if the manifest or local settings changed externally. |
-| Debug is unavailable | Open a project, stop the active task and switch Build type to Debug. |
+| Debug is unavailable | Select a C file or project, stop the active task and switch Build type to Debug. |
 | A breakpoint is inactive | Choose an executable statement, check Breakpoints, and try Debug optimization -O0. A line shared by multiple translation units can be ambiguous. |
 | A command appears to do nothing | Check the status strip and Debugger transcript. Pause first for inspection commands. Send one line of at most 253 UTF-8 bytes. |
 | No input reaches the program | For fixed input, fill Program input before Run or Debug. For live input, enable Interactive Run and type below the output. |
@@ -856,11 +884,17 @@ logs for personal paths or sensitive data before sharing them.
 
 ## Frequently asked questions
 
+**Why does F5 run a different file?** When a project is open, F5 builds
+the project even if you are reading an independent file. Choose **Build →
+Run current file** for the active source. Close the project to debug that
+file independently.
+
 **Do I need a development board?** No. Desktop VM runs on your computer.
 Board targets use local simulation. Selecting Pico 2 does not program a
 physical board.
 
-**Where did my executable go?** Build saves a VM image in the selected
+**Where did my executable go?** Single-file builds are temporary. To retain
+a build, create a project. Project Build saves a VM image in the selected
 configuration directory. Run and Debug use temporary images. The saved
 `.cvm` file needs a compatible CVM runtime.
 
@@ -869,7 +903,7 @@ unsaved source. Build also applies the project options, links all units
 and verifies the image.
 
 **Can I switch projects while stopped at a breakpoint?** End the debugging
-session with Stop, then use Open or Recent. Pause keeps the session active.
+session with Stop, then use Project → Open project or File → Open recent. Pause keeps the session active.
 
 **Can I keep personal settings out of version control?** Yes. Share
 `project.json` and project files. Keep `.cvmbench` private. See
@@ -908,10 +942,10 @@ Change this file directly or use **Save as new project defaults** in
 Project Settings. This separate action writes the selected target,
 build type and compiler flags immediately after confirmation. It leaves
 the open project alone. Keep project-specific paths out of the user file.
-The explicit New Desktop VM and New simulator actions override the starting
-target. Bundled example copies retain their own known working configurations.
+The desktop and hello templates use their own targets. Bundled examples
+retain their own known working configurations.
 
-**Current project.** New projects copy the defaults to
+**Current project.** The defaults starter copies user settings to
 `.cvmbench/settings.json` beside `project.json`. Changing user defaults
 later has no effect on existing builds. The target and build type selectors,
 and the settings dialog update this local file.
@@ -963,6 +997,7 @@ existing directory. You can also open an existing simulation project by path.
 Only open trusted projects. Building and running use the local SDK.
 
 ```sh
+bin/cvmstudio path/to/hello.c
 bin/cvmstudio --new counter "my counter"
 bin/cvmstudio "my counter/project.json"
 bin/cvmlab check "my counter/project.json"
@@ -1001,7 +1036,7 @@ outside Studio and reopen the project to pick up new settings.
 - **C** — [Clean](#building-a-project), [commands](#menu-reference), [console](#desktop-console), [copy a project](#move-or-share-a-project)
 - **D** — [Debugging](#source-debugging), [default folder](#default-project-folder), [diagnostics](#troubleshooting-studio)
 - **E** — [Editor](#source-tools), [EOF](#try-interactive-input), [examples](#file--open-examples), [external changes](#resolving-external-changes)
-- **F** — [Files](#project-file-commands), [find](#source-tools), [fixed point](#fixed-point-projects)
+- **F** — [Files](#project), [find](#source-tools), [fixed point](#fixed-point-projects)
 - **G–H** — [Go to definition](#checking-and-navigating-unsaved-code), [help](#use-offline-help), [host files](#host-file-access)
 - **I–K** — [Input](#desktop-console), [installation](#desktop-setup), [JSON](#editing-project-json), [keys](#keyboard-shortcuts)
 - **L–M** — [Library order](#work-outside-the-example-picker), [locals](#follow-the-first-purchase), [maze](#maze-solver), [moving projects](#move-or-share-a-project)

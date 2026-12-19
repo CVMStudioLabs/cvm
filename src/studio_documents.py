@@ -200,6 +200,7 @@ class FileCommands:
         workspace.remember(self)
         editing.discard(self, members)
         remaining = [e.buf for e in self.editors if e not in members]
+        self.apply_palette(self.base_theme)
         self.session = Documents()
         self.session.documents = remaining
         self.allow_files.set(False)
