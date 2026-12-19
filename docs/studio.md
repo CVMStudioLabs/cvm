@@ -50,12 +50,16 @@ for a source checkout. Use **Help → About** to identify your version.
 Choose **New file** (1) to try a program immediately. Use **Open file**
 for an existing source. The project buttons (2) are for programs with a
 project definition. **Browse examples** (3) opens the sample catalog.
-Recent files and projects (4) fill in as you work.
+Recent files and projects (4) fill in as you work. **Open thermometer**
+opens a working copy. Press **Run** to see the simulated display.
+**Set up Studio** is optional. Choose the editor font, theme and startup
+behavior under Editor. Under Projects choose the project directory and
+default target. Scroll the welcome page or use Tab on smaller displays.
 
-![A new C file with the cursor inside main and Program input in the sidebar.](images/studio-starter.png)
+![A new C file running Hello World and Program input in the sidebar.](images/studio-starter.png)
 
-Check that **Desktop VM** (1) is selected. Start typing at the cursor (2)
-or press **F5** to run the starter unchanged. It prints nothing and exits
+Check that **Desktop VM** (1) is selected. Edit the greeting (2)
+or press **F5** to run the starter unchanged. The default prints `Hello, world!` and exits
 with code zero. **Program input** (3) opens the argument and input fields.
 The untitled tab (4) stays open after a run. To change the starter, see
 [new file contents](#new-file-contents).
@@ -359,7 +363,7 @@ close keeps the tabs open. Open a project JSON with **Project → Open project**
 
 Choose **Preferences → Editor → New C files**. **Minimal main** opens a
 runnable function with the cursor inside its body. **Empty file** starts
-blank. **Hello World** prints a greeting. **Custom** reads `template.c`
+blank. **Hello World** is the default and prints a greeting. **Custom** reads `template.c`
 as UTF-8 from the user configuration directory shown in Preferences.
 Save this file yourself with a text editor. An unreadable template produces
 a warning and a blank document. The setting applies to the next New file.

@@ -13,7 +13,7 @@ from studio_settings import load_theme
 KEYS = {'Run': 'F5', 'Debug': 'F6', 'Build': 'F7', 'Next error': 'F8',
         'Next': 'F10', 'Step': 'F11', 'Stop': 'Escape'}
 TEMPLATES = ('Minimal main', 'Empty file', 'Hello World', 'Custom')
-DEFAULTS = dict(template=TEMPLATES[0], family='', size=0, palette='Personal', indent=2, tabs=False,
+DEFAULTS = dict(template='Hello World', family='', size=0, palette='Personal', indent=2, tabs=False,
                 startup='Welcome', keys=KEYS, project_directory='~/CVM')
 
 
@@ -259,7 +259,8 @@ class Preferences(tk.Toplevel):
                 for key, label in [('tabs', 'Insert literal tabs')]:
                     var = self.values[key] = tk.BooleanVar(self)
                     ttk.Checkbutton(page, text=label, variable=var).grid(columnspan=2, sticky='w', pady=4)
-        projects = ttk.Frame(pages, padding=15)
+        self.projects = projects = ttk.Frame(pages, padding=15)
+        self.save_target = None
         pages.add(projects, text='Projects')
         ttk.Label(projects, text='Default folder for projects and example copies').pack(anchor='w')
         row = ttk.Frame(projects)
@@ -343,6 +344,8 @@ class Preferences(tk.Toplevel):
             check_example_location(folder)
             if folder.exists() and not folder.is_dir():
                 raise ValueError('Choose a folder instead of a file.')
+            if self.save_target:
+                self.save_target()
             save_json(user_directory()/'preferences.json', data)
         except (OSError, RuntimeError, ValueError) as error:
             return messagebox.showerror('Preferences', str(error), parent=self)
