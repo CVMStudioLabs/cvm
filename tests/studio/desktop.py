@@ -340,12 +340,18 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
         app.close_files()
     wizard = Wizard(app)
     root.update()
-    with patch('studio_settings.filedialog.asksaveasfilename', return_value='') as choose:
-        wizard.choose()
-        assert choose.call_args.kwargs['initialdir'] == projects
-    assert wizard.list.size() <= int(wizard.list.cget('height'))
-    assert {'resistor', 'parts', 'maze'} <= set(wizard.names)
-    wizard.destroy()
+    assert Path(wizard.location.get()) == projects
+    wizard.name.set('First converter')
+    wizard.template.set('Multi-file application')
+    wizard.target.set('Desktop VM')
+    wizard.mode.set('Debug')
+    wizard.choose()
+    root.update()
+    assert app.session.path.parent == projects/'First converter'
+    assert len(app.session.buffers) == 3
+    run('run')
+    assert app.session.console.strip() == '7 minutes = 420 seconds'
+    assert not any(isinstance(child, Settings) for child in root.winfo_children())
     app.example('parts')
     root.update()
     original = projects/'parts'/'main.c'

@@ -119,13 +119,23 @@ Use **Top** to return to the contents. Choose **View full size** below a screens
 
 ## Desktop VM projects
 
+### Choose a starter
+
+New project starts with your saved target and build type. The name becomes
+a new directory under Location. Use **Single-file application** for the
+target's greeting. Desktop VM also offers **Empty project** (blank main.c),
+**Multi-file application** (a runnable converter with main.c, convert.c and
+convert.h) and **Import existing files**. Choose **Copy an example** for
+another independent copy with that example's target and settings.
+
 ### Your first program
 
 Build a small unit converter. You will edit a file, verify the output,
 fix a compiler error and step into a function.
 
-1. Choose **Project → New project → desktop**. Enter `minutes` as a new
-   folder name. Review Project settings and close the dialog to edit `main.c`.
+1. Choose **Project → New project**. Name it `minutes`, choose **Desktop VM**
+   and **Single-file application**, then choose **Create**. Studio makes a
+   new folder under Location. Use **Project settings** later to customize it.
 2. Select **Debug** in the build type selector. Replace the contents of
    `main.c` with the following program. Save with Ctrl+S or Command+S.
 
@@ -173,7 +183,7 @@ copy in your [project folder](#default-project-folder) under the example name
 with Desktop VM and Debug selected. Leave **Program input** empty
 and **Interactive Run** off for the first F5 run. No board, host
 file access or extra libraries are needed. To experiment with another copy,
-choose **Project → New project** and select a fresh directory.
+choose **Project → New project → Copy an example** and give it a new name.
 
 For each exercise, click the line number beside the suggested statement,
 press F6, then Continue. Studio should switch from the entry point in
@@ -339,7 +349,7 @@ Use **Project → Project tree** to return to a member.
 Choose **Project → Create project from file** to copy the active C buffer,
 including edits, to a new Desktop VM project. Untitled code becomes `main.c`.
 The original stays unchanged. For multiple files choose **New project →
-sources** and select saved sources and headers with unique names. Studio
+Import existing files** and select saved sources and headers with unique names. Studio
 copies them into one new folder. The first C file is the primary source.
 Update relative includes if the old layout used subdirectories.
 
@@ -620,7 +630,7 @@ project tree. All remain read-only until Stop, including newly opened tabs.
 ### Follow the first purchase
 
 Use an unmodified **parts** project. If you have already edited the example,
-choose **Project → New project → parts** and create a fresh folder.
+choose **Project → New project → Copy an example → parts** and create a fresh folder.
 Keep Desktop VM and Debug selected.
 
 1. In `report.c`, click the line number beside `total += cost;` inside
@@ -826,7 +836,7 @@ this session. Reset window layout restores hidden panels and divider sizes.
 
 | Command | Use |
 | --- | --- |
-| New project | Choose empty, defaults, sources, desktop, hello for the simulator, or another example. Review settings before building. |
+| New project | Set the name, location, target, build type and starter. Examples are available under File → Open examples. |
 | Open project / Open recent project | Choose a JSON definition or return to a recent project. |
 | Close project | Close the project and retain independent documents. |
 | New file / Add existing file / Add current file | Create a member, register a source or header inside the project folder or add the selected document. |
@@ -1018,7 +1028,7 @@ The user directory depends on the operating system.
 | Windows | `%APPDATA%\cvmbench` |
 | macOS | `~/Library/Application Support/cvmbench/` |
 
-**User defaults.** Choose **Project → New project → defaults** or use
+**User defaults.** Choose **Project → New project** with the suggested target and build type or use
 `bin/cvmstudio --new project "my program"`. On first use Studio creates
 `settings.json` in the user directory. This initial configuration selects
 a debug build for the desktop VM.

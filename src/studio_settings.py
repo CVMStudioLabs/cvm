@@ -287,50 +287,105 @@ class Settings(tk.Toplevel):
 
 
 class Wizard(tk.Toplevel):
-    """Choose a starter, then edit the working copy's local settings."""
+    """Create an independent project with explicit destination and target."""
     def __init__(self, app):
-        from studio_session import EXAMPLES
+        from studio_session import EXAMPLES, defaults
+        from studio_workspace import project_directory
         super().__init__(app.root)
         self.title('New project')
         self.transient(app.root)
         self.app = app
-        choices = {'empty': ('Empty Desktop VM source', None),
-                   'defaults': ('Use saved defaults', None),
-                   'sources': ('Copy existing C files and headers', None), **EXAMPLES}
-        self.names = list(choices)
-        self.list = tk.Listbox(self, width=56, height=len(self.names), exportselection=False)
-        for name, (description, _) in choices.items():
-            self.list.insert('end', name + '   ·   ' + description)
-        self.list.pack(padx=16, pady=12)
-        self.list.selection_set(self.names.index('desktop'))
-        ttk.Button(self, text='Choose new folder…', command=self.choose).pack(pady=10)
+        try:
+            options = defaults()
+        except (ValueError, OSError):
+            options = {}
+        self.name = tk.StringVar(value='MyProject')
+        self.location = tk.StringVar(value=str(project_directory(app.prefs['project_directory'])))
+        self.target = tk.StringVar(value=next((key for key, board in TARGETS.items()
+                                              if board == options.get('board')), 'Desktop VM'))
+        self.mode = tk.StringVar(value=options.get('build_type', 'Debug'))
+        self.template = tk.StringVar(value='Single-file application')
+        self.example = tk.StringVar(value='parts')
+        body = ttk.Frame(self, padding=18)
+        body.pack(fill='both', expand=True)
+        body.columnconfigure(1, weight=1)
+        self.fields = {}
+        for row, (label, var, choices) in enumerate([
+                ('Project name', self.name, None), ('Location', self.location, None),
+                ('Target', self.target, tuple(TARGETS)),
+                ('Build type', self.mode, ('Debug', 'Release')),
+                ('Template', self.template, ('Single-file application', 'Multi-file application',
+                                             'Empty project', 'Import existing files', 'Copy an example')),
+                ('Example', self.example, tuple(EXAMPLES))]):
+            ttk.Label(body, text=label).grid(row=row, column=0, sticky='w', padx=6)
+            field = (ttk.Combobox(body, values=choices, state='readonly', width=35, textvariable=var)
+                     if choices else ttk.Entry(body, width=37, textvariable=var))
+            field.grid(row=row, column=1, pady=5, sticky='ew')
+            self.fields[label] = field
+        ttk.Button(body, text='Browse…', command=self.browse).grid(row=1, column=2, padx=6)
+        self.hint = ttk.Label(body, wraplength=436)
+        self.hint.grid(row=6, column=0, columnspan=3, sticky='w', pady=12)
+        actions = ttk.Frame(body)
+        actions.grid(row=7, column=0, columnspan=3, sticky='e')
+        ttk.Button(actions, text='Cancel', command=self.destroy).pack(side='left', padx=6)
+        ttk.Button(actions, text='Create', command=self.choose).pack(side='left')
+        self.template.trace_add('write', self.adjust)
+        self.adjust()
+        self.bind('<Escape>', lambda event: self.destroy())
         self.grab_set()
+        self.fields['Project name'].selection_range(0, 'end')
+        self.fields['Project name'].focus_set()
+
+    def adjust(self, *args):
+        kind = self.template.get()
+        example = kind == 'Copy an example'
+        if not example and kind != 'Single-file application':
+            self.target.set('Desktop VM')
+        for key, enabled in [('Example', example), ('Build type', not example),
+                             ('Target', kind == 'Single-file application')]:
+            self.fields[key].configure(state='readonly' if enabled else 'disabled')
+        self.hint.configure(text={
+            'Multi-file application': 'Convert minutes to seconds in main.c, convert.c and convert.h.',
+            'Import existing files': 'After Create, select C sources and headers to copy.',
+            'Empty project': 'Start with a blank main.c on the Desktop VM.',
+            'Copy an example': 'Use the target and settings supplied by the example.'
+        }.get(kind, 'Create a new directory containing a runnable greeting.'))
+
+    def browse(self):
+        path = filedialog.askdirectory(parent=self, initialdir=self.location.get())
+        if path:
+            self.location.set(path)
 
     def choose(self):
-        from studio_session import create, new_project, import_project
-        if not self.list.curselection():
+        from studio_session import create, new_project
+        from studio_workspace import project_directory
+        kind = self.template.get()
+        name = self.name.get().strip()
+        try:
+            require(name and name not in ('.', '..') and '/' not in name and '\\' not in name
+                    and Path(name).name == name, 'Enter a project name without directories.')
+            folder = project_directory(self.location.get())/name
+            require(not folder.exists(), 'Choose a new project directory')
+            sources = None
+            if kind == 'Import existing files':
+                paths = filedialog.askopenfilenames(parent=self, title='Copy sources and headers',
+                                                    filetypes=[('C files', '*.c *.h')])
+                if not paths:
+                    return
+                sources = [(Path(p).name, Path(p).read_bytes()) for p in paths]
+            elif kind == 'Empty project':
+                sources = [('main.c', b'')]
+            elif kind == 'Multi-file application':
+                starter = SDK/'examples/desktop/converter'
+                sources = [(n, (starter/n).read_bytes()) for n in ('main.c', 'convert.c', 'convert.h')]
+            if not self.app.confirm():
+                return
+            if kind == 'Copy an example':
+                path = create(self.example.get(), folder)
+            else:
+                path = new_project(folder, TARGETS[self.target.get()], self.mode.get(), sources)
+        except (OSError, ValueError, TypeError, KeyError) as error:
+            messagebox.showerror('New project', str(error), parent=self)
             return
-        name = self.names[self.list.curselection()[0]]
-        if name == 'sources':
-            paths = filedialog.askopenfilenames(parent=self, title='Copy sources into a new project',
-                                                filetypes=[('C files', '*.c *.h')])
-            if not paths:
-                return
-        folder = self.app.choose_project_folder(self, name)
-        if folder and self.app.confirm():
-            try:
-                if name == 'defaults':
-                    path = new_project(Path(folder))
-                elif name in ('empty', 'sources'):
-                    selected = [('main.c', b'')] if name == 'empty' else [
-                        (Path(p).name, Path(p).read_bytes()) for p in paths]
-                    path = import_project(Path(folder), selected)
-                else:
-                    path = create(name, Path(folder))
-            except (OSError, ValueError, TypeError, KeyError) as error:
-                messagebox.showerror('New project', str(error), parent=self)
-                return
-            self.destroy()
-            self.app.load(path, confirmed=True)
-            if self.app.session and self.app.session.path == path.resolve():
-                self.app.preferences()
+        self.destroy()
+        self.app.load(path, confirmed=True)
