@@ -132,7 +132,7 @@ def check(case, root):
         rejected(lambda: import_project(folder, units))
         return
     if case == 'examples':
-        for name, output in [('led', 'LED on'), ('hello', 'Hello'), ('timer', '250 ms'),
+        for name, output in [('blink', 'LED on\nLED off'), ('led', 'LED on'), ('hello', 'Hello from the CVM simulator!'), ('timer', '250 ms'),
                              ('weather', 'sensor unavailable'), ('emc2101', '23 C'),
                              ('ssd1306', ''), ('events', '')]:
             path = create(name, root / name)

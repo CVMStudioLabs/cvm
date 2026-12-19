@@ -22,6 +22,7 @@ EXAMPLES = {
     'weather': ('Sensor, disconnect and OLED', 'simulation/weather.c'),
     'counter': ('Two C files and a header', 'counter/main.c'),
     'hello': ('Console output', 'simulation/hello.c'),
+    'blink': ('Blink twice', 'simulation/blink.c'),
     'led': ('Toggle the board LED', 'simulation/led.c'),
     'timer': ('Virtual delay', 'simulation/timer.c'),
     'events': ('Inject a debugger event', 'hal/events.c'),
@@ -74,6 +75,9 @@ def new_project(folder, target=None, mode=None, sources=None):
     with tempfile.TemporaryDirectory(dir=folder.parent) as work:
         stage = Path(work)/'project'
         path = create(template, stage) if sources is None else import_project(stage, sources)
+        data = json.loads(path.read_text(encoding='utf-8'))
+        data['board'] = board
+        save_json(path, data)
         save_json(local_settings(path), settings)
         project(str(path), catalog(SDK))
         path.parent.rename(folder)
@@ -118,9 +122,10 @@ def create(name, folder):
             data['oled_address'] = 0x3d
         data.update(devices={name: item['version']}, requires=item['requires'])
     else:
-        if name in ('led', 'events'):
+        if name in ('led', 'blink', 'events'):
             data['build'] = dict(flags=['--gc-sections'])
-        data['requires'] = {'timer': ['CVM_MILLIS', 'CVM_DELAY_MS'],
+        data['requires'] = {'blink': ['CVM_GPIO_TOGGLE', 'CVM_DELAY_MS'],
+                            'timer': ['CVM_MILLIS', 'CVM_DELAY_MS'],
                             'events': ['CVM_EVENT_POLL'],
                             'led': ['CVM_GPIO_TOGGLE']}.get(name, [])
     path.write_text(json.dumps(data, indent=2) + '\n', encoding='utf-8')

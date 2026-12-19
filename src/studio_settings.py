@@ -286,6 +286,11 @@ class Settings(tk.Toplevel):
         self.destroy()
 
 
+PICO_STARTERS = {'Blink LED': 'blink', 'Virtual timer': 'timer',
+                 'Temperature sensor': 'tmp102', 'OLED display': 'ssd1306',
+                 'Digital thermometer': 'thermometer'}
+
+
 class Wizard(tk.Toplevel):
     """Create an independent project with explicit destination and target."""
     def __init__(self, app):
@@ -309,6 +314,7 @@ class Wizard(tk.Toplevel):
         body = ttk.Frame(self, padding=18)
         body.pack(fill='both', expand=True)
         body.columnconfigure(1, weight=1)
+        self.labels = {}
         self.fields = {}
         for row, (label, var, choices) in enumerate([
                 ('Project name', self.name, None), ('Location', self.location, None),
@@ -317,7 +323,8 @@ class Wizard(tk.Toplevel):
                 ('Template', self.template, ('Single-file application', 'Multi-file application',
                                              'Empty project', 'Import existing files', 'Copy an example')),
                 ('Example', self.example, tuple(EXAMPLES))]):
-            ttk.Label(body, text=label).grid(row=row, column=0, sticky='w', padx=6)
+            self.labels[label] = ttk.Label(body, text=label)
+            self.labels[label].grid(row=row, column=0, sticky='w', padx=6)
             field = (ttk.Combobox(body, values=choices, state='readonly', width=35, textvariable=var)
                      if choices else ttk.Entry(body, width=37, textvariable=var))
             field.grid(row=row, column=1, pady=5, sticky='ew')
@@ -329,7 +336,10 @@ class Wizard(tk.Toplevel):
         actions.grid(row=7, column=0, columnspan=3, sticky='e')
         ttk.Button(actions, text='Cancel', command=self.destroy).pack(side='left', padx=6)
         ttk.Button(actions, text='Create', command=self.choose).pack(side='left')
+        self.templates = tuple(self.fields['Template']['values'])
         self.template.trace_add('write', self.adjust)
+        self.target.trace_add('write', self.adjust)
+        self.example.trace_add('write', self.adjust)
         self.adjust()
         self.bind('<Escape>', lambda event: self.destroy())
         self.grab_set()
@@ -339,16 +349,30 @@ class Wizard(tk.Toplevel):
     def adjust(self, *args):
         kind = self.template.get()
         example = kind == 'Copy an example'
-        if not example and kind != 'Single-file application':
-            self.target.set('Desktop VM')
+        pico = self.target.get() == 'Pico 2'
+        choices = self.templates + (tuple(PICO_STARTERS) if pico else ())
+        self.fields['Template'].configure(values=choices)
+        if kind not in choices:
+            self.template.set('Single-file application')
+            return
+        for name in ('Target', 'Build type'):
+            for widget in (self.labels[name], self.fields[name]):
+                if example:
+                    widget.grid_remove()
+                else:
+                    widget.grid()
         for key, enabled in [('Example', example), ('Build type', not example),
-                             ('Target', kind == 'Single-file application')]:
+                             ('Target', not example)]:
             self.fields[key].configure(state='readonly' if enabled else 'disabled')
         self.hint.configure(text={
             'Multi-file application': 'Convert minutes to seconds in main.c, convert.c and convert.h.',
             'Import existing files': 'After Create, select C sources and headers to copy.',
-            'Empty project': 'Start with a blank main.c on the Desktop VM.',
-            'Copy an example': 'Use the target and settings supplied by the example.'
+            'Empty project': 'Start with a blank main.c on the selected target.',
+            'Copy an example': 'Uses the example settings for ' + (
+                'Desktop VM' if self.example.get() in ('desktop', 'parts', 'resistor', 'maze')
+                else 'Pico 2') + '.',
+            **{label: 'Start with configured Pico 2 hardware and drivers.'
+               for label in PICO_STARTERS}
         }.get(kind, 'Create a new directory containing a runnable greeting.'))
 
     def browse(self):
@@ -382,6 +406,10 @@ class Wizard(tk.Toplevel):
                 return
             if kind == 'Copy an example':
                 path = create(self.example.get(), folder)
+            elif kind in PICO_STARTERS:
+                from studio_session import Session
+                path = create(PICO_STARTERS[kind], folder)
+                Session(path).configure(self.mode.get(), 'sim-pico2')
             else:
                 path = new_project(folder, TARGETS[self.target.get()], self.mode.get(), sources)
         except (OSError, ValueError, TypeError, KeyError) as error:

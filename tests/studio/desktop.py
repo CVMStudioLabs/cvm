@@ -344,6 +344,11 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     wizard = Wizard(app)
     root.update()
     assert Path(wizard.location.get()) == projects
+    wizard.target.set('Pico 2')
+    for kind in ('Empty project', 'Import existing files', 'Multi-file application'):
+        wizard.template.set(kind)
+        assert wizard.target.get() == 'Pico 2'
+    assert 'Digital thermometer' in wizard.fields['Template']['values']
     wizard.name.set('First converter')
     wizard.template.set('Multi-file application')
     wizard.target.set('Desktop VM')
