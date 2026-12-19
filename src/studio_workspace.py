@@ -12,7 +12,8 @@ from studio_settings import load_theme
 
 KEYS = {'Run': 'F5', 'Debug': 'F6', 'Build': 'F7', 'Next error': 'F8',
         'Next': 'F10', 'Step': 'F11', 'Stop': 'Escape'}
-DEFAULTS = dict(family='', size=0, palette='Personal', indent=2, tabs=False,
+TEMPLATES = ('Minimal main', 'Empty file', 'Hello World', 'Custom')
+DEFAULTS = dict(template=TEMPLATES[0], family='', size=0, palette='Personal', indent=2, tabs=False,
                 startup='Welcome', keys=KEYS, project_directory='~/CVM')
 
 
@@ -68,7 +69,7 @@ def valid_preferences(data):
             not isinstance(data['family'], str) or data['palette'] not in ('Personal', 'Light', 'Dark')
             or type(data['size']) is not int or data['size'] not in (0, *range(8, 25))
             or type(data['indent']) is not int or not 1 <= data['indent'] <= 8
-            or type(data['tabs']) is not bool or data['startup'] not in ('Welcome', 'Empty document', 'Restore workspace')):
+            or type(data['tabs']) is not bool or data['template'] not in TEMPLATES or data['startup'] not in ('Welcome', 'Empty document', 'Restore workspace')):
         return False
     return True
 
@@ -225,6 +226,7 @@ class Preferences(tk.Toplevel):
                                           ('size', 'Size (0 uses theme)', [0, *range(8,25)]),
                                           ('palette', 'Theme', ['Personal', 'Light', 'Dark']),
                                           ('indent', 'Indent width', list(range(1,9))),
+                                          ('template', 'New C files', TEMPLATES),
                                           ('startup', 'On startup', ['Welcome', 'Empty document', 'Restore workspace'])]),
                               ('Shortcuts', [(k,k, ['Escape', *['F%d'%i for i in range(2,12)]]) for k in KEYS])]:
             page = ttk.Frame(pages, padding=15)
@@ -235,6 +237,8 @@ class Preferences(tk.Toplevel):
                 ttk.Combobox(page, textvariable=var, state='readonly', values=options,
                              width=27).grid(row=i, column=1, pady=5)
             if title == 'Editor':
+                ttk.Label(page, text='Custom reads ' + str(user_directory()/'template.c'),
+                          wraplength=390).grid(columnspan=2, sticky='w', pady=5)
                 for key, label in [('tabs', 'Insert literal tabs')]:
                     var = self.values[key] = tk.BooleanVar(self)
                     ttk.Checkbutton(page, text=label, variable=var).grid(columnspan=2, sticky='w', pady=4)
@@ -249,7 +253,7 @@ class Preferences(tk.Toplevel):
         ttk.Label(projects, text='New projects start here. Examples use a subfolder per example.\n'
                   'Changing this folder leaves existing projects in place.').pack(anchor='w')
         self.fill(preferences())
-        ttk.Label(self, text='The project folder applies on Save. Restart for other changes.').pack()
+        ttk.Label(self, text='Folder and template apply on Save. Restart for other changes.').pack()
         buttons = ttk.Frame(self, padding=10)
         buttons.pack(fill='x')
         for name, action in [('Import…', self.import_file), ('Export…', self.export_file),
@@ -277,6 +281,7 @@ class Preferences(tk.Toplevel):
             data = read_state(Path(name))
             if 'reopen' in data:
                 data['startup'] = 'Restore workspace' if data.pop('reopen') else 'Welcome'
+            data.setdefault('template', TEMPLATES[0])
             # Portable preference files omit the local project path.
             data['project_directory'] = self.values['project_directory'].get()
             if valid_preferences(data):
@@ -325,4 +330,5 @@ class Preferences(tk.Toplevel):
         except (OSError, RuntimeError, ValueError) as error:
             return messagebox.showerror('Preferences', str(error), parent=self)
         self.app.prefs['project_directory'] = data['project_directory']
+        self.app.prefs['template'] = data['template']
         self.destroy()

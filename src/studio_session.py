@@ -451,6 +451,7 @@ class Session(Documents):
         self.save()
         started = time.monotonic()
         self.build = self.plan.build_type + ' build for ' + self.plan.options[1] + '\n'
+        self.build += 'Sources: ' + ', '.join(p.name for p in self.plan.sources) + '\n'
         with tempfile.TemporaryDirectory(prefix='cvmstudio-') as folder:
             image = Path(folder) / (Path(self.plan.output).name + '.cvm')
             vm = [BIN/'cvm', *self.plan.options]

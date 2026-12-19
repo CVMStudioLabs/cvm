@@ -254,8 +254,46 @@ def install(app, menu):
     used = app.prefs['keys'].values()
     if 'F1' not in used:
         app.root.bind('<F1>', lambda event: manual(app, 'debugger' if app.ready else 'studio'))
+    toolbar_help(app)
+
+
+def toolbar_help(app):
+    descriptions = {
+        'New': 'Create an untitled C file', 'Open': 'Open an individual file',
+        'Save': 'Save the active file', 'Build': 'Compile, link and verify',
+        'Run': 'Build and run the program', 'Debug': 'Start the source debugger',
+        'Stop': 'Stop the current operation', 'Continue': 'Resume execution',
+        'Next': 'Step over the next statement', 'Step': 'Step into a call'}
+    tip = tk.Toplevel(app.root)
+    tip.withdraw()
+    tip.overrideredirect(True)
+    label = ttk.Label(tip, padding=6, relief='solid')
+    label.pack()
+    timer = None
+
+    def hide(event):
+        nonlocal timer
+        if timer:
+            app.root.after_cancel(timer)
+            timer = None
+        tip.withdraw()
+
+    def enter(event, name):
+        nonlocal timer
+        hide(event)
+        button = event.widget
+        key = app.prefs['keys'].get(name)
+        label.configure(text=descriptions[name] + ('  ·  ' + key if key else ''))
+
+        def show():
+            if button.winfo_viewable():
+                x = min(button.winfo_rootx(), button.winfo_screenwidth()-label.winfo_reqwidth())
+                y = button.winfo_rooty()+button.winfo_height()+4
+                tip.geometry('+%d+%d' % (max(0, x), max(0, y)))
+                tip.deiconify()
+        timer = app.root.after(450, show)
+
     for name, button in app.buttons.items():
-        hint = app.prefs['keys'].get(name)
-        if hint:
-            button.bind('<Enter>', lambda e, msg=name + '   ·   ' + hint: app.hint.set(msg))
-            button.bind('<Leave>', lambda e: app.hint.set(''))
+        button.bind('<Enter>', lambda e, n=name: enter(e, n))
+        button.bind('<Leave>', hide)
+        button.bind('<ButtonPress>', hide)

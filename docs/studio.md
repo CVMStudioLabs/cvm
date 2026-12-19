@@ -47,10 +47,10 @@ for a source checkout. Use **Help → About** to identify your version.
 
 1. Choose **File → New file** in a fresh window. Check for **Standalone
    files** (1) in the header. If a project is active, close it first.
-2. Type the short program below. Press **F5** (2) to run the untitled
+2. Replace the starter text with the short program below. Press **F5** (2) to run the untitled
    tab (3). The asterisk means your edits still need saving.
 3. Look for the greeting in Console (4). The status bar reads
-   **Guest exit 42** (5) because the program returned 42.
+   **Program finished · exit code 42** (5) because the program returned 42.
 
 ```c
 #include <stdio.h>
@@ -74,7 +74,7 @@ debugging, recovery and moving on to a project.
    [project folder](#default-project-folder). Later visits reopen that copy.
 2. Check that **Target** shows **Desktop VM** and **Build type** shows **Debug**.
 3. Press **F5**. In the unmodified example, **Console** ends with
-   `Total: $49.30` and the bottom status reads `Guest exit 0`.
+   `Total: $49.30` and the bottom status reads `Program finished successfully · exit code 0`.
 4. Click **report.c** to see how the program prints each line. Select
    **main.c** to return to the inventory.
 
@@ -239,6 +239,20 @@ separate copy of a project member without changing membership. **Save all**
 writes all edited documents. Close one or all tabs from File. Cancelling a
 close keeps the tabs open. Open a project JSON with **Project → Open project**.
 
+### New file contents
+
+Choose **Preferences → Editor → New C files**. **Minimal main** opens a
+runnable function with the cursor inside its body. **Empty file** starts
+blank. **Hello World** prints a greeting. **Custom** reads `template.c`
+as UTF-8 from the user configuration directory shown in Preferences.
+Save this file yourself with a text editor. An unreadable template produces
+a warning and a blank document. The setting applies to the next New file.
+The Empty document startup choice always starts blank.
+
+**File → New header file** starts a blank .h document. Save it alongside
+your source before including it. Headers cannot run by themselves.
+Hover over a toolbar button for its description and assigned function key.
+
 ### Tabs and recovery
 
 Studio adds parent folders to distinguish matching filenames. Look in the
@@ -261,8 +275,8 @@ positions and breakpoints for unchanged files.
 
 ### Run a single C file
 
-Use **File → New file** and type `int main(void) { return 42; }`. Press
-**F5** to see **Guest exit 42**. F7 builds and F6 starts the source debugger
+Use **File → New file** and replace the starter text with `int main(void) { return 42; }`. Press
+**F5** to see **Program finished · exit code 42**. F7 builds and F6 starts the source debugger
 in Debug mode. Untitled code and build outputs stay in temporary storage.
 Save the file to keep your work. Studio saves a named source before running.
 Quoted includes resolve relative to that file. Before Build, Run or Debug,

@@ -180,7 +180,7 @@ def checkpoint(app):
                     path.parent.mkdir(parents=True, exist_ok=True)
                     with tempfile.NamedTemporaryFile(dir=path.parent,delete=False) as out:
                         out.write(json.dumps(dict(
-                            base=hashlib.sha256(e.buf.original).hexdigest(),
+                            base=hashlib.sha256(e.buf.original).hexdigest(), suffix=e.buf.path.suffix,
                             text=e.buf.text, eol=e.buf.eol), ensure_ascii=False).encode())
                     os.replace(out.name,path)
                 else:
@@ -196,7 +196,12 @@ def recover_drafts(app):
         return
     for path in sorted(folder.glob('draft-*.json')):
         if path.is_file() and not path.is_symlink():
-            app.new_file()
+            try:
+                data = json.loads(path.read_text(encoding='utf-8'))
+            except (OSError, ValueError):
+                data = {}
+            suffix = '.h' if isinstance(data, dict) and data.get('suffix') == '.h' else '.c'
+            app.new_file(suffix, blank=True)
             e = app.editors[-1]
             e.buf.draft = path.name
             recover(app, [e])

@@ -136,16 +136,37 @@ class FileCommands:
             self.display_issues([])
             self.code.schedule()
 
-    def new_file(self):
+    def starter(self):
+        choice = self.prefs['template']
+        unit = '\t' if self.prefs['tabs'] else ' ' * self.prefs['indent']
+        if choice == 'Empty file':
+            return '', '1.0'
+        if choice == 'Custom':
+            path = workspace.user_directory()/'template.c'
+            return path.read_text(encoding='utf-8'), '1.0'
+        if choice == 'Hello World':
+            return ('#include <stdio.h>\n\nint main(void)\n{\n' + unit +
+                    'printf("Hello, world!\\n");\n' + unit + 'return 0;\n}\n'), '5.end'
+        return 'int main(void)\n{\n' + unit + '\n' + unit + 'return 0;\n}\n', '3.end'
+
+    def new_file(self, suffix='.c', blank=False):
         if self.job:
             return
         self.ensure_workspace()
         self.serial += 1
-        path = Path(self.scratch.name).resolve()/('Untitled-%d.c' % self.serial)
+        path = Path(self.scratch.name).resolve()/('Untitled-%d%s' % (self.serial, suffix))
         path.touch()
         buf = Buffer(path)
         buf.untitled = True
+        try:
+            text, cursor = ('', '1.0') if blank or suffix == '.h' else self.starter()
+        except (OSError, UnicodeError) as error:
+            messagebox.showwarning('Custom template', str(error) + '\nStarting with an empty file.')
+            text, cursor = '', '1.0'
+        buf.text = buf.saved = text
         self.show_document(buf)
+        self.editors[self.session.active].text.mark_set('insert', cursor)
+        self.position()
 
     def open(self):
         if self.job:
@@ -189,7 +210,7 @@ class FileCommands:
                 messagebox.showerror('Cannot create save folder', str(error))
                 return False
         name = filedialog.asksaveasfilename(title='Save file as', initialfile=buf.path.name,
-                    defaultextension='.c', filetypes=TYPES, initialdir=folder)
+                    defaultextension=buf.path.suffix or '.c', filetypes=TYPES, initialdir=folder)
         if not name:
             return False
         path = Path(name).resolve()
@@ -268,6 +289,11 @@ class FileCommands:
         if buf.path.suffix != '.c':
             self.status.set('Select a C source to create a project')
             return
+        if re.search(r'^[ \t]*#[ \t]*include\s*"', buf.text, re.M):
+            if not messagebox.askokcancel('Local includes',
+                    'Only the current source will be copied. Add its headers separately, or '
+                    'cancel and use New project → sources to copy multiple files.', parent=self.root):
+                return
         name = self.choose_project_folder(self.root, buf.path.stem)
         if not name:
             return
