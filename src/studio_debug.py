@@ -20,24 +20,41 @@ class Inspector:
         self.boxes['frame'].bind('<Return>', self.frame)
         debug = tk.Menu(menu, tearoff=False)
         menu.add_cascade(label='Debug', menu=debug)
-        for name, action in [('Start debugging', 'Debug'), ('Continue', 'Continue'),
-                             ('Stop', 'Stop'), ('Step over', 'Next'), ('Step into', 'Step')]:
-            debug.add_command(label=name, accelerator=app.prefs['keys'].get(action, ''),
-                              command=app.buttons[action].invoke)
+        app.menus['Debug'] = debug
+        keys = app.prefs['keys']
+
+        def action(label, fn, key=''):
+            debug.add_command(label=label, command=fn, accelerator=key)
+
+        action('Start debugging', app.buttons['Debug'].invoke, keys['Debug'])
+        action('Continue', app.buttons['Continue'].invoke)
+        action('Pause', self.pause)
+        action('Restart', lambda: app.send('restart'))
+        action('Stop', app.stop, keys['Stop'])
         debug.add_separator()
-        debug.add_command(label='Watch selected local', command=self.watch_local)
-        for name, fn in [('Pause', self.pause), ('Run to cursor', lambda: self.location('until')),
-                         ('Conditional breakpoint…', lambda: self.location('break')),
+        action('Step over', app.buttons['Next'].invoke, keys['Next'])
+        action('Step into', app.buttons['Step'].invoke, keys['Step'])
+        action('Step out', lambda: app.send('finish'), 'Shift+F11')
+        action('Step instruction', lambda: app.send('si'))
+        action('Run to cursor', lambda: self.location('until'))
+        debug.add_separator()
+        action('Toggle breakpoint', app.breakpoints, '' if 'F9' in keys.values() else 'F9')
+        action('Conditional breakpoint…', lambda: self.location('break'))
+        action('Clear all breakpoints', lambda: app.breakpoints(True))
+        debug.add_separator()
+        watches = tk.Menu(debug, tearoff=False)
+        debug.add_cascade(label='Watches', menu=watches)
+        for name, fn in [('Watch selected local', self.watch_local),
                          ('Add expression…', lambda: self.ask('observe', 'Expression')),
                          ('Add fixed-point watch…', self.fixed_watch),
                          ('Watch writes…', lambda: self.ask('addwatch', 'Object')),
-                         ('Set value…', self.assign),
-                         ('Memory…', lambda: self.ask('mem', 'Offset and byte count', '0 32'))]:
-            debug.add_command(label=name, command=fn)
-        for name, command in [('Step out', 'finish'), ('Step instruction', 'si'),
-                              ('Restart', 'restart'), ('Clear expressions', 'unobserve'),
-                              ('Registers', 'regs'), ('Disassemble', 'disasm'), ('Globals', 'globals')]:
-            debug.add_command(label=name, command=lambda cmd=command: app.send(cmd))
+                         ('Clear expressions', lambda: app.send('unobserve'))]:
+            watches.add_command(label=name, command=fn)
+        action('Set value…', self.assign)
+        debug.add_separator()
+        action('Memory…', lambda: self.ask('mem', 'Offset and byte count', '0 32'))
+        for name, command in [('Registers', 'regs'), ('Disassemble', 'disasm'), ('Globals', 'globals')]:
+            action(name, lambda cmd=command: app.send(cmd))
         self.tab = None
         app.logs.bind('<<NotebookTabChanged>>', self.selected)
 
@@ -89,7 +106,7 @@ class Inspector:
             self.app.send(f'observeq {bits} {expr.strip()}')
 
     def location(self, command):
-        if self.app.ready:
+        if self.app.ready and self.app.editors:
             editor = self.app.editors[self.app.session.active]
             line = editor.text.index('insert').split('.')[0]
             sites = self.app.job.sites.get((editor.buf.path, int(line)), {})

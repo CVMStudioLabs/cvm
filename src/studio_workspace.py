@@ -13,7 +13,7 @@ from studio_settings import load_theme
 KEYS = {'Run': 'F5', 'Debug': 'F6', 'Build': 'F7', 'Next error': 'F8',
         'Next': 'F10', 'Step': 'F11', 'Stop': 'Escape'}
 DEFAULTS = dict(family='', size=0, palette='Personal', indent=2, tabs=False,
-                reopen=False, keys=KEYS, project_directory='~/CVM')
+                startup='Welcome', keys=KEYS, project_directory='~/CVM')
 
 
 def read_state(path):
@@ -29,6 +29,8 @@ def read_state(path):
 
 def preferences():
     data = {**DEFAULTS, **read_state(user_directory()/'preferences.json')}
+    if data.pop('reopen', False) is True:
+        data['startup'] = 'Restore workspace'
     return data if valid_preferences(data) else DEFAULTS.copy()
 
 
@@ -66,7 +68,7 @@ def valid_preferences(data):
             not isinstance(data['family'], str) or data['palette'] not in ('Personal', 'Light', 'Dark')
             or type(data['size']) is not int or data['size'] not in (0, *range(8, 25))
             or type(data['indent']) is not int or not 1 <= data['indent'] <= 8
-            or type(data['tabs']) is not bool or type(data['reopen']) is not bool):
+            or type(data['tabs']) is not bool or data['startup'] not in ('Welcome', 'Empty document', 'Restore workspace')):
         return False
     return True
 
@@ -207,7 +209,8 @@ class Preferences(tk.Toplevel):
         for title, fields in [('Editor', [('family', 'Font', ['', *sorted(font.families())]),
                                           ('size', 'Size (0 uses theme)', [0, *range(8,25)]),
                                           ('palette', 'Theme', ['Personal', 'Light', 'Dark']),
-                                          ('indent', 'Indent width', list(range(1,9)))]),
+                                          ('indent', 'Indent width', list(range(1,9))),
+                                          ('startup', 'On startup', ['Welcome', 'Empty document', 'Restore workspace'])]),
                               ('Shortcuts', [(k,k, ['Escape', *['F%d'%i for i in range(2,12)]]) for k in KEYS])]:
             page = ttk.Frame(pages, padding=15)
             pages.add(page, text=title)
@@ -217,7 +220,7 @@ class Preferences(tk.Toplevel):
                 ttk.Combobox(page, textvariable=var, state='readonly', values=options,
                              width=27).grid(row=i, column=1, pady=5)
             if title == 'Editor':
-                for key, label in [('tabs', 'Insert literal tabs'), ('reopen', 'Reopen last project on startup')]:
+                for key, label in [('tabs', 'Insert literal tabs')]:
                     var = self.values[key] = tk.BooleanVar(self)
                     ttk.Checkbutton(page, text=label, variable=var).grid(columnspan=2, sticky='w', pady=4)
         projects = ttk.Frame(pages, padding=15)
@@ -257,6 +260,8 @@ class Preferences(tk.Toplevel):
         name = filedialog.askopenfilename(parent=self, filetypes=[('Preferences', '*.json')])
         if name:
             data = read_state(Path(name))
+            if 'reopen' in data:
+                data['startup'] = 'Restore workspace' if data.pop('reopen') else 'Welcome'
             # Portable preference files omit the local project path.
             data['project_directory'] = self.values['project_directory'].get()
             if valid_preferences(data):

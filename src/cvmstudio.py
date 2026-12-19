@@ -70,7 +70,9 @@ def main():
             app.load(args.project)
         else:
             app.open_file(args.project)
-    elif app.prefs['reopen']:
+    elif app.prefs['startup'] == 'Empty document':
+        app.new_file()
+    elif app.prefs['startup'] == 'Restore workspace':
         from studio_workspace import reopen
         reopen(app)
     from studio_editing import recover_drafts

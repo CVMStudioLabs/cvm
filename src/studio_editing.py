@@ -327,7 +327,8 @@ class FindBar(ttk.Frame):
 
     def close(self, event=None):
         self.pack_forget()
-        self.app.editors[self.app.tabs.index('current')].text.focus_set()
+        if self.app.editors:
+            self.app.editors[self.app.tabs.index('current')].text.focus_set()
         return 'break'
 
     def next(self, event=None):

@@ -10,6 +10,7 @@ from tkinter import font as tkfont
 
 import studio_help
 import studio_tabs
+import studio_commands
 import studio_workspace as workspace
 import studio_editing as editing
 from studio_editor import Editor
@@ -39,7 +40,7 @@ class Desktop(FileCommands):
         self.live = False
         self.locals = []
         self.hint = tk.StringVar()
-        self.status = tk.StringVar(value='Choose an example or open a project')
+        self.status = tk.StringVar(value='Create a file, open a project or choose an example')
         self.board = tk.StringVar()
         self.mode = tk.StringVar()
         self.clock = tk.StringVar(value='Waiting for a session')
@@ -95,22 +96,24 @@ class Desktop(FileCommands):
             self.selectors.append(box)
             tk.Label(top, text=label, fg=self.theme['header_accent'], bg=self.theme['header']).pack(side='right')
         tk.Label(top, textvariable=self.project, fg=self.theme['header_text'], bg=self.theme['header']).pack(side='left', padx=12)
-        tools = ttk.Frame(root, padding=(9, 8))
+        self.tools = tools = ttk.Frame(root, padding=(9, 8))
         tools.pack(fill='x')
         self.buttons = {}
-        for name, callback in [('Open', self.open), ('Save', self.save_file),
+        for name, callback in [('New', self.new_file), ('Open', self.open), ('Save', self.save_file),
                                ('Build', lambda: self.start('build')),
                                ('Run', lambda: self.start('run')),
                                ('Debug', lambda: self.start('debug')),
-                               ('Continue', lambda: self.inspector.resume()),
-                               ('Step', lambda: self.send('step')),
-                               ('Next', lambda: self.send('next')), ('Stop', self.stop)]:
+                               ('Stop', self.stop), ('Continue', lambda: self.inspector.resume()),
+                               ('Next', lambda: self.send('next')),
+                               ('Step', lambda: self.send('step'))]:
+            if name in ('Build', 'Continue'):
+                ttk.Separator(tools, orient='vertical').pack(side='left', fill='y', padx=5)
             button = ttk.Button(tools, text=name, width=len(name)+2, command=callback,
                                 style='Run.TButton' if name == 'Run' else 'TButton')
             button.pack(side='left', padx=2)
             self.buttons[name] = button
         # Preserve the full action labels when the system font is large.
-        preferred = sum(b.winfo_reqwidth() + 4 for b in self.buttons.values()) + 18
+        preferred = sum(b.winfo_reqwidth() + 4 for b in self.buttons.values()) + 44
 
         def fit_toolbar(event):
             compact = event.width < preferred
@@ -119,7 +122,7 @@ class Desktop(FileCommands):
                                  padding=(4 if compact else 9, 6))
 
         tools.bind('<Configure>', fit_toolbar)
-        bottom = tk.Frame(root, bg=self.theme['header'])
+        self.bottom = bottom = tk.Frame(root, bg=self.theme['header'])
         bottom.pack(side='bottom', fill='x')
         self.location = tk.StringVar()
         tk.Label(bottom, textvariable=self.location, bg=self.theme['header'],
@@ -167,12 +170,15 @@ class Desktop(FileCommands):
         studio_tabs.install(self)
         self.tabs.bind('<<NotebookTabChanged>>', self.tab_changed)
         self.welcome = ttk.Frame(self.tabs, padding=18)
-        ttk.Label(self.welcome, text='Start a C project', foreground=self.theme['accent'],
-                  font=('TkDefaultFont', 16, 'bold')).pack(anchor='w', pady=(22, 8))
-        ttk.Label(self.welcome, text='Choose an example on the left to create a working copy.\n'
-                  'Use Open to load an existing project JSON file.').pack(anchor='w')
-        ttk.Button(self.welcome, text='New Desktop VM project', command=lambda: self.new('desktop')
-                   ).pack(anchor='w', pady=(12, 0))
+        ttk.Label(self.welcome, text='Welcome to CVM Studio', foreground=self.theme['accent'],
+                  font=('TkDefaultFont', 16, 'bold')).pack(anchor='w', pady=(10, 8))
+        ttk.Label(self.welcome, text='Try a C file on the Desktop VM or open a project.').pack(anchor='w')
+        for actions in [(('New file', self.new_file), ('Open file…', self.open)),
+                        (('New project…', lambda: Wizard(self)), ('Open project…', self.open_project))]:
+            row = ttk.Frame(self.welcome)
+            row.pack(anchor='w', pady=4)
+            for title, action in actions:
+                ttk.Button(row, text=title, command=action).pack(side='left', padx=(0, 5))
         ttk.Button(self.welcome, text='Open Pico 2 thermometer', style='Run.TButton',
                    command=lambda: self.example('thermometer')).pack(anchor='w', pady=18)
         ttk.Label(self.welcome, text='{Run}   Run      {Debug}   Debug      {Next}   Next      {Step}   Step\n'
@@ -181,7 +187,7 @@ class Desktop(FileCommands):
         ttk.Button(self.welcome, text='Browse offline manuals', command=lambda: studio_help.manual(self)
                    ).pack(anchor='w', pady=5)
         self.tabs.add(self.welcome, text='Welcome')
-        lower = ttk.Frame(center)
+        self.lower = lower = ttk.Frame(center)
         center.add(lower, weight=1)
         self.entry = ttk.Entry(lower)
         self.entry.bind('<Return>', self.command)
@@ -251,11 +257,14 @@ class Desktop(FileCommands):
         command(file, 'Compare with disk…', lambda: editing.compare_disk(self))
         command(file, 'Reload from disk', lambda: editing.reload_file(self))
         file.add_separator()
-        command(file, 'Preferences…', lambda: workspace.Preferences(self))
-        file.add_separator()
-        command(file, 'Quit', self.close)
-        for name in ('Undo', 'Redo'):
-            command(source, name, lambda n=name: self.edit(n))
+        if sys.platform != 'darwin':
+            command(file, 'Preferences…', lambda: workspace.Preferences(self))
+            file.add_separator()
+            command(file, 'Quit', self.close, primary+'Q')
+        else:
+            file.delete('end')
+        for name, key in [('Undo', 'Z'), ('Redo', 'Shift+Z' if sys.platform == 'darwin' else 'Y')]:
+            command(source, name, lambda n=name: self.edit(n), primary+key)
         source.add_separator()
         for name, key in [('Cut', 'X'), ('Copy', 'C'), ('Paste', 'V'),
                           ('Delete', ''), ('SelectAll', 'A')]:
@@ -263,6 +272,9 @@ class Desktop(FileCommands):
                     lambda n=name: self.edit(n), primary+key if key else '')
         source.add_separator()
         command(source, 'Find…', self.find, primary+'F')
+        command(source, 'Find next', lambda: self.find_match(1), '' if 'F3' in keys.values() else 'F3')
+        command(source, 'Find previous', lambda: self.find_match(-1), 'Shift+F3')
+        command(source, 'Find in files…', lambda: self.replace_dialog(entire=True), primary+'Shift+F')
         command(source, 'Search and replace…', self.replace_dialog, primary+'H')
         command(source, 'Go to line…', self.goto, primary+'G')
         source.add_separator()
@@ -282,7 +294,13 @@ class Desktop(FileCommands):
         command(build, 'Run current file', lambda: self.start('run', current=True))
         build.add_separator()
         command(build, 'Next diagnostic', self.next_error, keys['Next error'])
-        root.bind('<%s-h>' % mod,self.replace_dialog)
+        command(build, 'Previous diagnostic', lambda: self.next_error(direction=-1), 'Shift+F8')
+        build.add_separator()
+        for label, var, choices in [('Build type', self.mode, ('Debug', 'Release')),
+                                    ('Target', self.board, TARGETS)]:
+            sub = submenu(build, label)
+            for value in choices:
+                sub.add_radiobutton(label=value, variable=var, value=value, command=self.configure)
         # Text class bindings on X11 edit the buffer before toplevel bindings.
         def shortcut(action):
             def invoke(event):
@@ -292,7 +310,8 @@ class Desktop(FileCommands):
 
         self.shortcuts = {
             '<%s-%s>' % (mod, key): shortcut(action)
-            for key, action in [('n', self.new_file), ('w', self.close_files),
+            for key, action in [('n', self.new_file), ('q', self.close),
+                                ('Shift-F', lambda: self.replace_dialog(entire=True)), ('w', self.close_files),
                                 ('Shift-O', self.open_project), ('Shift-S', self.save_as),
                                 ('o', self.buttons['Open'].invoke),
                                 ('s', self.buttons['Save'].invoke),
@@ -304,11 +323,15 @@ class Desktop(FileCommands):
             for event, handler in self.shortcuts.items():
                 widget.bind(event, handler)
         for label,mode in [('Indent','indent'),('Unindent','unindent'),('Toggle comment','comment'),
-                           ('Trim trailing spaces','trim'),('Use LF','LF'),('Use CRLF','CRLF')]:
+                           ('Trim trailing spaces','trim')]:
             source.add_command(label=label,command=lambda m=mode:editing.transform(self,m))
+        endings = submenu(source, 'Line endings')
+        for mode in ('LF', 'CRLF'):
+            command(endings, mode, lambda m=mode: editing.transform(self, m))
         source.add_separator()
-        source.add_command(label='Toggle bookmark',command=lambda:self.bookmark(True))
-        source.add_command(label='Next bookmark',command=lambda:self.bookmark(False))
+        bookmarks = submenu(source, 'Bookmarks')
+        command(bookmarks, 'Toggle bookmark', lambda: self.bookmark(True))
+        command(bookmarks, 'Next bookmark', lambda: self.bookmark(False))
         self.code = Code(self, source)
         files = project
         for label, action in [('New file…', 'create'), ('Add existing file…', 'add'),
@@ -320,25 +343,55 @@ class Desktop(FileCommands):
         command(project, 'Project tree…', self.tree)
         command(project, 'Project settings…', self.preferences)
         self.inspector = Inspector(self, menu)
-        for label, widget in [('Project sidebar', self.side), ('Target and locals', self.right)]:
-            command(view, label, lambda w=widget: self.toggle_panel(w))
+        self.visibility = {}
+        for label, widget in [('Toolbar', tools), ('Status bar', bottom),
+                              ('Project sidebar', self.side), ('Target and locals', self.right),
+                              ('Output panel', lower)]:
+            var = self.visibility[widget] = tk.BooleanVar(value=True)
+            view.add_checkbutton(label=label, variable=var, command=lambda w=widget: self.toggle_panel(w))
         view.add_separator()
         self.instruments = Instruments(self, view)
         console = submenu(view, 'Console')
         for label, action in [('Load stdin…', 'load'), ('Send EOF', 'eof'),
                               ('Clear', 'clear'), ('Copy', 'copy'), ('Save as…', 'save')]:
             console.add_command(label=label, command=lambda a=action: self.console_action(a))
+        for name in ('Console', 'Stderr'):
+            studio_commands.popup(self.views[name], console)
         output = tk.Menu(view, tearoff=False)
         view.add_cascade(label='Output', menu=output)
         for page in self.logs.tabs():
-            output.add_command(label=self.logs.tab(page, 'text'), command=lambda p=page: self.logs.select(p))
+            output.add_command(label=self.logs.tab(page, 'text'), command=lambda p=page: self.show_output(p))
         view.add_separator()
         command(view, 'Next file', lambda: self.cycle(1), 'Ctrl+Tab')
         command(view, 'Previous file', lambda: self.cycle(-1), 'Ctrl+Shift+Tab')
         studio_help.install(self, menu)
+        studio_commands.install(self, primary, mod)
         self.controls()
 
+    def visible(self, panel):
+        if panel in (self.tools, self.bottom):
+            return bool(panel.winfo_manager())
+        parent = self.center if panel == self.lower else self.layout
+        return str(panel) in parent.panes()
+
+    def show_output(self, page):
+        if not self.visible(self.lower):
+            self.toggle_panel(self.lower)
+        self.logs.select(page)
+
     def toggle_panel(self, panel):
+        if panel == self.lower:
+            if self.visible(panel):
+                self.center.forget(panel)
+            else:
+                self.center.add(panel, weight=1)
+            return
+        if panel in (self.tools, self.bottom):
+            if self.visible(panel):
+                panel.pack_forget()
+            else:
+                panel.pack(side='bottom' if panel == self.bottom else 'top', fill='x', before=self.layout)
+            return
         if str(panel) in self.layout.panes():
             self.layout.forget(panel)
         else:
@@ -426,7 +479,11 @@ class Desktop(FileCommands):
             box.configure(state='readonly' if enabled else 'disabled')
         self.stdin.configure(state='normal' if idle else 'disabled')
         for name, button in self.buttons.items():
-            enabled = idle and (name == 'Open' or (bool(self.editors) if name == 'Save' else bool(self.session and self.session.plan)))
+            enabled = idle and bool(self.session and self.session.plan)
+            if name in ('Open', 'New'):
+                enabled = idle
+            elif name == 'Save':
+                enabled = idle and bool(self.editors)
             if name == 'Debug':
                 enabled = enabled and self.session.plan.debuggable
             if name in ('Continue', 'Next', 'Step'):
@@ -474,13 +531,39 @@ class Desktop(FileCommands):
             except (ValueError, OSError, TypeError, RecursionError) as error:
                 messagebox.showerror('Cannot create project', str(error))
 
-    def edit(self, action):
-        if self.editors and not self.job:
-            self.editors[self.tabs.index('current')].text.event_generate('<<%s>>' % action)
+    def breakpoints(self, clear=False):
+        if self.job or not self.editors:
+            return
+        if clear:
+            for editor in self.editors:
+                editor.points.clear()
+                editor.anchor_points()
+                editor.lines()
+        else:
+            self.editors[self.tabs.index('current')].toggle(None)
 
-    def replace_dialog(self,event=None):
+    def edit(self, action):
+        if self.editors and (not self.job or action in ('Copy', 'SelectAll')):
+            t = self.editors[self.tabs.index('current')].text
+            if action == 'Delete':
+                if t.tag_ranges('sel'):
+                    t.delete('sel.first', 'sel.last')
+                else:
+                    t.delete('insert')
+            else:
+                t.event_generate('<<%s>>' % action)
+
+    def find_match(self, direction):
+        if self.editors:
+            if not self.findbar.winfo_manager():
+                self.findbar.show()
+            self.findbar.count(direction=direction)
+
+    def replace_dialog(self, event=None, entire=False):
         if self.editors and not self.job:
-            editing.Search(self)
+            dialog = editing.Search(self)
+            if entire:
+                dialog.scope.set(True)
         return 'break'
 
     def bookmark(self,toggle):
@@ -693,7 +776,8 @@ class Desktop(FileCommands):
             self.tabs.select(self.session.active)
             self.tab_changed(None)
         else:
-            self.tabs.add(self.welcome, text='Start')
+            self.findbar.pack_forget()
+            self.tabs.add(self.welcome, text='Welcome')
             self.root.title('CVM Studio — ' + self.project.get())
             self.location.set('')
 
@@ -837,9 +921,11 @@ class Desktop(FileCommands):
                 editor.text.see(pos)
                 break
 
-    def next_error(self, event=None):
+    def next_error(self, event=None, direction=1):
         if self.session and not self.job and self.session.issues:
-            self.session.issue = (self.session.issue + 1) % len(self.session.issues)
+            if direction < 0 and self.session.issue == -1:
+                self.session.issue = 0
+            self.session.issue = (self.session.issue + direction) % len(self.session.issues)
             issue = self.session.issues[self.session.issue]
             self.status.set(issue.message)
             self.locate(issue.path, issue.row, issue.col, 'error')
@@ -897,7 +983,7 @@ class Desktop(FileCommands):
             self.status.set('Select Debug before starting the debugger')
             return
         self.reset()
-        self.logs.select(self.views['Build'])
+        self.show_output(self.views['Build'])
         self.status.set('Building and verifying…')
         self.pending = []
         for editor in self.editors:
