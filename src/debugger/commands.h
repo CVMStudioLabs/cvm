@@ -49,7 +49,7 @@ static void help(void) {
 }
 
 /* Return 1 to exit, -1 for a command error, 0 to keep reading. */
-static int command(char *line) {
+static int command(char *line, char *request) {
   const char *sep = " \t\r\n";
   char *cmd = strtok(line, sep), *a, *b;
   Word x = state.pc, y = 1, i;
@@ -269,8 +269,11 @@ static int command(char *line) {
         !number(strtok(NULL, sep), &event.value) || strtok(NULL, sep))
       return -1;
     event.timestamp_ms = sim.millis;
-    if (!cvm_event_post(&sim.events, &event))
+    if (!cvm_event_post(&sim.events, &event)) {
       fputs("event dropped (queue full)\n", stderr);
+      if (request)
+        *request = 0;
+    }
     return 0;
   }
   if (strtok(NULL, sep) || (a && !number(a, &x)) || (b && !number(b, &y)))
@@ -382,7 +385,7 @@ static int command(char *line) {
 }
 
 /** Recall commands before tokenization destroys the original spelling. */
-static int dispatch(char *line) {
+static int dispatch(char *line, char *request) {
   static char history[32][256];
   static unsigned long total;
   static const char *names[] = {
@@ -425,7 +428,19 @@ static int dispatch(char *line) {
     strcpy(line, history[(i - 1) % 32]);
     start = line;
   }
+  if (request) {
+    size_t length = strcspn(start, " \t");
+    strcpy(request, start);
+    if (state.status != CVM_READY && sim.profile) {
+      char verb[256];
+      memcpy(verb, start, length);
+      verb[length] = 0;
+      if (EQ(verb, "control") || EQ(verb, "temperature") || EQ(verb, "gpio") ||
+          EQ(verb, "event") || EQ(verb, "advance"))
+        return -1;
+    }
+  }
   strcpy(history[total++ % 32], start);
-  return command(start);
+  return command(start, request);
 }
 #endif

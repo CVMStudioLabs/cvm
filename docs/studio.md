@@ -889,11 +889,18 @@ by the application. View → Simulator → GPIO input mask takes a word such as 
 Inject event takes three numbers (kind, source, value). Advance milliseconds
 moves virtual time. Devices, Events and History use the debugger transcript.
 
-Save input trace exports acknowledged control, GPIO and event commands at
-their virtual timestamps. Save under the project, then select the file in
-Project settings → Hardware for replay. Export before starting another
-session or restarting. The trace captures interactive inputs only. It omits
-the original trace, debugger commands, clock advancement and guest state.
+**Record inputs** starts enabled. Toggle it to pause and resume recording.
+The Save count tracks interactive changes. An asterisk indicates unsaved
+inputs. Build, Run and project settings preserve them. Restart, another
+board debug session or switching projects moves unsaved inputs to **View →
+Simulator → Previous unsaved recordings** in memory. Studio prompts on exit.
+
+**Save input trace** writes interactive changes only. **Save combined replay**
+also includes the scenario loaded by the debugger. At equal milliseconds,
+original events run first, then edits in entry order. The simulator accepts
+256 changes per file. Save a new file under the project, select it under
+**Project settings → Hardware** and press Run. Neither format captures
+debugger steps, manual clock advancement or guest state.
 Replay applies changes by virtual time, so execution between two stops at
 the same timestamp may differ. See [trace format](simulation.md#trace-files).
 

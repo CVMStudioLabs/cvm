@@ -815,6 +815,7 @@ class Desktop(FileCommands):
             self.spin.configure(from_=-40, to=125, increment=0.0625, format='%.4f')
         else:
             self.spin.configure(from_=-64, to=127, increment=1, format='%.0f')
+        self.instruments.bar.pack_forget()
         self.oled.pack_forget()
         self.temp_row.pack_forget()
         self.event.pack_forget()
@@ -825,6 +826,7 @@ class Desktop(FileCommands):
             self.temp_row.pack(fill='x', pady=5)
         if not plan.desktop and 'CVM_EVENT_POLL' in self.session.data.get('requires', []):
             self.event.pack(fill='x', pady=4)
+        self.instruments.bar.pack(fill='x', pady=3)
         self.devices.configure(text=('Simulated: ' + ', '.join(plan.devices)
                                      if plan.devices else 'Board only'), wraplength=248)
         self.host.pack_forget()
@@ -1170,6 +1172,8 @@ class Desktop(FileCommands):
         self.install_points = action == 'debug'
         self.active_points = {}
         data = self.stdin.get('1.0', 'end-1c').encode() if context.plan.desktop else b''
+        if action == 'debug' and not context.plan.desktop:
+            self.instruments.begin(context.path)
         self.job = Job(context, action, self.messages, data)
         if context.plan.desktop:
             self.job.files = self.allow_files.get() and not (current and self.session.project)
@@ -1249,7 +1253,7 @@ class Desktop(FileCommands):
     def send(self, command):
         if not self.ready:
             return
-        verb = command.strip().partition(' ')[0]
+        verb = (command.split() or [''])[0]
         if verb in ('control', 'temperature', 'gpio', 'event', 'advance') and not self.can_inject():
             self.status.set('Restart and pause before changing simulator inputs')
             return
@@ -1278,7 +1282,7 @@ class Desktop(FileCommands):
                 self.finish(value)
                 if self.closing:
                     self.closing = False
-                    if self.confirm():
+                    if self.confirm() and self.instruments.confirm_exit():
                         editing.discard(self)
                         workspace.remember(self)
                         self.root.destroy()
@@ -1320,6 +1324,8 @@ class Desktop(FileCommands):
                 self.inspector.boxes[key].insert('end', label)
             elif key in self.inspector.boxes:
                 self.inspector.boxes[key].insert('end', value)
+            elif key == 'scenario':
+                self.instruments.scenario.append(value)
             elif key == 'applied':
                 self.instruments.record(value)
             elif key in ('input', 'board', 'oled', 'temperature', 'led', 'gpio_input'):
@@ -1453,7 +1459,7 @@ class Desktop(FileCommands):
         if self.job:
             self.closing = True
             self.stop()
-        elif self.confirm():
+        elif self.confirm() and self.instruments.confirm_exit():
             editing.discard(self)
             workspace.remember(self)
             self.root.destroy()
