@@ -66,6 +66,18 @@ def check(case, root):
             rejected(lambda: session.execute('run'))
             assert src.read_text() == '/* external */'
         return
+    if case == 'pico_led':
+        from unittest.mock import patch
+        from studio_session import new_project
+        with patch('studio_session.defaults', return_value={'build': {'flags': ['-Wall']}}):
+            app = Session(new_project(folder, 'sim-pico2'))
+        app.buffers[0].text = (ROOT/'examples/simulation/led.c').read_text()
+        assert app.execute('run') == 'Guest exit 0', app.build
+        assert 'LED on' in app.console
+        app.buffers[0].text = app.buffers[0].text.replace('gpio_toggle', 'gpio_get')
+        assert app.execute('build') == 'Build failed'
+        assert 'CVM_GPIO_GET' in app.build and 'pico2' in app.build, app.build
+        return
     if case == 'converter_module':
         import re
         from studio_session import import_project

@@ -506,6 +506,11 @@ CvmStatus cvm_slice(CvmState *state, Word budget, Word *executed) {
 
 /* Optional preflight, independent of the fast interpreter loop. */
 const char *cvm_verify(const CvmState *s) {
+  Word service;
+  return cvm_verify_service(s, &service);
+}
+
+const char *cvm_verify_service(const CvmState *s, Word *service) {
   CvmInstruction ins;
   Word pc;
   const CvmHost *host = s->host;
@@ -530,8 +535,10 @@ const char *cvm_verify(const CvmState *s) {
         ins.c != 1 && ins.c != 2 && ins.c != 4)
       return "invalid width";
     if (ins.op == NATIVE) {
-      if (!host || ins.b >= host->native_count || !host->natives[ins.b].call)
+      if (!host || ins.b >= host->native_count || !host->natives[ins.b].call) {
+        *service = ins.b;
         return "unbound native function";
+      }
       if (host->natives[ins.b].arity != ins.c)
         return "invalid native argument count";
     }

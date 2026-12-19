@@ -1282,3 +1282,11 @@ outside Studio and reopen the project to pick up new settings.
 - **U–W** — [Undo](#edit), [view](#view), [watches](#stop-only-on-a-large-purchase), [workspace](#run-a-working-example)
 
 [Return to contents](#contents)
+
+### Board HAL verification
+
+New board projects enable **Linker → Discard unused sections**. Enable it
+in older projects when including `hal/board.h` so unused helpers do not
+require extra native services. Verification still rejects calls to missing
+services. Pico 2 supports toggling its onboard LED but has no mapped
+`CVM_GPIO_GET` input. Check the target and service ID in Build output.

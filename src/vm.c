@@ -227,7 +227,17 @@ int main(int argc, char **argv) {
     CvmState session;
     cvm_start_host(&session, &vm, image, (size_t)n, host);
     if (verify) {
-      err = cvm_verify(&session);
+      Word service = 0;
+      err = cvm_verify_service(&session, &service);
+      if (err && !strcmp(err, "unbound native function")) {
+        const char *name = service == CVM_GPIO_GET ? "CVM_GPIO_GET" :
+                           service == CVM_GPIO_TOGGLE ? "CVM_GPIO_TOGGLE" :
+                           "native service";
+        fprintf(stderr, "%s lacks %s (%lu). Check target services or "
+                "discard unused sections with --gc-sections.\n",
+                options.profile ? options.profile->name : "vm", name,
+                (unsigned long)service);
+      }
       if (!err && inspect)
         err = resources(&vm, image, (size_t)n, host);
     } else {

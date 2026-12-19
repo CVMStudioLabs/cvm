@@ -63,6 +63,10 @@ def new_project(folder, target=None, mode=None, sources=None):
     if mode:
         settings['build_type'] = mode
     board = settings.get('board', 'vm')
+    if board != 'vm':
+        flags = settings.setdefault('build', {}).setdefault('flags', [])
+        if '--gc-sections' not in flags:
+            flags.append('--gc-sections')
     template = 'desktop' if board == 'vm' else 'hello'
     # Stage the project so malformed defaults cannot leave a partial project.
     require(not folder.exists(), 'Choose a new project directory')

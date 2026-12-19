@@ -37,6 +37,8 @@ CvmStatus cvm_slice(CvmState *state, Word budget, Word *executed);
 /** Inspect a freshly started session before executing guest code.
  *  Returns NULL on success or a static diagnostic. */
 const char *cvm_verify(const CvmState *state);
+/** Also return the missing service ID on an unbound native function. */
+const char *cvm_verify_service(const CvmState *state, Word *service);
 /** NULL on success. Decoding never changes the execution state. */
 const char *cvm_decode(const CvmState *state, Word pc, CvmInstruction *out);
 #endif
