@@ -87,6 +87,7 @@ with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, HOME=tmp, APPD
     assert 'counter ok' in app.session.console, app.session.build
     for label in PICO_STARTERS:
         new(label, label)
+        assert app.session.plan.flags.count('--gc-sections') == 1
         button('Run')
         assert app.status.get().endswith('exit code 0'), app.session.build
 

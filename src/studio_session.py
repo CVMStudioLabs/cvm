@@ -56,6 +56,15 @@ def defaults():
     return read_settings(path)
 
 
+def board_defaults(data):
+    """Drop unused service wrappers in every generated board configuration."""
+    if data.get('board', 'vm') != 'vm':
+        flags = data.setdefault('build', {}).setdefault('flags', [])
+        require(isinstance(flags, list), 'Compiler flags must be a list')
+        if '--gc-sections' not in flags:
+            flags.append('--gc-sections')
+
+
 def new_project(folder, target=None, mode=None, sources=None):
     """Snapshot user defaults. A requested starting target takes precedence."""
     settings = defaults()
@@ -64,10 +73,7 @@ def new_project(folder, target=None, mode=None, sources=None):
     if mode:
         settings['build_type'] = mode
     board = settings.get('board', 'vm')
-    if board != 'vm':
-        flags = settings.setdefault('build', {}).setdefault('flags', [])
-        if '--gc-sections' not in flags:
-            flags.append('--gc-sections')
+    board_defaults(settings)
     template = 'desktop' if board == 'vm' else 'hello'
     # Stage the project so malformed defaults cannot leave a partial project.
     require(not folder.exists(), 'Choose a new project directory')
@@ -77,8 +83,7 @@ def new_project(folder, target=None, mode=None, sources=None):
         path = create(template, stage) if sources is None else import_project(stage, sources)
         data = json.loads(path.read_text(encoding='utf-8'))
         data['board'] = board
-        if board != 'vm':
-            data.setdefault('build', {})['flags'] = ['--gc-sections']
+        board_defaults(data)
         save_json(path, data)
         save_json(local_settings(path), settings)
         project(str(path), catalog(SDK))
@@ -105,14 +110,12 @@ def create(name, folder):
     folder.mkdir(parents=True)
     shutil.copyfile(source, folder / source.name)
     path = folder / 'project.json'
-    if name in ('weather', 'thermometer'):
-        for suffix in ('json', 'trace'):
-            shutil.copyfile(source.with_suffix('.' + suffix),
-                            path if suffix == 'json' else folder / (name + '.trace'))
-        return path
     data = dict(schema=1, board='sim-pico2', source=source.name,
                 devices={}, requires=[], pins=[], trace=None)
-    if name == 'desktop':
+    if name in ('weather', 'thermometer'):
+        data = json.loads(source.with_suffix('.json').read_text(encoding='utf-8'))
+        shutil.copyfile(source.with_suffix('.trace'), folder/(name + '.trace'))
+    elif name == 'desktop':
         data.update(board='vm', build_type='Debug', build=dict(flags=['-Wall']))
     elif name == 'counter':
         data['build'] = dict(sources=['counter.c'], headers=['counter.h'])
@@ -124,13 +127,12 @@ def create(name, folder):
             data['oled_address'] = 0x3d
         data.update(devices={name: item['version']}, requires=item['requires'])
     else:
-        if name in ('led', 'blink', 'events'):
-            data['build'] = dict(flags=['--gc-sections'])
         data['requires'] = {'blink': ['CVM_GPIO_TOGGLE', 'CVM_DELAY_MS'],
                             'timer': ['CVM_MILLIS', 'CVM_DELAY_MS'],
                             'events': ['CVM_EVENT_POLL'],
                             'led': ['CVM_GPIO_TOGGLE']}.get(name, [])
-    path.write_text(json.dumps(data, indent=2) + '\n', encoding='utf-8')
+    board_defaults(data)
+    save_json(path, data)
     return path
 
 
