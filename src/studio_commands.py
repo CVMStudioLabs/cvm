@@ -70,7 +70,7 @@ def install(app, primary, mod):
             elif name == 'Edit':
                 enabled = has and (idle or item in ('Copy', 'Find…', 'Select all', 'Go to line…'))
             elif name == 'View':
-                enabled = True
+                enabled = bool(has or project)
                 if item == 'Simulator':
                     enabled = project and not app.session.plan.desktop
                 if item in ('Next file', 'Previous file'):

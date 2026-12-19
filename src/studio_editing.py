@@ -301,7 +301,7 @@ def compare_disk(app):
 class FindBar(ttk.Frame):
     """Modeless literal search in the selected editor."""
     def __init__(self, app):
-        super().__init__(app.root, padding=3)
+        super().__init__(app.workbench, padding=3)
         self.app = app
         self.entry = ttk.Entry(self)
         self.entry.pack(side='left', fill='x', expand=True)

@@ -125,7 +125,16 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     with patch('studio_desktop.filedialog.askopenfilename', return_value='') as choose:
         app.open()
         assert choose.call_args.kwargs['initialdir'] == projects
-    app.buttons['New'].invoke()
+    root.geometry('850x560')
+    root.update()
+    assert app.welcome.winfo_ismapped() and not app.layout.winfo_ismapped()
+    assert not app.sim.winfo_viewable() and not app.logs.winfo_viewable()
+    from tkinter import ttk
+    start_panel = app.welcome.history.master.winfo_children()[0]
+    actions = [b for b in start_panel.winfo_children() if isinstance(b, ttk.Button)]
+    assert all(b.winfo_ismapped() and b.winfo_y()+b.winfo_height() <= start_panel.winfo_height()
+               for b in actions) and len(actions) == 7
+    actions[0].invoke()
     root.update()
     tabs = app.tabs
     # Click the themed close element itself, independent of platform font metrics.
@@ -215,6 +224,11 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     with patch('studio_desktop.messagebox.askyesnocancel', return_value=False):
         app.close_files('all')
     assert not app.editors and saved.read_text().startswith('#include')
+    root.update()
+    assert app.welcome.winfo_ismapped()
+    recent = [b for b in app.welcome.history.winfo_children() if isinstance(b, ttk.Button)]
+    assert any(saved.name in b.cget('text') for b in recent)
+    root.geometry('1150x750')
     app.new_file()
     app.editors[0].text.insert('1.0', 'int main(void) { return 17; }')
     root.update()
@@ -467,7 +481,7 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     root.update()
     assert app.board.get() == 'Desktop VM'
     assert app.theme['background'] == '#132432'
-    assert app.host.winfo_ismapped() and not app.sim.winfo_ismapped()
+    assert app.host.winfo_ismapped() and not app.sim.winfo_viewable()
     editor = app.editors[0]
     assert not app.allow_files.get()
     options = Settings(app)

@@ -10,6 +10,7 @@ from tkinter import font as tkfont
 
 import studio_help
 import studio_tabs
+from studio_welcome import Welcome
 import studio_commands
 import studio_workspace as workspace
 import studio_editing as editing
@@ -78,12 +79,14 @@ class Desktop(FileCommands):
         style.configure('TButton', padding=(9, 6), relief='flat', background=self.theme['panel'])
         style.map('TButton', background=[('active', self.theme['hover'])])
         style.configure('Run.TButton', foreground=self.theme['button_text'], background=self.theme['accent'])
-        style.map('Run.TButton', background=[('active', self.theme['accent_hover'])])
+        style.map('Run.TButton', background=[('disabled', self.theme['panel']),
+                                             ('active', self.theme['accent_hover'])])
         style.configure('TNotebook', borderwidth=0, background=self.theme['panel'])
         style.configure('TNotebook.Tab', padding=(5, 6), background=self.theme['panel'])
         style.map('TNotebook.Tab', background=[('selected', self.theme['background'])],
                   foreground=[('selected', self.theme['accent'])])
-        top = tk.Frame(root, bg=self.theme['header'])
+        self.workbench = ttk.Frame(root)
+        top = tk.Frame(self.workbench, bg=self.theme['header'])
         top.pack(fill='x')
         tk.Label(top, text='CVM  /  STUDIO', font=('TkDefaultFont', 13, 'bold'),
                  fg=self.theme['header_accent'], bg=self.theme['header'], padx=17, pady=11).pack(side='left')
@@ -97,7 +100,7 @@ class Desktop(FileCommands):
             self.selectors.append(box)
             tk.Label(top, text=label, fg=self.theme['header_accent'], bg=self.theme['header']).pack(side='right')
         tk.Label(top, textvariable=self.project, fg=self.theme['header_text'], bg=self.theme['header']).pack(side='left', padx=12)
-        self.tools = tools = ttk.Frame(root, padding=(9, 8))
+        self.tools = tools = ttk.Frame(self.workbench, padding=(9, 8))
         tools.pack(fill='x')
         self.buttons = {}
         for name, callback in [('New', self.new_file), ('Open', self.open), ('Save', self.save_file),
@@ -123,14 +126,14 @@ class Desktop(FileCommands):
                                  padding=(4 if compact else 9, 6))
 
         tools.bind('<Configure>', fit_toolbar)
-        self.bottom = bottom = tk.Frame(root, bg=self.theme['header'])
+        self.bottom = bottom = tk.Frame(self.workbench, bg=self.theme['header'])
         bottom.pack(side='bottom', fill='x')
         self.location = tk.StringVar()
         tk.Label(bottom, textvariable=self.location, bg=self.theme['header'],
                  fg=self.theme['header_text'], padx=6).pack(side='right')
         tk.Label(bottom, textvariable=self.status, anchor='w', bg=self.theme['header'], fg=self.theme['header_text'],
                  padx=12, pady=5).pack(side='left', expand=True, fill='x')
-        self.layout = ttk.Panedwindow(root, orient='horizontal')
+        self.layout = ttk.Panedwindow(self.workbench, orient='horizontal')
         self.layout.pack(fill='both', expand=True)
         self.side = side = ttk.Frame(self.layout, padding=8)
         self.layout.add(side, weight=0)
@@ -171,24 +174,8 @@ class Desktop(FileCommands):
         center.add(self.tabs, weight=4)
         studio_tabs.install(self)
         self.tabs.bind('<<NotebookTabChanged>>', self.tab_changed)
-        self.welcome = ttk.Frame(self.tabs, padding=18)
-        ttk.Label(self.welcome, text='Welcome to CVM Studio', foreground=self.theme['accent'],
-                  font=('TkDefaultFont', 16, 'bold')).pack(anchor='w', pady=(10, 8))
-        ttk.Label(self.welcome, text='Try a C file on the Desktop VM or open a project.').pack(anchor='w')
-        for actions in [(('New file', self.new_file), ('Open file…', self.open)),
-                        (('New project…', lambda: Wizard(self)), ('Open project…', self.open_project))]:
-            row = ttk.Frame(self.welcome)
-            row.pack(anchor='w', pady=4)
-            for title, action in actions:
-                ttk.Button(row, text=title, command=action).pack(side='left', padx=(0, 5))
-        ttk.Button(self.welcome, text='Open Pico 2 thermometer', style='Run.TButton',
-                   command=lambda: self.example('thermometer')).pack(anchor='w', pady=18)
-        ttk.Label(self.welcome, text='{Run}   Run      {Debug}   Debug      {Next}   Next      {Step}   Step\n'
-                  'Click a line number to set a breakpoint before Debug.'.format(**self.prefs['keys']), foreground=self.theme['muted']
-                  ).pack(anchor='w', pady=8)
-        ttk.Button(self.welcome, text='Browse offline manuals', command=lambda: studio_help.manual(self)
-                   ).pack(anchor='w', pady=5)
-        self.tabs.add(self.welcome, text='Welcome')
+        self.no_tabs = ttk.Frame(self.tabs, padding=16)
+        ttk.Button(self.no_tabs, text='Open a project member…', command=self.tree).pack(anchor='w')
         self.lower = lower = ttk.Frame(center)
         center.add(lower, weight=1)
         self.entry = ttk.Entry(lower)
@@ -365,6 +352,8 @@ class Desktop(FileCommands):
         command(view, 'Previous file', lambda: self.cycle(-1), 'Ctrl+Shift+Tab')
         studio_help.install(self, menu)
         studio_commands.install(self, primary, mod)
+        self.welcome = Welcome(self, examples)
+        self.welcome.pack(fill='both', expand=True)
         self.controls()
 
     def visible(self, panel):
@@ -680,6 +669,7 @@ class Desktop(FileCommands):
             self.recent_menu()
 
     def recent_menu(self):
+        self.welcome.refresh()
         self.recent_projects.delete(0, 'end')
         self.recent.delete(0, 'end')
         for submenu in self.recent.winfo_children():
@@ -760,8 +750,15 @@ class Desktop(FileCommands):
                 if editor.pending:
                     editor.text.after_cancel(editor.pending)
                 editor.frame.destroy()
-        if str(self.welcome) in self.tabs.tabs():
-            self.tabs.forget(self.welcome)
+        if str(self.no_tabs) in self.tabs.tabs():
+            self.tabs.forget(self.no_tabs)
+        if self.session.documents or self.session.project:
+            self.welcome.pack_forget()
+            self.workbench.pack(fill='both', expand=True)
+        else:
+            self.workbench.pack_forget()
+            self.welcome.refresh()
+            self.welcome.pack(fill='both', expand=True)
         self.editors = []
         self.files.delete(0, 'end')
         self.tabs.configure(style='Documents.TNotebook' if self.session.documents else 'TNotebook')
@@ -785,7 +782,8 @@ class Desktop(FileCommands):
             self.tab_changed(None)
         else:
             self.findbar.pack_forget()
-            self.tabs.add(self.welcome, text='Welcome')
+            if self.session.project:
+                self.tabs.add(self.no_tabs, text='Project')
             self.root.title('CVM Studio — ' + self.project.get())
             self.location.set('')
             self.status_path = None
