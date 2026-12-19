@@ -174,3 +174,12 @@ It implements a subset of the [controller data sheet](https://cdn-shop.adafruit.
 Actual module wiring, reset, charge pump, addressing and panel initialization
 still require validation. Use the display and sensor as examples of the
 interfaces while the early peripheral list remains open.
+
+### Board state after execution
+
+Use `cvm --target sim-pico2 --snapshot board.state program.cvm` to save
+final board state after a successful board run. Choose a separate output
+file. Studio reads the same ASCII records as the debugger, each prefixed
+with byte 0x1e and terminated by LF. They contain device inputs, LED state,
+clock in milliseconds, pending event count, output mask and optional OLED
+pixels. Use `--capture` for a sequence of PBM frames.

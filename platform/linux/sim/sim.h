@@ -67,5 +67,6 @@ int host_option(char **argv, int *index, HostOptions *options);
 int sim_load_trace(Sim *s, const char *path);
 void sim_advance(Sim *s, Word delta);
 int sim_frame(const Sim *s, FILE *file);
+void sim_snapshot(Sim *s, FILE *out);
 void sim_preview(const Sim *s, FILE *file);
 #endif

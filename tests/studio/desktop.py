@@ -579,11 +579,17 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     app.close_files()
     app.breakpoints(True)
     assert not any(b.points for b in app.session.buffers)
+    app.load(base/'led/project.json')
+    run('run')
+    assert 'GP25' in app.clock.get() and 'LED on' in app.led.cget('text')
+    assert not app.temp_row.winfo_manager() and not app.oled.winfo_manager()
     app.load(create('thermometer', base/'thermometer'))
     root.update()
     assert app.board.get() == 'Pico 2'
     assert '--ssd1306=0x3d' in app.session.plan.options
     run('run')
+    assert app.temp.get() == '27' and '4000 ms' in app.clock.get()
+    assert app.temp_row.winfo_manager() and app.oled.winfo_manager()
     assert '-5.0625 C' in app.session.console and any(app.session.pixels)
     app.start('debug')
     wait(lambda: app.ready)

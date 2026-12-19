@@ -604,7 +604,7 @@ static int observe(char *line) {
 static void studio_snapshot(void) {
   View v = view();
   Location *l = locations && v.pc < state.size ? &locations[v.pc] : NULL;
-  unsigned x, y;
+  unsigned x;
   fflush(stdout);
   fprintf(stderr, "\036at %lu %lu %s\n", U(v.pc), l ? U(l->line) : 0UL,
           l && l->file ? l->file : "");
@@ -637,38 +637,7 @@ static void studio_snapshot(void) {
       fputs("<unavailable>", stderr);
     fputc('\n', stderr);
   }
-  if (sim.profile) {
-    Word pin, address;
-    for (address = 8; address <= 0x77; address++) {
-      unsigned i;
-      CvmSimControl c;
-      for (i = 0; !cvm_sim_control(&sim.bus, address, i, &c); i++)
-        fprintf(stderr, "\036input 0x%02lx %s %d %d %d %s\n", U(address),
-                c.name, c.value, c.minimum, c.maximum, c.unit);
-    }
-    for (pin = 0; pin < sim.board.count; pin++) {
-      const CvmPin *led = &sim.board.pins[pin];
-      if (led->device == CVM_LED_USER) {
-        int high = (sim.output & ((Word)1 << led->line)) != 0;
-        fprintf(stderr, "\036led %s\n", high != led->active_low ? "on" : "off");
-      }
-    }
-    fprintf(stderr, "\036board %lu %lu %lu\n", U(sim.millis),
-            U(sim.events.count), U(sim.output));
-    if (cvm_sim_find(&sim.bus, 0x4c))
-      fprintf(stderr, "\036temperature %d\n", sim.sensor.celsius);
-    if (cvm_sim_find(&sim.bus, sim.oled_address)) {
-      fputs("\036oled ", stderr);
-      for (y = 0; y < 64; y++)
-        for (x = 0; x < 128; x += 4) {
-          unsigned i, bits = 0;
-          for (i = 0; i < 4; i++)
-            bits = bits * 2 + cvm_sim_pixel(&sim.display, x + i, y);
-          fputc("0123456789abcdef"[bits], stderr);
-        }
-      fputc('\n', stderr);
-    }
-  }
+  sim_snapshot(&sim, stderr);
   if (state.status == CVM_HALTED)
     fprintf(stderr, "\036result %lu\n", U(vm.result));
   fprintf(stderr, "\036ready %s\n", state.status == CVM_READY ? "paused" :

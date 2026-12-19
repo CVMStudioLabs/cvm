@@ -454,7 +454,7 @@ class Desktop(FileCommands):
         self.sim = panel = ttk.Frame(self.target_body)
         panel.pack(fill='x')
         self.heading(panel, 'SIMULATOR')
-        ttk.Label(panel, textvariable=self.clock).pack(anchor='w')
+        ttk.Label(panel, textvariable=self.clock, wraplength=240).pack(anchor='w')
         self.led = tk.Label(panel, text='●', foreground=self.theme['muted'], background=self.theme['background'])
         self.led.place(relx=1.0, y=0, anchor='ne')
         self.devices = ttk.Label(panel, foreground=self.theme['accent'])
@@ -463,9 +463,9 @@ class Desktop(FileCommands):
                               highlightthickness=0)
         self.oled.pack(pady=6)
         self.pixels(b'')
-        row = ttk.Frame(panel)
-        row.pack(fill='x', pady=5)
-        ttk.Label(row, text='Temp °C').pack(side='left')
+        self.temp_row = row = ttk.Frame(panel)
+        self.sensor = ttk.Label(row, text='Temp °C')
+        self.sensor.pack(side='left')
         self.spin = ttk.Spinbox(row, from_=-64, to=127, width=9, textvariable=self.temp)
         self.spin.pack(side='left', padx=6)
         self.apply = ttk.Button(row, text='Apply', width=6, command=self.temperature)
@@ -485,6 +485,25 @@ class Desktop(FileCommands):
         vertical.configure(command=self.values.yview)
         horizontal.configure(command=self.values.xview)
         self.values.pack(fill='both', expand=True)
+
+    def instrument(self, key, value):
+        if key == 'input':
+            self.instruments.update(value)
+            if value.startswith('0x48 temperature16 '):
+                self.temp.set('%.8g' % (int(value.split()[2]) / 16))
+        elif key == 'temperature' and 'tmp102' not in self.session.plan.devices:
+            self.temp.set(value)
+        elif key == 'oled':
+            self.pixels(bytes.fromhex(value))
+        elif key == 'led':
+            self.led.configure(text='● LED ' + value,
+                           foreground=self.theme['breakpoint'] if value == 'on' else self.theme['muted'])
+        elif key == 'board':
+            ms, pending, gpio = value.split()
+            self.instruments.time = int(ms)
+            pins = ['GP%d' % i for i in range(32) if int(gpio) & (1 << i)]
+            self.clock.set('%s ms   ·   %s events\nOutputs high: %s' %
+                           (ms, pending, ', '.join(pins) or 'none'))
 
     def pixels(self, data):
         self.oled.delete('all')
@@ -791,6 +810,16 @@ class Desktop(FileCommands):
             self.spin.configure(from_=-40, to=125, increment=0.0625, format='%.4f')
         else:
             self.spin.configure(from_=-64, to=127, increment=1, format='%.0f')
+        self.oled.pack_forget()
+        self.temp_row.pack_forget()
+        self.event.pack_forget()
+        if 'ssd1306' in plan.devices:
+            self.oled.pack(pady=6)
+        if {'tmp102', 'emc2101'}.intersection(plan.devices):
+            self.sensor.configure(text=('TMP102' if 'tmp102' in plan.devices else 'EMC2101') + ' °C')
+            self.temp_row.pack(fill='x', pady=5)
+        if not plan.desktop and 'CVM_EVENT_POLL' in self.session.data.get('requires', []):
+            self.event.pack(fill='x', pady=4)
         self.devices.configure(text=('Simulated: ' + ', '.join(plan.devices)
                                      if plan.devices else 'Board only'), wraplength=248)
         self.host.pack_forget()
@@ -1284,10 +1313,8 @@ class Desktop(FileCommands):
                 self.inspector.boxes[key].insert('end', value)
             elif key == 'applied':
                 self.instruments.record(value)
-            elif key == 'input':
-                self.instruments.update(value)
-                if value.startswith('0x48 temperature16 '):
-                    self.temp.set('%.8g' % (int(value.split()[2]) / 16))
+            elif key in ('input', 'board', 'oled', 'temperature', 'led'):
+                self.instrument(key, value)
             elif key == 'at':
                 table = self.instruments.table
                 table.delete(*table.get_children())
@@ -1303,17 +1330,6 @@ class Desktop(FileCommands):
                 self.locate(Path(path), int(row))
             elif key == 'local':
                 self.locals.append(value)
-            elif key == 'temperature' and 'tmp102' not in self.session.plan.devices:
-                self.temp.set(value)
-            elif key == 'oled':
-                self.pixels(bytes.fromhex(value))
-            elif key == 'led':
-                self.led.configure(text='● LED ' + value,
-                                   foreground=self.theme['breakpoint'] if value == 'on' else self.theme['muted'])
-            elif key == 'board':
-                ms, pending, gpio = value.split()
-                self.instruments.time = int(ms)
-                self.clock.set('%s ms   ·   %s events   ·   GPIO %s' % (ms, pending, gpio))
             elif key == 'ready' and not self.job.cancelled.is_set():
                 self.ready = True
                 if self.inspector.running and self.inspector.expired and value == 'paused':
@@ -1414,8 +1430,8 @@ class Desktop(FileCommands):
         elif action == 'run' and s.resources:
             self.log('Build', s.runtime)
             self.logs.select(self.views['Build' if s.runtime else 'Console'])
-            self.pixels(s.pixels)
-            self.clock.set('Image   /   ' + s.resources['checksum'])
+            for key, value in s.snapshot:
+                self.instrument(key, value)
         elif action == 'debug' and s.resources:
             if status.startswith('Action failed'):
                 self.show_output(self.views['Debugger'])
