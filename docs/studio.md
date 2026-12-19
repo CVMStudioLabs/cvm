@@ -101,7 +101,7 @@ debugging, recovery and moving on to a project.
 | --- | --- |
 | 1 | Target and build type belong to the open project. Stop execution before changing either. |
 | 2 | Run starts a fresh build. Debug pauses at entry. Gray buttons become available as the session changes. |
-| 3 | Select a file from Project / Open files. File → Open examples has more starters than the sidebar. |
+| 3 | Select a source or header from Project Explorer. Find examples under File → Open examples. |
 | 4 | Source tabs show the open buffers. An asterisk marks unsaved changes. |
 | 5 | The right panel supplies program input on Desktop VM. Board projects show simulator controls here. |
 | 6 | Console displays program output. Select Build to see compiler messages and resource use. |
@@ -256,7 +256,7 @@ reveals its diagnostics. Simulator hardware appears only on board targets.
 
 Use View to change panel visibility. Studio remembers your choices separately
 for editing, running and debugging. **Reset window layout** clears those
-choices. Project settings and sidebar example buttons appear inside projects.
+choices. Project Explorer and project settings appear inside projects.
 
 ## Working with individual files
 
@@ -291,7 +291,7 @@ After stopping Debug you can type in the active editor immediately.
 Use the × on a document tab or middle-click it to close. Right-click for
 **Close others** or **Close all**. Hover to see the full path. The sidebar
 lists all project members, even when closed. Select a member to reopen it.
-An arrow marks unrelated documents. **File → Open recent** separates files
+Other open files lists unrelated documents. **File → Open recent** separates files
 and projects. Removing a recent entry leaves the original on disk.
 
 Studio stores standalone recovery copies in the user configuration folder
@@ -349,7 +349,13 @@ the normal project save operation.
 
 A tab represents an open document. Project membership determines which files
 are built. Removing a member keeps its file on disk and its open tab available.
-Use **Project → Project tree** to return to a member.
+Use **Project → Project tree** to reveal and focus Project Explorer.
+Select a source or header to open it. An asterisk marks edits. Expand
+Libraries and Build outputs for the current configuration. Other open files
+are outside the build. Right-click a file to inspect properties or open its
+folder. When idle, use the same menu to rename, change membership, create
+a module or add files. Select multiple files in the project directory to
+add them in sequence. Earlier additions remain if a later one fails. Select the manifest and press Enter for settings.
 
 - Select an editor tab or project file, or use Ctrl+Tab and Ctrl+Shift+Tab
   to cycle between files. Each open buffer keeps its edits and undo history.
