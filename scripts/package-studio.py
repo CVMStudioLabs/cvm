@@ -20,7 +20,7 @@ def run(*args):
 
 
 def linux(app, output, runtime, name):
-    (app/'AppRun').write_text('#!/bin/sh\nexec "$(dirname "$0")/CVMStudio" "$@"\n')
+    (app/'AppRun').write_text('#!/bin/sh\nexec "$(dirname "$(readlink -f "$0")")/CVMStudio" "$@"\n')
     (app/'AppRun').chmod(0o755)
     (app/'studio.desktop').write_text(
         '[Desktop Entry]\nType=Application\nName=CVM Studio\nExec=AppRun\n'

@@ -127,3 +127,16 @@ selects a Developer ID identity already available in the keychain. That
 path signs the nested tools, hardened app and disk image. It requires
 separate qualification before distribution. No keys, credentials, notarization
 requests or publication steps are part of this setup.
+
+### Test the final downloads
+
+After packaging run `python tests/studio/delivery.py build/packages`
+on the matching desktop, with `xvfb-run -a` on headless Linux. This uses
+a temporary profile, runs the bundled compiler, VM and debugger and creates
+an example outside the source checkout. Linux exercises the archive,
+AppImage extraction fallback and per-user integration. macOS mounts the
+DMG read-only and launches a copy after detaching it, then checks the ZIP.
+Windows checks the portable ZIP. Disposable Windows CI separately runs
+setup twice and removes the application. These automated checks do not
+simulate download reputation dialogs, a previous released version or
+native file manager clicks.

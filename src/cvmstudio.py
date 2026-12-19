@@ -53,9 +53,17 @@ def main():
         parser.error('Studio needs a graphical display: ' + str(error))
     if args.self_test:
         import tempfile
+        import subprocess
         from studio_help import manuals
         from studio_session import Session
         root.withdraw()
+        def debug(command):
+            result = subprocess.run([command[0], '--studio', *command[2:]],
+                                    input=b'c\nq\n', capture_output=True, timeout=30)
+            if b'\x1eready halted' not in result.stderr:
+                parser.error('Packaged debugger did not finish the program')
+            return result.returncode, result.stdout
+
         Desktop(root, theme, fixed_theme=True)
         root.update()
         try:
@@ -66,6 +74,9 @@ def main():
                     if (session.execute('run') != 'Guest exit 0' or expected not in session.console
                             or not manuals()):
                         parser.error(session.build + session.runtime + ' SDK self-test failed')
+                    if name == 'thermometer':
+                        if session.execute('debug', debug) != 'Debugger exit 0' or expected not in session.console:
+                            parser.error('Thermometer debugger self-test failed')
         finally:
             root.destroy()
         return
