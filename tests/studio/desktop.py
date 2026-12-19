@@ -173,7 +173,7 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     wait(lambda: not app.job)
     assert app.status.get() == 'Guest exit 42'
     app.close_project()
-    assert not app.session.project and app.session.documents[0].path == saved
+    assert not app.session.project and app.session.documents[0].path.samefile(saved)
     app.close_files()
     wizard = Wizard(app)
     root.update()
