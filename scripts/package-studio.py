@@ -1,5 +1,6 @@
 """Build and smoke-test a native offline Studio bundle from a CMake install."""
 import argparse
+import os
 from compatibility import MACOS, check_app
 from pathlib import Path
 import platform
@@ -60,6 +61,9 @@ def package(sdk, output, runtime):
     with tempfile.TemporaryDirectory(dir=output) as tmp:
         work = Path(tmp)
         flags = ['--windowed'] if mac else (['--hide-console', 'hide-early'] if win else [])
+        identity = os.environ.get('CVM_MAC_IDENTITY') if mac else None
+        if identity:
+            flags.extend(['--codesign-identity', identity])
         if mac:
             flags.extend(['--icon', ROOT/'themes/studio.icns',
                           '--osx-bundle-identifier', 'io.github.embedded-vm.cvmstudio'])
@@ -78,7 +82,15 @@ def package(sdk, output, runtime):
                         LSMinimumSystemVersion=MACOS, CFBundleVersion=numeric, CFBundleShortVersionString=numeric,
                         CVMVersion=version)
             plist.write_bytes(plistlib.dumps(info))
-            run('codesign', '--force', '--deep', '--sign', '-', app)
+            if identity:
+                signing = ['codesign', '--force', '--options', 'runtime', '--timestamp', '--sign', identity]
+                for tool in (dest/'sdk/bin').iterdir():
+                    if tool.is_file() and tool.read_bytes()[:4] == bytes.fromhex('cffaedfe'):
+                        run(*signing, tool)
+                run(*signing, app)
+            else:
+                run('codesign', '--force', '--deep', '--sign', '-', app)
+            run('codesign', '--verify', '--strict', '--deep', app)
         exe = (app/'Contents/MacOS' if mac else app)/('CVMStudio.exe' if win else 'CVMStudio')
         if not win:
             check_app(app)
@@ -89,8 +101,12 @@ def package(sdk, output, runtime):
                 '/F' + name + '-setup', '/DSourceDir=' + str(app), '/O' + str(output), 'scripts/studio.iss')
         elif mac:
             run('ditto', '-c', '-k', '--keepParent', app, output/(name + '.zip'))
-            run('hdiutil', 'create', '-ov', '-srcfolder', app, '-format', 'UDZO',
-                output/(name + '.dmg'))
+            image = output/(name + '.dmg')
+            run('dmgbuild', '-s', 'scripts/dmg-settings.py', '-D', 'app=' + str(app),
+                'CVM Studio', image)
+            if identity:
+                run('codesign', '--timestamp', '--sign', identity, image)
+            run('hdiutil', 'verify', image)
         else:
             linux(app, output, runtime, name)
 
