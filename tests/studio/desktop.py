@@ -160,6 +160,21 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     with patch('studio_desktop.messagebox.askyesnocancel', return_value=False):
         app.close_files('all')
     assert not app.editors and saved.read_text().startswith('#include')
+    app.new_file()
+    app.editors[0].text.insert('1.0', 'int main(void) { return 17; }')
+    root.update()
+    with patch.object(app, 'choose_project_folder', return_value=str(base/'converted')):
+        app.convert_file()
+    assert app.session.project
+    app.open_file(saved)
+    run('run')
+    assert app.status.get() == 'Guest exit 17'
+    app.start('run', current=True)
+    wait(lambda: not app.job)
+    assert app.status.get() == 'Guest exit 42'
+    app.close_project()
+    assert not app.session.project and app.session.documents[0].path == saved
+    app.close_files()
     wizard = Wizard(app)
     root.update()
     with patch('studio_settings.filedialog.asksaveasfilename', return_value='') as choose:

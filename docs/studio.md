@@ -79,7 +79,7 @@ Use **Top** to return to the contents. Choose **View full size** below a screens
 Build a small unit converter. You will edit a file, verify the output,
 fix a compiler error and step into a function.
 
-1. Choose **Project → New project → Desktop VM**. Enter `minutes` as a new
+1. Choose **Project → New project → desktop**. Enter `minutes` as a new
    folder name. Studio creates `project.json` and opens `main.c`.
 2. Select **Debug** in the build type selector. Replace the contents of
    `main.c` with the following program. Save with Ctrl+S or Command+S.
@@ -128,7 +128,7 @@ copy in your [project folder](#default-project-folder) under the example name
 with Desktop VM and Debug selected. Leave **Program input** empty
 and **Interactive Run** off for the first F5 run. No board, host
 file access or extra libraries are needed. To experiment with another copy,
-choose **Project → New project → From template** and select a fresh directory.
+choose **Project → New project** and select a fresh directory.
 
 For each exercise, click the line number beside the suggested statement,
 press F6, then Continue. Studio should switch from the entry point in
@@ -205,13 +205,25 @@ Use **Project → Project tree** to return to a member.
 
 - Select an editor tab or project file, or use Ctrl+Tab and Ctrl+Shift+Tab
   to cycle between files. Each open buffer keeps its edits and undo history.
-- Use **Files** to create or add a C source or header in the project tree,
+- Use **Project** to create or add a C source or header in the project tree,
   rename it, or remove it from the project. These operations save open
   files. Removal keeps the disk copy. The primary source can be renamed
   and must remain in the project. Update any affected include directives
   after renaming headers.
-- **Recent** switches among the last ten projects opened on this computer.
-  **Open** accepts a project JSON path.
+- **Project → Open recent project** switches among the last ten projects opened on this computer.
+  **Project → Open project** accepts a project JSON path.
+
+### Create a project from existing work
+
+Choose **Project → Create project from file** to copy the active C buffer,
+including edits, to a new Desktop VM project. Untitled code becomes `main.c`.
+The original stays unchanged. For multiple files choose **New project →
+sources** and select saved sources and headers with unique names. Studio
+copies them into one new folder. The first C file is the primary source.
+Update relative includes if the old layout used subdirectories.
+
+**Add current file** includes an open source or header already in the project
+folder. **Close project** closes its members and keeps unrelated tabs open.
 
 ### Move or share a project
 
@@ -481,7 +493,7 @@ See [Desktop C library](libc.md#desktop-files) for supported file operations.
 ### Follow the first purchase
 
 Use an unmodified **parts** project. If you have already edited the example,
-choose **Project → New project → From template → parts** and create a fresh folder.
+choose **Project → New project → parts** and create a fresh folder.
 Keep Desktop VM and Debug selected.
 
 1. In `report.c`, click the line number beside `total += cost;` inside
@@ -741,7 +753,7 @@ Choose one of the last ten project paths. A missing entry offers removal.
 ### File → Open examples
 
 Each item opens the named working copy or creates it on first use.
-Use **Project → New project → From template** to make another independent copy.
+Use **Project → New project** to make another independent copy.
 
 | Items | Exercise |
 | --- | --- |
@@ -854,7 +866,7 @@ The user directory depends on the operating system.
 | Windows | `%APPDATA%\cvmbench` |
 | macOS | `~/Library/Application Support/cvmbench/` |
 
-**User defaults.** Choose **File → New project from defaults** or use
+**User defaults.** Choose **Project → New project → defaults** or use
 `bin/cvmstudio --new project "my program"`. On first use Studio creates
 `settings.json` in the user directory. This initial configuration selects
 a debug build for the desktop VM.

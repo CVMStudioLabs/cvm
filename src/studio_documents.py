@@ -157,3 +157,47 @@ class FileCommands:
         self.refresh_files()
         self.select_source()
         self.controls()
+
+    def convert_file(self):
+        if self.job or not self.editors:
+            return
+        buf = self.editors[self.tabs.index('current')].buf
+        if buf.path.suffix != '.c':
+            self.status.set('Select a C source to create a project')
+            return
+        name = self.choose_project_folder(self.root, buf.path.stem)
+        if not name:
+            return
+        from studio_session import import_project
+        try:
+            content = buf.text.replace('\n', buf.eol).encode('utf-8')
+            if not self.confirm(exclude=buf):
+                return
+            path = import_project(Path(name), [('main.c' if buf.untitled else buf.path.name, content)])
+            self.load(path, confirmed=True)
+        except (OSError, ValueError) as error:
+            messagebox.showerror('Create project from file', str(error))
+
+    def close_project(self):
+        if self.job or not self.session or not self.session.project:
+            return
+        members = [e for e in self.editors if e.buf in self.session.buffers]
+        for e in members:
+            if e.buf.dirty:
+                answer = messagebox.askyesnocancel('Close project', 'Save changes to '+e.buf.path.name+'?')
+                if answer is None or (answer and not self.save_file(e.buf)):
+                    return
+        workspace.remember(self)
+        editing.discard(self, members)
+        remaining = [e.buf for e in self.editors if e not in members]
+        self.session = Documents()
+        self.session.documents = remaining
+        self.allow_files.set(False)
+        self.live_mode.set(False)
+        self.stdin.delete('1.0', 'end')
+        self.arguments.delete(0, 'end')
+        self.project.set('Standalone files')
+        self.refresh_files()
+        self.select_source()
+        self.reset()
+        self.status.set('Project closed')

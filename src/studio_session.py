@@ -549,3 +549,30 @@ class SingleFile(Session):
         # Namespace artifacts even when two open files share the same basename.
         key = hashlib.sha256(str(self.path).encode()).hexdigest()
         return self.output_files(self.scratch/key, clean)
+
+
+def import_project(folder, sources):
+    """Stage an independent desktop project from named UTF-8 source snapshots."""
+    require(sources and not folder.exists(), 'Choose sources and a new project directory')
+    seen = set()
+    files = {'.c': [], '.h': []}
+    folder.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=folder.parent) as work:
+        root = Path(work)/'project'
+        root.mkdir()
+        for name, content in sources:
+            suffix = Path(name).suffix
+            require(Path(name).name == name and suffix in files, 'Choose C sources and headers')
+            require(name.casefold() not in seen, 'Duplicate filename: ' + name)
+            seen.add(name.casefold())
+            files[suffix].append(name)
+            content.decode('utf-8')
+            (root/name).write_bytes(content)
+        require(files['.c'], 'Include at least one .c source')
+        data = dict(schema=1, board='vm', source=files['.c'][0], devices={},
+                    requires=[], pins=[], trace=None, build_type='Debug',
+                    build=dict(sources=files['.c'][1:], headers=files['.h']))
+        save_json(root/'project.json', data)
+        Session(root/'project.json')
+        root.rename(folder)
+    return folder/'project.json'
