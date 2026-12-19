@@ -17,9 +17,8 @@ def writable(folder):
         return False
 
 
-def problems(full=False):
+def problems(full=False, projects=None):
     from cvmproject import BIN, ROOT, SDK, VERSION, user_directory
-    from studio_workspace import preferences, project_directory
     issues = []
     windows = sys.platform == 'win32'
     for name in ('cvmpp', 'cvmscan', 'cvmparse', 'cvmgen', 'cvmld', 'cvm', 'cvmdbg'):
@@ -40,15 +39,16 @@ def problems(full=False):
     issues.extend('Missing ' + path.name for path in files if not path.is_file())
     if full:
         for label, path in [('Preferences', user_directory()),
-                            ('Projects', project_directory(preferences()['project_directory'])),
+                            ('Projects', projects),
                             ('Temporary builds', Path(tempfile.gettempdir()))]:
-            if not writable(path):
+            if path is not None and not writable(path):
                 issues.append(label + ' folder is not writable')
     return issues
 
 
 def report():
-    issues = problems(True)
+    from studio_workspace import preferences, project_directory
+    issues = problems(True, project_directory(preferences()['project_directory']))
     return ('\n'.join(issues) + '\nCheck folder permissions or reinstall the complete package.'
             if issues else 'Compiler, VM and debugger versions match.\n'
             'Core libraries, examples and manual found. Workspace folders are writable.')
