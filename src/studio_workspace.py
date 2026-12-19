@@ -95,6 +95,8 @@ def remember(app):
             return
         files = {}
         for e in app.editors:
+            if e.buf not in app.session.buffers:
+                continue
             name = e.buf.path.relative_to(app.session.path.parent).as_posix()
             files[name] = dict(cursor=e.text.index('insert'), points=sorted(e.points),
                                digest=fingerprint(e.buf))

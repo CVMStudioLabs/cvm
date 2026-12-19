@@ -206,6 +206,19 @@ def check(case, root):
                 rejected(lambda: studio.execute('debug'))
             assert subprocess.check_output([BIN/'cvm', '--target', 'vm', image]) == b'counter ok\n'
     elif case == 'membership':
+        reference = root/'reference.c'
+        reference.write_text('invalid standalone source')
+        before = path.read_bytes()
+        extra = studio.open_file(reference)
+        assert studio.open_file(reference) is extra and extra not in studio.buffers
+        studio.close_file(main)
+        assert main in studio.buffers and main not in studio.documents
+        assert studio.execute('run') == 'Guest exit 0'
+        assert studio.open_file(main.path) is main and path.read_bytes() == before
+        extra.text = 'changed'
+        rejected(lambda: studio.close_file(extra))
+        extra.text = extra.saved
+        studio.close_file(extra)
         created = folder/'work.c'
         moved = folder/'helper.c'
         studio.change_file('create', created)

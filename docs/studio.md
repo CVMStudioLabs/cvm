@@ -178,6 +178,10 @@ and [draw.c](../examples/desktop/maze/draw.c) prints the route. The
 
 ## Managing a project
 
+A tab represents an open document. Project membership determines which files
+are built. Removing a member keeps its file on disk and its open tab available.
+Use **Project → Project tree** to return to a member.
+
 - Select an editor tab or project file, or use Ctrl+Tab and Ctrl+Shift+Tab
   to cycle between files. Each open buffer keeps its edits and undo history.
 - Use **Files** to create or add a C source or header in the project tree,
