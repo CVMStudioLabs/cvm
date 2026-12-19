@@ -66,6 +66,30 @@ def check(case, root):
             rejected(lambda: session.execute('run'))
             assert src.read_text() == '/* external */'
         return
+    if case == 'linux_install':
+        from unittest.mock import patch
+        from studio_linux import integrate, location
+        if not sys.platform.startswith('linux'):
+            return
+        folder.mkdir()
+        for name in ('AppRun', 'CVMStudio', 'studio.svg'):
+            (folder/name).write_text('test')
+        with patch('pathlib.Path.home', return_value=root/'New User'), patch.dict(
+                'os.environ', XDG_DATA_HOME=str(root/'data')):
+            integrate(folder, launcher=True)
+            dest = location()
+            link = root/'New User/.local/bin/cvmstudio'
+            assert link.samefile(dest/'AppRun')
+            (folder/'CVMStudio').write_text('new')
+            integrate(folder)
+            assert (dest/'CVMStudio').read_text() == 'new'
+            (dest/'project.c').touch()
+            rejected(lambda: integrate(folder, remove=True))
+            (dest/'project.c').unlink()
+            integrate(folder, remove=True)
+            assert not dest.exists() and not link.is_symlink()
+            assert not list((root/'data/applications').glob('*.desktop'))
+        return
     if case == 'installation':
         from unittest.mock import patch
         import studio_health

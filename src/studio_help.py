@@ -251,6 +251,8 @@ def install(app, menu):
     help_menu.add_separator()
     help_menu.add_command(label='Keyboard shortcuts', command=lambda: manual(app, section='keyboard-shortcuts'))
     help_menu.add_separator()
+    import studio_linux
+    studio_linux.offer(help_menu)
     from studio_health import report
     help_menu.add_command(label='Check installation', command=lambda: messagebox.showinfo(
         'Check installation', report(), parent=app.root))

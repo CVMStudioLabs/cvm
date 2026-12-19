@@ -103,3 +103,13 @@ Close Studio and run the newer installer over the same folder to update.
 Use Settings → Apps to uninstall. Keep projects outside the install folder.
 For portable use extract the entire ZIP to a new folder and keep the
 _internal and sdk directories next to CVMStudio.exe.
+
+### Linux desktop installation
+
+Open the AppImage or extract the tar.gz and run AppRun. Choose **Help →
+Install or update Studio** for a per-user copy in `~/.local/opt/cvmstudio`.
+The installer registers the menu entry and offers `~/.local/bin/cvmstudio`.
+Use the newly downloaded app to update with the old one closed. Choose
+**Help → Remove local installation** to remove the managed copy. The original
+download remains portable. Keep projects elsewhere. The installer checks
+its file inventory and refuses to replace a modified installation.
