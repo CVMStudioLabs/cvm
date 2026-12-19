@@ -181,12 +181,28 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     other_source = base/'other'/saved.name
     other_source.parent.mkdir()
     other_source.write_text('int main(void){return 1;}')
+    app.arguments.insert(0, 'private args')
+    app.stdin.insert('1.0', 'private input')
+    app.live_mode.set(True)
+    app.mode.set('Release')
+    app.configure()
     app.open_file(other_source)
+    root.update()
+    assert not app.arguments.get() and not app.stdin.get('1.0', 'end-1c')
+    assert not app.live_mode.get() and app.mode.get() == 'Debug'
+    app.arguments.insert(0, 'second')
+    app.allow_files.set(True)
     root.update()
     assert app.tabs.tab(0, 'text') != app.tabs.tab(1, 'text')
     assert app.files.get(0) != app.files.get(1)
     app.tabs.select(0)
     root.update()
+    assert app.arguments.get() == 'private args' and app.live_mode.get()
+    assert app.stdin.get('1.0', 'end-1c') == 'private input'
+    assert app.mode.get() == 'Release' and not app.allow_files.get()
+    workspace.remember(app)
+    state = (workspace.user_directory()/'windows.json').read_text()
+    assert 'private input' not in state and 'private args' not in state
     assert app.status.get() == str(saved.resolve()) and 'my projects/' in root.title()
     app.close_files('others')
     app.new_file()

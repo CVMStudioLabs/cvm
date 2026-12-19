@@ -78,7 +78,7 @@ class FileCommands:
         try:
             path = workspace.user_directory()/'settings.json'
             options = read_settings(path) if path.is_file() else {}
-            mode = getattr(self, 'single_mode', options.get('build_type', 'Debug'))
+            mode = buf.execution.mode or options.get('build_type', 'Debug')
             return SingleFile(buf, Path(self.scratch.name).resolve(), mode, options)
         except (ValueError, OSError, TypeError, AttributeError) as error:
             self.status.set('Cannot prepare file: ' + str(error))
@@ -95,13 +95,32 @@ class FileCommands:
             return False
         return all(self.save_file(b) for b in dirty)
 
+    def store_inputs(self):
+        if self.last_source is not None:
+            settings = self.last_source.execution
+            settings.stdin = self.stdin.get('1.0', 'end-1c')
+            settings.arguments = self.arguments.get()
+            settings.interactive = self.live_mode.get()
+
+    def switch_inputs(self, buf):
+        if self.last_source is buf:
+            return
+        self.store_inputs()
+        self.last_source = buf
+        self.allow_files.set(False)
+        self.stdin.delete('1.0', 'end')
+        self.arguments.delete(0, 'end')
+        self.live_mode.set(False)
+        if buf:
+            self.stdin.insert('1.0', buf.execution.stdin)
+            self.arguments.insert(0, buf.execution.arguments)
+            self.live_mode.set(buf.execution.interactive)
+
     def select_source(self):
         if self.session.project or self.job:
             return
         buf = self.editors[self.tabs.index('current')].buf if self.editors else None
-        if buf is not getattr(self, 'last_source', None):
-            self.allow_files.set(False)
-        self.last_source = buf
+        self.switch_inputs(buf)
         context = self.single_file(buf) if buf else None
         self.session.plan = context.plan if context else None
         self.session.path = buf.path if buf else None

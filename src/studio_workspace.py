@@ -94,16 +94,22 @@ def location(editor):
                 digest=fingerprint(editor.buf))
 
 
+def standalone_location(editor):
+    settings = editor.buf.execution
+    return dict(location(editor), mode=settings.mode, interactive=settings.interactive)
+
+
 def remember(app):
     try:
         state = dict(geometry=app.root.geometry(), paths=list(map(str, app.paths)),
                      recent_files=list(map(str, app.file_paths)))
         if app.session:
+            app.store_inputs()
             if app.session.project:
                 state['project'] = str(app.session.path)
             state['open'] = [str(e.buf.path) for e in app.editors
                              if not e.buf.untitled and e.buf not in app.session.buffers]
-            state['positions'] = {str(e.buf.path): location(e) for e in app.editors
+            state['positions'] = {str(e.buf.path): standalone_location(e) for e in app.editors
                                   if not e.buf.untitled and e.buf not in app.session.buffers}
             if app.editors:
                 state['selected'] = str(app.editors[app.tabs.index('current')].buf.path)
@@ -151,9 +157,18 @@ def reopen(app):
     for i, e in enumerate(app.editors):
         positions = state.get('positions')
         if isinstance(positions, dict):
-            restore_position(e, positions.get(str(e.buf.path)))
+            row = positions.get(str(e.buf.path))
+            restore_position(e, row)
+            if (isinstance(row, dict) and row.get('digest') == fingerprint(e.buf)
+                    and not app.session.project):
+                if row.get('mode') in ('Debug', 'Release'):
+                    e.buf.execution.mode = row['mode']
+                e.buf.execution.interactive = row.get('interactive') is True
         if str(e.buf.path) == state.get('selected'):
             app.tabs.select(i)
+    if app.editors and not app.session.project:
+        app.last_source = None
+        app.tab_changed(None)
 
 
 def restore_position(e, row):

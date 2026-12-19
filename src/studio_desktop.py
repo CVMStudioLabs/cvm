@@ -33,6 +33,7 @@ class Desktop(FileCommands):
         self.theme = self.base_theme
         self.paths = []
         self.root = root
+        self.last_source = None
         self.session = self.job = None
         self.editors = []
         self.messages = queue.Queue(maxsize=256)
@@ -643,6 +644,7 @@ class Desktop(FileCommands):
                 palette = load_theme(local, self.base_theme)
             except (ValueError, RecursionError, OSError) as error:
                 messagebox.showwarning('Ignoring local theme', str(error))
+        self.last_source = None
         self.apply_palette(palette)
         self.session = session
         workspace.restore_members(session)
@@ -739,7 +741,7 @@ class Desktop(FileCommands):
 
     def configure(self, event=None):
         if not self.session.project:
-            self.single_mode = self.mode.get()
+            self.editors[self.tabs.index('current')].buf.execution.mode = self.mode.get()
             self.select_source()
             return
         try:
