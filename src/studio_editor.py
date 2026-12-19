@@ -74,14 +74,18 @@ class Editor:
             t.bind(event, handler)
         from studio_commands import popup
         popup(t, app.menus['Edit'])
-        t.bind('<Control-y>', lambda e: self.redo())
+        # On X11 Text treats Control+A as a movement key by default.
+        primary = 'Command' if t.tk.call('tk', 'windowingsystem') == 'aqua' else 'Control'
+        t.bind('<%s-a>' % primary, lambda e: self.edit_command('SelectAll'))
+        if primary == 'Control':
+            t.bind('<Control-y>', lambda e: self.edit_command('Redo'))
         t.bind('<Return>', self.newline)
         t.bind('<braceright>', self.close_brace)
         self.gutter.bind('<Button-1>', self.toggle)
         app.tabs.add(self.frame, text=buf.path.name)
 
-    def redo(self):
-        self.app.edit('Redo')
+    def edit_command(self, name):
+        self.app.edit(name)
         return 'break'
 
     def newline(self, event):

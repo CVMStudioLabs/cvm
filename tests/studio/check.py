@@ -21,6 +21,29 @@ def rejected(action):
 
 def check(case, root):
     folder = root / 'project with spaces'
+    if case in ('standalone_outputs', 'standalone_errors', 'standalone_disk'):
+        from studio_session import SingleFile, Buffer
+        src = root/'program.c'
+        src.write_text('int main(void) { return 3; }')
+        buf = Buffer(src)
+        session = SingleFile(buf, root/'scratch')
+        if case == 'standalone_outputs':
+            assert session.execute('build') == 'Build passed'
+            artifact = session.artifact
+            assert artifact.exists() and not (root/'build').exists()
+            assert session.execute('clean') == 'Clean complete' and not artifact.exists()
+            release = SingleFile(buf, root/'scratch', 'Release')
+            rejected(lambda: release.execute('debug'))
+        elif case == 'standalone_errors':
+            buf.text = 'int main(void) { return 2 }'
+            assert session.execute('run') == 'Build failed'
+            assert session.issues[0].path.samefile(src)
+        else:
+            src.write_text('/* external */')
+            buf.text = 'int main(void) { return 4; }'
+            rejected(lambda: session.execute('run'))
+            assert src.read_text() == '/* external */'
+        return
     if case == 'import_sources':
         from studio_session import import_project
         folder = root/'new folder'
@@ -160,7 +183,16 @@ def check(case, root):
     if case == 'tutorial':
         import re
         text = (ROOT/'docs/studio.md').read_text(encoding='utf-8')
-        program = re.search(r'```c\n(.*?)```', text, re.S).group(1)
+        greeting, program = re.findall(r'```c\n(.*?)```', text, re.S)[:2]
+        from studio_session import SingleFile, Buffer
+        source = root/'untitled.c'
+        source.touch()
+        buf = Buffer(source)
+        buf.untitled = True
+        buf.text = greeting
+        trial = SingleFile(buf, root)
+        assert trial.execute('run') == 'Guest exit 42' and buf.dirty
+        assert trial.console.strip() == 'Hello from the Desktop VM!'
         example = Session(create('desktop', root/'minutes'))
         example.buffers[0].text = program
         assert example.execute('run') == 'Guest exit 0', example.build

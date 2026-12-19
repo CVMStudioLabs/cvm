@@ -140,7 +140,8 @@ class Desktop(FileCommands):
                                 selectbackground=self.theme['accent'], activestyle='none', exportselection=False)
         self.files.pack(fill='x', pady=(0, 15))
         self.files.bind('<<ListboxSelect>>', self.switch_file)
-        ttk.Button(side, text='Project settings…', command=self.preferences).pack(fill='x', pady=3)
+        self.project_settings = ttk.Button(side, text='Project settings…', command=self.preferences)
+        self.project_settings.pack(fill='x', pady=3)
         self.heading(side, 'EXAMPLES')
         for name in ('desktop', 'thermometer', 'counter', 'hello', 'led', 'timer'):
             ttk.Button(side, text=name, command=lambda n=name: self.example(n)).pack(
@@ -214,14 +215,11 @@ class Desktop(FileCommands):
             action = self.next_error if name == 'Next error' else self.buttons[name].invoke
             root.bind('<%s>' % key, lambda e, action=action: action())
         mod = 'Command' if sys.platform == 'darwin' else 'Control'
-        root.bind('<%s-s>' % mod, lambda e: self.buttons['Save'].invoke())
-        root.bind('<%s-o>' % mod, lambda e: self.buttons['Open'].invoke())
-        root.bind('<%s-f>' % mod, self.find)
-        root.bind('<%s-g>' % mod, self.goto)
         self.search = ''
         self.findbar = editing.FindBar(self)
         menu = tk.Menu(root, tearoff=False)
         root.configure(menu=menu)
+
         def submenu(parent, title):
             child = tk.Menu(parent, tearoff=False)
             parent.add_cascade(label=title, menu=child)
@@ -474,6 +472,8 @@ class Desktop(FileCommands):
 
     def controls(self):
         idle = self.job is None
+        self.project_settings.configure(state='normal' if idle and self.session and self.session.project
+                                        else 'disabled')
         for index, box in enumerate(self.selectors):
             enabled = idle and self.session and (self.session.project or (index == 0 and self.session.plan))
             box.configure(state='readonly' if enabled else 'disabled')
@@ -643,20 +643,7 @@ class Desktop(FileCommands):
                 palette = load_theme(local, self.base_theme)
             except (ValueError, RecursionError, OSError) as error:
                 messagebox.showwarning('Ignoring local theme', str(error))
-        if palette != self.theme:
-            if self.code.timer:
-                self.root.after_cancel(self.code.timer)
-            # Rebuild only between projects, after the unsaved edits check.
-            for editor in self.editors:
-                if editor.pending:
-                    editor.text.after_cancel(editor.pending)
-            self.editors.clear()
-            self.root.configure(menu='')
-            for child in self.root.winfo_children():
-                child.destroy()
-            self.theme = palette
-            self.mono.configure(size=self.prefs['size'] or palette['font_size'])
-            self.widgets()
+        self.apply_palette(palette)
         self.session = session
         workspace.restore_members(session)
         self.stdin.delete('1.0', 'end')
@@ -672,6 +659,23 @@ class Desktop(FileCommands):
         workspace.restore(self)
         editing.recover(self)
         self.status.set(str(session.path))
+
+    def apply_palette(self, palette):
+        if palette != self.theme:
+            if self.code.timer:
+                self.root.after_cancel(self.code.timer)
+            # Rebuild only between projects, after the unsaved edits check.
+            for editor in self.editors:
+                if editor.pending:
+                    editor.text.after_cancel(editor.pending)
+            self.editors.clear()
+            self.root.configure(menu='')
+            for child in self.root.winfo_children():
+                child.destroy()
+            self.theme = palette
+            self.mono.configure(size=self.prefs['size'] or palette['font_size'])
+            self.widgets()
+            self.recent_menu()
 
     def recent_menu(self):
         self.recent_projects.delete(0, 'end')
@@ -758,6 +762,7 @@ class Desktop(FileCommands):
             self.tabs.forget(self.welcome)
         self.editors = []
         self.files.delete(0, 'end')
+        self.tabs.configure(style='Documents.TNotebook' if self.session.documents else 'TNotebook')
         self.rows = list(self.session.buffers)
         self.rows.extend(b for b in self.session.documents if b not in self.rows)
         for buf in self.rows:
@@ -1210,6 +1215,7 @@ class Desktop(FileCommands):
         self.controls()
         self.status.set(status)
         if s is not self.session:
+            editing.discard(self, [e for e in self.editors if e.buf in s.buffers and not e.buf.dirty])
             self.session.issues = s.issues
             self.session.issue = -1
             self.session.build = s.build
