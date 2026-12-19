@@ -251,6 +251,9 @@ def install(app, menu):
     help_menu.add_separator()
     help_menu.add_command(label='Keyboard shortcuts', command=lambda: manual(app, section='keyboard-shortcuts'))
     help_menu.add_separator()
+    from studio_health import report
+    help_menu.add_command(label='Check installation', command=lambda: messagebox.showinfo(
+        'Check installation', report(), parent=app.root))
     help_menu.add_command(label='Copy diagnostic report', command=lambda: copy_report(app))
     help_menu.add_command(label='About', command=lambda: messagebox.showinfo(
         'CVM Studio', 'CVM Studio %s\nANSI C compiler and VM\nPython %s · Tk %s' %
