@@ -212,7 +212,11 @@ class RunSettings:
     arguments: str = ''
 
 
-def local_includes(source, text, edits, root=None):
+def include_dirs(plan):
+    return tuple(Path(flag[2:]) for flag in plan.flags if flag.startswith('-I'))
+
+
+def local_includes(source, text, edits, root=None, directories=()):
     """Yield quoted dependencies once, following the current editor text."""
     pending = [(source, text, 0)]
     seen = {source}
@@ -222,8 +226,9 @@ def local_includes(source, text, edits, root=None):
             continue
         for name in re.findall(r'^[ \t]*#[ \t]*include\s*"([^"\n]+)"', text, re.M):
             try:
-                path = (parent.parent/name).resolve()
-                if path in seen or not path.is_file():
+                path = next(((folder/name).resolve() for folder in (parent.parent, *directories)
+                             if (folder/name).is_file()), None)
+                if path is None or path in seen:
                     continue
                 seen.add(path)
                 if root is not None and root not in path.parents:
