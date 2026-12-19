@@ -174,7 +174,34 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     assert app.status.get() == 'Guest exit 42'
     app.close_project()
     assert not app.session.project and app.session.documents[0].path.samefile(saved)
+    assert app.file_paths[0].samefile(saved)
+    app.editors[0].text.mark_set('insert', '2.4')
+    app.editors[0].points = {2}
+    workspace.remember(app)
+    app.history = workspace.read_state(workspace.user_directory()/'windows.json')
     app.close_files()
+    workspace.reopen(app)
+    assert app.editors[0].points == {2} and app.editors[0].text.index('insert') == '2.4'
+    app.new_file()
+    app.close_files('others')
+    assert len(app.editors) == 1 and app.editors[0].buf.untitled
+    import studio_editing as editing
+    draft = app.editors[0]
+    draft.text.insert('1.0', '/* recovered */')
+    root.update()
+    editing.checkpoint(app)
+    backup = editing.recovery_file(draft)
+    record = backup.read_bytes()
+    with patch('studio_desktop.messagebox.askyesnocancel', return_value=False):
+        app.close_files()
+    assert not backup.exists()
+    backup.write_bytes(record)
+    with patch('studio_editing.messagebox.askyesno', return_value=True):
+        editing.recover_drafts(app)
+    root.update()
+    assert app.editors[0].buf.text == '/* recovered */' and app.editors[0].buf.dirty
+    with patch('studio_desktop.messagebox.askyesnocancel', return_value=False):
+        app.close_files()
     wizard = Wizard(app)
     root.update()
     with patch('studio_settings.filedialog.asksaveasfilename', return_value='') as choose:
@@ -459,6 +486,12 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     app.files.selection_set(2)
     app.switch_file(None)
     assert app.tabs.index('current') == 2
+    app.close_files()
+    assert len(app.editors) == 2 and len(app.rows) == 3
+    app.files.selection_clear(0, 'end')
+    app.files.selection_set(2)
+    app.switch_file(None)
+    assert len(app.editors) == 3
     helper = app.session.path.parent/'extra.h'
     app.session.change_file('create', helper)
     app.refresh_files()

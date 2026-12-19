@@ -87,10 +87,25 @@ def fingerprint(buf):
     return hashlib.sha256(buf.text.encode()).hexdigest()
 
 
+def location(editor):
+    return dict(cursor=editor.text.index('insert'), points=sorted(editor.points),
+                digest=fingerprint(editor.buf))
+
+
 def remember(app):
     try:
-        save_json(user_directory()/'windows.json',
-                  dict(geometry=app.root.geometry(), paths=list(map(str, app.paths))))
+        state = dict(geometry=app.root.geometry(), paths=list(map(str, app.paths)),
+                     recent_files=list(map(str, app.file_paths)))
+        if app.session:
+            if app.session.project:
+                state['project'] = str(app.session.path)
+            state['open'] = [str(e.buf.path) for e in app.editors
+                             if not e.buf.untitled and e.buf not in app.session.buffers]
+            state['positions'] = {str(e.buf.path): location(e) for e in app.editors
+                                  if not e.buf.untitled and e.buf not in app.session.buffers}
+            if app.editors:
+                state['selected'] = str(app.editors[app.tabs.index('current')].buf.path)
+        save_json(user_directory()/'windows.json', state)
         if not app.session or not app.session.project or app.session.local.parent.is_symlink():
             return
         files = {}
@@ -98,14 +113,58 @@ def remember(app):
             if e.buf not in app.session.buffers:
                 continue
             name = e.buf.path.relative_to(app.session.path.parent).as_posix()
-            files[name] = dict(cursor=e.text.index('insert'), points=sorted(e.points),
-                               digest=fingerprint(e.buf))
+            files[name] = location(e)
         panels = {key: widget.winfo_width() if str(widget) in app.layout.panes() else 0
                   for key, widget in [('project', app.side), ('target', app.right)]}
-        save_json(state_file(app.session), dict(panels=panels, active=app.tabs.index('current'),
+        save_json(state_file(app.session), dict(panels=panels, tabs=list(files),
+                  active=app.tabs.index('current') if app.editors else 0,
                   divider=app.center.sashpos(0), files=files))
     except (OSError, ValueError, tk.TclError):
         app.status.set('Unable to write workspace state')
+
+
+def paths(values):
+    if not isinstance(values, list):
+        return []
+    return [Path(p) for p in values if isinstance(p, str) and '\0' not in p and Path(p).is_absolute()]
+
+
+def restore_members(session):
+    tabs = read_state(state_file(session)).get('tabs')
+    if isinstance(tabs, list):
+        members = {session.title(b): b for b in session.buffers}
+        session.documents = [members.pop(k) for k in tabs if isinstance(k, str) and k in members]
+        session.active = 0
+
+
+def reopen(app):
+    state = app.history
+    projects = paths([state.get('project')]) if 'project' in state else (
+        [] if 'open' in state else app.paths[:1])
+    if projects and projects[0].is_file():
+        app.load(projects[0])
+    for path in paths(state.get('open')):
+        if path.is_file():
+            app.open_file(path)
+    for i, e in enumerate(app.editors):
+        positions = state.get('positions')
+        if isinstance(positions, dict):
+            restore_position(e, positions.get(str(e.buf.path)))
+        if str(e.buf.path) == state.get('selected'):
+            app.tabs.select(i)
+
+
+def restore_position(e, row):
+    if not isinstance(row, dict) or row.get('digest') != fingerprint(e.buf):
+        return
+    cursor = row.get('cursor')
+    if isinstance(cursor, str) and re.fullmatch(r'\d{1,8}\.\d{1,8}', cursor):
+        e.text.mark_set('insert', cursor)
+        e.text.see(cursor)
+    if isinstance(row.get('points'), list):
+        e.points = {i for i in row['points'] if type(i) is int and 0 < i <= e.buf.text.count('\n')+1}
+        e.anchor_points()
+        e.lines()
 
 
 def restore(app):
@@ -116,16 +175,7 @@ def restore(app):
         return
     for e in app.editors:
         row = data['files'].get(e.buf.path.relative_to(app.session.path.parent).as_posix())
-        if not isinstance(row, dict) or row.get('digest') != fingerprint(e.buf):
-            continue
-        cursor = row.get('cursor')
-        if isinstance(cursor, str) and re.fullmatch(r'\d{1,8}\.\d{1,8}', cursor):
-            e.text.mark_set('insert', cursor)
-            e.text.see(cursor)
-        if isinstance(row.get('points'), list):
-            e.points = {i for i in row['points'] if type(i) is int and 0 < i <= e.buf.text.count('\n')+1}
-            e.anchor_points()
-            e.lines()
+        restore_position(e, row)
     n = data.get('active')
     if type(n) is int and 0 <= n < len(app.editors):
         app.tabs.select(n)

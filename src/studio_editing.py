@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import tempfile
 import tkinter as tk
+import studio_workspace as workspace
 from tkinter import messagebox, ttk
 
 from studio_session import Buffer, recovery_path
@@ -158,16 +159,25 @@ class Search(tk.Toplevel):
 
 
 def recovery_file(e):
-    return recovery_path(e.app.session.local, e.buf.path)
+    if e.buf in e.app.session.buffers:
+        return recovery_path(e.app.session.local, e.buf.path)
+    folder = workspace.user_directory()/'recovery'
+    if e.buf.untitled:
+        if not hasattr(e.buf, 'draft'):
+            e.buf.draft = 'draft-' + os.urandom(16).hex() + '.json'
+        return folder/e.buf.draft
+    return recovery_path(folder/'settings.json', e.buf.path)
 
 
 def checkpoint(app):
-    if app.session and app.session.project and not app.job and not app.session.local.parent.is_symlink():
+    if app.session and not app.job:
         for e in app.editors:
             path = recovery_file(e)
+            if path.parent.is_symlink():
+                continue
             try:
                 if e.buf.dirty:
-                    path.parent.mkdir(exist_ok=True)
+                    path.parent.mkdir(parents=True, exist_ok=True)
                     with tempfile.NamedTemporaryFile(dir=path.parent,delete=False) as out:
                         out.write(json.dumps(dict(
                             base=hashlib.sha256(e.buf.original).hexdigest(),
@@ -180,8 +190,22 @@ def checkpoint(app):
     app.root.after(5000,lambda:checkpoint(app))
 
 
-def recover(app):
-    for e in app.editors:
+def recover_drafts(app):
+    folder = workspace.user_directory()/'recovery'
+    if folder.is_symlink():
+        return
+    for path in sorted(folder.glob('draft-*.json')):
+        if path.is_file() and not path.is_symlink():
+            app.new_file()
+            e = app.editors[-1]
+            e.buf.draft = path.name
+            recover(app, [e])
+            if not e.buf.dirty and not path.exists():
+                app.close_files()
+
+
+def recover(app, editors=None):
+    for e in app.editors if editors is None else editors:
         path = recovery_file(e)
         if path.is_file() and not path.is_symlink() and not path.parent.is_symlink():
             try:
@@ -204,6 +228,7 @@ def recover(app):
                         and messagebox.askyesno('Recovery','Restore edits to '+e.buf.path.name+'?')):
                     e.buf.eol = record['eol']
                     replace(e.text,'1.0','end-1c',record['text'])
+                    e.buf.text = record['text']
                     app.labels()
                 else:
                     path.unlink()
@@ -212,8 +237,6 @@ def recover(app):
 
 
 def discard(app, editors=None):
-    if not app.session or not app.session.project:
-        return
     for e in app.editors if editors is None else editors:
         path = recovery_file(e)
         if not path.parent.is_symlink():
