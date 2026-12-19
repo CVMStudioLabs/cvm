@@ -744,6 +744,11 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     root.update()
     from studio_help import manual, manuals
     assert 'studio' in [p.stem for p in manuals()]
+    guide = manual(app, 'install')
+    root.update()
+    page = next(w for w in guide.winfo_children() if isinstance(w, tk.Text))
+    assert len(page.image_names()) == 2 and 'Your first two runs' in page.get('1.0', 'end')
+    guide.destroy()
     help_window = manual(app)
     root.update()
     reader = next(w for w in help_window.winfo_children() if isinstance(w, tk.Text))

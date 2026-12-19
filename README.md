@@ -1,4 +1,30 @@
-# CVM
+# CVM Studio
+
+Write and debug C programs on your desktop or simulate a Raspberry Pi Pico 2.
+Try a temperature sensor and OLED without buying hardware. The desktop
+packages include the toolchain, examples and offline help.
+
+**[Download releases](https://github.com/embedded-vm/cvm/releases)** ·
+**[Development builds](docs/install.md#before-the-first-release)** ·
+**[Install Studio](docs/install.md)** · **[First launch](docs/studio.md#first-launch)**
+
+If no releases are listed yet, use the development build instructions.
+Development packages are unsigned by a publisher.
+
+| Platform | Start here | Portable alternative |
+| --- | --- | --- |
+| Windows x64 | [Per-user installer](docs/install.md#windows) | ZIP |
+| Linux x86-64 | [Extract and run AppRun](docs/install.md#linux) | AppImage |
+| macOS Apple silicon | [Drag from DMG](docs/install.md#macos) | ZIP |
+
+![Debugging the simulated thermometer in Studio](docs/images/studio-pico-debug.png)
+
+[Try the Pico 2 tutorial](docs/studio.md#build-a-pico-2-thermometer) ·
+[Run a desktop example](docs/studio.md#run-a-working-example) ·
+[Get help with installation](docs/install.md#troubleshooting) ·
+[Report an issue](https://github.com/embedded-vm/cvm/issues)
+
+## Compiler and virtual machine
 
 CVM compiles a subset of ANSI C for a portable 32-bit register machine.
 The default tools and interpreter are written in C89. The VM core runs from
