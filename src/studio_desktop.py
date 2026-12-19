@@ -42,7 +42,6 @@ class Desktop(FileCommands):
         self.closing = self.ready = False
         self.live = False
         self.locals = []
-        self.hint = tk.StringVar()
         self.status = tk.StringVar(value='Create a file, open a project or choose an example')
         self.board = tk.StringVar()
         self.mode = tk.StringVar()
@@ -138,7 +137,6 @@ class Desktop(FileCommands):
         self.layout.pack(fill='both', expand=True)
         self.side = side = ttk.Frame(self.layout, padding=8)
         self.layout.add(side, weight=0)
-        ttk.Label(tools, textvariable=self.hint, foreground=self.theme['muted']).pack(side='right')
         self.file_heading = self.heading(side, 'OPEN FILES')
         self.files = tk.Listbox(side, width=16, height=4, relief='flat', fg=self.theme['text'],
                                 bg=self.theme['background'], selectforeground=self.theme['button_text'],
@@ -225,6 +223,7 @@ class Desktop(FileCommands):
                       ('File', 'Edit', 'View', 'Project', 'Build')}
         file, source, view, project, build = self.menus.values()
         command(file, 'New file', self.new_file, primary+'N')
+        command(file, 'New header file', lambda: self.new_file('.h'))
         command(file, 'Open file…', self.open, primary+'O')
         self.recent = submenu(file, 'Open recent')
         examples = submenu(file, 'Open examples')
@@ -789,6 +788,7 @@ class Desktop(FileCommands):
             self.welcome.pack_forget()
             self.workbench.pack(fill='both', expand=True)
         else:
+            self.panes.mode = None
             self.workbench.pack_forget()
             self.welcome.refresh()
             self.welcome.pack(fill='both', expand=True)
@@ -815,6 +815,7 @@ class Desktop(FileCommands):
             self.tab_changed(None)
         else:
             self.findbar.pack_forget()
+            self.reset()
             if self.session.project:
                 self.tabs.add(self.no_tabs, text='Project')
             self.root.title('CVM Studio — ' + self.project.get())
@@ -1044,7 +1045,8 @@ class Desktop(FileCommands):
         self.reset()
         self.panes.enter(action if action in ('run', 'debug') else 'build')
         self.logs.select(self.views['Build'])
-        self.status.set('Building and verifying…')
+        self.build_name = context.plan.sources[0].name
+        self.status.set('Preparing ' + self.build_name + '…')
         self.pending = []
         for editor in self.editors:
             editor.text.configure(state='disabled')
@@ -1166,7 +1168,7 @@ class Desktop(FileCommands):
             elif self.job.cancelled.is_set():
                 continue
             elif key == 'stage':
-                self.status.set(value)
+                self.status.set(self.build_name + '  ·  ' + value)
             elif key == 'running':
                 self.live = value
                 self.status.set('Running · enter input below' if value else 'Running')
@@ -1277,6 +1279,10 @@ class Desktop(FileCommands):
         self.labels()
         self.clear_marks()
         self.controls()
+        if status.startswith('Guest exit '):
+            code = status.split()[-1]
+            message = 'Program finished successfully' if code == '0' else 'Program finished'
+            status = message + ' · exit code ' + code
         self.status.set(status)
         if self.editors and (action == 'debug' or self.root.focus_get() == self.entry):
             self.editors[self.tabs.index('current')].text.focus_set()

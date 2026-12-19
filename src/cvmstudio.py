@@ -72,7 +72,7 @@ def main():
         else:
             app.open_file(args.project)
     elif app.prefs['startup'] == 'Empty document':
-        app.new_file()
+        app.new_file(blank=True)
     elif app.prefs['startup'] == 'Restore workspace':
         from studio_workspace import reopen
         reopen(app)

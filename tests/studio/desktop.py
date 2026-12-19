@@ -136,6 +136,10 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
                for b in actions) and len(actions) == 7
     actions[0].invoke()
     root.update()
+    assert app.editors[0].text.index('insert') == '3.2'
+    assert 'int main(void)' in app.editors[0].buf.text
+    run('run')
+    assert app.status.get() == 'Program finished successfully · exit code 0'
     tabs = app.tabs
     # Click the themed close element itself, independent of platform font metrics.
     hit = next((x, y) for y in range(1, min(tabs.winfo_height(), 65), 2)
@@ -144,6 +148,25 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     tabs.event_generate('<Button-1>', x=hit[0], y=hit[1])
     root.update()
     assert not app.editors
+    app.menus['File'].invoke('New header file')
+    root.update()
+    assert app.editors[0].buf.path.suffix == '.h' and not app.editors[0].buf.text
+    assert app.buttons['Run'].instate(['disabled'])
+    app.close_files()
+    app.prefs['template'] = 'Hello World'
+    app.new_file()
+    root.update()
+    run('run')
+    assert app.session.console.strip() == 'Hello, world!'
+    app.close_files()
+    (workspace.user_directory()/'template.c').write_text('int main(void) { return 21; }')
+    app.prefs['template'] = 'Custom'
+    app.new_file()
+    root.update()
+    run('run')
+    assert app.status.get().endswith('exit code 21')
+    app.close_files()
+    app.prefs['template'] = 'Empty file'
     app.menus['File'].invoke('New file')
     root.update()
     assert app.side.winfo_viewable() and not app.project_settings.winfo_viewable()
@@ -170,7 +193,7 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     first.text.insert('1.0', 'int main(void) { return 0; }')
     root.update()
     run('run')
-    assert app.status.get() == 'Guest exit 0' and first.buf.dirty
+    assert app.status.get() == 'Program finished successfully · exit code 0' and first.buf.dirty
     app.start('debug')
     wait(lambda: app.ready or not app.job)
     assert app.ready and first.text.tag_ranges('current'), app.status.get()
@@ -208,11 +231,14 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
         run('run')
     assert '42' in nested.read_text()
     app.close_files('others')
-    assert app.status.get() == 'Guest exit 42', app.session.build
+    assert app.status.get() == 'Program finished · exit code 42', app.session.build
     run('build')
     assert app.session.artifact.exists()
     assert not (projects/'build').exists() and not (projects/'.cvmbench').exists()
     assert len(app.editors) == 1 and not (projects/'project.json').exists()
+    with patch('studio_desktop.messagebox.askokcancel', return_value=False) as warning:
+        app.convert_file()
+        warning.assert_called_once()
     other_source = base/'other'/saved.name
     other_source.parent.mkdir()
     other_source.write_text('int main(void){return 1;}')
@@ -271,10 +297,10 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     wait(lambda: not app.job)
     app.open_file(saved)
     run('run')
-    assert app.status.get() == 'Guest exit 17'
+    assert app.status.get() == 'Program finished · exit code 17'
     app.start('run', current=True)
     wait(lambda: not app.job)
-    assert app.status.get() == 'Guest exit 42'
+    assert app.status.get() == 'Program finished · exit code 42'
     app.close_project()
     assert not app.session.project and app.session.documents[0].path.samefile(saved)
     assert app.project_settings.instate(['disabled'])
