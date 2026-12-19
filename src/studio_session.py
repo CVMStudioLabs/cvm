@@ -77,6 +77,8 @@ def new_project(folder, target=None, mode=None, sources=None):
         path = create(template, stage) if sources is None else import_project(stage, sources)
         data = json.loads(path.read_text(encoding='utf-8'))
         data['board'] = board
+        if board != 'vm':
+            data.setdefault('build', {})['flags'] = ['--gc-sections']
         save_json(path, data)
         save_json(local_settings(path), settings)
         project(str(path), catalog(SDK))

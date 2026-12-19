@@ -55,6 +55,9 @@ jobs:
       - name: Exercise the installed Tk workspace
         if: runner.os != 'Linux'
         run: python tests/studio/desktop.py "build/Studio SDK/bin"
+      - name: Exercise the Pico 2 tutorial on the installed SDK
+        if: runner.os != 'Linux'
+        run: python tests/studio/pico.py "build/Studio SDK/bin"
       - name: Exercise large projects and crash recovery
         if: runner.os != 'Linux'
         run: python tests/studio/stress.py "build/Studio SDK/bin"
@@ -62,6 +65,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           xvfb-run -a python tests/studio/desktop.py "build/Studio SDK/bin"
+          xvfb-run -a python tests/studio/pico.py "build/Studio SDK/bin"
           xvfb-run -a python tests/studio/stress.py "build/Studio SDK/bin"
       - name: Install bundler
         run: python -m pip install pyinstaller==6.22.3

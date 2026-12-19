@@ -350,6 +350,9 @@ if(Python3_Interpreter_FOUND AND NOT CMAKE_CROSSCOMPILING AND CMAKE_SYSTEM_NAME 
   execute_process(COMMAND "${Python3_EXECUTABLE}" -c "import tkinter"
                   RESULT_VARIABLE studio_tk ERROR_QUIET)
   if(XVFB_RUN AND XAUTH AND studio_tk EQUAL 0)
+    add_test(NAME studio.pico_walkthrough COMMAND "${XVFB_RUN}" -a "${Python3_EXECUTABLE}"
+      "${CMAKE_CURRENT_SOURCE_DIR}/studio/pico.py" "${bin_dir}")
+    set_tests_properties(studio.pico_walkthrough PROPERTIES LABELS "simulation;studio" TIMEOUT 60)
     add_test(NAME studio.desktop COMMAND "${XVFB_RUN}" -a "${Python3_EXECUTABLE}"
       "${CMAKE_CURRENT_SOURCE_DIR}/studio/desktop.py" "${bin_dir}")
     set_tests_properties(studio.desktop PROPERTIES LABELS "simulation;studio" TIMEOUT 90)

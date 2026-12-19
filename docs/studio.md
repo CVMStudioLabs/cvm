@@ -19,7 +19,7 @@ choose a [startup mode](#startup-and-layout).
 8. [Build, run and read diagnostics](#building-a-project)
 9. [Give a program input and arguments](#desktop-console)
 10. [Debug a shopping list](#source-debugging)
-11. [Simulate a thermometer and replay inputs](#simulator-instruments)
+11. [Build a Pico 2 thermometer](#build-a-pico-2-thermometer) and [replay inputs](#record-and-replay-input)
 12. [Look up toolbar buttons and output tabs](#toolbar-and-output-reference)
 13. [Look up menu commands](#menu-reference)
 14. [Look up keyboard shortcuts](#keyboard-shortcuts)
@@ -127,8 +127,8 @@ target's greeting. Select **Pico 2** to reveal **Blink LED**, **Virtual timer**,
 **Temperature sensor**, **OLED display** and **Digital thermometer**.
 These starters include their device configuration. The blink program
 toggles GP25 four times in one second of virtual time. All targets offer **Empty project** (blank main.c),
-**Multi-file application** (a runnable converter with main.c, convert.c and
-convert.h) and **Import existing files**. Choose **Copy an example** for
+**Multi-file application** (a minutes converter on Desktop VM or a
+three-file counter on a board) and **Import existing files**. Choose **Copy an example** for
 another independent copy with that example's target and settings.
 
 ### Your first program
@@ -836,6 +836,24 @@ instead stops execution on a write. Registers, Memory, Disassemble and Globals
 write to the Debugger transcript. Restart resets guest execution. Stop closes
 the session. See [the command reference](debugger.md) for expression syntax.
 
+## Build a Pico 2 thermometer
+
+This exercise uses the Pico 2 simulator, a TMP102 temperature sensor and
+an SSD1306 OLED. From Studio, **Help → Pico 2 tutorial** opens this page.
+No board, debugger probe or external SDK is required.
+
+1. Choose **Project → New project**, enter `Thermometer` and choose
+   **Pico 2** as the target. Leave the build type at **Debug**.
+2. Choose **Digital thermometer** under Template and click **Create**.
+   Studio copies the program and a scenario file into your project folder.
+3. Open **Project → Project settings → Hardware**. Check the reserved
+   pins (1). The source detection button (2) helps when adapting other
+   programs. This starter already selects both I²C devices (3), OLED address
+   `0x3d` and the `thermometer.trace` replay file (4). Click **Cancel**
+   to leave those settings intact.
+
+![Hardware settings with Pico 2 pins, driver detection, selected devices and scenario file.](images/studio-pico-hardware.png)
+
 ### Configure hardware from C sources
 
 In **Project settings → Hardware**, check the device names or choose
@@ -857,7 +875,8 @@ Use a breakpoint in the loop to inspect intermediate states.
 
 ### Control the Pico 2 thermometer
 
-1. Choose **File → Open examples → Displays → thermometer**. Confirm **Pico 2** (1) and press F5.
+1. With the project open, confirm **Pico 2** (1) and press F5.
+   You can also use **File → Open examples → Displays → thermometer**.
    Find the call to `tmp102_sample(&value)` (2) in `thermometer.c`.
 2. Check the simulated devices (3), the final OLED frame (4) and the
    five readings in Console (5). The third reading deliberately simulates
@@ -869,11 +888,28 @@ Use a breakpoint in the loop to inspect intermediate states.
    Press F6, then **Continue**. The temperature controls become available
    while paused. Set **TMP102 °C** to `31.25` and click **Apply**. The
    TMP102 accepts increments of 0.0625 °C. Check **Inputs** for 31.25 °C.
-   The C variable holds 500 sixteenths of a degree after the read.
-4. Click the same gutter mark to remove it, then **Continue**. Open Console and compare the first reading
-   with the original 23 C. Later trace events still supply the other readings.
-5. Stop the session. **Project settings → Hardware**
-   shows the trace and the OLED address, `0x3d` for this example.
+   Click **Next** once to execute the sensor read (1). Compare your
+   applied temperature (2) with **Inputs** (3) and the local variable
+   `value` (4). The TMP102 reports sixteenths of a degree, so 31.25 × 16
+   gives 500. The OLED stays blank until the program draws the first sample.
+
+![Paused after the sensor read with 31.25 °C in Inputs and value equal to 500 in Locals.](images/studio-pico-debug.png)
+
+4. Click **Continue** to reach the second sample at 1000 ms. In **Inputs**,
+   double-click **TMP102 0x48 Connected** to change Yes to No. Click
+   **Next**. Check that `status` is nonzero. A failed read makes the
+   previous temperature unreliable.
+5. Click the original gutter mark to remove it. Click **Continue** and
+   open Console. Expect `31.25 C`, two unavailable readings and then
+   `12.5 C` and `27 C`. The scenario reconnects the sensor at 3000 ms.
+6. Click **Stop**. Choose **View → Simulator → Save combined replay**.
+   Save as `experiment.trace` beside the source. Choose that file in
+   **Project settings → Hardware**, save settings and press F5. Compare
+   the five readings with your debug session.
+7. To share the experiment, choose **Project → Save shared project
+   configuration**, review and save. Copy the project folder without
+   `.cvmbench` or build outputs and run the copy. To repeat the tutorial
+   from the beginning, select `thermometer.trace` again.
 
 ### Record and replay input
 
@@ -1005,7 +1041,8 @@ this session. Reset window layout restores hidden panels and divider sizes.
 | New file / Add existing file / Add current file | Create a member, register a source or header inside the project folder or add the selected document. |
 | Rename current file / Remove from project | Rename a member or exclude it while keeping its file on disk. |
 | Create project from file | Copy the active source into its own new Desktop VM project. |
-| Project tree / Project settings | Open a member by path or edit target, build, execution, linker and simulator settings. |
+| Project tree / Project settings | Open a member by path or edit target, build, execution, linker and hardware settings. |
+| Save shared project configuration | Preview and save portable requirements in the project file. |
 
 ### Build
 
@@ -1050,7 +1087,10 @@ The watch commands below are grouped in **Debug → Watches**.
 | GPIO input mask | Set simulated digital inputs with an integer mask. |
 | Inject event | Enter event kind, source and value. |
 | Devices / Events / History | Inspect attached devices, pending events or past simulator operations. |
+| GPIO input pins | Set individual virtual input bits. |
 | Save input trace | Export acknowledged input changes for replay. |
+| Save combined replay | Merge the loaded scenario and recorded changes. |
+| Previous unsaved recordings | Save a recording retained from an earlier session. |
 
 ### View → Console
 
@@ -1081,7 +1121,7 @@ Use **Project → New project → Copy an example** to make another independent 
 ### Help
 
 **Studio manual**, **Getting started** and **Keyboard shortcuts** open this
-guide. **Debugger**, **Simulator** and **Compiler** open companion manuals.
+guide. **Pico 2 tutorial** opens the simulated thermometer exercise. **Debugger**, **Simulator** and **Compiler** open companion manuals.
 **Runtime library** groups Desktop C library, Floating point and Fixed-point math. **About** shows version information. **Copy diagnostic report**
 copies environment details, display size, target, build type and diagnostic
 count. Review it before sharing. It excludes source, arguments, file paths
