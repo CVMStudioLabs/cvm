@@ -849,6 +849,12 @@ Use **Save shared project configuration** to distribute the setup.
 
 ## Simulator instruments
 
+Run shows the final board state. Debug refreshes these same instruments at
+each pause. Read the virtual clock, queued events, LED and active output
+pins in the simulator panel. Configuring an OLED or temperature sensor
+reveals its controls. A fast blink can finish before you see an edge.
+Use a breakpoint in the loop to inspect intermediate states.
+
 ### Control the Pico 2 thermometer
 
 1. Choose **File → Open examples → Displays → thermometer**. Confirm **Pico 2** (1) and press F5.

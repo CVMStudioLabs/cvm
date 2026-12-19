@@ -461,6 +461,7 @@ class Session(Documents):
 
     def reset(self):
         self.build = self.console = self.runtime = self.display = ''
+        self.snapshot = []
         self.pixels = b''
         self.resources = {}
         self.artifact = None
@@ -616,21 +617,22 @@ class Session(Documents):
                 status, output = debug([*command, image])
                 self.console = decode(output)
                 return 'Debugger exit %d' % status
-            capture = Path(folder) / 'frames.pbm'
-            if 'ssd1306' in self.plan.devices:
-                vm.extend(['--capture', capture])
+            snapshot = Path(folder)/'board.state'
+            if not self.plan.desktop:
+                vm.extend(['--snapshot', snapshot])
             started = time.monotonic()
             result = run(vm + ['--budget', str(self.plan.budget), image],
                          input=input_data, capture_output=True)
             self.build += 'Run time %.3f s\n' % (time.monotonic() - started)
             self.console = decode(result.stdout)
             self.runtime = decode(result.stderr)
-            if not self.runtime and capture.exists():
-                # Every PBM frame ends with 1024 bytes of packed pixels.
-                with capture.open('rb') as frames:
-                    frames.seek(-1024, os.SEEK_END)
-                    self.pixels = frames.read()
-                    self.display = render_oled(self.pixels)
+            if not self.runtime and snapshot.exists():
+                for record in snapshot.read_bytes().split(b'\x1e')[1:]:
+                    key, value = record.decode('ascii').strip().split(' ', 1)
+                    self.snapshot.append((key, value))
+                    if key == 'oled':
+                        self.pixels = bytes.fromhex(value)
+                        self.display = render_oled(self.pixels)
             return 'Guest exit %d' % result.returncode
 
 

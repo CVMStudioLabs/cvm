@@ -80,7 +80,7 @@ int main(int argc, char **argv) {
   int verify = 0;
   int bundled = argc == 1, pack = argc == 3 && !strcmp(argv[1], "--pack");
   int inspect = 0, profiling = 0, detail = 0, i;
-  const char *capture = NULL;
+  const char *capture = NULL, *snapshot = NULL;
   HostOptions options = {0};
   Sim sim;
   const CvmHost *host = NULL;
@@ -91,7 +91,7 @@ int main(int argc, char **argv) {
       "[--console stdio|uart] "
       "[--ram BYTES] [--registers WORDS] [--frames COUNT] "
       "[--expect HEX] [--budget COUNT] [--verify] "
-      "[--capture FILE] [--resources|--profile|--profile-pc] file.cvm\n";
+      "[--snapshot FILE] [--capture FILE] [--resources|--profile|--profile-pc] file.cvm\n";
   CvmProfile profile = {0};
   FILE *f;
   long n;
@@ -115,6 +115,12 @@ int main(int argc, char **argv) {
     return 0;
   }
   for (i = pack ? 2 : 1; i < argc - 1; i++) {
+    if (!strcmp(argv[i], "--snapshot")) {
+      if (snapshot || ++i >= argc - 1)
+        return 2;
+      snapshot = argv[i];
+      continue;
+    }
     if (!strcmp(argv[i], "--capture")) {
       if (capture || ++i >= argc - 1)
         return 2;
@@ -158,6 +164,13 @@ int main(int argc, char **argv) {
       fputs(usage, stderr);
       return 2;
     }
+  }
+  if (snapshot && (!options.profile || verify || inspect ||
+                   !strcmp(snapshot, argv[argc - 1]) ||
+                   (options.trace && !strcmp(snapshot, options.trace)) ||
+                   (capture && !strcmp(snapshot, capture)))) {
+    fputs("snapshot requires a board run and a separate file\n", stderr);
+    return 2;
   }
   if (capture && (!options.with_oled || inspect || verify ||
                   !strcmp(capture, argv[argc - 1]) ||
@@ -270,6 +283,17 @@ int main(int argc, char **argv) {
     free(profile.pc_counts);
   } else
     err = cvm_run_host(&vm, image, (size_t)n, host);
+  if (snapshot && !err) {
+    FILE *out = fopen(snapshot, "wb");
+    if (out) {
+      int failed;
+      sim_snapshot(&sim, out);
+      failed = ferror(out);
+      if (fclose(out) || failed)
+        err = "cannot write board snapshot";
+    } else
+      err = "cannot open board snapshot";
+  }
   hosted_close(&sim);
   if (capture) {
     int ok = !err && sim_frame(&sim, sim.capture);

@@ -330,3 +330,40 @@ int host_option(char **argv, int *index, HostOptions *options) {
   }
   return 1;
 }
+
+/** Write the same machine-readable board state at a pause or after Run. */
+void sim_snapshot(Sim *s, FILE *out) {
+  if (s->profile) {
+    Word pin, address;
+    unsigned x, y;
+    for (address = 8; address <= 0x77; address++) {
+      unsigned i;
+      CvmSimControl c;
+      for (i = 0; !cvm_sim_control(&s->bus, address, i, &c); i++)
+        fprintf(out, "\036input 0x%02lx %s %d %d %d %s\n", (unsigned long)(address),
+                c.name, c.value, c.minimum, c.maximum, c.unit);
+    }
+    for (pin = 0; pin < s->board.count; pin++) {
+      const CvmPin *led = &s->board.pins[pin];
+      if (led->device == CVM_LED_USER) {
+        int high = (s->output & ((Word)1 << led->line)) != 0;
+        fprintf(out, "\036led %s\n", high != led->active_low ? "on" : "off");
+      }
+    }
+    fprintf(out, "\036board %lu %lu %lu\n", (unsigned long)(s->millis),
+            (unsigned long)(s->events.count), (unsigned long)(s->output));
+    if (cvm_sim_find(&s->bus, 0x4c))
+      fprintf(out, "\036temperature %d\n", s->sensor.celsius);
+    if (cvm_sim_find(&s->bus, s->oled_address)) {
+      fputs("\036oled ", out);
+      for (y = 0; y < 64; y++)
+        for (x = 0; x < 128; x += 4) {
+          unsigned i, bits = 0;
+          for (i = 0; i < 4; i++)
+            bits = bits * 2 + cvm_sim_pixel(&s->display, x + i, y);
+          fputc("0123456789abcdef"[bits], out);
+        }
+      fputc('\n', out);
+    }
+  }
+}
