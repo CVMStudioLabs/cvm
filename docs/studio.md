@@ -477,8 +477,12 @@ Source, header, library and trace paths in the manifest are relative.
 Check absolute filenames that your own C code may use.
 
 When sharing a project, include the manifest, source files, headers and
-any required data or traces. Review local overrides and transfer the ones
-everyone needs into the manifest. Keep recovery copies and private
+any required data or traces. Save settings, then choose **Project → Save shared
+project configuration…**. Review the preview, especially definitions and
+paths, before saving. This publishes the board, peripherals, pins, trace,
+services and build lists into the project file. It clears matching local
+overrides and preserves the local build type and execution preferences.
+The General tab lists differences from the shared file. Keep recovery copies and private
 workspace state out of public repositories.
 
 ## Preferences and workspace restoration
@@ -1194,7 +1198,7 @@ projects in one directory stay independent.
 source, additional sources and headers. It supplies the original project
 values when local settings are absent. Local keys override matching
 project values. Inside `build`, individual lists are replaced as a unit.
-Use the Files menu or edit the shared JSON for source membership.
+Use the Project menu or edit the shared JSON for source membership.
 Local settings never change the source list. The project stays usable
 when copied without the hidden directory. To reproduce local overrides
 elsewhere, copy the local settings too or put the desired values in the

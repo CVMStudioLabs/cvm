@@ -318,6 +318,27 @@ class Session(Documents):
         self.check_settings()
         return project(str(self.path), catalog(SDK))
 
+    def shared_data(self):
+        """Prepare a portable board and toolchain configuration for review."""
+        self.check_settings()
+        shared = json.loads(self.manifest.saved)
+        for key in ('board', 'devices', 'pins', 'requires', 'trace', 'oled_address'):
+            if key in self.data:
+                shared[key] = self.data[key]
+        shared['build'] = self.data.get('build', {}).copy()
+        validate_project(self.path.parent, shared, catalog(SDK))
+        return shared
+
+    def share(self, reviewed):
+        """Publish only reviewed fields. Keep execution preferences local."""
+        require(self.shared_data() == reviewed, 'Settings changed. Review the configuration again.')
+        self.update_membership(reviewed)
+        # Until this cleanup succeeds the old overrides still select the same plan.
+        if self.original_settings is not None:
+            local = read_settings(self.local)
+            save_json(self.local, {k: local[k] for k in ('build_type', 'execution') if k in local})
+            self.original_settings = self.settings_bytes()
+
     def update(self, data):
         self.check_settings()
         plan = validate_project(self.path.parent, data, catalog(SDK))

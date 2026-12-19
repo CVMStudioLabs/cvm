@@ -87,6 +87,10 @@ class Settings(tk.Toplevel):
         self.tabs.pack(fill='both', expand=True, padx=12, pady=(12, 0))
         general = self.page('General')
         ttk.Label(general, text='Current settings: ' + str(self.session.local), wraplength=540).pack(anchor='w', pady=10)
+        shared = json.loads(self.session.manifest.saved)
+        overrides = [key for key in data if data[key] != shared.get(key)]
+        ttk.Label(general, text='Local differences: ' + (', '.join(overrides) or 'none'),
+                  wraplength=520).pack(anchor='w')
         self.target = self.select(general, 'Execution target', list(TARGETS),
                                   target_name(data['board']))
         self.mode = self.select(general, 'Build type', ['Debug', 'Release'],
@@ -94,7 +98,7 @@ class Settings(tk.Toplevel):
         ttk.Label(general, text='Debug includes source information. Release uses -O2.\n'
                   'Desktop VM runs locally with standard input and output.\n'
                   'Board simulators add virtual peripherals.\n\n'
-                  'Change project membership from the Files menu.\n'
+                  'Use Project to manage files or save the shared configuration.\n'
                   'All paths are relative to the project JSON directory.',
                   justify='left').pack(anchor='w', pady=15)
         compiler = self.page('Compiler')
@@ -417,3 +421,42 @@ class Wizard(tk.Toplevel):
             return
         self.destroy()
         self.app.load(path, confirmed=True)
+
+
+def share_configuration(app):
+    """Preview the exact project file, including any user definitions."""
+    session = app.session
+    if app.job or not session or not session.project:
+        return
+    try:
+        data = session.shared_data()
+    except (ValueError, OSError, TypeError) as error:
+        messagebox.showerror('Shared configuration', str(error))
+        return
+    dialog = tk.Toplevel(app.root)
+    dialog.title('Save shared project configuration')
+    dialog.transient(app.root)
+    ttk.Label(dialog, text='Review the new project file for private paths and definitions.\n'
+              'Local build type and execution preferences stay on this computer.',
+              padding=10).pack(anchor='w')
+    buttons = ttk.Frame(dialog, padding=8)
+    buttons.pack(side='bottom', fill='x')
+    from tkinter.scrolledtext import ScrolledText
+    preview = ScrolledText(dialog, height=20, width=70)
+    preview.insert('1.0', json.dumps(data, indent=2, ensure_ascii=False))
+    preview.configure(state='disabled')
+    preview.pack(fill='both', expand=True)
+
+    def save():
+        try:
+            session.share(data)
+        except (ValueError, OSError, TypeError) as error:
+            messagebox.showerror('Shared configuration', str(error), parent=dialog)
+            return
+        app.status.set('Shared configuration saved to ' + session.path.name)
+        dialog.destroy()
+
+    ttk.Button(buttons, text='Save shared configuration', command=save).pack(side='right')
+    ttk.Button(buttons, text='Cancel', command=dialog.destroy).pack(side='right', padx=6)
+    dialog.bind('<Escape>', lambda event: dialog.destroy())
+    dialog.grab_set()
