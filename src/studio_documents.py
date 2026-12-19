@@ -41,6 +41,27 @@ def edited_includes(source, documents):
 
 
 class FileCommands:
+    def document_titles(self):
+        """Use the shortest unique path suffix without exposing scratch directories."""
+        titles = {}
+        for buf in self.rows:
+            title = self.session.title(buf)
+            if not buf.untitled and buf not in self.session.buffers:
+                parts = buf.path.parts
+                others = [b.path.parts for b in self.rows if b is not buf and b.path.name == buf.path.name]
+                depth = 1
+                while depth < len(parts) and any(p[-depth:] == parts[-depth:] for p in others):
+                    depth += 1
+                title = Path(*parts[-depth:]).as_posix()
+            titles[buf] = title
+        return titles
+
+    def update_title(self):
+        if self.editors and self.tabs.select():
+            buf = self.editors[self.tabs.index('current')].buf
+            title = self.titles[buf] + (' *' if buf.dirty else '')
+            self.root.title('CVM Studio — ' + self.project.get() + ' — ' + title)
+
     def ensure_workspace(self):
         if not self.session:
             self.session = Documents()
@@ -134,10 +155,17 @@ class FileCommands:
         if self.job or not self.editors:
             return False
         buf = buf or self.editors[self.tabs.index('current')].buf
+        folder = buf.path.parent
+        if buf.untitled:
+            folder = (self.session.path.parent if self.session.project else
+                      workspace.project_directory(self.prefs['project_directory']))
+            try:
+                folder.mkdir(parents=True, exist_ok=True)
+            except OSError as error:
+                messagebox.showerror('Cannot create save folder', str(error))
+                return False
         name = filedialog.asksaveasfilename(title='Save file as', initialfile=buf.path.name,
-                    defaultextension='.c', filetypes=TYPES,
-                    initialdir=workspace.project_directory(self.prefs['project_directory'])
-                    if buf.untitled else buf.path.parent)
+                    defaultextension='.c', filetypes=TYPES, initialdir=folder)
         if not name:
             return False
         path = Path(name).resolve()

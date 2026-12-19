@@ -147,9 +147,12 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     assert app.ready and first.text.tag_ranges('current'), app.status.get()
     app.stop()
     wait(lambda: not app.job)
+    assert root.focus_lastfor() == first.text
+    projects.rmdir()
     saved = projects/'standalone.c'
     with patch('studio_desktop.filedialog.asksaveasfilename', return_value=str(saved)):
         assert app.save_file()
+    assert projects.exists()
     assert saved.read_text() == first.buf.text and not first.buf.untitled
     with patch('studio_desktop.filedialog.askopenfilename', return_value=str(saved)) as picker:
         app.menus['File'].invoke('Open file…')
@@ -175,6 +178,17 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     assert app.session.artifact.exists()
     assert not (projects/'build').exists() and not (projects/'.cvmbench').exists()
     assert len(app.editors) == 1 and not (projects/'project.json').exists()
+    other_source = base/'other'/saved.name
+    other_source.parent.mkdir()
+    other_source.write_text('int main(void){return 1;}')
+    app.open_file(other_source)
+    root.update()
+    assert app.tabs.tab(0, 'text') != app.tabs.tab(1, 'text')
+    assert app.files.get(0) != app.files.get(1)
+    app.tabs.select(0)
+    root.update()
+    assert app.status.get() == str(saved.resolve()) and 'my projects/' in root.title()
+    app.close_files('others')
     app.new_file()
     app.editors[1].text.insert('1.0', 'new')
     first.text.insert('1.0', 'changed')
