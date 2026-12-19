@@ -352,6 +352,38 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     run('run')
     assert app.session.console.strip() == '7 minutes = 420 seconds'
     assert not any(isinstance(child, Settings) for child in root.winfo_children())
+    app.start('debug')
+    wait(lambda: app.ready)
+    converter = app.editors[1]
+    app.tabs.select(converter.frame)
+    root.update()
+    converter.text.mark_set('insert', '10.0')
+    app.menus['Debug'].invoke('Toggle breakpoint')
+    wait(lambda: app.ready)
+    assert 'convert.c:10' in app.inspector.boxes['point'].get(0)
+    from types import SimpleNamespace
+    box = app.inspector.boxes['point']
+    for expected in ('disabled', 'enabled'):
+        box.selection_set(0)
+        app.inspector.toggle_enabled(SimpleNamespace(widget=box))
+        wait(lambda: app.ready)
+        assert converter.states[10] == expected
+    app.buttons['Continue'].invoke()
+    wait(lambda: app.ready)
+    assert 'result = 420' in app.values.get(0, 'end')
+    app.tabs.select(0)
+    root.update()
+    app.menus['Debug'].invoke('Return to current instruction')
+    wait(lambda: app.ready)
+    assert app.session.active == 1
+    app.breakpoints()
+    wait(lambda: app.ready)
+    assert not app.active_points and not converter.points
+    command('c')
+    assert 'exit code 0' in app.status.get(), app.status.get()
+    command('restart')
+    app.stop()
+    wait(lambda: not app.job)
     from studio_modules import NewModule
     app.menus['File'].invoke('New file')
     module = next(child for child in root.winfo_children() if isinstance(child, NewModule))

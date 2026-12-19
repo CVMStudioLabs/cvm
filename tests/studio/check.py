@@ -65,6 +65,16 @@ def check(case, root):
             rejected(lambda: session.execute('run'))
             assert src.read_text() == '/* external */'
         return
+    if case in ('duplicate_main', 'missing_module'):
+        from studio_session import import_project
+        source = b'int main(void) { return 0; }'
+        units = [('main.c', source), ('second.c', source)] if case == 'duplicate_main' else [
+            ('main.c', b'int missing(void);\nint main(void) { return missing(); }')]
+        app = Session(import_project(folder, units))
+        assert app.execute('build') == 'Build failed'
+        assert {item.path.name for item in app.issues} == {name for name, _ in units}, app.build
+        assert ('Duplicate main' if case == 'duplicate_main' else 'Undefined symbol missing') in app.issues[0].message
+        return
     if case == 'import_sources':
         from studio_session import import_project
         folder = root/'new folder'

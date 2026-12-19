@@ -13,6 +13,7 @@ class Inspector:
                              fg=app.theme['text'], height=5, exportselection=False)
             app.logs.add(box, text=title)
             self.boxes[key] = box
+        self.boxes['point'].bind('<space>', self.toggle_enabled)
         self.boxes['frame'].bind('<Double-1>', self.frame)
         app.values.bind('<Double-1>', self.assign)
         app.values.bind('<Return>', self.assign)
@@ -27,16 +28,17 @@ class Inspector:
             debug.add_command(label=label, command=fn, accelerator=key)
 
         action('Start debugging', app.buttons['Debug'].invoke, keys['Debug'])
-        action('Continue', app.buttons['Continue'].invoke)
+        action('Continue', app.buttons['Continue'].invoke, keys['Run'])
         action('Pause', self.pause)
-        action('Restart', lambda: app.send('restart'))
+        action('Restart', lambda: app.send('restart'), 'Ctrl+Shift+F5')
         action('Stop', app.stop, keys['Stop'])
         debug.add_separator()
         action('Step over', app.buttons['Next'].invoke, keys['Next'])
         action('Step into', app.buttons['Step'].invoke, keys['Step'])
         action('Step out', lambda: app.send('finish'), 'Shift+F11')
         action('Step instruction', lambda: app.send('si'))
-        action('Run to cursor', lambda: self.location('until'))
+        action('Run to cursor', lambda: self.location('until'), 'Ctrl+F10')
+        action('Return to current instruction', lambda: app.send('frame 0'))
         debug.add_separator()
         action('Toggle breakpoint', app.breakpoints, '' if 'F9' in keys.values() else 'F9')
         action('Conditional breakpoint…', lambda: self.location('break'))
@@ -65,6 +67,14 @@ class Inspector:
     def clear(self):
         for box in self.boxes.values():
             box.delete(0, 'end')
+
+    def toggle_enabled(self, event):
+        selection = event.widget.curselection()
+        if self.app.ready and selection:
+            identifier, state = event.widget.get(selection[0]).split()[:2]
+            command = 'disable' if state == 'enabled' else 'enable'
+            self.app.send(command + ' ' + identifier.lstrip('#'))
+        return 'break'
 
     def frame(self, event):
         selection = event.widget.curselection()

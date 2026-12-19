@@ -112,7 +112,8 @@ def install(app, primary, mod):
                 elif item == 'Pause':
                     enabled = app.inspector.running
                 elif item in ('Toggle breakpoint', 'Clear all breakpoints'):
-                    enabled = idle and (has or (project and item.startswith('Clear')))
+                    enabled = ((idle or app.ready) and has if item == 'Toggle breakpoint'
+                               else idle and (has or project))
             menu.entryconfigure(i, state='normal' if enabled else 'disabled')
 
     app.refresh_menu = refresh
@@ -125,6 +126,9 @@ def install(app, primary, mod):
 
     if 'F9' not in keys.values():
         root.bind('<F9>', lambda e: app.breakpoints())
+    root.bind('<Shift-F5>', lambda e: app.stop() if app.job else None)
+    root.bind('<Control-Shift-F5>', lambda e: app.send('restart') if app.ready else None)
+    root.bind('<Control-F10>', lambda e: app.inspector.location('until'))
     root.bind('<Shift-F11>', lambda e: app.send('finish') if app.ready else None)
     root.bind('<Shift-F8>', lambda e: app.next_error(direction=-1))
     if 'F3' not in keys.values():

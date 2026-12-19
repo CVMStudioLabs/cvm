@@ -201,6 +201,8 @@ class Desktop(FileCommands):
         keys = self.prefs['keys']
         for name, key in keys.items():
             action = self.next_error if name == 'Next error' else self.buttons[name].invoke
+            if name == 'Run':
+                action = lambda: self.buttons['Continue' if self.ready else 'Run'].invoke()
             root.bind('<%s>' % key, lambda e, action=action: action())
         mod = 'Command' if sys.platform == 'darwin' else 'Control'
         self.search = ''
@@ -585,10 +587,12 @@ class Desktop(FileCommands):
     def visit_point(self, event):
         selection = event.widget.curselection()
         if selection and selection[0] < len(self.point_locations):
-            self.locate(*self.point_locations[selection[0]], tag='cursorline')
+            path, row = self.point_locations[selection[0]]
+            if path and row:
+                self.locate(path, row, tag='cursorline')
 
     def breakpoints(self, clear=False):
-        if self.job or (not clear and not self.editors):
+        if (self.job and (clear or not self.ready)) or (not clear and not self.editors):
             return
         if clear:
             for buf in self.point_buffers():
@@ -1025,7 +1029,8 @@ class Desktop(FileCommands):
                 editor.text.tag_remove(tag, '1.0', 'end')
 
     def locate(self, path, line, col=1, tag='current'):
-        self.clear_marks()
+        if tag != 'cursorline':
+            self.clear_marks()
         for buf in self.session.buffers:
             if buf.path == path and buf not in self.session.documents:
                 self.show_document(buf)
@@ -1047,8 +1052,9 @@ class Desktop(FileCommands):
                 self.session.issue = 0
             self.session.issue = (self.session.issue + direction) % len(self.session.issues)
             issue = self.session.issues[self.session.issue]
-            self.status.set(issue.message)
             self.locate(issue.path, issue.row, issue.col, 'error')
+            self.status_path = issue.path
+            self.status.set(issue.message)
 
     def tree(self):
         if not self.session or not self.session.project:
@@ -1095,6 +1101,7 @@ class Desktop(FileCommands):
         for editor in self.editors:
             editor.text.configure(state='disabled')
         self.step_focus = False
+        self.exit_status = None
         self.install_points = action == 'debug'
         self.active_points = {}
         data = self.stdin.get('1.0', 'end-1c').encode() if context.plan.desktop else b''
@@ -1229,12 +1236,19 @@ class Desktop(FileCommands):
                     self.inspector.expired = True
                 else:
                     self.log('Debugger', value)
+            elif key == 'result':
+                self.exit_status = int(value)
             elif key == 'point':
                 fields = value.split()
                 self.active_points[fields[3]] = fields[1]
-                self.point_locations.append(next(((path, row) for (path, row), sites
-                    in self.job.sites.items() if fields[3] in sites.values()), (None, 0)))
-                self.inspector.boxes[key].insert('end', value)
+                location = self.pc_locations.get(fields[3], (None, 0))
+                self.point_locations.append(location)
+                path, row = location
+                site = '%s:%d' % (path.name, row) if path else 'PC ' + fields[3]
+                label = '%s   %s   %s   hits %s' % (fields[0], fields[1], site, fields[5])
+                if len(fields) > 6:
+                    label += '   if ' + ' '.join(fields[6:])
+                self.inspector.boxes[key].insert('end', label)
             elif key in self.inspector.boxes:
                 self.inspector.boxes[key].insert('end', value)
             elif key == 'applied':
@@ -1248,6 +1262,9 @@ class Desktop(FileCommands):
                 table.delete(*table.get_children())
                 self.inspector.clear()
                 self.active_points.clear()
+                if self.install_points:
+                    self.pc_locations = {pc: location for location, sites in self.job.sites.items()
+                                         for pc in sites.values()}
                 self.point_locations = []
                 pc, row, path = value.split(' ', 2)
                 self.pc = pc
@@ -1283,6 +1300,9 @@ class Desktop(FileCommands):
                 self.logs.select(self.inspector.boxes.get(self.inspector.tab, self.views['Debugger']))
                 self.controls()
                 self.sync_points()
+                if value == 'halted' and self.exit_status is not None:
+                    self.logs.select(self.views['Console'])
+                    self.status.set('Program finished · exit code %d · Restart or Stop' % self.exit_status)
                 if self.pending:
                     self.send(self.pending.pop(0))
                 elif self.step_focus and self.editors:
@@ -1294,6 +1314,14 @@ class Desktop(FileCommands):
     def sync_points(self):
         rejected = []
         editors = {e.buf: e for e in self.editors}
+        for editor in self.editors:
+            editor.states.clear()
+        for pc, state in self.active_points.items():
+            path, line = self.pc_locations.get(pc, (None, 0))
+            for editor in self.editors:
+                if editor.buf.path == path:
+                    editor.states[line] = state
+                    editor.lines()
         for buf in self.point_buffers():
             editor = editors.get(buf)
             for row in sorted(buf.points):

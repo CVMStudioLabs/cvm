@@ -163,7 +163,7 @@ class Editor:
             canvas.create_text(46, y, anchor='e', fill=self.theme['muted'], text=str(n), font=self.app.mono)
             if n in self.bookmarks:
                 canvas.create_rectangle(16,y-4,21,y+4,fill=self.theme['accent'],outline='')
-            if n in self.points:
+            if n in self.points or self.states.get(n) in ('enabled', 'disabled'):
                 state = self.states.get(n, 'requested')
                 color = self.theme['breakpoint']
                 if state == 'rejected':
@@ -176,11 +176,26 @@ class Editor:
             n += 1
 
     def toggle(self, event):
-        if self.app.job:
-            self.app.status.set('Stop before changing gutter breakpoints')
+        if self.app.job and not self.app.ready:
+            self.app.status.set('Pause before changing breakpoints')
             return
         index = '@0,%d' % event.y if event else 'insert'
         line = int(self.text.index(index).split('.')[0])
+        if self.app.ready:
+            sites = self.app.job.sites.get((self.buf.path, line), {})
+            if len(sites) != 1:
+                self.app.status.set('Choose an unambiguous executable line')
+                return
+            pc = next(iter(sites.values()))
+            if pc in self.app.active_points:
+                self.points.discard(line)
+                command = 'delete ' + pc
+            else:
+                self.points.add(line)
+                command = 'break ' + pc
+            self.anchor_points()
+            self.app.send(command)
+            return
         self.points.symmetric_difference_update({line})
         self.app.list_points()
         self.anchor_points()

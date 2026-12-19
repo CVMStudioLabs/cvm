@@ -592,6 +592,11 @@ a stop and specify its fractional bit count. See the
 
 ## Building a project
 
+Duplicate and undefined linker symbols appear in Problems. The linker
+reports object lines, so Studio labels matching source text as possible
+locations. If no match is available, the first row of the primary source
+provides a starting point. Read Build for the original diagnostic.
+
 For project settings entered on the Execution tab, the shared JSON
 equivalents are `build.defines` (a list) and `execution` with optional
 `output`, `budget`, `ram`, `registers` and `frames`. Run defaults to one
@@ -695,6 +700,13 @@ enter an assignment such as `buy = 1` and inspect it. This changes live VM
 state. It leaves the source file unchanged. Restart for a clean run.
 
 ### Reading the breakpoint gutter
+
+Click the gutter or use F9 while paused to add or remove a stop immediately.
+Use **Debug → Return to current instruction** to return to the innermost
+frame after browsing. The Breakpoints list shows location, state, hit
+count and any condition. Select a stop and press Space to disable or enable
+it for this session. At normal completion Studio selects Console and
+reports the VM result. Restart reruns the image and Stop returns to editing.
 
 Project breakpoints stay with the file when you close its tab or rename
 it through Studio. Reopening the project restores stops for unchanged files,
@@ -965,7 +977,9 @@ below use Control. Some keyboards require Fn for function keys.
 | Ctrl+Shift+O / Ctrl+Shift+S | Open project / Save as. |
 | Enter | Submit the command field, select a Stack frame, edit a selected local or search offline Help, depending on focus. |
 | F1 | Open Studio help, or debugger help when paused. |
-| F5 / F6 / F7 | Run / debug / build. |
+| F5 / F6 / F7 | Run or continue while paused / debug / build. |
+| Shift+F5 / Ctrl+Shift+F5 | Stop / restart the debugger. |
+| Ctrl+F10 | Run to cursor while paused. |
 | F3 / Shift+F3 | Find next / previous. |
 | F8 / Shift+F8 | Next / previous diagnostic. |
 | F9 | Toggle a breakpoint before starting Debug. |
