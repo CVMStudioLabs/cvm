@@ -174,5 +174,8 @@ jobs:
           if jq -e .prerelease manifest.json >/dev/null; then
             flags+=(--prerelease --latest=false)
           fi
+          image=$(jq -er '.recommended["linux-x86_64"]' manifest.json)
+          test -f "$image"
           gh release create "$GITHUB_REF_NAME" ./* --verify-tag --generate-notes \
+            --notes "[Download CVM Studio for Linux x86-64 (AppImage)]($GITHUB_SERVER_URL/$GH_REPO/releases/download/$GITHUB_REF_NAME/$image)" \
             --title "CVM $GITHUB_REF_NAME" "${flags[@]}"

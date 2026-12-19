@@ -118,6 +118,11 @@ class Release(unittest.TestCase):
         self.assertFalse(manifest['prerelease'])
         self.assertEqual(manifest['commit'], self.commit)
         self.assertEqual(len(manifest['packages']), 6)
+        self.assertEqual(manifest['recommended']['linux-x86_64'],
+                         'CVMStudio-1.2.3-linux-x86_64.AppImage')
+        self.assertIn('CVMStudio-1.2.3-linux-x86_64.tar.gz', manifest['packages'])
+        for name in manifest['recommended'].values():
+            self.assertIn(name, manifest['packages'])
         for name in manifest['packages']:
             self.assertEqual(manifest['sizes'][name], (self.output/name).stat().st_size)
         lines = (self.output/'SHA256SUMS').read_text().splitlines()

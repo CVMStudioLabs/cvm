@@ -71,7 +71,10 @@ replace published bytes. Use a new version for a correction.
 ## Verify the files
 
 Each release contains six Studio packages for Linux x86-64, Windows x86-64
-and macOS Apple silicon, plus `manifest.json` and `SHA256SUMS`. Compare
+and macOS Apple silicon, plus `manifest.json` and `SHA256SUMS`. The
+manifest's `recommended` field identifies the primary download for each
+platform. Release notes link directly to the Linux x86-64 AppImage.
+The tar.gz archive remains available for Linux users who prefer it. Compare
 the manifest commit with the tagged commit. Download one package and compare
 its SHA-256 with the corresponding entry using `sha256sum FILE`,
 `shasum -a 256 FILE` or PowerShell `Get-FileHash FILE -Algorithm SHA256`.

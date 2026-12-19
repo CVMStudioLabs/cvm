@@ -11,9 +11,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'src'))
 from studio_version import read_version
 
-SUFFIXES = ('linux-x86_64.AppImage', 'linux-x86_64.tar.gz',
-            'macos-arm64.dmg', 'macos-arm64.zip',
-            'windows-x86_64-setup.exe', 'windows-x86_64.zip')
+PRIMARY = {'linux-x86_64': 'linux-x86_64.AppImage',
+           'macos-arm64': 'macos-arm64.dmg',
+           'windows-x86_64': 'windows-x86_64-setup.exe'}
+SUFFIXES = (*PRIMARY.values(), 'linux-x86_64.tar.gz', 'macos-arm64.zip', 'windows-x86_64.zip')
 
 
 def digest(path):
@@ -44,6 +45,8 @@ def assemble(source, output, version, commit, tag=None):
         shutil.copyfile(source/name, output/name)
         hashes[name] = digest(output/name)
     manifest = dict(version=version, commit=commit, prerelease='-' in version,
+                    recommended={platform: f'CVMStudio-{version}-{suffix}'
+                                 for platform, suffix in PRIMARY.items()},
                     packages=hashes, sizes={name: (output/name).stat().st_size for name in hashes})
     (output/'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n', encoding='ascii')
     hashes['manifest.json'] = digest(output/'manifest.json')
