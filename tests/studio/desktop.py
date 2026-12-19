@@ -137,13 +137,27 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     actions = [b for b in start_panel.winfo_children() if isinstance(b, ttk.Button)]
     assert all(b.winfo_ismapped() and b.winfo_y()+b.winfo_height() <= start_panel.winfo_height()
                for b in actions) and len(actions) == 7
+    assert app.welcome.demo.winfo_ismapped()
+    canvas = start_panel.master.master.master
+    assert isinstance(canvas, tk.Canvas)
+    root.geometry('850x560')
+    root.update()
+    canvas.yview_moveto(1)
+    root.update()
+    assert actions[-1].winfo_rooty() + actions[-1].winfo_height() <= canvas.winfo_rooty() + canvas.winfo_height()
+    canvas.yview_moveto(0)
+    app.welcome.setup()
+    setup = next(w for w in root.winfo_children() if isinstance(w, workspace.Preferences))
+    assert setup.save_target
+    setup.destroy()
     assert app.menus['Build'].entrycget('Build type', 'state') == 'disabled'
     app.build_choices['Build type'].invoke('Release')
     actions[0].invoke()
     root.update()
-    assert app.editors[0].text.index('insert') == '3.2'
+    assert 'Hello, world!' in app.editors[0].buf.text
     assert 'int main(void)' in app.editors[0].buf.text
     run('run')
+    assert app.session.console.strip() == 'Hello, world!'
     assert app.status.get() == 'Program finished successfully · exit code 0'
     tabs = app.tabs
     # Click the themed close element itself, independent of platform font metrics.
