@@ -382,7 +382,9 @@ class Session(Documents):
         return '%s:%d %s' % (item.path.name, item.row, item.message)
 
     def outputs(self, clean=False):
-        root = self.path.parent
+        return self.output_files(self.path.parent, clean)
+
+    def output_files(self, root, clean):
         stem = root/self.plan.output
         dest = stem.parent/self.plan.build_type
         require(root in dest.resolve().parents, 'Output directory outside project')
@@ -513,3 +515,37 @@ class Session(Documents):
                     self.pixels = frames.read()
                     self.display = render_oled(self.pixels)
             return 'Guest exit %d' % result.returncode
+
+
+class SingleFile(Session):
+    """Use the same compiler, verification and runner with private artifacts."""
+    project = False
+
+    def __init__(self, buf, scratch, mode='Debug', options=None):
+        Documents.__init__(self, [buf])
+        self.path = buf.path
+        self.scratch = scratch
+        options = options or {}
+        build = options.get('build', {})
+        config = dict(board='vm', devices={}, pins=[], trace=None, requires=[],
+                      build_type=mode, source=buf.path.name,
+                      build={key: build[key] for key in ('flags', 'defines') if key in build})
+        self.plan = validate_project(buf.path.parent, config, {})
+        self.reset()
+
+    def load(self):
+        return self.plan
+
+    def save(self):
+        buf = self.buffers[0]
+        if buf.untitled:
+            # Keep the original empty baseline for prompting and recovery.
+            buf.path.write_bytes(buf.text.encode('utf-8'))
+        else:
+            buf.check()
+            buf.save()
+
+    def outputs(self, clean=False):
+        # Namespace artifacts even when two open files share the same basename.
+        key = hashlib.sha256(str(self.path).encode()).hexdigest()
+        return self.output_files(self.scratch/key, clean)

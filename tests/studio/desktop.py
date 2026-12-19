@@ -128,11 +128,27 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     first = app.editors[0]
     first.text.insert('1.0', 'int main(void) { return 0; }')
     root.update()
+    run('run')
+    assert app.status.get() == 'Guest exit 0' and first.buf.dirty
+    app.start('debug')
+    wait(lambda: app.ready or not app.job)
+    assert app.ready and first.text.tag_ranges('current'), app.status.get()
+    app.stop()
+    wait(lambda: not app.job)
     saved = projects/'standalone.c'
     with patch('studio_desktop.filedialog.asksaveasfilename', return_value=str(saved)):
         assert app.save_file()
     assert saved.read_text() == first.buf.text and not first.buf.untitled
     app.open_file(saved)
+    (projects/'answer.h').write_text('#define ANSWER 42')
+    first.text.insert('1.0', '#include "answer.h"\n')
+    first.text.replace('2.0', '2.end', 'int main(void) { return ANSWER; }')
+    root.update()
+    run('run')
+    assert app.status.get() == 'Guest exit 42', app.session.build
+    run('build')
+    assert app.session.artifact.exists()
+    assert not (projects/'build').exists() and not (projects/'.cvmbench').exists()
     assert len(app.editors) == 1 and not (projects/'project.json').exists()
     app.new_file()
     app.editors[1].text.insert('1.0', 'new')
@@ -143,7 +159,7 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     assert len(app.editors) == 2 and all(e.buf.dirty for e in app.editors)
     with patch('studio_desktop.messagebox.askyesnocancel', return_value=False):
         app.close_files('all')
-    assert not app.editors and saved.read_text().startswith('int')
+    assert not app.editors and saved.read_text().startswith('#include')
     wizard = Wizard(app)
     root.update()
     with patch('studio_settings.filedialog.asksaveasfilename', return_value='') as choose:

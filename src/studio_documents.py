@@ -1,11 +1,12 @@
 """File commands shared by standalone and project workspaces."""
 from pathlib import Path
 import tempfile
+from cvmproject import read_settings
 from tkinter import filedialog, messagebox
 
 import studio_editing as editing
 import studio_workspace as workspace
-from studio_session import Buffer, Documents
+from studio_session import Buffer, Documents, SingleFile
 
 TYPES = [('C sources and headers', '*.c *.h'), ('All files', '*')]
 
@@ -19,12 +20,42 @@ class FileCommands:
             self.scratch = tempfile.TemporaryDirectory(prefix='studio-files-')
             self.serial = 0
 
+    def single_file(self, buf):
+        if buf.path.suffix != '.c':
+            self.status.set('Select a .c source file to build')
+            return
+        self.ensure_workspace()
+        try:
+            path = workspace.user_directory()/'settings.json'
+            options = read_settings(path) if path.is_file() else {}
+            mode = getattr(self, 'single_mode', options.get('build_type', 'Debug'))
+            return SingleFile(buf, Path(self.scratch.name).resolve(), mode, options)
+        except (ValueError, OSError, TypeError, AttributeError) as error:
+            self.status.set('Cannot prepare file: ' + str(error))
+
+    def select_source(self):
+        if self.session.project or self.job:
+            return
+        buf = self.editors[self.tabs.index('current')].buf if self.editors else None
+        if buf is not getattr(self, 'last_source', None):
+            self.allow_files.set(False)
+        self.last_source = buf
+        context = self.single_file(buf) if buf else None
+        self.session.plan = context.plan if context else None
+        self.session.path = buf.path if buf else None
+        self.board.set('Desktop VM')
+        self.mode.set(context.plan.build_type if context else '')
+        self.sim.pack_forget()
+        self.host.pack(fill='x')
+        self.controls()
+        self.code.schedule()
+
     def new_file(self):
         if self.job:
             return
         self.ensure_workspace()
         self.serial += 1
-        path = Path(self.scratch.name)/('Untitled-%d.c' % self.serial)
+        path = Path(self.scratch.name).resolve()/('Untitled-%d.c' % self.serial)
         path.touch()
         buf = Buffer(path)
         buf.untitled = True
@@ -124,4 +155,5 @@ class FileCommands:
             buf.text, buf.eol = buf.saved, buf.saved_eol
             self.session.close_file(buf)
         self.refresh_files()
+        self.select_source()
         self.controls()

@@ -184,6 +184,19 @@ separate copy of a project member without changing membership. **Save all**
 writes all edited documents. Close one or all tabs from File. Cancelling a
 close keeps the tabs open. Open a project JSON with **Project → Open project**.
 
+### Run a single C file
+
+Use **File → New file** and type `int main(void) { return 42; }`. Press
+**F5** to see **Guest exit 42**. F7 builds and F6 starts the source debugger
+in Debug mode. Untitled code and build outputs stay in temporary storage.
+Save the file to keep your work. Studio saves a named source before running.
+Quoted includes resolve relative to that file. Save edited headers first.
+
+Standalone files use the Desktop VM, with the default build type, flags and
+definitions. Select Debug or Release on the toolbar. While a project is open,
+F5 runs that project. **Build → Run current file** runs only the selected C
+file on the Desktop VM with host file access disabled in a project.
+
 ## Managing a project
 
 A tab represents an open document. Project membership determines which files
