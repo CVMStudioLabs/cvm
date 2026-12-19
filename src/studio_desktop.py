@@ -333,6 +333,8 @@ class Desktop(FileCommands):
         command(project, 'Create project from file…', self.convert_file)
         command(project, 'Project tree…', self.tree)
         command(project, 'Project settings…', self.preferences)
+        from studio_settings import share_configuration
+        command(project, 'Save shared project configuration…', lambda: share_configuration(self))
         self.inspector = Inspector(self, menu)
         self.point_locations = []
         for event in ('<Double-1>', '<Return>'):

@@ -66,6 +66,28 @@ def check(case, root):
             rejected(lambda: session.execute('run'))
             assert src.read_text() == '/* external */'
         return
+    if case == 'pico_share':
+        import shutil
+        app = Session(create('hello', folder))
+        template = Session(create('thermometer', root/'thermo'))
+        app.buffers[0].text = template.buffers[0].text
+        app.save()
+        app.update(dict(template.data, source='hello.c', build_type='Release',
+                        execution=dict(output='private/test'), trace=None))
+        preview = app.shared_data()
+        assert 'execution' not in preview and 'build_type' not in preview
+        rejected(lambda: app.share(dict(preview, pins=[6])))
+        app.share(preview)
+        assert Session(app.path).plan == app.plan
+        clone = root/'clone'
+        shutil.copytree(folder, clone, ignore=shutil.ignore_patterns('.cvmbench'))
+        other = Session(clone/app.path.name)
+        assert other.plan.build_type == 'Debug'
+        assert other.execute('run') == 'Guest exit 0', other.build
+        assert other.pixels and '23 C' in other.console
+        app.path.write_text('{}')
+        rejected(lambda: app.share(preview))
+        return
     if case == 'pico_led':
         from unittest.mock import patch
         from studio_session import new_project
