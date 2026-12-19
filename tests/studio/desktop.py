@@ -596,7 +596,12 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     wait(lambda: not app.job)
     assert '-0.0625 C' in app.views['Console'].get('1.0', 'end')
     settings = Settings(app)
-    settings.add_fixed()
+    settings.devices['tmp102'].set(False)
+    settings.devices['ssd1306'].set(False)
+    settings.defaults.set(True)
+    settings.detect_devices()
+    assert settings.devices['tmp102'].get() and settings.devices['ssd1306'].get()
+    assert 'GP25' in settings.hardware.cget('text')
     assert settings.entries('libraries') == ['peripherals', 'fixed']
     settings.oled.set('0x3c')
     settings.apply()
