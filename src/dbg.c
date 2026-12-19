@@ -742,6 +742,22 @@ int main(int argc, char **argv) {
   where();
   /* Publish the validated map once. Paths are the final field and may
      contain spaces. Studio sends short numeric break commands in reply. */
+  if (studio && sim.profile) {
+    unsigned index;
+    /* Export the parsed scenario once, independent of subsequent file edits. */
+    for (index = 0; index < sim.changes; ++index) {
+      const SimChange *change = &sim.trace[index];
+      fprintf(stderr, "\036scenario %lu ", U(change->time));
+      if (change->kind == INPUT_GPIO)
+        fprintf(stderr, "gpio %lu\n", U(change->address));
+      else if (change->kind == INPUT_EVENT)
+        fprintf(stderr, "event %lu %lu %lu\n", U(change->event.kind),
+                U(change->event.source), U(change->event.value));
+      else
+        fprintf(stderr, "0x%02lx %s %d\n", U(change->address), change->name,
+                change->value);
+    }
+  }
   if (studio && locations) {
     Word pc;
     for (pc = 1; pc < state.size; pc++) {
@@ -782,8 +798,8 @@ int main(int argc, char **argv) {
       probe_count = 0;
       action = 0;
     } else
-      action = dispatch(line);
-    if (studio && !action && sim.profile) {
+      action = dispatch(line, studio ? request : NULL);
+    if (studio && !action && sim.profile && *request) {
       request[strcspn(request, "\r\n")] = 0;
       fprintf(stderr, "\036applied %s\n", request);
     }

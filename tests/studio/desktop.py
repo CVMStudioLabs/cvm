@@ -607,6 +607,17 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     app.send('q')
     wait(lambda: not app.job)
     assert '-0.0625 C' in app.views['Console'].get('1.0', 'end')
+    run('build')
+    assert app.instruments.dirty and len(app.instruments.rows) == 1
+    replay = app.session.path.parent/'edited.trace'
+    with patch('studio_sim.filedialog.asksaveasfilename', return_value=str(replay)):
+        assert app.instruments.save(True)
+    assert replay.read_text().splitlines()[:2] == ['0 0x48 temperature16 368', '0 0x48 temperature16 -1']
+    saved = Session(app.session.path)
+    saved.update(dict(saved.data, trace=replay.name))
+    assert saved.execute('run') == 'Guest exit 0'
+    assert '-0.0625 C' in saved.console and 'sensor unavailable' in saved.console
+    app.load(saved.path)
     settings = Settings(app)
     settings.devices['tmp102'].set(False)
     settings.devices['ssd1306'].set(False)
@@ -705,6 +716,10 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     assert not app.can_inject() and app.event.instate(['disabled'])
     command('gpio 1')
     assert not app.instruments.rows
+    command('restart')
+    command('gpio 1')
+    command('restart')
+    assert not app.instruments.rows and app.instruments.pending[-1][1] == ['0 gpio 1']
     app.stop()
     wait(lambda: not app.job)
     from unittest.mock import patch
