@@ -587,6 +587,10 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     root.update()
     before = t.get('1.0', 'end')
     mod = 'Command' if sys.platform == 'darwin' else 'Control'
+    t.event_generate('<%s-a>' % mod)
+    root.update()
+    assert t.index('sel.first') == '1.0' and t.compare('sel.last', '>=', 'end-1c')
+    t.tag_remove('sel', '1.0', 'end')
     with patch('studio_desktop.filedialog.askopenfilename', return_value='') as opened, \
          patch('studio_editing.Search') as searched:
         for key in ('o', 'h'):
