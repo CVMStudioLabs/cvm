@@ -13,6 +13,7 @@
 typedef struct Symbol Symbol;
 struct Symbol {
   char *name;
+  Site *definition;
   int unit, code;
   Word addr;
   Symbol *next;
@@ -29,23 +30,61 @@ static int unit, compact = 1;
 static Word *table, wide, capacity;
 static Word pc, used;
 static unsigned char data[MEMORY];
-static Symbol *find(char *name, int define, int code) {
+/** Print source coordinates only when the object supplied a binding site. */
+static void prefix(Site *site, const char *severity) {
+  if (site)
+    fprintf(stderr, "%s:%d:%d: %s: ", site->file, site->row, site->column,
+            severity);
+}
+
+static void previous(Symbol *symbol) {
+  if (symbol->definition) {
+    prefix(symbol->definition, "note");
+    fprintf(stderr, "previous definition of %s\n", symbol->name);
+  }
+}
+
+static void located_error(Site *site, const char *message) {
+  if (!site)
+    error(message);
+  prefix(site, "error");
+  fprintf(stderr, "%s\n", message);
+  exit(1);
+}
+
+static Symbol *find(char *name, int define, int code, Site *site) {
   Symbol *p;
   int scope = name[0] == '.' ? unit : 0;
   for (p = symbols; p; p = p->next)
     if (p->unit == scope && EQS(name, p->name)) {
       if (define) {
-        fprintf(stderr, "duplicate symbol: ");
-        error(name);
+        prefix(site, "error");
+        fprintf(stderr, "duplicate symbol: %s", name);
+        if (!site)
+          fprintf(stderr, " (object line %d)", line_no);
+        if (EQS(name, "main"))
+          fputs(". Keep one entry point.", stderr);
+        fputc('\n', stderr);
+        previous(p);
+        exit(1);
       }
       return p;
     }
   if (!define) {
-    fprintf(stderr, "undefined symbol: ");
-    error(name);
+    prefix(site, "error");
+    fprintf(stderr, "undefined symbol: %s", name);
+    if (!site && !EQS(name, entry_name))
+      fprintf(stderr, " (object line %d)", line_no);
+    if (EQS(name, "main"))
+      fputs(". Add a C source defining main.", stderr);
+    else
+      fputs(". Check sources and libraries.", stderr);
+    fputc('\n', stderr);
+    exit(1);
   }
   p = alloc_zero(sizeof *p);
   p->name = dupstr(name);
+  p->definition = site;
   p->unit = scope;
   p->addr = code ? pc : used;
   p->code = code;
@@ -102,6 +141,8 @@ static void process(Input *obj, int pass) {
     ++line_no;
     if (collect && line->section && !line->section->live)
       continue;
+    if (!strncmp(buf, "G P ", 4))
+      continue;
     if (!strncmp(buf, "G ", 2)) {
       if (!strchr(buf, '\n'))
         error("unterminated debug record");
@@ -110,20 +151,20 @@ static void process(Input *obj, int pass) {
         if (sscanf(buf + 4, "%511s %n", name, &pos) != 1)
           error("invalid debug object");
         fprintf(map, "%lu %d V %lu %s", (unsigned long)pc, unit,
-                (unsigned long)find(name, 0, 0)->addr, buf + 4 + pos);
+                (unsigned long)find(name, 0, 0, line->site)->addr, buf + 4 + pos);
       } else if (pass == 2 && map)
         fprintf(map, "%lu %d %s", (unsigned long)pc, unit, buf + 2);
     } else if (*buf == 'L' && sscanf(buf, "L %511s %c", name, &extra) == 1) {
       if (!pass)
-        find(name, 1, 1);
+        find(name, 1, 1, line->site);
     } else if (*buf == 'D' &&
                sscanf(buf, "D %511s %511s %c", name, arg, &extra) == 2) {
       len = number(arg);
       start = used;
       if (!len || len > MEMORY - used)
-        error("data overflow");
+        located_error(line->site, "data overflow");
       if (!pass)
-        find(name, 1, 0);
+        find(name, 1, 0, line->site);
       used = (used + len + 3) & ~3u;
     } else if (*buf == 'B' &&
                sscanf(buf, "B %lu %lu %c", &a, &b, &extra) == 2) {
@@ -137,7 +178,7 @@ static void process(Input *obj, int pass) {
       if (a > len || len - a < 4)
         error("invalid data relocation");
       if (pass == 1) {
-        off = find(name, 0, 0)->addr + (Word)b;
+        off = find(name, 0, 0, line->site)->addr + (Word)b;
         for (i = 0; i < 4; i++) {
           data[start + a + i] = (unsigned char)off;
           off >>= 8;
@@ -151,11 +192,11 @@ static void process(Input *obj, int pass) {
       pc++;
       if (pass == 2) {
         if (!EQS(name, "-")) {
-          sym = find(name, 0, 0);
+          sym = find(name, 0, 0, line->site);
           off = sym->addr;
           if (op == JMP || op == JNZ || (op >= JZ && op <= CALL1)) {
             if (!sym->code)
-              error("branch to data");
+              located_error(line->site, "branch to data");
           } else if (op != IMM)
             error("bad relocation");
           if (op == JMP)
@@ -233,9 +274,9 @@ int main(int argc, char **argv) {
         process(obj, pass);
       }
     if (pass == 1) {
-      main_sym = find(entry_name, 0, 0);
+      main_sym = find(entry_name, 0, 0, NULL);
       if (!main_sym->code)
-        error("main is not code");
+        located_error(main_sym->definition, "main is not code");
       for (i = 0; i < 4; ++i)
         output((compact ? COMPACT_MAGIC : MAGIC)[i]);
       word(main_sym->addr);

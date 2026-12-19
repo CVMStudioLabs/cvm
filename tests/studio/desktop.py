@@ -418,12 +418,19 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     run('run')
     assert '420 seconds' in app.session.console
     display = next(e for e in app.editors if e.buf.path.name == 'display.c')
-    display.text.insert('end', '\nint main(void) { return 0; }\n')
+    display.text.insert('end', '\n/* café */ int main(void) { return 0; }\n')
     root.update()
     run('build')
     assert {i.path.name for i in app.session.issues} == {'main.c', 'display.c'}, app.session.build
-    assert 'Duplicate main' in app.status.get(), app.status.get()
+    assert 'duplicate symbol: main' in app.status.get(), app.status.get()
     assert len(app.problems.get_children()) == 2
+    assert app.session.issues[0].path == display.buf.path
+    assert app.session.issues[0].col == 17
+    assert display.text.get('insert', 'insert wordend') == 'main'
+    app.next_error()
+    root.update()
+    assert app.editors[app.session.active].buf.path.name == 'main.c'
+    assert main_editor.text.index('insert') == '8.4'
     display.text.edit_undo()
     root.update()
     run('rebuild')
@@ -481,6 +488,19 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     prefs.fill(workspace.DEFAULTS)
     prefs.save()
     assert app.prefs['project_directory'] == '~/CVM'
+    app.load(create('desktop', base/'link header'))
+    root.update()
+    app.build_choices['Build type'].invoke('Release')
+    header = app.session.path.parent/'inline code.h'
+    header.write_text('int missing(void);\nint helper(void) { return missing(); }\n')
+    app.editors[0].text.replace('1.0', 'end',
+        '#include "inline code.h"\nint main(void) { return helper(); }\n')
+    root.update()
+    run('build')
+    assert app.session.issues and app.session.issues[0].path == header, app.session.build
+    target = app.editors[app.session.active]
+    assert target.buf.path == header and target.text.index('insert') == '2.26'
+    assert app.code.timer is None
     app.load(create('desktop', base/'dependencies'))
     root.update()
     folder = app.session.path.parent

@@ -1,11 +1,18 @@
 #ifndef CVM_OBJECTS_H
 #define CVM_OBJECTS_H
+#include <errno.h>
+#include <limits.h>
 /* The linker keeps one text record per line. D records begin data sections.
    The label immediately preceding ENTER begins a function section. */
 typedef struct Input Input;
 typedef struct Section Section;
 typedef struct Line Line;
+typedef struct {
+  char *file;
+  int row, column;
+} Site;
 struct Line {
+  Site *site;
   char *text;
   Section *section;
   Line *next;
@@ -32,12 +39,42 @@ static int function_label(Line *line) {
   return line && !strncmp(line->text, "I 0 ", 4);
 }
 
+/** Bind location metadata before section filtering. A site cannot leak
+ *  across a dead section or into the following archive member. */
+static void bind_site(Line *marker) {
+  Line *record = marker->next;
+  Site *site = alloc_zero(sizeof *site);
+  char *s = marker->text + 4, *end;
+  long row, column;
+  errno = 0;
+  row = strtol(s, &end, 10);
+  if (errno || row <= 0 || row > INT_MAX || *end != ' ')
+    error("invalid symbol location");
+  s = end + 1;
+  column = strtol(s, &end, 10);
+  if (errno || column <= 0 || column > INT_MAX || *end != ' ' ||
+      !record || !strchr("LDWI", record->text[0]))
+    error("invalid symbol location");
+  site->row = (int)row;
+  site->column = (int)column;
+  site->file = end + 1;
+  end = strchr(site->file, '\n');
+  if (!end || end == site->file || strchr(site->file, '\r'))
+    error("invalid symbol location path");
+  *end = 0;
+  record->site = site;
+}
+
 static void index_sections(Input *obj) {
   Line *line;
   Section *section = NULL;
   char name[LEN];
   for (line = obj->lines; line; line = line->next) {
     char *s = line->text;
+    if (!strncmp(s, "G P ", 4)) {
+      bind_site(line);
+      continue;
+    }
     if ((*s == 'D' || (*s == 'L' && function_label(line))) &&
         sscanf(s + 1, "%511s", name) == 1) {
       section = alloc_zero(sizeof *section);

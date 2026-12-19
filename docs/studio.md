@@ -678,10 +678,17 @@ a stop and specify its fractional bit count. See the
 
 ## Building a project
 
-Duplicate and undefined linker symbols appear in Problems. The linker
-reports object lines, so Studio labels matching source text as possible
-locations. If no match is available, the first row of the primary source
-provides a starting point. Read Build for the original diagnostic.
+In Debug and Release, **Problems** shows the source file, line and byte
+column recorded by the compiler. Double-click an undefined symbol to go
+to the use that failed to link. For a duplicate, the first row identifies
+the conflicting definition. Press **F8** to visit the earlier definition
+listed as a note. Both rows describe one error. For a macro, look at the
+invocation. Studio converts UTF-8 byte columns to editor positions.
+
+Read **Build** for the complete linker message. Older libraries, objects
+built without source positions and a missing entry point can produce
+errors with no source row. Rebuild the affected objects to refresh their
+paths and positions. See [linker diagnostics](compiler.md#linker-diagnostics).
 
 For project settings entered on the Execution tab, the shared JSON
 equivalents are `build.defines` (a list) and `execution` with optional

@@ -148,7 +148,7 @@ Run these stages individually after `make` to inspect the intermediate files.
 ```sh
 bin/cvmpp examples/primes.c include build/primes.map > build/primes.i
 bin/cvmscan < build/primes.i > build/primes.tokens
-bin/cvmparse --locations build/primes.map < build/primes.tokens > build/primes.tree
+bin/cvmparse --link-locations --locations build/primes.map < build/primes.tokens > build/primes.tree
 bin/cvmgen < build/primes.tree > build/primes.cvo
 bin/cvmld build/primes.cvo > build/primes.cvm
 ```
@@ -175,7 +175,7 @@ the unexpected token. Missing delimiters point at the next token. At end of
 input, the parser points just past the last token. The driver passes a temporary
 source map from the preprocessor to the parser, including header origins and
 macro invocation sites. Without a map the parser reports `<stdin>` and scanner
-coordinates. The CAST1 format remains unchanged.
+coordinates. See [linker diagnostics](#linker-diagnostics) for optional tree locations.
 
 To inspect the surviving nodes of a failed parse, use the standalone stages.
 
@@ -208,6 +208,7 @@ A relocatable object starts with `CVO2` or `CVO1`. Numeric fields are decimal.
 
 | Record | Meaning |
 | --- | --- |
+| `G P line column path` | Attach a source position to the immediately following L, D, W or I record. |
 | `L name` | Bind a code symbol to the next instruction. |
 | `D name size` | Allocate a zero-initialized object at a four-byte-aligned address. |
 | `B offset byte` | Write a byte relative to the current data object. |
@@ -219,6 +220,39 @@ assigns addresses, then patches data references, then writes the relocated
 instructions. It requires a global code symbol named `main` and rejects
 duplicate definitions and unresolved references. It does not compare C types
 or function signatures across objects.
+
+## Linker diagnostics
+
+The driver passes `--link-locations` to cvmparse when compiling C into
+objects or an executable, including optimized builds. This adds
+`@line:column path` to CAST1 identifiers and labels. The existing
+`@line path` form remains valid for debug locations. Both numbers are
+one-based. The column counts bytes from the start of the physical line.
+An expanded macro points to its invocation.
+
+The generator records the identifier that defines a symbol on its
+label or data allocation. References use the identifier at the call,
+address expression, jump or static initializer. Instruction metadata
+travels with the record through optimization. Only emitted records produce
+locations. For example, an object can contain the following pair.
+
+```text
+G P 8 5 examples/desktop/converter/main.c
+L main
+```
+
+The path occupies the rest of the line, including spaces. The linker binds
+each position before archive selection and section collection. It reports
+the unresolved reference or the duplicate definition followed by a note
+at the earlier definition when available. It never rereads the sources.
+The stored positions refer to the source version and paths used at compile
+time. Recompile objects after moving or changing the sources.
+
+Older objects and objects compiled with `-fno-link-locations` can be mixed
+with mapped objects. Unmapped errors use an object line when available.
+A missing entry point has no reference token. These diagnostics do not
+invent a C source location. The new records never enter the VM image or
+the CVMD1 stepping map. The linker still stops at the first error.
 
 ## Debug builds
 

@@ -203,31 +203,6 @@ def diagnostics(log):
             yield Diagnostic(Path(path), int(row), int(col or 1), message)
 
 
-def linker_diagnostics(log, buffers):
-    """Suggest matching source lines. The linker reports object line numbers."""
-    for kind, symbol in re.findall(r'^(duplicate|undefined) symbol: (?:line \d+: )?(\w+)\r?$', log, re.M):
-        duplicate = kind == 'duplicate'
-        message = ('Duplicate symbol %s. Keep one definition.' if duplicate else
-                   'Undefined symbol %s. Check project sources and libraries.') % symbol
-        if symbol == 'main':
-            message = ('Duplicate main. Keep one entry point.' if duplicate else
-                       'Missing main. Add a C source defining main.')
-        matches = []
-        for buf in buffers:
-            if buf.path.suffix != '.c':
-                continue
-            pattern = r'\b' + re.escape(symbol) + r'\b'
-            if duplicate:
-                pattern += r'\s*\([^;{}]*\)\s*\{'
-            for match in re.finditer(pattern, buf.text):
-                row = buf.text.count('\n', 0, match.start()) + 1
-                col = match.start() - buf.text.rfind('\n', 0, match.start())
-                matches.append(Diagnostic(buf.path, row, col, message + ' Possible match.'))
-                if not duplicate:
-                    break
-        yield from matches or [Diagnostic(buffers[0].path, 1, 1, message + ' See Build.')]
-
-
 def decode(output):
     return output.decode('utf-8', errors='replace')
 
@@ -519,8 +494,6 @@ class Session(Documents):
 
     def build_summary(self, started, failed=False):
         self.issues = list(diagnostics(self.build))
-        if failed:
-            self.issues.extend(linker_diagnostics(self.build, self.buffers))
         warnings = sum('warning:' in item.message.lower() for item in self.issues)
         # Linker and verifier failures may have no source location.
         errors = sum('error:' in line.lower() or line.startswith(('undefined symbol:', 'duplicate symbol:'))

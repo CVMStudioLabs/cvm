@@ -56,7 +56,10 @@ static Node *read_tree(void) {
       return head;
     n = alloc_zero(sizeof *n);
     if (*line == '@') {
-      if (sscanf(line, "@%d%n", &n->source_line, &pos) != 1 || line[pos] != ' ')
+      if (sscanf(line, "@%d:%d%n", &n->source_line, &n->column, &pos) != 2 &&
+          sscanf(line, "@%d%n", &n->source_line, &pos) != 1)
+        error("invalid location");
+      if (line[pos] != ' ')
         error("invalid location");
       line[strcspn(line, "\n")] = 0;
       n->file = dupstr(line + pos + 1);
@@ -157,6 +160,11 @@ static void end_scope(Sym *saved) {
         emit(DEBUG_RECORD, 0, 0, 0, dupstr(buf));
       }
 }
+/** Prefix one binding or relocation without changing the stepping map. */
+static void write_site(Node *site) {
+  if (site && site->file && site->column > 0)
+    printf("G P %d %d %s\n", site->source_line, site->column, site->file);
+}
 static void mark(char *s) { emit(LABEL, 0, 0, 0, s); }
 static void jump(char *s) {
   if (!s)
@@ -169,9 +177,9 @@ static int imm(Word w) {
   ins(IMM, r, w, 0);
   return r;
 }
-static int addr(char *name) {
+static int addr(char *name, Node *site) {
   int r = regno++;
-  emit(IMM, r, 0, 0, name);
+  emit(IMM, r, 0, 0, name)->site = site;
   return r;
 }
 static int op2(int op, int a, int b) {
@@ -447,7 +455,7 @@ static Value place(Node *n) {
       return val(r, s->type);
     }
     if (s->label)
-      return val(addr(s->label), s->type);
+      return val(addr(s->label, n), s->type);
   } else if (IS(n, "index") || (IS(n, "unary") && EQS(n->s, "*"))) {
     x = eval(n->a);
     if (IS(n, "index")) {
@@ -680,7 +688,7 @@ static Value eval(Node *n) {
       for (i = 0; i < k; i++)
         printf("B %d %u\n", i, (unsigned)buf[i]);
     }
-    return val(addr(a), ptr(&byte));
+    return val(addr(a, NULL), ptr(&byte));
   }
   if (IS(n, "id") && get(s)->kind == 'e')
     return num(imm(constant(n)));
@@ -768,11 +776,11 @@ static Value eval(Node *n) {
           sym->type->base->kind != 's' && !wide_real(sym->type->base)) {
         k = pack_args(sym->type, argv, arg_types, k);
         if (k == 1)
-          emit(CALL1, r, 0, argv[0], sym->label);
+          emit(CALL1, r, 0, argv[0], sym->label)->site = n->a;
         else {
           for (i = 0; i < k; i++)
             ins(PUSH, argv[i], 0, 0);
-          emit(CALLD, r, 0, 0, sym->label);
+          emit(CALLD, r, 0, 0, sym->label)->site = n->a;
         }
         return val(r, sym->type->base);
       }
@@ -913,7 +921,7 @@ static Sym *automatic(char *name, Type *t, Node *specs, Node *init,
   ins(RESIDENT, s->offset, 0, 0);
   return s;
 }
-static void function(Sym *s, Node *body) {
+static void function(Sym *s, Node *body, Node *identifier) {
   Node *p;
   Sym *saved = symbols, *arg;
   int k = 0, i = 0;
@@ -938,7 +946,7 @@ static void function(Sym *s, Node *body) {
       (k || ret_type->kind != 'i' || ret_type->size != 4))
     error("expected int main(void)");
   regno = k;
-  mark(s->label);
+  emit(LABEL, 0, 0, 0, s->label)->site = identifier;
   enter = ins(ENTER, 0, k, 0);
   enter->function = s->name;
   va_last = NULL;
@@ -1045,6 +1053,7 @@ static void initializer(Type *t, Node *n, int dest, int off) {
     s = get(n->s);
     if (!s->label)
       error("invalid static address");
+    write_site(n);
     printf("W %d %lu %s\n", off, (unsigned long)w, s->label);
     return;
   }
@@ -1083,6 +1092,9 @@ static void declaration(Node *n, int global) {
   Value x;
   unsigned char buf[LEN];
   for (p = n->b; p; p = p->next) {
+    Node *identifier = p->a;
+    while (identifier && !IS(identifier, "id"))
+      identifier = identifier->a;
     t = shape(p->a, base, &name);
     init = p->b;
     if (t->kind == 'a' && !t->size && init) {
@@ -1118,7 +1130,7 @@ static void declaration(Node *n, int global) {
       if (t->kind == 'f') {
         if (n->c) {
           s->offset = 1;
-          function(s, n->c);
+          function(s, n->c, identifier);
         }
         continue;
       }
@@ -1128,6 +1140,7 @@ static void declaration(Node *n, int global) {
         error("incomplete object");
       if (init)
         string_objects(init);
+      write_site(identifier);
       printf("D %s %d\n", s->label, t->size);
       variable(s, global ? (st ? 's' : 'g') : 'b', 0);
       if (init)
@@ -1215,9 +1228,9 @@ static void statement(Node *n) {
   else if (IS(n, "continue"))
     jump(cont);
   else if (IS(n, "goto"))
-    jump(userlabel(n->s));
+    emit(JMP, 0, 0, 0, userlabel(n->s))->site = n->b;
   else if (IS(n, "label")) {
-    mark(userlabel(n->s));
+    emit(LABEL, 0, 0, 0, userlabel(n->s))->site = n;
     stmt(n->a);
   } else if (IS(n, "switch")) {
     {
@@ -1332,6 +1345,7 @@ int main(int argc, char **argv) {
       printf("G F %s\n", r->function);
     if (debug && r->op >= 0 && r->file)
       printf("G S %d %s\n", r->line, r->file);
+    write_site(r->site);
     if (r->op == LABEL)
       printf("L %s\n", r->label);
     else

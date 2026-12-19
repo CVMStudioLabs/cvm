@@ -58,6 +58,22 @@ The driver accepts a mix of `.c` and `.cvo` files in the specified order.
 Options can appear before or after the inputs. To call the linker directly, use
 `bin/cvmld build/main.cvo build/counter.cvo > build/linked.cvm`.
 
+### Find an unresolved reference
+
+Linking only `build/main.cvo` from the counter example omits the module
+that provides `advance`. The linker reports the call site even without
+`-g`. Run the two-object link above to supply the missing definition.
+
+```text
+examples/counter/main.c:10:9: error: undefined symbol: advance. Check sources and libraries.
+```
+
+A duplicate symbol reports the second definition and a note at the first.
+See [linker diagnostics](compiler.md#linker-diagnostics) for the record format.
+Objects and archives can retain source paths. For distribution, build each
+member with `-fno-link-locations` and omit `-g`, which independently
+embeds debug paths. The packaged SDK libraries use this policy.
+
 ## Compiler options
 
 Run `bin/cvmcc --help` for the complete option list. Options with values accept
@@ -77,6 +93,7 @@ joined or separate arguments, such as `-Iinclude` and `-I include`.
 | `-E`, `-S`, `-c` | Stop after preprocessing, parsing or object generation. Defaults are stdout, a sibling .tree file or a sibling .cvo file. |
 | `-fsyntax-only` | Check preprocessing and syntax only. A successful parse does not guarantee code generation. |
 | `-std=c89`, `-std=c90`, `-ansi` | Select the supported ANSI C dialect. |
+| `-fno-link-locations` | Omit linker source positions from newly compiled objects. |
 | `-v`, `--help` | Print stage commands on stderr or show usage. |
 
 For example, this command finds config.h in the first supplied directory.

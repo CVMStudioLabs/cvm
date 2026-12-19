@@ -13,7 +13,7 @@ set --
 for source in libraries/fixed/*.c; do
     unit=${source##*/}
     obj=build/$name/${unit%.c}.cvo
-    bin/cvmcc $flag -c "$source" -o "$obj"
+    bin/cvmcc -fno-link-locations $flag -c "$source" -o "$obj"
     set -- "$@" "$obj"
 done
 bin/cvmar "lib/lib$name.cva" "$@"

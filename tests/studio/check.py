@@ -59,6 +59,7 @@ def check(case, root):
             buf.text = ''
             assert session.execute('build') == 'Build failed'
             assert 'undefined symbol' in session.build and '0 errors' not in session.build
+            assert not session.issues  # The implicit entry point has no source token.
         else:
             src.write_text('/* external */')
             buf.text = 'int main(void) { return 4; }'
@@ -95,10 +96,16 @@ def check(case, root):
         app = Session(import_project(folder, units))
         assert app.execute('build') == 'Build failed'
         assert {item.path.name for item in app.issues} == {name for name, _ in units}, app.build
-        from studio_session import linker_diagnostics
+        from studio_session import diagnostics
         windows_log = app.build.replace('\r\n', '\n').replace('\n', '\r\n')
-        assert list(linker_diagnostics(windows_log, app.buffers)) == app.issues
-        assert ('Duplicate main' if case == 'duplicate_main' else 'Undefined symbol missing') in app.issues[0].message
+        assert list(diagnostics(windows_log)) == app.issues
+        if case == 'duplicate_main':
+            assert [(i.path.name, i.row, i.col) for i in app.issues] == [
+                ('second.c', 1, 5), ('main.c', 1, 5)]
+            assert app.issues[1].message.startswith('note: previous definition')
+        else:
+            assert [(i.row, i.col) for i in app.issues] == [(2, 25)]
+            assert 'undefined symbol: missing' in app.issues[0].message
         return
     if case == 'import_sources':
         from studio_session import import_project

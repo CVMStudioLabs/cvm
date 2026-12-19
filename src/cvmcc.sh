@@ -20,6 +20,7 @@ Usage: cvmcc [options] input.c [more.c file.cvo ...]
   -MD, -MMD [-MF F]   write Make dependencies with -c (MMD skips built-ins)
   -Wall, -Wshadow     warn about shadowed declarations
   -Werror             fail on enabled warnings
+  -fno-link-locations  omit source paths for linker diagnostics in objects
   -nostdinc           omit CVM's built-in header directory
   -mcvm1, -mcvm2      legacy or compact VM image (default -mcvm2)
   -O0, -O1, -O2       baseline, optimize temporaries, promote locals (default -O2)
@@ -43,6 +44,7 @@ if [ -d "$root/share/cvm/include" ]; then
 fi
 tmp=$(mktemp -d "$scratch/cvmcc.XXXXXXXX")
 trap 'rm -rf "$tmp"' EXIT
+link_sites=--link-locations
 listing= collect= standalone= deps= depfile= shadow= fatal=
 : > "$tmp/dirs"
 : > "$tmp/libs"
@@ -68,6 +70,7 @@ parse() {
             mode=$arg;;
         -mcvm1|-mcvm2) target=$arg;;
         -g) debug=-g;;
+        -fno-link-locations) link_sites=;;
         -O) opt=-O1;;
         -O0|-O1|-O2) opt=$arg;;
         -I|-D|-U|-o|-L|-l|-Map|-MF) pending=$arg;;
@@ -103,6 +106,7 @@ if [ "$debug" ]; then
 fi
 locations=$debug
 if [ "$shadow" ] && [ "$mode" != -S ]; then locations=-g; fi
+if [ "$mode" != link ] && [ "$mode" != -c ]; then link_sites=; fi
 opt=${opt:--O2}
 [ -z "$pending" ] || fail "missing argument for $pending"
 [ "$n" -gt 0 ] || fail 'missing input (try --help)'
@@ -133,7 +137,7 @@ while IFS= read -r input; do
         stage "$bin/cvmpp" "$input" "$headers" "$tmp/locations" "$@" > "$tmp/pre"
         [ "$mode" != -E ] || continue
         stage "$bin/cvmscan" < "$tmp/pre" > "$tmp/tok"
-        stage "$bin/cvmparse" $locations --locations "$tmp/locations" < "$tmp/tok" > "$tmp/tree"
+        stage "$bin/cvmparse" $locations $link_sites --locations "$tmp/locations" < "$tmp/tok" > "$tmp/tree"
         if [ "$mode" != -S ] && [ "$mode" != -fsyntax-only ]; then
             stage "$bin/cvmgen" $debug $shadow $fatal "$opt" "$target" < "$tmp/tree" > "$tmp/$i.cvo"
         fi;;
