@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="380">
+ <rect width="640" height="380" fill="#eff7f8"/>
+ <rect width="640" height="84" fill="#12283d"/>
+ <text x="36" y="53" font-family="DejaVu Sans" font-weight="bold" font-size="26" fill="#71e2c0">CVM  /  STUDIO</text>
+ <text x="320" y="128" text-anchor="middle" font-family="DejaVu Sans" font-size="18" fill="#12283d">Drag CVM Studio to Applications</text>
+ <path d="M267 214 H371 M346 191 L371 214 L346 237" stroke="#007976" fill="none" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+ <text x="320" y="351" text-anchor="middle" font-family="DejaVu Sans" font-size="15" fill="#315064">Then open CVM Studio from Applications</text>
+</svg>

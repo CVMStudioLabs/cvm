@@ -29,6 +29,14 @@ class Release(unittest.TestCase):
             path.write_bytes(suffix.encode())
         return path
 
+    def test_dmg(self):
+        import runpy
+        script = Path(__file__).resolve().parents[1]/'scripts/dmg-settings.py'
+        layout = runpy.run_path(str(script), init_globals={'defines': {'app': 'CVMStudio.app'}})
+        self.assertEqual(layout['symlinks']['Applications'], '/Applications')
+        self.assertEqual(set(layout['icon_locations']), {'CVMStudio.app', 'Applications'})
+        self.assertTrue(script.with_name('dmg.png').is_file())
+
     def test_icons(self):
         folder = Path(__file__).resolve().parents[1]/'themes'
         for suffix, magic in [('png', b'\x89PNG'), ('ico', b'\0\0\1\0'), ('icns', b'icns')]:

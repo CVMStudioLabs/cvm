@@ -113,3 +113,17 @@ Use the newly downloaded app to update with the old one closed. Choose
 **Help → Remove local installation** to remove the managed copy. The original
 download remains portable. Keep projects elsewhere. The installer checks
 its file inventory and refuses to replace a modified installation.
+
+### macOS disk image
+
+Open the Apple silicon DMG, drag CVMStudio.app to Applications, eject the
+volume and launch the installed copy. The ZIP contains the same app.
+Quit Studio before replacing it. Keep projects outside the application.
+
+Building the Finder layout requires `dmgbuild==1.6.7` on the Mac packaging
+host. CI verifies the app signature and disk image integrity. Development
+builds are ad hoc signed. The optional local `CVM_MAC_IDENTITY` variable
+selects a Developer ID identity already available in the keychain. That
+path signs the nested tools, hardened app and disk image. It requires
+separate qualification before distribution. No keys, credentials, notarization
+requests or publication steps are part of this setup.
