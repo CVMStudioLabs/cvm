@@ -283,6 +283,10 @@ C89 block commenting, trimming trailing spaces, LF or CRLF conversion,
 bookmarks and reloading external edits. Use Ctrl+H (Command+H on macOS) for search and replace.
 The list previews up to 2,000 hits. Replace all covers the chosen scope
 and requires confirmation. Each changed buffer has its own undo history.
+Press Enter after `{` to indent one level. Type `}` as the first character
+after indentation to line it up with the opening brace. Inline braces leave
+the line’s indentation unchanged.
+
 Matching delimiters highlight on cursor movement outside comments and strings.
 Use Reload from disk after an external change. Studio asks before discarding
 dirty text. Dirty buffers are checkpointed every five seconds in the local

@@ -462,6 +462,30 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
             assert t.get('1.0', 'end') == before
         opened.assert_called_once()
         searched.assert_called_once()
+    # Exercise the actual Return and closing-brace bindings before highlighting.
+    for prefix in ('', '    ', '\t'):
+        t.delete('1.0', 'end')
+        opening = prefix + 'if (ready) {'
+        t.insert('insert', opening)
+        t.event_generate('<Return>')
+        indented = t.get('1.0', 'end-1c')
+        assert indented == opening + '\n' + prefix + app.editors[1].unit
+        t.event_generate('<braceright>')
+        assert t.get('1.0', 'end-1c') == opening + '\n' + prefix + '}'
+        assert t.compare('insert', '==', 'end-1c')
+        t.edit_undo()
+        assert t.get('1.0', 'end-1c') == indented
+    for source, expected in [
+        ('{\n  if (ok) {\n    puts("}"); /* { */\n    ', '  }'),
+        ('{\n\t\t', '}'),
+        ('{\n  /*\n    ', '    }'),
+        ('{\n    int a[] = {1', '    int a[] = {1}'),
+        ('  {\n  ', '  }'),
+    ]:
+        t.delete('1.0', 'end')
+        t.insert('insert', source)
+        t.event_generate('<braceright>')
+        assert t.get('insert linestart', 'insert') == expected, source
     for reserved in ('F1', 'F12'):
         workspace.save_json(workspace.user_directory()/'preferences.json',
                             dict(keys=dict(workspace.KEYS, Run=reserved)))
