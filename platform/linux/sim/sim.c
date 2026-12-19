@@ -350,6 +350,7 @@ void sim_snapshot(Sim *s, FILE *out) {
         fprintf(out, "\036led %s\n", high != led->active_low ? "on" : "off");
       }
     }
+    fprintf(out, "\036gpio_input %lu\n", (unsigned long)s->input);
     fprintf(out, "\036board %lu %lu %lu\n", (unsigned long)(s->millis),
             (unsigned long)(s->events.count), (unsigned long)(s->output));
     if (cvm_sim_find(&s->bus, 0x4c))

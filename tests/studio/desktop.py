@@ -597,6 +597,12 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     app.temperature()
     wait(lambda: app.ready)
     assert app.instruments.rows[-1].endswith('0x48 temperature16 -1')
+    table = app.instruments.table
+    assert any('TMP102' in table.item(i, 'text') and table.set(i, 'value') == '-0.0625 °C'
+               for i in table.get_children())
+    app.show_output(table)
+    command('next')
+    assert app.logs.select() == str(table)
     command('c')
     app.send('q')
     wait(lambda: not app.job)
@@ -655,6 +661,7 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     assert app.instruments.rows[-1].endswith('0x4c temperature 31')
     command('gpio 0x20')
     assert app.instruments.rows[-1].endswith('gpio 0x20')
+    assert app.instruments.mask == 32
     command('delete #1')
     command('c')
     app.send('q')
@@ -695,6 +702,9 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     wait(lambda: app.ready)
     command('c')
     assert app.led.cget('text').endswith('on')
+    assert not app.can_inject() and app.event.instate(['disabled'])
+    command('gpio 1')
+    assert not app.instruments.rows
     app.stop()
     wait(lambda: not app.job)
     from unittest.mock import patch

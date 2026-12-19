@@ -40,7 +40,7 @@ class Desktop(FileCommands):
         self.session = self.job = None
         self.editors = []
         self.messages = queue.Queue(maxsize=256)
-        self.closing = self.ready = False
+        self.paused = self.closing = self.ready = False
         self.live = False
         self.locals = []
         self.status = tk.StringVar(value='Create a file, open a project or choose an example')
@@ -387,7 +387,7 @@ class Desktop(FileCommands):
         names = {'Console', 'Build', 'Problems'}
         if debugging:
             names = {'Console', 'Debugger', 'Stack', 'Breakpoints', 'Watches'}
-            if self.session.plan.devices:
+            if not self.session.plan.desktop:
                 names.add('Inputs')
         if self.views['Stderr'].compare('end-1c', '>', '1.0'):
             names.add('Stderr')
@@ -470,7 +470,7 @@ class Desktop(FileCommands):
         self.spin.pack(side='left', padx=6)
         self.apply = ttk.Button(row, text='Apply', width=6, command=self.temperature)
         self.apply.pack(side='left')
-        self.event = ttk.Button(panel, text='Inject event   1 / 2 / 65',
+        self.event = ttk.Button(panel, text='User button · send A',
                                 command=lambda: self.send('event 1 2 65'))
         self.event.pack(fill='x', pady=4)
         self.locals_panel = panel = ttk.Frame(self.right)
@@ -487,7 +487,9 @@ class Desktop(FileCommands):
         self.values.pack(fill='both', expand=True)
 
     def instrument(self, key, value):
-        if key == 'input':
+        if key == 'gpio_input':
+            self.instruments.mask = int(value)
+        elif key == 'input':
             self.instruments.update(value)
             if value.startswith('0x48 temperature16 '):
                 self.temp.set('%.8g' % (int(value.split()[2]) / 16))
@@ -517,6 +519,9 @@ class Desktop(FileCommands):
         self.frame = frame.zoom(2)
         self.oled.create_image(0, 0, anchor='nw', image=self.frame)
 
+    def can_inject(self):
+        return self.ready and self.paused and not self.job.session.plan.desktop
+
     def controls(self):
         idle = self.job is None
         self.project_settings.configure(state='normal' if idle and self.session and self.session.project
@@ -541,11 +546,11 @@ class Desktop(FileCommands):
         self.menu_states(idle)
         self.list_points()
         for widget in (self.spin, self.apply):
-            widget.configure(state='normal' if self.ready and
+            widget.configure(state='normal' if self.can_inject() and
                              {'tmp102', 'emc2101'}.intersection(self.session.plan.devices) else 'disabled')
         self.entry.configure(state='normal' if self.ready or self.live else 'disabled')
         for widget in (self.event,):
-            widget.configure(state='normal' if self.ready else 'disabled')
+            widget.configure(state='normal' if self.can_inject() else 'disabled')
 
     def menu_states(self, idle):
         for title, menu in self.menus.items():
@@ -1244,6 +1249,10 @@ class Desktop(FileCommands):
     def send(self, command):
         if not self.ready:
             return
+        verb = command.strip().partition(' ')[0]
+        if verb in ('control', 'temperature', 'gpio', 'event', 'advance') and not self.can_inject():
+            self.status.set('Restart and pause before changing simulator inputs')
+            return
         if len(command.encode()) > 253 or '\n' in command or '\r' in command:
             self.status.set('Command must be one line, at most 253 bytes')
             return
@@ -1313,7 +1322,7 @@ class Desktop(FileCommands):
                 self.inspector.boxes[key].insert('end', value)
             elif key == 'applied':
                 self.instruments.record(value)
-            elif key in ('input', 'board', 'oled', 'temperature', 'led'):
+            elif key in ('input', 'board', 'oled', 'temperature', 'led', 'gpio_input'):
                 self.instrument(key, value)
             elif key == 'at':
                 table = self.instruments.table
@@ -1332,6 +1341,7 @@ class Desktop(FileCommands):
                 self.locals.append(value)
             elif key == 'ready' and not self.job.cancelled.is_set():
                 self.ready = True
+                self.paused = value == 'paused'
                 if self.inspector.running and self.inspector.expired and value == 'paused':
                     self.inspector.resume()
                     continue
@@ -1344,7 +1354,8 @@ class Desktop(FileCommands):
                 self.status.set('%s   /   PC %s   /   Enter a debugger command below' %
                                 (value.capitalize(), self.pc))
                 self.log('Build', self.job.session.build, True)
-                self.logs.select(self.inspector.boxes.get(self.inspector.tab, self.views['Debugger']))
+                if self.logs.select() != str(self.instruments.table):
+                    self.logs.select(self.inspector.boxes.get(self.inspector.tab, self.views['Debugger']))
                 self.controls()
                 self.sync_points()
                 if value == 'halted' and self.exit_status is not None:
@@ -1385,7 +1396,7 @@ class Desktop(FileCommands):
                 editor.lines()
         self.install_points = False
         if rejected and not self.pending:
-            self.status.set('Inactive breakpoints: ' + ', '.join(rejected))
+            self.status.set('Saved breakpoints inactive this session: ' + ', '.join(rejected))
 
     def finish(self, status):
         self.explorer.inventory()

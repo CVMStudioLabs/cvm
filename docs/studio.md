@@ -819,7 +819,7 @@ an active breakpoint. A slash means disabled and × means inactive, for
 example a blank line or a header compiled into multiple units. Inspect the
 Breakpoints tab for IDs and hit counts. Studio accepts spaces and
 repeated filenames in different directories. Check the marks after editing
-or reloading a file. Gutter changes apply to the next launch. Use
+or reloading a file. Gutter changes and F9 apply while paused and persist on the next launch. Use
 `delete #1` to remove breakpoint 1 for this session.
 
 ### Stepping and inspection
@@ -867,20 +867,25 @@ Use a breakpoint in the loop to inspect intermediate states.
 
 3. Set a gutter breakpoint at `status = tmp102_sample(&value);`.
    Press F6, then **Continue**. The temperature controls become available
-   while paused. Set **Temp °C** to `31.25` and click **Apply**. The
-   TMP102 accepts increments of 0.0625 °C. Check **Inputs** for 500
-   sixteenths of a degree.
-4. Use **Breakpoints** to look up the breakpoint ID. Enter `delete #1`
-   for ID 1, then **Continue**. Open Console and compare the first reading
+   while paused. Set **TMP102 °C** to `31.25` and click **Apply**. The
+   TMP102 accepts increments of 0.0625 °C. Check **Inputs** for 31.25 °C.
+   The C variable holds 500 sixteenths of a degree after the read.
+4. Click the same gutter mark to remove it, then **Continue**. Open Console and compare the first reading
    with the original 23 C. Later trace events still supply the other readings.
-5. Stop the session and clear the gutter mark. **Project settings → Hardware**
+5. Stop the session. **Project settings → Hardware**
    shows the trace and the OLED address, `0x3d` for this example.
 
 ### Record and replay input
 
 Pause Debug on a simulated board. Inputs lists the attached models' current
 controls and bounds. Double-click to change a value or inject a disconnect
-or timeout. View → Simulator → GPIO input mask takes a word such as `0x20`.
+or timeout. Connected and Timeout toggle immediately. The quick temperature
+field controls TMP102 when both sensors are present. Use Inputs to adjust
+either device. Changes are disabled after termination until Restart.
+**View → Simulator → GPIO input pins** sets the virtual input bits individually.
+These bits do not add board mappings. The user button preset sends kind 1,
+source 2, value 65 to the events example. Other event meanings are defined
+by the application. View → Simulator → GPIO input mask takes a word such as `0x20`.
 Inject event takes three numbers (kind, source, value). Advance milliseconds
 moves virtual time. Devices, Events and History use the debugger transcript.
 
@@ -1099,7 +1104,7 @@ below use Control. Some keyboards require Fn for function keys.
 | Ctrl+F10 | Run to cursor while paused. |
 | F3 / Shift+F3 | Find next / previous. |
 | F8 / Shift+F8 | Next / previous diagnostic. |
-| F9 | Toggle a breakpoint before starting Debug. |
+| F9 | Toggle a saved breakpoint before Debug or while paused. |
 | Shift+F11 | Step out. |
 | Ctrl+Shift+F | Find in files. |
 | Ctrl+Z / Ctrl+Y | Undo / redo. Use Command+Z and Command+Shift+Z on macOS. |
