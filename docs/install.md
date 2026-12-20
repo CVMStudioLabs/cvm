@@ -1,5 +1,8 @@
 # Install CVM Studio
 
+[Build the whole suite from source](build.md) covers dependencies, downloads,
+folder layout and launch commands for Linux, macOS and Windows.
+
 Studio runs C programs on a desktop VM and simulates a Pico 2 with sensors
 and a display. The download includes the compiler, debugger, examples,
 manuals, Python and Tk. You can work offline without a board or an account.

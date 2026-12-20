@@ -6,6 +6,7 @@ packages include the toolchain, examples and offline help. CVM is released
 under the [MIT License](LICENSE).
 
 **[Download releases](https://github.com/CVMStudioLabs/cvm/releases)** ·
+**[Build the whole suite from source](docs/build.md)** ·
 **[Development builds](docs/install.md#development-builds)** ·
 **[Install Studio](docs/install.md)** · **[First launch](docs/studio.md#first-launch)**
 
@@ -26,6 +27,24 @@ Version 0.1.0 and development builds lack publisher signatures and Apple notariz
 [Report an issue](https://github.com/CVMStudioLabs/cvm/issues)
 
 [Online manuals](https://cvmstudiolabs.github.io/cvm-docs/) · [Studio client](https://github.com/CVMStudioLabs/cvm-studio) · [Companion examples](https://github.com/CVMStudioLabs/cvm-examples) · [Simulator packages](docs/packages.md)
+
+## Build the whole suite
+
+Clone **only this repository** into any writable folder. It includes Studio,
+both compilers, the linker, VM, debugger, simulator, libraries and examples.
+See the [build guide](docs/build.md) for dependencies, Windows commands,
+ZIP downloads, installation paths and tests.
+
+On Linux or macOS with Git, a C compiler, Make, CMake and Python 3 with Tk installed, run
+
+```sh
+git clone https://github.com/CVMStudioLabs/cvm.git
+cd cvm
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+cmake --build build --parallel 4
+cmake --install build --prefix "$PWD/build/Studio SDK"
+python3 "build/Studio SDK/bin/cvmstudio"
+```
 
 ## Compiler and virtual machine
 

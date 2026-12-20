@@ -1,5 +1,8 @@
 # Studio development and qualification
 
+[Build the whole suite from source](build.md) covers dependencies, downloads,
+folder layout and launch commands for Linux, macOS and Windows.
+
 For everyday use see the [Studio user manual](studio.md). This document
 covers building the graphical SDK, the division of responsibilities, and
 testing changes. See [packaging](packaging.md) for native bundles and
