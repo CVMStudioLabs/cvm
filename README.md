@@ -61,6 +61,9 @@ a read-only image with caller-provided memory and optional byte I/O callbacks.
 - [Benchmarks](docs/benchmarks.md) — measure execution time, bytecode size and peak VM resources, and compare fixed point, floating point and Python.
 
 ## Repository layout
+See the [component guide](docs/components.md) for the independent compilers,
+Studio client, SDK checks and project collections. The [online manuals](https://cvmstudiolabs.github.io/cvm-docs/)
+are built from this repository.
 
 [Source](src) contains the compiler stages, linker, hosted runner and embedded
 core. The [target headers](include) define the available C library interface.
