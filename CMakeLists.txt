@@ -128,7 +128,7 @@ install(DIRECTORY examples/simulation/ DESTINATION share/cvm/examples/simulation
 install(FILES libraries/emc2101/device.json DESTINATION share/cvm/libraries/emc2101)
 install(FILES libraries/tmp102/device.json DESTINATION share/cvm/libraries/tmp102)
 install(FILES examples/peripherals/temperature.c examples/peripherals/tmp102.c DESTINATION share/cvm/examples/peripherals)
-install(FILES src/cvm_ir.h src/checksum.h src/cvm.h src/debug.h src/profile.h src/isa.h include/cvm_version.h include/cvm_stream.h include/cvm_devices.h
+install(FILES src/cvm_ir.h src/tool_version.h src/checksum.h src/cvm.h src/debug.h src/profile.h src/isa.h include/cvm_version.h include/cvm_stream.h include/cvm_devices.h
         DESTINATION include/cvm)
 install(FILES src/hal/hal.h src/hal/events.h DESTINATION include/cvm/hal)
 install(FILES LICENSE DESTINATION share/doc/cvm)
@@ -235,6 +235,7 @@ file(GLOB studio_modules CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/src/studio_*.p
 list(REMOVE_ITEM studio_modules "${PROJECT_SOURCE_DIR}/src/studio_build.py")
 list(APPEND studio_modules "${PROJECT_SOURCE_DIR}/src/cvmproject.py")
 add_custom_target(cvmlab ALL
+  COMMAND "${CMAKE_COMMAND}" -E copy "${PROJECT_SOURCE_DIR}/src/cvmpack.py" "${bin_dir}/cvmpack"
   COMMAND "${CMAKE_COMMAND}" -E copy "${PROJECT_SOURCE_DIR}/src/cvmlab.py" "${bin_dir}/cvmlab"
   COMMAND "${CMAKE_COMMAND}" -E copy "${PROJECT_SOURCE_DIR}/src/cvmstudio.py" "${bin_dir}/cvmstudio"
   COMMAND "${CMAKE_COMMAND}" -E copy ${studio_modules} "${bin_dir}"
@@ -242,6 +243,7 @@ add_custom_target(cvmlab ALL
 if(BUILD_TESTING)
   add_dependencies(test-binaries cvmlab)
 endif()
+install(PROGRAMS src/cvmpack.py DESTINATION bin RENAME cvmpack)
 install(PROGRAMS src/cvmlab.py DESTINATION bin RENAME cvmlab)
 install(FILES libraries/ssd1306/device.json DESTINATION share/cvm/libraries/ssd1306)
 install(PROGRAMS src/cvmstudio.py DESTINATION bin RENAME cvmstudio)

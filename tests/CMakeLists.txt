@@ -436,3 +436,11 @@ if(Python3_Interpreter_FOUND AND NOT CMAKE_CROSSCOMPILING)
     "${CMAKE_CURRENT_SOURCE_DIR}/studio/sdk.py" "${PROJECT_SOURCE_DIR}")
   set_tests_properties(studio.external_sdk PROPERTIES LABELS "studio;vm" TIMEOUT 45)
 endif()
+
+if(UNIX AND Python3_Interpreter_FOUND AND NOT CMAKE_CROSSCOMPILING)
+  foreach(case install traversal hook extra symlink unknown paths)
+    add_test(NAME package.${case} COMMAND "${Python3_EXECUTABLE}"
+      "${CMAKE_CURRENT_SOURCE_DIR}/packages.py" ${case})
+    set_tests_properties(package.${case} PROPERTIES LABELS "simulation;package" TIMEOUT 30)
+  endforeach()
+endif()

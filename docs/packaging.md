@@ -97,7 +97,7 @@ The executable remains CVMStudio for compatibility with existing scripts.
 ### Windows installer
 
 Choose the x64 setup executable. Setup installs for your account under
-%LOCALAPPDATA%\Programs\CVMStudio and creates a Start menu shortcut.
+`%LOCALAPPDATA%/Programs/CVMStudio` and creates a Start menu shortcut.
 Desktop shortcut and Explorer **Open with CVM Studio** for C files and
 headers are optional. Existing default editors stay in place. On Windows 11
 the command may appear under **Show more options**. Finish can start Studio.

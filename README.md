@@ -25,6 +25,8 @@ Version 0.1.0 and development builds lack publisher signatures and Apple notariz
 [Get help with installation](docs/install.md#troubleshooting) ·
 [Report an issue](https://github.com/CVMStudioLabs/cvm/issues)
 
+[Online manuals](https://cvmstudiolabs.github.io/cvm-docs/) · [Studio client](https://github.com/CVMStudioLabs/cvm-studio) · [Companion examples](https://github.com/CVMStudioLabs/cvm-examples) · [Simulator packages](docs/packages.md)
+
 ## Compiler and virtual machine
 
 See [front ends and the guest ABI](docs/front-ends.md) for the shared register IR and experimental BASIC example.
