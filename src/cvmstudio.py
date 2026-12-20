@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Create a CVM project or open the graphical Studio workspace."""
 import argparse
+import json
+import os
 from pathlib import Path
 import sys
 
@@ -8,13 +10,24 @@ import studio_health
 
 
 def main():
-    from cvmproject import VERSION
+    select = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    select.add_argument('--sdk', type=Path, help='trusted SDK installation prefix')
+    flags, _ = select.parse_known_args()
+    if flags.sdk:
+        os.environ['CVM_SDK_ROOT'] = str(flags.sdk.expanduser().resolve())
+    try:
+        from cvmproject import VERSION, CAPABILITIES
+    except (ValueError, OSError) as error:
+        if os.environ.get('CVM_SDK_ROOT') or '--capabilities' in sys.argv:
+            select.error(str(error))
+        raise
     from studio_session import EXAMPLES, create, new_project
     if getattr(sys, 'frozen', False) and sys.argv[1:2] == ['--studio-build']:
         import studio_build
         sys.argv.pop(1)
         return studio_build.main()
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, parents=[select], allow_abbrev=False)
+    parser.add_argument('--capabilities', action='store_true', help='print selected SDK interfaces as JSON')
     parser.add_argument('--version', action='version', version='CVM ' + VERSION)
     parser.add_argument('--self-test', action='store_true', help='check bundled Tk, SDK and VM')
     parser.add_argument('project', nargs='?', type=Path, metavar='PATH',
@@ -22,6 +35,9 @@ def main():
     parser.add_argument('--theme', type=Path, help='JSON appearance overrides')
     parser.add_argument('--new', choices=[*EXAMPLES, 'project'], help='create a project and exit')
     args = parser.parse_args()
+    if args.capabilities:
+        print(json.dumps(CAPABILITIES, sort_keys=True))
+        return
     if args.new:
         if not args.project:
             parser.error('--new needs a destination directory')
@@ -30,7 +46,7 @@ def main():
         except (ValueError, TypeError, OSError, RecursionError) as error:
             parser.error(str(error))
         return
-    issues = studio_health.problems()
+    issues = studio_health.problems(full=bool(os.environ.get('CVM_SDK_ROOT')))
     if issues:
         return studio_health.startup_error('\n'.join(issues))
     try:

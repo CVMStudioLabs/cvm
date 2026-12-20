@@ -161,7 +161,7 @@ bin/cvmstudio: src/cvmstudio.py $(patsubst src/%,bin/%,$(STUDIO_MODULES)) bin/cv
 bin/%.py: src/%.py | bin
 	cp $< $@
 
-bin/cvmlab: src/cvmlab.py bin/cvmproject.py bin/studio_version.py | bin
+bin/cvmlab: src/cvmlab.py bin/cvmproject.py bin/studio_sdk.py bin/studio_version.py | bin
 	cp $< $@
 	chmod +x $@
 

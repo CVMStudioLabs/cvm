@@ -6,18 +6,14 @@ from pathlib import Path
 import re
 import sys
 
-from studio_version import read_version
+from studio_sdk import locate, describe
 
-BIN = Path(__file__).resolve().parent
-if getattr(sys, 'frozen', False):
-    launcher = Path(sys.executable).parent
-    BIN = (launcher.parent/'Resources' if sys.platform == 'darwin' else launcher)/'sdk/bin'
-ROOT = BIN.parent
-SDK = ROOT / 'share/cvm'
-if not SDK.is_dir():
-    SDK = ROOT
-
-VERSION = read_version(SDK)
+ROOT, SDK = locate()
+BIN = ROOT/'bin'
+CAPABILITIES = describe(ROOT, SDK)
+VERSION = CAPABILITIES['version']
+SOURCES = tuple(CAPABILITIES['languages'].values())
+SOURCE_FILTER = " ".join("*"+suffix for suffix in (*SOURCES, ".h"))
 
 # Only the host can select executable models and switches. Manifests are data.
 MODELS = {
@@ -211,8 +207,8 @@ def build_plan(base, config, options):
     for values in build.values():
         require(isinstance(values, list) and all(isinstance(v, str) for v in values),
                 'build fields must be lists of strings')
-    sources = [inside(base, config['source'], '.c')]
-    sources.extend(inside(base, name, '.c') for name in build.get('sources', []))
+    sources = [inside(base, config['source'], SOURCES)]
+    sources.extend(inside(base, name, SOURCES) for name in build.get('sources', []))
     headers = [inside(base, name, '.h') for name in build.get('headers', [])]
     require(len(set(sources + headers)) == len(sources + headers), 'duplicate project file')
     flags = list(build.get('flags', []))

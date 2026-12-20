@@ -1,4 +1,5 @@
 """Project preferences for CVM Studio. All changes stay local until Save."""
+from cvmproject import SOURCE_FILTER
 import json
 import re
 import tkinter as tk
@@ -415,7 +416,7 @@ class Wizard(tk.Toplevel):
             'Multi-file application': ('Convert minutes to seconds in main.c, convert.c and convert.h.'
                                        if self.target.get() == 'Desktop VM' else
                                        'Build a counter in main.c, counter.c and counter.h.'),
-            'Import existing files': 'After Create, select C sources and headers to copy.',
+            'Import existing files': 'After Create, select Sources and headers to copy.',
             'Empty project': 'Start with a blank main.c on the selected target.',
             'Copy an example': 'Uses the example settings for ' + (
                 'Desktop VM' if self.example.get() in ('desktop', 'parts', 'resistor', 'maze')
@@ -442,7 +443,7 @@ class Wizard(tk.Toplevel):
             sources = None
             if kind == 'Import existing files':
                 paths = filedialog.askopenfilenames(parent=self, title='Copy sources and headers',
-                                                    filetypes=[('C files', '*.c *.h')])
+                                                    filetypes=[('Source files', SOURCE_FILTER)])
                 if not paths:
                     return
                 sources = [(Path(p).name, Path(p).read_bytes()) for p in paths]

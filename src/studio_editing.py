@@ -200,7 +200,9 @@ def recover_drafts(app):
                 data = json.loads(path.read_text(encoding='utf-8'))
             except (OSError, ValueError):
                 data = {}
-            suffix = '.h' if isinstance(data, dict) and data.get('suffix') == '.h' else '.c'
+            suffix = data.get('suffix') if isinstance(data, dict) else None
+            if suffix not in ('.h', '.bas'):
+                suffix = '.c'
             app.new_file(suffix, blank=True)
             e = app.editors[-1]
             e.buf.draft = path.name

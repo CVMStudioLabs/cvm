@@ -34,9 +34,12 @@ def check(root, plan, texts):
         for path in plan.sources:
             unit = (folder/path.relative_to(root)).as_posix()
             data = b''
-            for command in ([BIN/'cvmpp', unit, (SDK/'include').as_posix(), locations, *includes],
+            commands = ([BIN/'cvmpp', unit, (SDK/'include').as_posix(), locations, *includes],
                             [BIN/'cvmscan'], [BIN/'cvmparse', '-g', '--locations', locations],
-                            [BIN/'cvmgen', '-g', '-O0']):
+                            [BIN/'cvmgen', '-g', '-O0'])
+            if path.suffix == '.bas':
+                commands = ([BIN/'cvmbasic', '-g', unit],)
+            for command in commands:
                 result = subprocess.run(command, input=data, capture_output=True, timeout=8)
                 if result.stderr:
                     messages.append(result.stderr.decode('utf-8', 'replace').replace(

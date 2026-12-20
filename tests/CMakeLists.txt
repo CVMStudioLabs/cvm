@@ -430,3 +430,9 @@ if(UNIX AND Python3_Interpreter_FOUND AND NOT CMAKE_CROSSCOMPILING)
     set_tests_properties(basic.${case} PROPERTIES TIMEOUT 30 LABELS "vm;basic")
   endforeach()
 endif()
+
+if(Python3_Interpreter_FOUND AND NOT CMAKE_CROSSCOMPILING)
+  add_test(NAME studio.external_sdk COMMAND "${Python3_EXECUTABLE}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/studio/sdk.py" "${PROJECT_SOURCE_DIR}")
+  set_tests_properties(studio.external_sdk PROPERTIES LABELS "studio;vm" TIMEOUT 45)
+endif()

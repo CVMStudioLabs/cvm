@@ -1,5 +1,6 @@
 """Common keyboard, menu and panel behavior for the Studio window."""
 import sys
+from cvmproject import SOURCES
 import tkinter as tk
 
 import studio_workspace as workspace
@@ -54,7 +55,7 @@ def install(app, primary, mod):
         project = bool(app.session and app.session.project)
         buildable = bool(app.session and app.session.plan)
         buf = app.editors[app.tabs.index('current')].buf if has else None
-        source = has and buf.path.suffix == '.c'
+        source = has and buf.path.suffix in SOURCES
         member = has and buf in app.session.buffers
         for i in range(menu.index('end')+1):
             if menu.type(i) == 'separator':

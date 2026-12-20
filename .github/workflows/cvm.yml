@@ -63,6 +63,8 @@ jobs:
         run: |
           cmake --build build --parallel 4
           cmake --install build --prefix "build/Studio SDK"
+      - name: Use the installed toolchain from an independent Studio client
+        run: python tests/studio/sdk.py "build/Studio SDK"
       - name: Exercise the installed Tk workspace
         if: runner.os != 'Linux'
         run: python tests/studio/desktop.py "build/Studio SDK/bin"

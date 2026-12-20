@@ -18,10 +18,13 @@ def writable(folder):
 
 
 def problems(full=False, projects=None):
-    from cvmproject import BIN, ROOT, SDK, VERSION, user_directory
+    from cvmproject import BIN, ROOT, SDK, VERSION, SOURCES, user_directory
     issues = []
     windows = sys.platform == 'win32'
-    for name in ('cvmpp', 'cvmscan', 'cvmparse', 'cvmgen', 'cvmld', 'cvm', 'cvmdbg'):
+    tools = ['cvmpp', 'cvmscan', 'cvmparse', 'cvmgen', 'cvmld', 'cvm', 'cvmdbg']
+    if '.bas' in SOURCES:
+        tools.append('cvmbasic')
+    for name in tools:
         tool = BIN/(name + ('.exe' if windows else ''))
         if not tool.is_file() or not os.access(tool, os.X_OK):
             issues.append('Missing or disabled tool ' + name)

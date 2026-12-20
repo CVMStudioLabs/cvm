@@ -254,7 +254,7 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     assert saved.read_text() == first.buf.text and not first.buf.untitled
     with patch('studio_desktop.filedialog.askopenfilename', return_value=str(saved)) as picker:
         app.menus['File'].invoke('Open file…')
-        assert picker.call_args.kwargs['filetypes'][0][1] == '*.c *.h'
+        assert picker.call_args.kwargs['filetypes'][0][1] == '*.c *.bas *.h'
     (projects/'answer.h').write_text('#include "nested.h"\n')
     nested = projects/'nested.h'
     nested.write_text('#define OLD_VALUE 3\n')

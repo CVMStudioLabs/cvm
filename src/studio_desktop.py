@@ -1,4 +1,5 @@
 """CVM Studio desktop editor for desktop VM and simulator projects."""
+from cvmproject import SOURCE_FILTER
 from pathlib import Path
 import gc
 import queue
@@ -226,17 +227,21 @@ class Desktop(FileCommands):
                       ('File', 'Edit', 'View', 'Project', 'Build')}
         file, source, view, project, build = self.menus.values()
         command(file, 'New file', self.request_file, primary+'N')
+        if 'basic' in EXAMPLES:
+            command(file, 'New BASIC file', lambda: self.request_file('.bas'))
         command(file, 'New header file', lambda: self.request_file('.h'))
         command(file, 'Open file…', self.open, primary+'O')
         self.recent = submenu(file, 'Open recent')
         examples = submenu(file, 'Open examples')
-        for category, names in [('Desktop VM', ('desktop', 'resistor', 'parts', 'maze')),
+        for category, names in [('Desktop VM', ('desktop', 'resistor', 'parts', 'maze', 'basic')),
                                 ('Getting started', ('hello', 'counter')),
                                 ('Displays', ('ssd1306', 'thermometer')),
                                 ('Sensors', ('tmp102', 'weather', 'emc2101')),
                                 ('GPIO and timing', ('led', 'blink', 'timer', 'events'))]:
             group = submenu(examples, category)
             for name in names:
+                if name not in EXAMPLES:
+                    continue
                 command(group, name + '    ' + EXAMPLES[name][0], lambda n=name: self.example(n))
         file.add_separator()
         command(file, 'Close file', self.close_files, primary+'W')
@@ -941,7 +946,7 @@ class Desktop(FileCommands):
             action = 'add'
         elif action == 'add':
             names = filedialog.askopenfilenames(initialdir=folder, title='Add project files',
-                                                  filetypes=[('C sources and headers', '*.c *.h')])
+                                                  filetypes=[('Sources and headers', SOURCE_FILTER)])
             if not names:
                 return
             try:
@@ -959,7 +964,7 @@ class Desktop(FileCommands):
                 return
         else:
             name = filedialog.asksaveasfilename(initialdir=folder, title=action.title() + ' project file',
-                          filetypes=[('C sources and headers', '*.c *.h')])
+                          filetypes=[('Sources and headers', SOURCE_FILTER)])
             if not name:
                 return
             if action == 'rename':
