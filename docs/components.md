@@ -1,5 +1,8 @@
 # Working across CVM repositories
 
+[Build the whole suite from source](build.md) covers dependencies, downloads,
+folder layout and launch commands for Linux, macOS and Windows.
+
 For an ordinary build, clone [cvm](https://github.com/CVMStudioLabs/cvm).
 It contains all required source, including matching copies of Studio and
 the compilers. It also owns the release workflow, downloads, SDK driver,

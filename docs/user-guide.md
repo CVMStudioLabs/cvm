@@ -1,5 +1,8 @@
 # CVM short user guide
 
+[Build the whole suite from source](build.md) covers dependencies, downloads,
+folder layout and launch commands for Linux, macOS and Windows.
+
 Run these commands from the repository root on a POSIX host. You need a C89
 compiler, Make, a shell and common Unix utilities including `mktemp`. The
 default build has no LLVM dependency.
