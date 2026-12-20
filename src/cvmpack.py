@@ -75,7 +75,7 @@ def copy(folder, destination, install):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--version', action='version', version='CVM ' + VERSION)
-    parser.add_argument('--store', type=Path, default=user_directory()/'packages')
+    parser.add_argument('--store', type=Path)
     commands = parser.add_subparsers(dest='action', required=True)
     commands.add_parser('list')
     commands.add_parser('install').add_argument('folder', type=Path)
@@ -83,6 +83,8 @@ def main():
     new.add_argument('id', type=identifier)
     new.add_argument('destination', type=Path)
     args = parser.parse_args()
+    if args.store is None:
+        args.store = user_directory()/'packages'
     if args.action == 'install':
         copy(args.folder, args.store, True)
     elif args.action == 'new':

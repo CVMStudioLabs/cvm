@@ -250,7 +250,7 @@ install(PROGRAMS src/cvmstudio.py DESTINATION bin RENAME cvmstudio)
 install(FILES ${studio_modules} DESTINATION bin)
 install(DIRECTORY examples/basic examples/counter examples/desktop examples/libc examples/fixed examples/float
         DESTINATION share/cvm/examples
-        PATTERN ".cvmbench" EXCLUDE PATTERN "build" EXCLUDE)
+        PATTERN ".cvmstudio" EXCLUDE PATTERN ".cvmbench" EXCLUDE PATTERN "build" EXCLUDE)
 install(FILES examples/hal/events.c DESTINATION share/cvm/examples/hal)
 install(DIRECTORY themes DESTINATION share/cvm)
 

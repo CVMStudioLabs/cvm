@@ -335,6 +335,10 @@ if(Python3_Interpreter_FOUND AND NOT CMAKE_CROSSCOMPILING)
   studio_project(maze blocked)
   studio_project(maze invalid)
 
+  add_test(NAME studio.settings_paths COMMAND "${Python3_EXECUTABLE}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/studio/settings_paths.py" "${PROJECT_SOURCE_DIR}")
+  set_tests_properties(studio.settings_paths PROPERTIES LABELS "studio;vm" TIMEOUT 30)
+
   foreach(case linux_install installation pico_share pico_led examples recovery external budget paths invalid create targets modes membership import_sources
                duplicate_main missing_module converter_module standalone_cycle standalone_scope standalone_outputs standalone_errors standalone_disk manifest layers cleanup publication denied_save unicode_io limits macros arguments manuals tutorial)
     add_test(NAME studio.${case} COMMAND "${Python3_EXECUTABLE}"

@@ -278,7 +278,7 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     assert app.status.get() == 'Program finished · exit code 42', app.session.build
     run('build')
     assert app.session.artifact.exists()
-    assert not (projects/'build').exists() and not (projects/'.cvmbench').exists()
+    assert not (projects/'build').exists() and not (projects/'.cvmstudio').exists()
     assert len(app.editors) == 1 and not (projects/'project.json').exists()
     with patch('studio_desktop.messagebox.askokcancel', return_value=False) as warning:
         app.convert_file()
@@ -758,7 +758,7 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     wait(lambda: not app.job)
     with patch('studio_session.user_directory', return_value=base/'user config'):
         desktop = new_project(base/'my program')
-    (desktop.parent/'.cvmbench/theme.json').write_text('{"background":"#132432"}')
+    (desktop.parent/'.cvmstudio/theme.json').write_text('{"background":"#132432"}')
     app.load(desktop)
     root.update()
     from studio_help import manual, manuals

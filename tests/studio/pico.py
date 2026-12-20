@@ -166,7 +166,7 @@ with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, HOME=tmp, APPD
     root.update()
     assert press(root, 'Save shared configuration')
     clone = base/'Shared'
-    shutil.copytree(app.session.path.parent, clone, ignore=shutil.ignore_patterns('.cvmbench', 'build'))
+    shutil.copytree(app.session.path.parent, clone, ignore=shutil.ignore_patterns('.cvmstudio', 'build'))
     other = Session(clone/'project.json')
     assert other.execute('run') == 'Guest exit 0', other.build
     assert other.console.startswith('31.25 C') and other.console.count('sensor unavailable') == 4

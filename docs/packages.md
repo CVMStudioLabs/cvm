@@ -22,7 +22,7 @@ bin/cvmstudio build/my-thermometer/project.json
 ```
 
 On Windows prefix Python scripts with `python`. Use `--store PATH` before
-the action to override the packages directory under the user's cvmbench
+the action to override the packages directory under the user's cvmstudio
 preferences. The new project has no dependency on this directory.
 Installation never replaces an existing ID. To retire a version, move
 its folder outside the store. A copied project's sources stay unchanged.
