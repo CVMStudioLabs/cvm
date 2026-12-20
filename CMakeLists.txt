@@ -75,10 +75,14 @@ foreach(stage pp scan parse gen)
   add_executable(cvm${stage} src/${stage}.c)
   add_dependencies(cvm${stage} output_dirs)
 endforeach()
-target_sources(cvmgen PRIVATE src/opt.c)
+add_library(cvm_ir STATIC src/ir.c src/opt.c)
+add_dependencies(cvm_ir output_dirs)
+target_link_libraries(cvmgen PRIVATE cvm_ir)
+add_executable(cvmbasic src/basic.c)
+target_link_libraries(cvmbasic PRIVATE cvm_ir)
 add_executable(cvmld src/link.c)
 add_dependencies(cvmld output_dirs)
-add_dependencies(cvmcc cvmpp cvmscan cvmparse cvmgen cvmld)
+add_dependencies(cvmcc cvmpp cvmscan cvmparse cvmgen cvmbasic cvmld)
 
 include(CTest)
 if(BUILD_TESTING)
@@ -111,19 +115,19 @@ add_custom_target(benchmark-python
   VERBATIM)
 
 # Keep target headers out of the native compiler's include search path.
-install(TARGETS cvm cvmdbg cvmagent cvmpp cvmscan cvmparse cvmgen cvmld
+install(TARGETS cvm cvmdbg cvmagent cvmpp cvmscan cvmparse cvmgen cvmbasic cvmld
         RUNTIME DESTINATION bin)
 if(NOT WIN32)
   install(PROGRAMS src/cvmcc.sh DESTINATION bin RENAME cvmcc)
 endif()
 install(FILES src/sim/i2c.h src/sim/tmp102.h src/sim/emc2101.h src/sim/ssd1306.h DESTINATION include/cvm/sim)
-install(TARGETS cvm_core cvm_hal cvm_sim ARCHIVE DESTINATION lib)
+install(TARGETS cvm_core cvm_hal cvm_sim cvm_ir ARCHIVE DESTINATION lib)
 install(DIRECTORY include/ DESTINATION share/cvm/include)
 install(DIRECTORY examples/simulation/ DESTINATION share/cvm/examples/simulation)
 install(FILES libraries/emc2101/device.json DESTINATION share/cvm/libraries/emc2101)
 install(FILES libraries/tmp102/device.json DESTINATION share/cvm/libraries/tmp102)
 install(FILES examples/peripherals/temperature.c examples/peripherals/tmp102.c DESTINATION share/cvm/examples/peripherals)
-install(FILES src/checksum.h src/cvm.h src/debug.h src/profile.h src/isa.h include/cvm_version.h include/cvm_stream.h include/cvm_devices.h
+install(FILES src/cvm_ir.h src/checksum.h src/cvm.h src/debug.h src/profile.h src/isa.h include/cvm_version.h include/cvm_stream.h include/cvm_devices.h
         DESTINATION include/cvm)
 install(FILES src/hal/hal.h src/hal/events.h DESTINATION include/cvm/hal)
 install(FILES LICENSE DESTINATION share/doc/cvm)
@@ -241,7 +245,7 @@ install(PROGRAMS src/cvmlab.py DESTINATION bin RENAME cvmlab)
 install(FILES libraries/ssd1306/device.json DESTINATION share/cvm/libraries/ssd1306)
 install(PROGRAMS src/cvmstudio.py DESTINATION bin RENAME cvmstudio)
 install(FILES ${studio_modules} DESTINATION bin)
-install(DIRECTORY examples/counter examples/desktop examples/libc examples/fixed examples/float
+install(DIRECTORY examples/basic examples/counter examples/desktop examples/libc examples/fixed examples/float
         DESTINATION share/cvm/examples
         PATTERN ".cvmbench" EXCLUDE PATTERN "build" EXCLUDE)
 install(FILES examples/hal/events.c DESTINATION share/cvm/examples/hal)

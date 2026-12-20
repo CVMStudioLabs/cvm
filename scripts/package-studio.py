@@ -47,7 +47,7 @@ def package(sdk, output, runtime):
     version = read_version(ROOT)
     if version != read_version(sdk/'share/cvm'):
         raise SystemExit('Installed headers do not match the checkout')
-    for tool in ('cvm', 'cvmpp', 'cvmscan', 'cvmparse', 'cvmgen', 'cvmld', 'cvmdbg', 'cvmagent'):
+    for tool in ('cvm', 'cvmpp', 'cvmscan', 'cvmparse', 'cvmgen', 'cvmbasic', 'cvmld', 'cvmdbg', 'cvmagent'):
         actual = subprocess.check_output([sdk/'bin'/tool, '--version'], text=True)
         if actual.strip() != 'CVM ' + version:
             raise SystemExit('Wrong SDK version for ' + tool)

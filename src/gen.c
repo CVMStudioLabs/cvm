@@ -4,7 +4,7 @@
 #include "tool_version.h"
 #include "cvm.h"
 #include "fp_bits.h"
-#include "opt.h"
+#include "cvm_ir.h"
 #include "promote.h"
 #include "tree.h"
 #include <errno.h>
@@ -165,6 +165,13 @@ static void write_site(Node *site) {
   if (site && site->file && site->column > 0)
     printf("G P %d %d %s\n", site->source_line, site->column, site->file);
 }
+static void bind_site(Record *r, const Node *site) {
+  if (site) {
+    r->path = site->file;
+    r->row = site->source_line;
+    r->column = site->column;
+  }
+}
 static void mark(char *s) { emit(LABEL, 0, 0, 0, s); }
 static void jump(char *s) {
   if (!s)
@@ -179,7 +186,7 @@ static int imm(Word w) {
 }
 static int addr(char *name, Node *site) {
   int r = regno++;
-  emit(IMM, r, 0, 0, name)->site = site;
+  bind_site(emit(IMM, r, 0, 0, name), site);
   return r;
 }
 static int op2(int op, int a, int b) {
@@ -776,11 +783,11 @@ static Value eval(Node *n) {
           sym->type->base->kind != 's' && !wide_real(sym->type->base)) {
         k = pack_args(sym->type, argv, arg_types, k);
         if (k == 1)
-          emit(CALL1, r, 0, argv[0], sym->label)->site = n->a;
+          bind_site(emit(CALL1, r, 0, argv[0], sym->label), n->a);
         else {
           for (i = 0; i < k; i++)
             ins(PUSH, argv[i], 0, 0);
-          emit(CALLD, r, 0, 0, sym->label)->site = n->a;
+          bind_site(emit(CALLD, r, 0, 0, sym->label), n->a);
         }
         return val(r, sym->type->base);
       }
@@ -946,7 +953,7 @@ static void function(Sym *s, Node *body, Node *identifier) {
       (k || ret_type->kind != 'i' || ret_type->size != 4))
     error("expected int main(void)");
   regno = k;
-  emit(LABEL, 0, 0, 0, s->label)->site = identifier;
+  bind_site(emit(LABEL, 0, 0, 0, s->label), identifier);
   enter = ins(ENTER, 0, k, 0);
   enter->function = s->name;
   va_last = NULL;
@@ -976,7 +983,7 @@ static void function(Sym *s, Node *body, Node *identifier) {
   enter->a = regno;
   enter->c = frame;
   if (level)
-    optimize(enter, regno, compact);
+    cvm_ir_optimize(enter, regno, compact);
   end_scope(saved);
   symbols = saved;
 }
@@ -1228,9 +1235,9 @@ static void statement(Node *n) {
   else if (IS(n, "continue"))
     jump(cont);
   else if (IS(n, "goto"))
-    emit(JMP, 0, 0, 0, userlabel(n->s))->site = n->b;
+    bind_site(emit(JMP, 0, 0, 0, userlabel(n->s)), n->b);
   else if (IS(n, "label")) {
-    emit(LABEL, 0, 0, 0, userlabel(n->s))->site = n;
+    bind_site(emit(LABEL, 0, 0, 0, userlabel(n->s)), n);
     stmt(n->a);
   } else if (IS(n, "switch")) {
     {
@@ -1303,7 +1310,6 @@ static void statement(Node *n) {
 int main(int argc, char **argv) {
   char buf[32];
   Node *n;
-  Record *r;
   int i;
   if (version_requested(argc, argv))
     return 0;
@@ -1334,23 +1340,5 @@ int main(int argc, char **argv) {
     source = n;
     declaration(n, 1);
   }
-  for (r = first; r; r = r->next) {
-    if (r->op == OMIT)
-      continue;
-    if (r->op == DEBUG_RECORD) {
-      printf("G %s\n", r->label);
-      continue;
-    }
-    if (debug && r->function)
-      printf("G F %s\n", r->function);
-    if (debug && r->op >= 0 && r->file)
-      printf("G S %d %s\n", r->line, r->file);
-    write_site(r->site);
-    if (r->op == LABEL)
-      printf("L %s\n", r->label);
-    else
-      printf("I %d %lu %lu %lu %s\n", r->op, (unsigned long)r->a,
-             (unsigned long)r->b, (unsigned long)r->c, r->label);
-  }
-  return ferror(stdout) != 0;
+  return cvm_ir_write(stdout, first, debug);
 }
