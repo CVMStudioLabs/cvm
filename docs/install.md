@@ -21,9 +21,9 @@ On a Mac check **About This Mac → Chip**. On Windows see **Settings →
 System → About → System type**. For release checksums see
 [verify downloads](releases.md).
 
-### Before the first release
+### Development builds
 
-If Releases is empty, development packages are available from
+For changes since the latest release, development packages are available from
 [successful master builds](https://github.com/embedded-vm/cvm/actions/workflows/cvm.yml?query=branch%3Amaster+is%3Asuccess).
 Sign in to GitHub, open a successful **CVM** run on **master** and scroll to
 **Artifacts**. Choose **Studio-windows-latest**, **Studio-ubuntu-24.04**
@@ -31,7 +31,7 @@ or **Studio-macos-15**. These names identify the build machines.
 Extract the outer ZIP first. It contains both choices for your platform.
 These temporary downloads expire. If an artifact has expired, choose a newer run.
 
-Development packages lack publisher signing and Apple notarization. If your
+Version 0.1.0 and development packages lack publisher signing and Apple notarization. If your
 system blocks a package, check the origin and follow your organization's
 policy. Do not disable system protection. Wait for a trusted release if needed.
 
