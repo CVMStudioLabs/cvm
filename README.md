@@ -5,7 +5,7 @@ Try a temperature sensor and OLED without buying hardware. The desktop
 packages include the toolchain, examples and offline help. CVM is released
 under the [MIT License](LICENSE).
 
-**[Download releases](https://github.com/embedded-vm/cvm/releases)** ·
+**[Download releases](https://github.com/CVMStudioLabs/cvm/releases)** ·
 **[Development builds](docs/install.md#development-builds)** ·
 **[Install Studio](docs/install.md)** · **[First launch](docs/studio.md#first-launch)**
 
@@ -23,7 +23,7 @@ Version 0.1.0 and development builds lack publisher signatures and Apple notariz
 [Try the Pico 2 tutorial](docs/studio.md#build-a-pico-2-thermometer) ·
 [Run a desktop example](docs/studio.md#run-a-working-example) ·
 [Get help with installation](docs/install.md#troubleshooting) ·
-[Report an issue](https://github.com/embedded-vm/cvm/issues)
+[Report an issue](https://github.com/CVMStudioLabs/cvm/issues)
 
 ## Compiler and virtual machine
 

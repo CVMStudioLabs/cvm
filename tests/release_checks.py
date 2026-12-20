@@ -43,6 +43,9 @@ class Release(unittest.TestCase):
             response.status = 200
             response.read.return_value = b'{"tag_name":"v2.0.0"}'
             self.assertIn('v2.0.0', lookup('0.1.0'))
+            self.assertEqual(factory.return_value.request.call_args[0][:2],
+                             ('GET', '/repos/CVMStudioLabs/cvm/releases/latest'))
+            self.assertIn('https://github.com/CVMStudioLabs/cvm/releases', compare('1.0.0', 'v2.0.0'))
             response.read.return_value = b'{"tag_name":"unexpected"}'
             self.assertRaises(ValueError, lookup, '1.0.0')
             factory.return_value.close.assert_called()
