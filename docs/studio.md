@@ -832,6 +832,11 @@ or reloading a file. Gutter changes and F9 apply while paused and persist on the
 
 ### Stepping and inspection
 
+Studio opens **Debugger** at the first stop. Select **Console** to follow
+program output while you step or continue. Studio keeps your selected
+output tab open through breakpoints and program exit. The source editor
+still follows execution across files.
+
 Continue runs in 250,000-instruction intervals. Debug → Pause stops after
 the current interval. Explicit commands such as `c 500` retain their own
 limits. Step enters calls, Next steps over, Step out returns to the caller,

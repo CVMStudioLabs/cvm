@@ -399,9 +399,15 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     main_editor.points = {11}
     app.start('debug')
     wait(lambda: app.ready)
-    command('c')
+    assert app.logs.select() == str(app.views['Debugger'])
+    app.show_output(app.views['Console'])
+    root.update()
+    app.buttons['Continue'].invoke()
+    wait(lambda: app.ready)
+    assert app.logs.select() == str(app.views['Console'])
     assert 'duration = 7' in app.values.get(0, 'end')
     command('step')
+    assert app.logs.select() == str(app.views['Console'])
     assert app.session.active == 1
     command('delete #1')
     main_editor.points.clear()
@@ -436,9 +442,12 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     app.breakpoints()
     wait(lambda: app.ready)
     assert not app.active_points and not converter.points
+    app.show_output(app.inspector.boxes['frame'])
     command('finish')
+    assert app.logs.select() == str(app.inspector.boxes['frame'])
     assert app.session.active == 0
     command('c')
+    assert app.logs.select() == str(app.inspector.boxes['frame'])
     assert 'exit code 0' in app.status.get(), app.status.get()
     wait(lambda: '421 seconds' in app.views['Console'].get('1.0', 'end'))
     command('restart')
