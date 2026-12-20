@@ -6,7 +6,7 @@ import re
 import threading
 from studio_version import FORMAT
 
-RELEASES = 'https://github.com/embedded-vm/cvm/releases'
+RELEASES = 'https://github.com/CVMStudioLabs/cvm/releases'
 
 
 def compare(current, tag):
@@ -23,7 +23,7 @@ def compare(current, tag):
 def lookup(version):
     connection = http.client.HTTPSConnection('api.github.com', timeout=8)
     try:
-        connection.request('GET', '/repos/embedded-vm/cvm/releases/latest',
+        connection.request('GET', '/repos/CVMStudioLabs/cvm/releases/latest',
                            headers={'User-Agent': 'CVM-Studio', 'Accept': 'application/vnd.github+json'})
         response = connection.getresponse()
         if response.status == 404:

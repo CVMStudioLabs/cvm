@@ -6,7 +6,7 @@ manuals, Python and Tk. You can work offline without a board or an account.
 
 ## Choose a download
 
-Start at [GitHub Releases](https://github.com/embedded-vm/cvm/releases).
+Start at [GitHub Releases](https://github.com/CVMStudioLabs/cvm/releases).
 Open a version and expand **Assets**. Pick one Studio file from the table.
 The automatically generated source archives are for building Studio yourself.
 
@@ -24,7 +24,7 @@ System → About → System type**. For release checksums see
 ### Development builds
 
 For changes since the latest release, development packages are available from
-[successful master builds](https://github.com/embedded-vm/cvm/actions/workflows/cvm.yml?query=branch%3Amaster+is%3Asuccess).
+[successful master builds](https://github.com/CVMStudioLabs/cvm/actions/workflows/cvm.yml?query=branch%3Amaster+is%3Asuccess).
 Sign in to GitHub, open a successful **CVM** run on **master** and scroll to
 **Artifacts**. Choose **Studio-windows-latest**, **Studio-ubuntu-24.04**
 or **Studio-macos-15**. These names identify the build machines.
@@ -107,7 +107,7 @@ the installed application. See the [Studio manual](studio.md#first-launch).
 | Example contains old edits | Studio reopens working copies. Copy the example into a fresh project via Project → New project. |
 | Still stuck | Use Help → Copy diagnostic report. Review the text for private information before sharing it. |
 
-Report reproducible issues at https://github.com/embedded-vm/cvm/issues.
+Report reproducible issues at https://github.com/CVMStudioLabs/cvm/issues.
 Include the package filename and whether the problem occurs on a new profile.
 
 ## Update or remove

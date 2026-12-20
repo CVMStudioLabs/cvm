@@ -1,6 +1,6 @@
 # CVM versions and GitHub Releases
 
-Use [GitHub Releases](https://github.com/embedded-vm/cvm/releases) for tagged
+Use [GitHub Releases](https://github.com/CVMStudioLabs/cvm/releases) for tagged
 downloads. The [packaging guide](packaging.md) describes the files and how to
 run them. Workflow artifacts are temporary snapshots and may expire.
 
@@ -109,3 +109,12 @@ python3 scripts/release.py build/packages build/release --commit "$(git rev-pars
 the public GitHub latest stable release endpoint. It sends no project
 data. GitHub sees the usual network request. No requests run on startup.
 The check ignores prereleases and never downloads or installs software.
+
+## Organization migration
+
+Use `git remote set-url origin https://github.com/CVMStudioLabs/cvm.git`
+for an existing HTTPS checkout, or `git remote set-url origin git@github.com:CVMStudioLabs/cvm.git`
+for SSH. The repository history and v0.1.0 packages moved together.
+The v0.1.0 in-app checker may report an unavailable service because it
+does not follow API redirects. Use the releases link above in that case.
+Keep existing Linux desktop and macOS bundle identifiers stable across upgrades.
