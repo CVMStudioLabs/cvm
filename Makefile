@@ -12,7 +12,7 @@ TOOLS = bin/cvmpp bin/cvmscan bin/cvmparse bin/cvmgen bin/cvmbasic bin/cvmld
 HEADERS = src/fp_bits.h src/fp_ops.h src/gen_float.h src/tool_version.h src/cvm_version.h include/cvm_version.h src/checksum.h src/promote.h src/common.h src/tree.h src/lex.h src/isa.h src/cvm.h src/cvm_ir.h src/alu.h src/profile.h src/debug.h src/names.h
 
 .PHONY: all clean test check compare llvm
-all: lib/libm.cva bin/cvmlab bin/cvmstudio lib/libfixed.cva lib/libfixed_hal.cva lib/libguest.cva lib/libperipherals.cva bin/cvm bin/cvmagent bin/cvmdbg bin/cvmcc bin/cvmar $(TOOLS) lib
+all: lib/libm.cva bin/cvmpack bin/cvmlab bin/cvmstudio lib/libfixed.cva lib/libfixed_hal.cva lib/libguest.cva lib/libperipherals.cva bin/cvm bin/cvmagent bin/cvmdbg bin/cvmcc bin/cvmar $(TOOLS) lib
 
 bin lib build/make:
 	mkdir -p $@
@@ -160,6 +160,10 @@ bin/cvmstudio: src/cvmstudio.py $(patsubst src/%,bin/%,$(STUDIO_MODULES)) bin/cv
 
 bin/%.py: src/%.py | bin
 	cp $< $@
+
+bin/cvmpack: src/cvmpack.py bin/cvmproject.py bin/studio_sdk.py bin/studio_version.py | bin
+	cp $< $@
+	chmod +x $@
 
 bin/cvmlab: src/cvmlab.py bin/cvmproject.py bin/studio_sdk.py bin/studio_version.py | bin
 	cp $< $@
