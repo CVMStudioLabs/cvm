@@ -1,0 +1,51 @@
+"""Isolated CLI and cross-language checks for the experimental BASIC front end."""
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+root = Path(__file__).resolve().parents[1]
+bin_dir = root/'bin'
+case = sys.argv[1]
+
+
+def invoke(tool, *args, data='', success=True):
+    result = subprocess.run([bin_dir/tool, *args], text=True, input=data,
+                            capture_output=True, timeout=10)
+    if (result.returncode == 0) != success:
+        raise RuntimeError((args, result.stderr))
+    return result.stdout + result.stderr
+
+
+with tempfile.TemporaryDirectory(prefix='mixed languages ') as folder:
+    image = Path(folder)/'program.cvm'
+    source = Path(folder)/'example.bas'
+    example = root/'examples/basic'
+    if case in ('debug', 'release', 'step', 'optimized'):
+        flags = {'debug': ['-g'], 'step': ['-g'], 'release': ['-O2'],
+                 'optimized': ['-O1', '-g']}[case]
+        invoke('cvmcc', *flags, example/'main.bas', example/'shift.c', '-lguest', '-o', image)
+        assert invoke('cvm', image) == '42\n'
+        if case == 'step':
+            out = invoke('cvmdbg', image, data='s\ns\ns\ns\nc\nq\n')
+            assert 'shift.c:5' in out and 'main.bas:2' in out, out
+            out = invoke('cvmdbg', image, data='s\nn\nlocals\nq\n')
+            assert 'value = 42' in out, out
+    elif case in ('legacy', 'compact'):
+        source.write_text("FUNCTION main()\n LET a = 3\n LET a = a * 4 + 2\n"
+                          " RETURN sum(a, -2) / 3 - 4\nEND FUNCTION\n"
+                          "FUNCTION sum(a,b)\nRETURN a + b\nEND FUNCTION")
+        invoke('cvmcc', '-mcvm1' if case == 'legacy' else '-mcvm2', source, '-o', image)
+        assert image.read_bytes()[:4] == (b'CVM1' if case == 'legacy' else b'CVM2')
+        invoke('cvm', image)
+    elif case == 'location':
+        source.write_text('FUNCTION main()\n RETURN missing(1)\nEND FUNCTION\n')
+        message = invoke('cvmcc', source, '-o', image, success=False)
+        assert str(source)+':2:9:' in message, message
+        assert 'G P ' not in invoke('cvmbasic', '-fno-link-locations', source)
+    else:
+        bad = {'name': 'unknown', 'overflow': '4294967296', 'nesting': '-'*100+'0',
+               'trailing': '2 junk', 'missing': '1+'}
+        source.write_text('FUNCTION main()\n RETURN '+bad[case]+'\nEND FUNCTION\n')
+        message = invoke('cvmcc', source, '-o', image, success=False)
+        assert str(source)+':2:' in message and not image.exists(), message

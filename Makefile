@@ -8,8 +8,8 @@ LLVM_CONFIG ?= llvm-config
 CFLAGS ?= -O2 -Wall -Wextra -pedantic
 CXXFLAGS ?= -O2 -Wall
 
-TOOLS = bin/cvmpp bin/cvmscan bin/cvmparse bin/cvmgen bin/cvmld
-HEADERS = src/fp_bits.h src/fp_ops.h src/gen_float.h src/tool_version.h src/cvm_version.h include/cvm_version.h src/checksum.h src/promote.h src/common.h src/tree.h src/lex.h src/isa.h src/cvm.h src/opt.h src/alu.h src/profile.h src/debug.h src/names.h
+TOOLS = bin/cvmpp bin/cvmscan bin/cvmparse bin/cvmgen bin/cvmbasic bin/cvmld
+HEADERS = src/fp_bits.h src/fp_ops.h src/gen_float.h src/tool_version.h src/cvm_version.h include/cvm_version.h src/checksum.h src/promote.h src/common.h src/tree.h src/lex.h src/isa.h src/cvm.h src/cvm_ir.h src/alu.h src/profile.h src/debug.h src/names.h
 
 .PHONY: all clean test check compare llvm
 all: lib/libm.cva bin/cvmlab bin/cvmstudio lib/libfixed.cva lib/libfixed_hal.cva lib/libguest.cva lib/libperipherals.cva bin/cvm bin/cvmagent bin/cvmdbg bin/cvmcc bin/cvmar $(TOOLS) lib
@@ -90,7 +90,10 @@ bin/cvmld: build/make/link.o
 bin/cvmpp: build/make/pp.o
 bin/cvmscan: build/make/scan.o
 bin/cvmparse: build/make/parse.o
-bin/cvmgen: build/make/gen.o build/make/opt.o
+lib/libcvm_ir.a: build/make/ir.o build/make/opt.o | lib
+	$(AR) rcs $@ $^
+bin/cvmgen: build/make/gen.o lib/libcvm_ir.a
+bin/cvmbasic: build/make/basic.o lib/libcvm_ir.a
 $(TOOLS): | bin
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ $(LDLIBS) -o $@
 

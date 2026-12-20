@@ -27,6 +27,8 @@ Version 0.1.0 and development builds lack publisher signatures and Apple notariz
 
 ## Compiler and virtual machine
 
+See [front ends and the guest ABI](docs/front-ends.md) for the shared register IR and experimental BASIC example.
+
 CVM compiles a subset of ANSI C for a portable 32-bit register machine.
 The default tools and interpreter are written in C89. The VM core runs from
 a read-only image with caller-provided memory and optional byte I/O callbacks.

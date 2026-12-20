@@ -1,4 +1,4 @@
-#include "opt.h"
+#include "cvm_ir.h"
 #include "alu.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -310,7 +310,7 @@ static void allocate_slots(Record *entry, Reg *regs, int count) {
   entry->a = high ? high : 1;
   free(pool);
 }
-void optimize(Record *entry, int count, int compact) {
+void cvm_ir_optimize(Record *entry, int count, int compact) {
   Reg *regs = array(count, sizeof *regs);
   simplify(entry, regs, compact);
   prune(entry, regs);

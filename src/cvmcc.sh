@@ -7,7 +7,7 @@ fi
 bin=${CVM_BINDIR:-$root/bin}
 usage() {
     cat <<'HELP'
-Usage: cvmcc [options] input.c [more.c file.cvo ...]
+Usage: cvmcc [options] input.c [more.c module.bas file.cvo ...]
   -o FILE             output path (default a.cvm when linking)
   -g                  emit source metadata (-O0 or -O1), link a companion .cvmd
   -E                  preprocess one file (default stdout)
@@ -86,7 +86,7 @@ parse() {
         --standalone) standalone=yes;;
         -o*) [ -z "$output" ] || fail 'duplicate -o'; output=${arg#-o};;
         -*) fail "unknown option $arg (try --help)";;
-        *.c|*.cvo|*.cva)
+        *.c|*.bas|*.cvo|*.cva)
             n=$((n+1))
             printf '%s\n' "$arg" >> "$tmp/inputs"
             first=$arg;;
@@ -116,8 +116,8 @@ set --
 while IFS= read -r arg; do set -- "$@" "$arg"; done < "$tmp/ppargs"
 case "$mode" in
     -E) file=pre; output=${output:--};;
-    -S) file=tree; output=${output:-${first%.c}.tree};;
-    -c) file=1.cvo; output=${output:-${first%.c}.cvo};;
+    -S) file=tree; output=${output:-${first%.*}.tree};;
+    -c) file=1.cvo; output=${output:-${first%.*}.cvo};;
     -fsyntax-only) [ -z "$output" ] || fail '-o conflicts with -fsyntax-only';;
     link) file=image; output=${output:-a.cvm};;
 esac
@@ -133,6 +133,12 @@ while IFS= read -r input; do
     *.cvo|*.cva)
         [ "$mode" = link ] || fail "$mode requires a C source"
         cp "$input" "$tmp/$i.cvo";;
+    *.bas)
+        [ -z "$deps" ] || fail 'BASIC has no preprocessor dependencies'
+        case "$mode" in -S|-E) fail 'this stage requires C';; esac
+        omit=
+        [ "$link_sites" ] || omit=-fno-link-locations
+        stage "$bin/cvmbasic" $debug $omit "$opt" "$target" "$input" > "$tmp/$i.cvo";;
     *.c)
         stage "$bin/cvmpp" "$input" "$headers" "$tmp/locations" "$@" > "$tmp/pre"
         [ "$mode" != -E ] || continue
