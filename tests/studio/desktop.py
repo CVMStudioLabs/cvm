@@ -5,6 +5,7 @@ import sys
 import tempfile
 import time
 import tkinter as tk
+from unittest.mock import patch
 
 BIN = Path(sys.argv[1]).resolve()
 sys.path.insert(0, str(BIN))
@@ -98,9 +99,29 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     root = tk.Tk()
     root.report_callback_exception = lambda typ, exc, tb: sys.exit(str(exc))
     app = Desktop(root, load_theme(SDK/'themes/dark.json'))
+    assert workspace.fit_window('990x610+1800+100', 1280, 800) == '990x610'
+    assert workspace.fit_window('990x610-50+0', 1280, 800) == '990x610'
+    assert workspace.fit_window('990x610+20+30', 1280, 800) == '990x610+20+30'
+    assert workspace.fit_window('1920x1080', 1280, 800) == '1250x720'
+    assert workspace.fit_window(None, 1280, 800) == '1150x720'
+    root.geometry('925x580')
+    root.update()
+    workspace.remember(app)
+    window_file = workspace.user_directory()/'windows.json'
+    saved = workspace.read_state(window_file)
+    assert saved['geometry'].startswith('925x580') and not saved['maximized'], saved
+    reopened = tk.Toplevel(root)
+    restored = workspace.WindowSize(reopened, saved)
+    root.update()
+    assert (reopened.winfo_width(), reopened.winfo_height()) == (925, 580)
+    with patch.object(reopened, 'state', return_value='zoomed'):
+        restored.x11 = False
+        assert restored.snapshot() == dict(geometry=restored.normal, maximized=True)
+    with patch.object(reopened, 'state', return_value='iconic'):
+        assert restored.snapshot()['maximized']
+    reopened.destroy()
     # Old preferences have no folder key. Saving a new location takes
     # effect immediately and must not transfer a personal path on export.
-    from unittest.mock import patch
     private = workspace.user_directory()/'preferences.json'
     workspace.save_json(private, {'indent': 3, 'reopen': True})
     assert workspace.preferences()['startup'] == 'Restore workspace'
@@ -664,7 +685,6 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     command('unobserve')
     boxes = app.inspector.boxes
     assert boxes['frame'].size() and boxes['point'].size()
-    from unittest.mock import patch
     with patch('studio_debug.simpledialog.askstring', return_value='sample + 1556480'), \
          patch('studio_debug.simpledialog.askinteger', return_value=16):
         app.inspector.fixed_watch()
@@ -736,7 +756,6 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     assert not app.instruments.rows and app.instruments.pending[-1][1] == ['0 gpio 1']
     app.stop()
     wait(lambda: not app.job)
-    from unittest.mock import patch
     with patch('studio_session.user_directory', return_value=base/'user config'):
         desktop = new_project(base/'my program')
     (desktop.parent/'.cvmbench/theme.json').write_text('{"background":"#132432"}')
@@ -904,7 +923,7 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     app.editors[1].text.mark_set('insert','5.1')
     app.tabs.select(1)
     workspace.remember(app)
-    assert workspace.window_state(root)[0] == app.session.path
+    assert workspace.recent_projects(workspace.read_state(window_file))[0] == app.session.path
     app.load(desktop)
     app.load(base/'counter/project.json')
     assert app.editors[1].points == {4}
@@ -1076,7 +1095,7 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     app.paths.append(abandoned)
     with patch('studio_desktop.messagebox.askyesno', return_value=True):
         app.open_recent(abandoned)
-    assert abandoned not in workspace.window_state(root)
+    assert abandoned not in workspace.recent_projects(workspace.read_state(window_file))
     prefs = workspace.Preferences(app)
     settings_file = base/'portable.json'
     with patch('studio_workspace.filedialog.asksaveasfilename', return_value=str(settings_file)):

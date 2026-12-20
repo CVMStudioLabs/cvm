@@ -59,12 +59,10 @@ class Desktop(FileCommands):
         if icon.is_file() and sys.platform != 'darwin':
             self.icon = tk.PhotoImage(file=str(icon))
             root.iconphoto(True, self.icon)
-        root.geometry('%dx%d' % (min(1150, root.winfo_screenwidth()-30),
-                                 min(750, root.winfo_screenheight()-80)))
-        root.minsize(850, 560)
-        root.protocol('WM_DELETE_WINDOW', self.close)
-        self.paths = workspace.window_state(root)
         self.history = workspace.read_state(workspace.user_directory()/'windows.json')
+        self.window = workspace.WindowSize(root, self.history)
+        root.protocol('WM_DELETE_WINDOW', self.close)
+        self.paths = workspace.recent_projects(self.history)
         self.file_paths = workspace.paths(self.history.get('recent_files'))
         self.widgets()
         self.recent_menu()

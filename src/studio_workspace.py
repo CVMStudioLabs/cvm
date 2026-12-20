@@ -102,7 +102,7 @@ def standalone_location(editor):
 
 def remember(app):
     try:
-        state = dict(geometry=app.root.geometry(), panes=app.panes.choices, paths=list(map(str, app.paths)),
+        state = dict(app.window.snapshot(), panes=app.panes.choices, paths=list(map(str, app.paths)),
                      recent_files=list(map(str, app.file_paths)))
         if app.session:
             app.store_inputs()
@@ -219,13 +219,79 @@ def restore(app):
         app.center.sashpos(0, min(pos, max(90, app.center.winfo_height()-95)))
 
 
-def window_state(root):
-    state = read_state(user_directory()/'windows.json')
-    dims = re.fullmatch(r'(\d{3,4})x(\d{3,4})\+(\d{1,4})\+(\d{1,4})', str(state.get('geometry')))
-    if dims:
-        w, h, x, y = map(int, dims.groups())
-        if w+x <= root.winfo_screenwidth() and h+y <= root.winfo_screenheight():
-            root.geometry(dims.group())
+def fit_window(geometry, width, height):
+    """Keep the saved size even when a previous monitor is unavailable."""
+    match = re.fullmatch(r'([0-9]{3,5})x([0-9]{3,5})(?:([+-][0-9]{1,6})([+-][0-9]{1,6}))?',
+                         str(geometry))
+    if not match:
+        return f'{min(1150, width-30)}x{min(750, height-80)}'
+    w, h = map(int, match.group(1, 2))
+    if w > width:
+        w = width - 30
+    if h > height:
+        h = height - 80
+    size = f'{max(850, w)}x{max(560, h)}'
+    if match[3] and w >= 850 and h >= 560:
+        x, y = map(int, match.group(3, 4))
+        if 0 <= x <= width-w and 0 <= y <= height-h:
+            return f'{size}+{x}+{y}'
+    return size
+
+
+class WindowSize:
+    """Track the normal window separately from the maximized desktop."""
+    def __init__(self, root, state):
+        self.root = root
+        self.x11 = root.tk.call('tk', 'windowingsystem') == 'x11'
+        self.normal = fit_window(state.get('geometry'), root.winfo_screenwidth(),
+                                 root.winfo_screenheight())
+        self.maximized = state.get('maximized') is True
+        root.minsize(850, 560)
+        root.geometry(self.normal)
+        self.pending = None
+        root.bind('<Configure>', self.changed, add='+')
+        root.bind('<Destroy>', self.cancel, add='+')
+        if self.maximized:
+            root.after_idle(self.maximize)
+
+    def maximize(self):
+        try:
+            if self.x11:
+                self.root.attributes('-zoomed', True)
+            else:
+                self.root.state('zoomed')
+        except tk.TclError:
+            self.maximized = False
+
+    def cancel(self, event):
+        if event.widget is self.root and self.pending is not None:
+            self.root.after_cancel(self.pending)
+            self.pending = None
+
+    def changed(self, event):
+        if event.widget is self.root:
+            # X11 may deliver the new size before the maximized flag.
+            self.cancel(event)
+            self.pending = self.root.after(100, self.capture)
+
+    def capture(self):
+        self.pending = None
+        self.snapshot()
+
+    def snapshot(self):
+        root = self.root
+        if root.winfo_ismapped() and root.state() in ('normal', 'zoomed'):
+            try:
+                self.maximized = (bool(root.attributes('-zoomed')) if self.x11
+                                  else root.state() == 'zoomed')
+            except tk.TclError:
+                self.maximized = False
+            if not self.maximized and root.winfo_width() >= 850 and root.winfo_height() >= 560:
+                self.normal = root.geometry()
+        return dict(geometry=self.normal, maximized=self.maximized)
+
+
+def recent_projects(state):
     paths = state.get('paths')
     return [Path(p) for p in paths[:10] if isinstance(p, str) and Path(p).is_absolute()] if isinstance(paths, list) else []
 

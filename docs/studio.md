@@ -497,7 +497,11 @@ your theme file. Restore defaults resets these preferences when you save.
 Restart Studio to apply changes to the editor and shortcuts. Each shortcut must be unique.
 
 Studio stores preferences and recent paths in the user configuration
-directory. Window geometry is restored when it fits the current display.
+directory. Studio remembers the main window size even when you start on
+the Welcome screen. If you quit while maximized, Studio requests a maximized
+window on your next launch. Restoring the window brings back its previous
+size. When you change displays, Studio keeps dimensions that still fit
+and lets the desktop choose a new position if needed.
 Restoring a workspace is opt-in. When you switch projects or close
 Studio, the selected tab, editor divider, cursor positions and breakpoints
 are saved under the project's .cvmbench directory. Cursor and breakpoint
