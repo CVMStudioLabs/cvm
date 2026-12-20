@@ -114,7 +114,7 @@ def check(case, root):
         app.share(preview)
         assert Session(app.path).plan == app.plan
         clone = root/'clone'
-        shutil.copytree(folder, clone, ignore=shutil.ignore_patterns('.cvmbench'))
+        shutil.copytree(folder, clone, ignore=shutil.ignore_patterns('.cvmstudio'))
         other = Session(clone/app.path.name)
         assert other.plan.build_type == 'Debug'
         assert other.execute('run') == 'Guest exit 0', other.build
@@ -347,9 +347,9 @@ def check(case, root):
         home = root/'home'
         with patch('pathlib.Path.home', return_value=home), patch('sys.platform', 'linux'):
             first = Session(new_project(root/'first'))
-            defaults = home/'.config/cvmbench/settings.json'
+            defaults = home/'.config/cvmstudio/settings.json'
             assert first.plan.desktop and defaults.is_file()
-            assert first.local == root/'first/.cvmbench/settings.json'
+            assert first.local == root/'first/.cvmstudio/settings.json'
             defaults.write_text('{"build_type":"Release","board":"sim-pico2"}')
             second = Session(new_project(root/'second'))
             assert second.plan.build_type == 'Release'

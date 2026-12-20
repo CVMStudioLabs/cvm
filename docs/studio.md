@@ -474,7 +474,7 @@ folder. **Close project** closes its members and keeps unrelated tabs open.
 ### Move or share a project
 
 Save all files and close Studio. Move the entire folder, including the
-hidden `.cvmbench` directory if you want the local settings, layout and
+hidden `.cvmstudio` directory if you want the local settings, layout and
 breakpoints. Open the moved `project.json` and choose **Build → Rebuild**
 to refresh source locations. Remove the old entry under **File → Open recent**.
 Source, header, library and trace paths in the manifest are relative.
@@ -504,7 +504,7 @@ size. When you change displays, Studio keeps dimensions that still fit
 and lets the desktop choose a new position if needed.
 Restoring a workspace is opt-in. When you switch projects or close
 Studio, the selected tab, editor divider, cursor positions and breakpoints
-are saved under the project's .cvmbench directory. Cursor and breakpoint
+are saved under the project's .cvmstudio directory. Cursor and breakpoint
 positions are restored only when the source content still matches.
 
 ### Default project folder
@@ -546,8 +546,8 @@ recent paths, project files and theme color definitions stay separate.
 
 The Tk desktop reads [light.json](../themes/light.json) as its default
 palette. Add `theme.json` to the [user directory](#configuration-locations)
-and restart Studio. On Linux this is `~/.config/cvmbench/theme.json`.
-A project can override individual colors in `.cvmbench/theme.json`.
+and restart Studio. On Linux this is `~/.config/cvmstudio/theme.json`.
+A project can override individual colors in `.cvmstudio/theme.json`.
 Reopen the project to pick up local theme changes. Returning to a
 different project restores its palette. A minimal example follows.
 
@@ -916,7 +916,7 @@ Use a breakpoint in the loop to inspect intermediate states.
    the five readings with your debug session.
 7. To share the experiment, choose **Project → Save shared project
    configuration**, review and save. Copy the project folder without
-   `.cvmbench` or build outputs and run the copy. To repeat the tutorial
+   `.cvmstudio` or build outputs and run the copy. To repeat the tutorial
    from the beginning, select `thermometer.trace` again.
 
 ### Record and replay input
@@ -1224,7 +1224,7 @@ and verifies the image.
 session with Stop, then use Project → Open project or File → Open recent. Pause keeps the session active.
 
 **Can I keep personal settings out of version control?** Yes. Share
-`project.json` and project files. Keep `.cvmbench` private. See
+`project.json` and project files. Keep `.cvmstudio` private. See
 [configuration locations](#configuration-locations) for the override rules.
 
 **How can I return to the shipped example?** Create another copy from the
@@ -1237,9 +1237,18 @@ The user directory depends on the operating system.
 
 | Operating system | New project defaults |
 | --- | --- |
-| Linux | `~/.config/cvmbench/` |
-| Windows | `%APPDATA%\cvmbench` |
-| macOS | `~/Library/Application Support/cvmbench/` |
+| Linux | `~/.config/cvmstudio/` |
+| Windows | `%APPDATA%\cvmstudio` |
+| macOS | `~/Library/Application Support/cvmstudio/` |
+
+**Upgrading from an earlier version.** Close older copies of Studio first.
+On first use the tools rename the previous user directory from `cvmbench`
+to `cvmstudio` in the same location. Opening a project moves its
+`.cvmbench` directory to `.cvmstudio` in the same way. This preserves
+preferences, themes, installed packages and recovery files. If both names
+exist, the new one wins and the old directory stays untouched. Studio
+skips symbolic links at the old location. Keep both directory names out
+of version control. Older releases continue to use the old names.
 
 **User defaults.** Choose **Project → New project** with the suggested target and build type or use
 `bin/cvmstudio --new project "my program"`. On first use Studio creates
@@ -1264,11 +1273,11 @@ The desktop and hello templates use their own targets. Bundled examples
 retain their own known working configurations.
 
 **Current project.** The defaults starter copies user settings to
-`.cvmbench/settings.json` beside `project.json`. Changing user defaults
+`.cvmstudio/settings.json` beside `project.json`. Changing user defaults
 later has no effect on existing builds. The target and build type selectors,
 and the settings dialog update this local file.
 The CLI reads it too. A manifest with a different name such as
-`weather.json` uses `.cvmbench/weather.json.settings.json` so multiple
+`weather.json` uses `.cvmstudio/weather.json.settings.json` so multiple
 projects in one directory stay independent.
 
 `project.json` remains the shared project definition. It owns the primary
