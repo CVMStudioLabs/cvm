@@ -12,7 +12,7 @@ import time
 import subprocess
 import tempfile
 
-from cvmproject import (BIN, SDK, catalog, local_settings, merge_settings, project,
+from cvmproject import (BIN, SDK, SOURCES, catalog, local_settings, merge_settings, project,
                         project_data, read_settings, render_oled, require, user_directory,
                         validate_project)
 
@@ -33,6 +33,9 @@ EXAMPLES = {
     'parts': ('Desktop VM: parts shopping list', 'desktop/parts/project.json'),
     'maze': ('Desktop VM: shortest path', 'desktop/maze/project.json'),
 }
+
+if '.bas' in SOURCES and (SDK/'examples/basic/project.json').is_file():
+    EXAMPLES['basic'] = ('BASIC and C functions', 'basic/project.json')
 
 
 def save_json(path, data):
@@ -384,8 +387,8 @@ class Session(Documents):
                     'Choose a new filename: ' + name)
             require(path not in [b.path for b in self.buffers + self.documents], 'Already open')
             if member:
-                require(path.suffix in ('.c', '.h'), 'Only C files and headers are project members')
-                key = 'sources' if path.suffix == '.c' else 'headers'
+                require(path.suffix in SOURCES + ('.h',), 'Only supported sources and headers are project members')
+                key = 'sources' if path.suffix in SOURCES else 'headers'
                 data.setdefault('build', {}).setdefault(key, []).append(name)
             paths.append(path)
         created = []
@@ -414,12 +417,12 @@ class Session(Documents):
         old = path.resolve()
         new = destination.resolve() if destination else old
         require(root in old.parents and root in new.parents, 'Choose a file in this project')
-        require(old.suffix in ('.c', '.h') and old.suffix == new.suffix,
-                'Use a .c or .h file and keep its extension')
+        require(old.suffix in SOURCES + ('.h',) and old.suffix == new.suffix,
+                'Use a supported source or header and keep its extension')
         require(not path.is_symlink() and not (destination and destination.is_symlink()),
                 'Choose a regular file')
         data = json.loads(self.manifest.saved)
-        key = 'sources' if old.suffix == '.c' else 'headers'
+        key = 'sources' if old.suffix in SOURCES else 'headers'
         names = data.setdefault('build', {}).setdefault(key, [])
         relative = new.relative_to(root).as_posix()
         files = self.plan.sources + self.plan.headers
@@ -678,23 +681,23 @@ def import_project(folder, sources):
     """Stage an independent desktop project from named UTF-8 source snapshots."""
     require(sources and not folder.exists(), 'Choose sources and a new project directory')
     seen = set()
-    files = {'.c': [], '.h': []}
+    files = {'sources': [], '.h': []}
     folder.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=folder.parent) as work:
         root = Path(work)/'project'
         root.mkdir()
         for name, content in sources:
             suffix = Path(name).suffix
-            require(Path(name).name == name and suffix in files, 'Choose C sources and headers')
+            require(Path(name).name == name and suffix in SOURCES + ('.h',), 'Choose sources and headers')
             require(name.casefold() not in seen, 'Duplicate filename: ' + name)
             seen.add(name.casefold())
-            files[suffix].append(name)
+            files['.h' if suffix == '.h' else 'sources'].append(name)
             content.decode('utf-8')
             (root/name).write_bytes(content)
-        require(files['.c'], 'Include at least one .c source')
-        data = dict(schema=1, board='vm', source=files['.c'][0], devices={},
+        require(files['sources'], 'Include at least one source')
+        data = dict(schema=1, board='vm', source=files['sources'][0], devices={},
                     requires=[], pins=[], trace=None, build_type='Debug',
-                    build=dict(sources=files['.c'][1:], headers=files['.h']))
+                    build=dict(sources=files['sources'][1:], headers=files['.h']))
         save_json(root/'project.json', data)
         Session(root/'project.json')
         root.rename(folder)

@@ -183,3 +183,30 @@ and device starters, detects dependencies in an edited source, steps over
 a sensor read, disconnects the device, exports a trace and runs a clean
 copy of the shared project. Packaging CI runs the exercise against the installed SDK on Linux, Windows and macOS. Repeat the Help tutorial on native window
 systems to check keyboard focus, sizing and platform file dialogs.
+
+## Select a separate toolchain
+
+Use `python3 src/cvmstudio.py --sdk "/path/to/SDK" --capabilities` to
+inspect an installed prefix, or point to a checkout with a complete build.
+Remove `--capabilities` to launch Studio. The prefix contains bin and lib.
+An explicit `--sdk` overrides the absolute environment variable
+`CVM_SDK_ROOT`. Without either, Studio uses its bundled or adjacent SDK.
+Only select a trusted installation. The SDK supplies executable programs.
+
+The installed `share/cvm/sdk.json` declares the guest ABI, register IR,
+object, image and debugger formats. Studio intersects language IDs with
+its known adapters and the tools present in bin. Unrecognized languages
+cannot supply command names. The original 0.1.0 SDK predates the
+manifest and is treated as C only. Existing projects need no migration.
+The SDK version refers to the selected tools. Use `--self-test` with a
+display to exercise compilation, simulation, execution and debugging.
+
+### Mixed projects
+
+With a BASIC-capable SDK, use File → Open examples → Desktop VM → basic.
+The example uses a BASIC main, a C helper and the guest library. Use Debug
+to step between languages. File → New BASIC file creates a standalone
+program or a module in an open project. A schema 1 manifest specifies
+the language of each source by its extension. A project cannot select an
+SDK, executable or shell command. Syntax highlighting and debugger
+expressions still use C conventions. See [the supported dialect](front-ends.md).

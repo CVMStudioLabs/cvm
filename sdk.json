@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "abi": 1,
+  "ir": 1,
+  "objects": ["CVO1", "CVO2"],
+  "images": ["CVM1", "CVM2"],
+  "debug_map": "CVMD1",
+  "remote": "DBG1",
+  "languages": ["c", "basic"]
+}

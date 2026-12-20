@@ -7,6 +7,8 @@ import tempfile
 
 BIN = (Path(sys.executable).parent/'sdk/bin' if getattr(sys, 'frozen', False)
        else Path(__file__).resolve().parent)
+if getattr(sys, 'frozen', False) and os.getenv('CVM_SDK_ROOT'):
+    BIN = Path(os.environ['CVM_SDK_ROOT'])/'bin'
 ROOT = BIN.parent
 SDK = ROOT / 'share/cvm' if (ROOT / 'share/cvm').is_dir() else ROOT
 

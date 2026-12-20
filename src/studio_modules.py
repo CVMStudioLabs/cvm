@@ -2,7 +2,7 @@
 import re
 import tkinter as tk
 from tkinter import messagebox, ttk
-from cvmproject import user_directory, require
+from cvmproject import user_directory, require, SOURCES
 
 
 def module_files(name, kind, comments, guards):
@@ -10,6 +10,10 @@ def module_files(name, kind, comments, guards):
     stem = re.sub(r'\.[ch]$', '', name.strip())
     require(re.fullmatch(r'[A-Za-z][A-Za-z0-9_-]*', stem), 'Start with a letter and use letters, digits, - or _.')
     guard = stem.upper().replace('-', '_') + '_H'
+    if kind == 'BASIC source':
+        require('.bas' in SOURCES and re.fullmatch(r'[a-zA-Z][A-Za-z0-9_]*', stem),
+                'Choose a BASIC function name with letters, numbers and underscores')
+        return {stem+'.bas': 'FUNCTION '+stem+'()\n    RETURN 0\nEND FUNCTION\n'}
     files = {}
     for suffix in {'C source': ['c'], 'C header': ['h'], 'Source and header': ['h', 'c'],
                    'Text file': ['txt']}[kind]:
@@ -53,7 +57,8 @@ class NewModule(tk.Toplevel):
         entry = ttk.Entry(form, width=40, textvariable=self.name)
         entry.pack(fill='x', pady=6)
         ttk.Combobox(form, state='readonly', textvariable=self.kind,
-                     values=('C source', 'C header', 'Source and header', 'Text file')).pack(fill='x')
+                     values=('C source', 'C header', 'Source and header', 'Text file') +
+                     (('BASIC source',) if '.bas' in SOURCES else ())).pack(fill='x')
         self.options = []
         for label, var in [('Add to current project', self.member),
                            ('Generate Doxygen comments', self.comments),
@@ -74,7 +79,7 @@ class NewModule(tk.Toplevel):
         text = self.kind.get() == 'Text file'
         self.member.set(not text)
         for index, box in enumerate(self.options):
-            disabled = text or (index == 2 and self.kind.get() == 'C source')
+            disabled = text or (index > 0 and self.kind.get() == 'BASIC source') or (index == 2 and self.kind.get() == 'C source')
             box.configure(state='disabled' if disabled else 'normal')
 
     def create(self):

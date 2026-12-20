@@ -1382,3 +1382,17 @@ files and writable folders. This stays offline. Use **Copy diagnostic report**
 for a summary of your environment. For an incomplete download, extract the
 whole package again into a fresh folder. If the launcher itself cannot start,
 use the [installation troubleshooting guide](install.md#troubleshooting).
+
+## Using a separate SDK and mixing languages
+
+The standard install is self-contained. To select a separate trusted SDK
+for one session, start `cvmstudio --sdk "/path/to/SDK"`. The path points
+to the directory containing bin and lib. Add `--capabilities` to inspect
+available languages without opening a window.
+
+With a BASIC-capable SDK choose **File → Open examples → Desktop VM → basic**.
+Run the example to print 42. In Debug, step into shift.c and then back
+into the BASIC function. **File → New BASIC file** starts a program
+outside a project or creates a module inside one. The file extension
+selects the compiler. See [the integer BASIC guide](front-ends.md) for
+the supported statements and limits.

@@ -1,15 +1,16 @@
 """File commands shared by standalone and project workspaces."""
+from cvmproject import SOURCE_FILTER
 from pathlib import Path
 import re
 import tempfile
-from cvmproject import read_settings
+from cvmproject import read_settings, SOURCES
 from tkinter import filedialog, messagebox
 
 import studio_editing as editing
 import studio_workspace as workspace
 from studio_session import Buffer, Documents, SingleFile, local_includes, include_dirs
 
-TYPES = [('C sources and headers', '*.c *.h'), ('All files', '*')]
+TYPES = [('Sources and headers', SOURCE_FILTER), ('All files', '*')]
 
 
 def edited_includes(context, documents):
@@ -60,8 +61,8 @@ class FileCommands:
             self.serial = 0
 
     def single_file(self, buf):
-        if buf.path.suffix != '.c':
-            self.status.set('Select a .c source file to build')
+        if buf.path.suffix not in SOURCES:
+            self.status.set('Select a source file to build')
             return
         self.ensure_workspace()
         try:
@@ -143,7 +144,7 @@ class FileCommands:
             return
         if self.session and self.session.project:
             from studio_modules import NewModule
-            return NewModule(self, 'C header' if suffix == '.h' else 'C source')
+            return NewModule(self, {'.h': 'C header', '.bas': 'BASIC source'}.get(suffix, 'C source'))
         self.new_file(suffix)
 
     def new_file(self, suffix='.c', blank=False):
@@ -156,7 +157,10 @@ class FileCommands:
         buf = Buffer(path)
         buf.untitled = True
         try:
-            text, cursor = ('', '1.0') if blank or suffix == '.h' else self.starter()
+            if suffix == '.bas' and not blank:
+                text, cursor = 'FUNCTION main()\n    PRINT 6 * 7\n    RETURN 0\nEND FUNCTION\n', '2.10'
+            else:
+                text, cursor = ('', '1.0') if blank or suffix == '.h' else self.starter()
         except (OSError, UnicodeError) as error:
             messagebox.showwarning('Custom template', str(error) + '\nStarting with an empty file.')
             text, cursor = '', '1.0'
@@ -283,8 +287,8 @@ class FileCommands:
         if self.job or not self.editors:
             return
         buf = self.editors[self.tabs.index('current')].buf
-        if buf.path.suffix != '.c':
-            self.status.set('Select a C source to create a project')
+        if buf.path.suffix not in SOURCES:
+            self.status.set('Select a source to create a project')
             return
         if re.search(r'^[ \t]*#[ \t]*include\s*"', buf.text, re.M):
             if not messagebox.askokcancel('Local includes',
@@ -299,7 +303,7 @@ class FileCommands:
             content = buf.text.replace('\n', buf.eol).encode('utf-8')
             if not self.confirm(exclude=buf):
                 return
-            path = import_project(Path(name), [('main.c' if buf.untitled else buf.path.name, content)])
+            path = import_project(Path(name), [('main'+buf.path.suffix if buf.untitled else buf.path.name, content)])
             self.load(path, confirmed=True)
         except (OSError, ValueError) as error:
             messagebox.showerror('Create project from file', str(error))
