@@ -6,11 +6,11 @@ packages include the toolchain, examples and offline help. CVM is released
 under the [MIT License](LICENSE).
 
 **[Download releases](https://github.com/embedded-vm/cvm/releases)** ·
-**[Development builds](docs/install.md#before-the-first-release)** ·
+**[Development builds](docs/install.md#development-builds)** ·
 **[Install Studio](docs/install.md)** · **[First launch](docs/studio.md#first-launch)**
 
-If no releases are listed yet, use the development build instructions.
-Development packages are unsigned by a publisher.
+Use a release for everyday work. Development builds preview upcoming changes.
+Version 0.1.0 and development builds lack publisher signatures and Apple notarization.
 
 | Platform | Start here | Portable alternative |
 | --- | --- | --- |
