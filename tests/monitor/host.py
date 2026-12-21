@@ -49,5 +49,27 @@ with tempfile.TemporaryDirectory() as work:
         stream = b"xmodem a 96\n" + frame[:-2] + bytes(2) + frame * 2 + b"\x04verify a\n"
         reply = subprocess.check_output([exe, "--batch"], input=stream, cwd=work, timeout=4)
         assert reply == b"C\x15\x06\x06\x06OK\nOK\n", reply
+    elif case in ("run", "trap", "loop", "console", "boot"):
+        Path(work, "app").write_bytes(sample)
+        prefix = "load demo app\nrun demo\n"
+        if case == "run":
+            result = shell(prefix + "status\nrestart\nstatus\n")
+            assert result.count("result=42") == 2, result
+        if case == "trap":
+            Path(work, "bad").write_bytes(image((11, 0, 1, 2)))
+            result = shell("load bad bad\nrun bad\nstatus\n" + prefix + "status\n")
+            assert "trapped" in result and "result=42" in result, result
+        if case == "loop":
+            Path(work, "app").write_bytes(image((32, 0, 1, 0), (27, 2, 0, 0)))
+            result = shell(prefix + "pause\nstatus\ndelete demo\ncontinue\nstop\nstatus\n")
+            assert "paused" in result and "ERR" in result and "stopped" in result, result
+        if case == "console":
+            Path(work, "app").write_bytes(image((33, 0, 0, 0), (32, 1, 0, 0), (31, 0, 0, 0)))
+            assert "DATA ff" in shell("input ff\n" + prefix + "read\n")
+        if case == "boot":
+            args = ("--flash", "bank")
+            shell("load demo app\nautorun demo\n", *args)
+            assert "result=42" in shell("status\n", *args)
+            assert "idle" in shell("status\n", *args, "--recovery")
     else:
         raise ValueError(case)
