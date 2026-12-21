@@ -7,42 +7,55 @@
 #include <io.h>
 #endif
 
-#include "loader.h"
+#include "poll.h"
+#include "session.h"
 #define IS(s) (!strcmp(v[0], s))
 static int prompt = 1;
-static int dispatch(void *ctx, int n, char **v) {
-  (void)ctx;
-  if (n == 1 && IS("QUIT"))
-    return MON_QUIT;
+/** Format only fixed messages, checked names and machine words. */
+static const char *request(int n, char **v) {
+  strcpy(response, "OK");
   if (n == 1 && IS("HELP"))
-    puts(
-        "HELP INFO MEM LOAD XMODEM VERIFY BEGIN WRITE COMMIT CANCEL DIR DELETE "
-        "AUTORUN QUIT");
+    strcpy(response, "HELP INFO MEM DEVICES LOAD XMODEM VERIFY BEGIN WRITE "
+                     "COMMIT CANCEL DIR DELETE AUTORUN RUN STATUS STOP PAUSE "
+                     "CONTINUE RESET RESTART REBOOT INPUT READ CONSOLE QUIT");
   else if (n == 1 && IS("INFO"))
-    printf("CVM %s hosted CVM1 CVM2 max_image=%lu\n", CVM_VERSION,
-           (unsigned long)LIMIT);
+    sprintf(response, "CVM %s hosted CVM1 CVM2 max_image=%lu", CVM_VERSION,
+            (unsigned long)LIMIT);
   else if (n == 1 && IS("MEM"))
-    printf("ram=%u registers=%u frames=%u\n", RAM, REGISTERS, FRAMES);
+    sprintf(response, "ram=%u registers=%u frames=%u", RAM, REGISTERS, FRAMES);
   else if (n == 1 && IS("DIR")) {
     int i;
+    response[0] = 0;
     for (i = 0; i < SLOTS; i++) {
       Slot *slot = &store.slots[i];
       if (slot->length)
-        printf("%s %lu%s\n", slot->name, (unsigned long)slot->length,
-               store.boot == (unsigned)i + 1 ? " autorun" : "");
+        sprintf(response + strlen(response), "%s %lu%s\n", slot->name,
+                (unsigned long)slot->length,
+                store.boot == (unsigned)i + 1 ? " autorun" : "");
     }
-    puts("END");
-  } else if (n == 2 && (IS("DELETE") || IS("AUTORUN"))) {
-    if (!slot_change(&store, v[1], IS("DELETE")))
-      return MON_BAD;
-    puts("OK");
-  } else {
-    const char *error = transfer(n, v);
-    if (error)
-      printf("ERR %s\n", error);
-    else
-      puts("OK");
-  }
+    strcat(response, "END");
+  } else if (IS("DELETE") || IS("AUTORUN")) {
+    if (active() || n != 2 || !slot_change(&store, v[1], IS("DELETE")))
+      return "cannot update directory";
+  } else if (IS("LOAD") || IS("XMODEM") || IS("VERIFY") || IS("BEGIN") ||
+             IS("WRITE") || IS("COMMIT") || IS("CANCEL")) {
+    if (active())
+      return "stop guest first";
+    return transfer(n, v);
+  } else
+    return control(n, v);
+  return NULL;
+}
+static int dispatch(void *ctx, int n, char **v) {
+  const char *error;
+  (void)ctx;
+  if (n == 1 && IS("QUIT"))
+    return MON_QUIT;
+  error = request(n, v);
+  if (error)
+    printf("ERR %s\n", error);
+  else
+    puts(response);
   return MON_OK;
 }
 static void ready(void) {
@@ -55,7 +68,7 @@ int main(int argc, char **argv) {
   char *defaults[] = {"--target", "sim-pico2", NULL};
   int j = 0;
   Monitor m = {0};
-  int c, rc, i;
+  int c, rc, i, recovery = 0;
   const char *file = NULL;
 #ifdef _WIN32
   _setmode(_fileno(stdin), _O_BINARY);
@@ -64,12 +77,14 @@ int main(int argc, char **argv) {
   if (version_requested(argc, argv))
     return 0;
   for (i = 1; i < argc; i++) {
-    if (!strcmp(argv[i], "--batch"))
+    if (!strcmp(argv[i], "--recovery"))
+      recovery = 1;
+    else if (!strcmp(argv[i], "--batch"))
       prompt = 0;
     else if (!strcmp(argv[i], "--flash") && i + 1 < argc)
       file = argv[++i];
     else {
-      fputs("usage: cvmmon [--batch] [--flash FILE]\n", stderr);
+      fputs("usage: cvmmon [--batch] [--flash FILE] [--recovery]\n", stderr);
       return 2;
     }
   }
@@ -88,15 +103,29 @@ int main(int argc, char **argv) {
   m.dispatch = dispatch;
   if (prompt)
     puts("CVM hosted monitor " CVM_VERSION " | HELP for commands");
+  setvbuf(stdin, NULL, _IONBF, 0);
+  if (store.boot && !recovery) {
+    const char *error = start_guest(store.slots[store.boot - 1].name);
+    if (error)
+      fprintf(stderr, "autorun: %s\n", error);
+    tick();
+  }
   ready();
-  while ((c = getchar()) != EOF) {
+  for (;;) {
+    while (running && !waiting())
+      tick();
+    c = getchar();
+    if (c == EOF)
+      break;
     rc = mon_feed(&m, c);
     if (rc == MON_QUIT)
       break;
     if (rc == MON_BAD)
       puts("ERR invalid command or arguments");
-    if (c == '\n' || c == '\r')
+    if (c == '\n' || c == '\r') {
+      tick();
       ready();
+    }
   }
   return ferror(stdin) || ferror(stdout) ? 1 : 0;
 }

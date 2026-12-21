@@ -453,7 +453,7 @@ add_executable(monitor_parser monitor/parser.c)
 target_link_libraries(monitor_parser PRIVATE cvm_monitor)
 add_test(NAME monitor.parser COMMAND monitor_parser)
 if(Python3_Interpreter_FOUND AND NOT CMAKE_CROSSCOMPILING)
-  foreach(scenario shell bad_line xmodem load upload partial flash)
+  foreach(scenario shell bad_line run trap loop console boot xmodem load upload partial flash)
     add_test(NAME monitor.${scenario} COMMAND "${Python3_EXECUTABLE}"
       "${CMAKE_CURRENT_SOURCE_DIR}/monitor/host.py" $<TARGET_FILE:cvmmon> ${scenario})
     set_tests_properties(monitor.${scenario} PROPERTIES TIMEOUT 15 LABELS monitor)

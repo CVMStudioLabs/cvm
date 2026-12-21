@@ -67,7 +67,7 @@ add_library(cvm_sim STATIC src/sim/i2c.c src/sim/tmp102.c src/sim/emc2101.c src/
 add_dependencies(cvm_sim output_dirs)
 target_include_directories(cvm_sim PUBLIC src)
 
-add_executable(cvmmon src/monitor/hosted.c src/monitor/store.c src/monitor/loader.c)
+add_executable(cvmmon src/monitor/hosted.c src/monitor/store.c src/monitor/loader.c src/monitor/session.c)
 target_link_libraries(cvmmon PRIVATE cvm_monitor)
 install(TARGETS cvmmon RUNTIME DESTINATION bin)
 add_executable(cvmagent src/agent.c src/debugger/agent.c)

@@ -54,3 +54,36 @@ in order (up to 256 bytes per line), then `COMMIT`. Numbers are unsigned
 decimal. Use the 32-bit FNV-1a image fingerprint from checksum.h. CANCEL or
 disconnect discards staging. A failed commit leaves the existing app intact.
 The fingerprint detects accidental changes and does not authenticate a guest.
+
+## Execution and console
+
+From the checkout root, try the following after building the suite.
+
+```sh
+bin/cvmcc examples/counter/main.c examples/counter/counter.c -o build/demo.cvm
+bin/cvmmon --flash build/board.flash
+```
+
+```text
+LOAD demo build/demo.cvm
+RUN demo
+STATUS
+CONSOLE
+AUTORUN demo
+QUIT
+```
+
+RUN verifies and starts a fresh guest. STATUS reports its name, state, PC,
+result, unread and dropped byte counts, and any trap. Use PAUSE, CONTINUE
+and STOP during execution. RESTART runs the last selected name again.
+RESET clears execution and console state. REBOOT also tries the startup
+selection. Use `--recovery` to bypass automatic launch at process startup.
+DEVICES describes the simulated peripherals. Stop before modifying slots.
+
+The adapter checks for commands between slices of at most 256 instructions.
+A slice cannot preempt a native callback. Disconnect ends the session.
+Use `INPUT 410a` before RUN to queue A and newline. Empty input returns EOF.
+Up to 512 input bytes and 4096 output bytes fit. Excess output returns a
+write error and increments the drop count. CONSOLE drains the raw output
+then prints OK. READ drains up to 256 bytes encoded as hexadecimal.
+A new run discards unread output. No guest callback waits for a terminal.

@@ -1,0 +1,131 @@
+/** @file Run guests between requests. Never block a VM callback on a terminal.
+ */
+#include "session.h"
+#include <string.h>
+#define IS(s) (!strcmp(v[0], s))
+char response[RESPONSE];
+static CvmState state;
+static char selected[NAME_BYTES];
+static unsigned char input[512], output[4096];
+static unsigned in_count, out_count;
+static Word dropped;
+static int paused;
+int running;
+static const char *reason = "idle";
+
+static int read_byte(void *ctx) {
+  int c;
+  (void)ctx;
+  if (!in_count)
+    return -1;
+  c = input[0];
+  memmove(input, input + 1, --in_count);
+  return c;
+}
+static int write_byte(int c, void *ctx) {
+  (void)ctx;
+  if (out_count == sizeof output) {
+    dropped++;
+    return -1;
+  }
+  output[out_count++] = (unsigned char)c;
+  return c;
+}
+int active(void) { return paused || running; }
+void session_reset(void) {
+  running = paused = 0;
+  reason = "idle";
+  vm.result = 0;
+  selected[0] = 0;
+  in_count = out_count = 0;
+  dropped = 0;
+  sim_reset(&sim);
+  memset(&state, 0, sizeof state);
+}
+const char *start_guest(const char *name) {
+  int i = slot_number(&store, name);
+  const char *error;
+  if (i < 0)
+    return "unknown application";
+  sim_reset(&sim);
+  vm.input = read_byte;
+  vm.output = write_byte;
+  vm.context = NULL;
+  memset(vm.memory, 0, vm.memory_size);
+  vm.result = 0;
+  out_count = 0;
+  dropped = 0;
+  error = prepare(&state, &store.slots[i]);
+  if (error) {
+    session_reset();
+    return error;
+  }
+  strcpy(selected, store.slots[i].name);
+  running = 1;
+  paused = 0;
+  reason = "running";
+  return NULL;
+}
+void tick(void) {
+  if (running && cvm_slice(&state, 256, NULL) != CVM_READY) {
+    running = 0;
+    in_count = 0;
+    reason = state.status == CVM_HALTED ? "halted" : "trapped";
+  }
+}
+static void drain(int raw) {
+  unsigned i, n = out_count > 256 ? 256 : out_count;
+  if (raw) {
+    if (out_count)
+      fwrite(output, 1, out_count, stdout);
+    out_count = 0;
+  } else {
+    strcpy(response, "DATA ");
+    for (i = 0; i < n; i++)
+      sprintf(response + 5 + 2 * i, "%02x", (unsigned)output[i]);
+    out_count -= n;
+    memmove(output, output + n, out_count);
+  }
+}
+const char *control(int n, char **v) {
+  if (n == 1 && IS("STATUS")) {
+    sprintf(response, "%s app=%s pc=%lu result=%lu pending=%u dropped=%lu %s",
+            reason, selected[0] ? selected : "-", (unsigned long)state.pc,
+            (unsigned long)vm.result, out_count, (unsigned long)dropped,
+            state.error ? state.error : "");
+  } else if (n == 1 && IS("DEVICES")) {
+    strcpy(response, "sim-pico2 GP25 TMP102@48 SSD1306@3c");
+  } else if (n == 1 && (IS("READ") || IS("CONSOLE"))) {
+    drain(IS("CONSOLE"));
+  } else if (n == 2 && IS("INPUT")) {
+    int count = unhex(v[1], input + in_count, sizeof input - in_count);
+    if (count < 1)
+      return "invalid input or queue full";
+    in_count += count;
+  } else if (n == 1 && (IS("RESET") || IS("REBOOT"))) {
+    session_reset();
+    if (IS("REBOOT") && store.boot)
+      return start_guest(store.slots[store.boot - 1].name);
+  } else if (n == 1 && IS("STOP") && active()) {
+    paused = running = 0;
+    in_count = 0;
+    reason = "stopped";
+    sim_reset(&sim);
+  } else if (n == 1 && IS("PAUSE") && running) {
+    paused = 1;
+    running = 0;
+    reason = "paused";
+  } else if (n == 1 && IS("CONTINUE") && paused) {
+    paused = 0;
+    running = 1;
+    reason = "running";
+  } else if (n == 1 && IS("RESTART") && selected[0]) {
+    running = paused = 0;
+    in_count = 0;
+    return start_guest(selected);
+  } else if (n == 2 && IS("RUN") && !active())
+    return start_guest(v[1]);
+  else
+    return "invalid command or state";
+  return NULL;
+}
