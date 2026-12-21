@@ -6,7 +6,8 @@
 #define RAM 131072u
 #define REGISTERS 2048u
 #define FRAMES 256u
-#define LIMIT 131072u
+#include "store.h"
+static Store store;
 #define IS(s) (!strcmp(v[0], s))
 static int prompt = 1;
 static int dispatch(void *ctx, int n, char **v) {
@@ -14,13 +15,26 @@ static int dispatch(void *ctx, int n, char **v) {
   if (n == 1 && IS("QUIT"))
     return MON_QUIT;
   if (n == 1 && IS("HELP"))
-    puts("HELP INFO MEM QUIT");
+    puts("HELP INFO MEM DIR DELETE AUTORUN QUIT");
   else if (n == 1 && IS("INFO"))
     printf("CVM %s hosted CVM1 CVM2 max_image=%lu\n", CVM_VERSION,
            (unsigned long)LIMIT);
   else if (n == 1 && IS("MEM"))
     printf("ram=%u registers=%u frames=%u\n", RAM, REGISTERS, FRAMES);
-  else
+  else if (n == 1 && IS("DIR")) {
+    int i;
+    for (i = 0; i < SLOTS; i++) {
+      Slot *slot = &store.slots[i];
+      if (slot->length)
+        printf("%s %lu%s\n", slot->name, (unsigned long)slot->length,
+               store.boot == (unsigned)i + 1 ? " autorun" : "");
+    }
+    puts("END");
+  } else if (n == 2 && (IS("DELETE") || IS("AUTORUN"))) {
+    if (!slot_change(&store, v[1], IS("DELETE")))
+      return MON_BAD;
+    puts("OK");
+  } else
     return MON_BAD;
   return MON_OK;
 }
@@ -31,13 +45,22 @@ static void ready(void) {
 }
 int main(int argc, char **argv) {
   Monitor m = {0};
-  int c, rc;
+  int c, rc, i;
+  const char *file = NULL;
   if (version_requested(argc, argv))
     return 0;
-  if (argc == 2 && !strcmp(argv[1], "--batch"))
-    prompt = 0;
-  else if (argc != 1) {
-    fputs("usage: cvmmon [--batch]\n", stderr);
+  for (i = 1; i < argc; i++) {
+    if (!strcmp(argv[i], "--batch"))
+      prompt = 0;
+    else if (!strcmp(argv[i], "--flash") && i + 1 < argc)
+      file = argv[++i];
+    else {
+      fputs("usage: cvmmon [--batch] [--flash FILE]\n", stderr);
+      return 2;
+    }
+  }
+  if (!store_open(file, &store)) {
+    fputs("flash busy, unreadable or corrupt\n", stderr);
     return 2;
   }
   m.dispatch = dispatch;
