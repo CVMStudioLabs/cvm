@@ -102,6 +102,7 @@ with tempfile.TemporaryDirectory() as work:
             return subprocess.check_output([*ctl, *args], cwd=work, timeout=4)
         assert invoke("upload", "two words.cvm", "demo").strip() == b"demo"
         assert invoke("list").startswith(b"demo 96")
+        assert b"SSD1306@3d" in invoke("--ssd1306=0x3d", "devices")
         assert invoke("run", "demo") == b""
         assert invoke("delete", "demo").strip() == b"OK"
     elif case == "debug":
@@ -120,5 +121,20 @@ with tempfile.TemporaryDirectory() as work:
         assert hello == b"DBG1" + struct.pack("<4I", checksum(sample), 131072, 2048, 256)
         assert subprocess.run(agent, input=b"R", cwd=work, capture_output=True).returncode != 0
         assert shell("verify demo\n", *args) == "OK\n"
+    elif case == "backpressure":
+        Path(work, "busy").write_bytes(image((32, 0, 1, 0), (27, 2, 0, 0)))
+        result = shell("load spam busy\nrun spam\n" + "info\n" * 40 + "status\nstop\nstatus\n")
+        assert "pending=4096" in result and "dropped=0 " not in result and "stopped" in result
+    elif case == "exclusive":
+        args = [exe, "--flash", "bank", "--batch"]
+        with subprocess.Popen(args, cwd=work, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as peer:
+            peer.stdin.write(b"mem\n")
+            peer.stdin.flush()
+            assert peer.stdout.readline().startswith(b"ram=")
+            assert subprocess.run(args, cwd=work, input=b"", capture_output=True,
+                                  timeout=4).returncode == 2
+            peer.stdin.close()
+            assert peer.wait(timeout=4) == 0
+        assert shell("dir\n", "--flash", "bank") == "END\n"
     else:
         raise ValueError(case)

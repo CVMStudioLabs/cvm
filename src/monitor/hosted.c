@@ -84,6 +84,8 @@ int main(int argc, char **argv) {
   for (i = 1; i < argc; i++) {
     if (!strcmp(argv[i], "--agent") && i + 1 < argc)
       agent = argv[++i];
+    else if (!strcmp(argv[i], "--ssd1306=0x3d"))
+      options.oled_address = 0x3d;
     else if (!strcmp(argv[i], "--recovery"))
       recovery = 1;
     else if (!strcmp(argv[i], "--protocol")) {
@@ -95,7 +97,7 @@ int main(int argc, char **argv) {
       file = argv[++i];
     else {
       fputs("usage: cvmmon [--batch|--protocol|--agent NAME] [--flash FILE] "
-            "[--recovery]\n",
+            "[--recovery] [--ssd1306=0x3d]\n",
             stderr);
       return 2;
     }

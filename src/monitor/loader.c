@@ -28,7 +28,7 @@ int number(const char *s, Word *out) {
     return 0;
   errno = 0;
   n = strtoul(s, NULL, 10);
-  if (errno || n > 4294967295UL)
+  if (errno || (unsigned long)(Word)n != n)
     return 0;
   *out = (Word)n;
   return 1;
