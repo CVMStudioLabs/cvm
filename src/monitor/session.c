@@ -10,6 +10,7 @@ static unsigned char input[512], output[4096];
 static unsigned in_count, out_count;
 static Word dropped;
 static int paused;
+static Word breakpoint;
 int running;
 static const char *reason = "idle";
 
@@ -34,6 +35,7 @@ static int write_byte(int c, void *ctx) {
 int active(void) { return paused || running; }
 void session_reset(void) {
   running = paused = 0;
+  breakpoint = 0;
   reason = "idle";
   vm.result = 0;
   selected[0] = 0;
@@ -60,18 +62,47 @@ const char *start_guest(const char *name) {
     session_reset();
     return error;
   }
+  breakpoint = 0;
   strcpy(selected, store.slots[i].name);
   running = 1;
   paused = 0;
   reason = "running";
   return NULL;
 }
+static void stopped(void) {
+  running = paused = 0;
+  in_count = 0;
+  reason = state.status == CVM_HALTED ? "halted" : "trapped";
+}
 void tick(void) {
-  if (running && cvm_slice(&state, 256, NULL) != CVM_READY) {
-    running = 0;
-    in_count = 0;
-    reason = state.status == CVM_HALTED ? "halted" : "trapped";
+  unsigned i;
+  if (!running)
+    return;
+  if (!breakpoint) {
+    if (cvm_slice(&state, 256, NULL) != CVM_READY)
+      stopped();
+    return;
   }
+  for (i = 0; i < 256; i++) {
+    if (cvm_step(&state) != CVM_READY) {
+      stopped();
+      return;
+    }
+    if (state.pc == breakpoint) {
+      paused = 1;
+      running = 0;
+      reason = "breakpoint";
+      return;
+    }
+  }
+}
+static void registers_page(Word start) {
+  Word i;
+  sprintf(response, "pc=%lu depth=%lu count=%lu", (unsigned long)state.pc,
+          (unsigned long)state.depth, (unsigned long)state.count);
+  for (i = start; i < state.count && i - start < 32; i++)
+    sprintf(response + strlen(response), " R%lu=%08lx", (unsigned long)i,
+            (unsigned long)vm.regs[state.base + i]);
 }
 static void drain(int raw) {
   unsigned i, n = out_count > 256 ? 256 : out_count;
@@ -88,7 +119,27 @@ static void drain(int raw) {
   }
 }
 const char *control(int n, char **v) {
-  if (n == 1 && IS("STATUS")) {
+  Word value = 0;
+  if (n == 2 && IS("DEBUG") && !active()) {
+    const char *error = start_guest(v[1]);
+    if (error)
+      return error;
+    paused = 1;
+    running = 0;
+    reason = "paused";
+  } else if (n == 2 && IS("BREAK") && paused && number(v[1], &value) &&
+             value < state.size) {
+    breakpoint = value;
+  } else if (n == 1 && IS("STEP") && paused) {
+    if (cvm_step(&state) != CVM_READY)
+      stopped();
+    else
+      reason = "paused";
+  } else if (IS("REGS") && paused &&
+             (n == 1 ||
+              (n == 2 && number(v[1], &value) && value < state.count))) {
+    registers_page(value);
+  } else if (n == 1 && IS("STATUS")) {
     sprintf(response, "%s app=%s pc=%lu result=%lu pending=%u dropped=%lu %s",
             reason, selected[0] ? selected : "-", (unsigned long)state.pc,
             (unsigned long)vm.result, out_count, (unsigned long)dropped,

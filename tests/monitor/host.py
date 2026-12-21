@@ -104,5 +104,21 @@ with tempfile.TemporaryDirectory() as work:
         assert invoke("list").startswith(b"demo 96")
         assert invoke("run", "demo") == b""
         assert invoke("delete", "demo").strip() == b"OK"
+    elif case == "debug":
+        Path(work, "app").write_bytes(sample)
+        result = shell("load demo app\ndebug demo\nstep\nbreak 3\ncontinue\n"
+                       "status\nregs\nbreak 0\nstep\nstatus\n")
+        assert "breakpoint app=demo pc=3" in result, result
+        assert "R0=0000002a" in result and "result=42" in result, result
+    elif case == "agent":
+        import struct
+        Path(work, "app").write_bytes(sample)
+        args = ("--flash", "bank")
+        assert shell("load demo app\n", *args) == "OK\n"
+        agent = [exe, *args, "--agent", "demo"]
+        hello = subprocess.check_output(agent, input=b"Q", cwd=work, timeout=4)
+        assert hello == b"DBG1" + struct.pack("<4I", checksum(sample), 131072, 2048, 256)
+        assert subprocess.run(agent, input=b"R", cwd=work, capture_output=True).returncode != 0
+        assert shell("verify demo\n", *args) == "OK\n"
     else:
         raise ValueError(case)

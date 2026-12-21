@@ -134,3 +134,35 @@ reply without repeating a side effect. Older IDs and conflicting reuse fail.
 The client waits five seconds per reply, then disconnects. After reconnecting,
 inspect DIR and STATUS before retrying. A disconnected guest stops and
 uncommitted bytes disappear. Persistence covers installed images only.
+
+## Debug an installed application
+
+In cvmmon or cvmctl shell start `DEBUG demo` to pause before the first
+instruction. STEP executes one instruction. STATUS reports the PC.
+REGS lists the current frame's registers in hex, up to 32 at a time.
+`REGS 32` starts the next page. While paused, set one instruction
+breakpoint with `BREAK 12`, or clear it with `BREAK 0`. CONTINUE executes
+until the next hit, halt, trap or pause. Use STOP to release a paused guest.
+
+For source debugging, give the [DBG1 agent](debug-protocol.md) exclusive
+ownership of the hosted peer. Keep the identical debug image and symbols
+on the desktop. From the root on Linux with a fresh build directory for
+the pipes, run the following commands in one shell.
+
+```sh
+bin/cvmcc -g examples/counter/main.c examples/counter/counter.c -o build/demo.cvm
+bin/cvmctl --flash build/board.flash upload build/demo.cvm demo
+pipes=$(mktemp -d)
+mkfifo "$pipes/request" "$pipes/reply"
+bin/cvmmon --flash build/board.flash --agent demo <"$pipes/request" >"$pipes/reply" &
+bin/cvmdbg --remote "$pipes/request" "$pipes/reply" build/demo.cvm
+wait
+rm "$pipes/request" "$pipes/reply"
+rmdir "$pipes"
+```
+
+Try `break counter.c:6`, `continue`, `globals` and `quit`. The debugger
+checks the image fingerprint before using local symbols. The agent starts
+a fresh session even with autorun set. Disconnect terminates it and releases
+the flash lock. Reopen the monitor to resume control. DBG1 and MON1 run in
+separate sessions on the host, without interleaving bytes.

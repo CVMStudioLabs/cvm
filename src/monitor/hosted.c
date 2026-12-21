@@ -19,7 +19,8 @@ static const char *request(int n, char **v) {
   if (n == 1 && IS("HELP"))
     strcpy(response, "HELP INFO MEM DEVICES LOAD XMODEM VERIFY BEGIN WRITE "
                      "COMMIT CANCEL DIR DELETE AUTORUN RUN STATUS STOP PAUSE "
-                     "CONTINUE RESET RESTART REBOOT INPUT READ CONSOLE QUIT");
+                     "CONTINUE RESET RESTART REBOOT INPUT READ CONSOLE DEBUG "
+                     "BREAK STEP REGS QUIT");
   else if (n == 1 && IS("INFO"))
     sprintf(response, "CVM %s hosted CVM1 CVM2 MON1 sim-pico2 max_image=%lu",
             CVM_VERSION, (unsigned long)LIMIT);
@@ -73,7 +74,7 @@ int main(int argc, char **argv) {
   int j = 0;
   Monitor m = {0};
   int c, rc, i, recovery = 0;
-  const char *file = NULL;
+  const char *file = NULL, *agent = NULL;
 #ifdef _WIN32
   _setmode(_fileno(stdin), _O_BINARY);
   _setmode(_fileno(stdout), _O_BINARY);
@@ -81,7 +82,9 @@ int main(int argc, char **argv) {
   if (version_requested(argc, argv))
     return 0;
   for (i = 1; i < argc; i++) {
-    if (!strcmp(argv[i], "--recovery"))
+    if (!strcmp(argv[i], "--agent") && i + 1 < argc)
+      agent = argv[++i];
+    else if (!strcmp(argv[i], "--recovery"))
       recovery = 1;
     else if (!strcmp(argv[i], "--protocol")) {
       protocol = 1;
@@ -91,7 +94,8 @@ int main(int argc, char **argv) {
     else if (!strcmp(argv[i], "--flash") && i + 1 < argc)
       file = argv[++i];
     else {
-      fputs("usage: cvmmon [--batch|--protocol] [--flash FILE] [--recovery]\n",
+      fputs("usage: cvmmon [--batch|--protocol|--agent NAME] [--flash FILE] "
+            "[--recovery]\n",
             stderr);
       return 2;
     }
@@ -108,6 +112,8 @@ int main(int argc, char **argv) {
   if (!host)
     return 2;
   cvm_hal_uart(&sim.hal, NULL);
+  if (agent)
+    return monitor_agent(agent);
   m.dispatch = dispatch;
   if (prompt)
     puts("CVM hosted monitor " CVM_VERSION " | HELP for commands");
