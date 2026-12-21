@@ -67,6 +67,9 @@ add_library(cvm_sim STATIC src/sim/i2c.c src/sim/tmp102.c src/sim/emc2101.c src/
 add_dependencies(cvm_sim output_dirs)
 target_include_directories(cvm_sim PUBLIC src)
 
+add_executable(cvmmon src/monitor/hosted.c)
+target_link_libraries(cvmmon PRIVATE cvm_monitor)
+install(TARGETS cvmmon RUNTIME DESTINATION bin)
 add_executable(cvmagent src/agent.c src/debugger/agent.c)
 target_link_libraries(cvmagent PRIVATE cvm_core)
 add_executable(cvmdbg src/dbg.c src/debugger/remote.c src/debugger/source.c src/debugger/values.c src/debugger/expr.c src/debugger/screen.c)
@@ -97,7 +100,7 @@ if(BUILD_TESTING)
   # compiler, runner, debugger and agent, even in a fresh build tree.
   get_property(test_targets DIRECTORY tests PROPERTY BUILDSYSTEM_TARGETS)
   add_custom_target(test-binaries)
-  add_dependencies(test-binaries cvmcc cvm cvmdbg cvmagent ${test_targets})
+  add_dependencies(test-binaries cvmcc cvm cvmdbg cvmagent cvmmon ${test_targets})
   add_custom_target(check
     COMMAND "${CMAKE_CTEST_COMMAND}" -C "$<CONFIG>" --output-on-failure
     WORKING_DIRECTORY "${CMAKE_BINARY_DIR}"

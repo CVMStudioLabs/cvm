@@ -11,3 +11,11 @@ delimiter, so a truncated prefix cannot execute. Drop partial input on disconnec
 
 This is the hosted development path for the [Pico 2 roadmap](roadmap.md).
 Board firmware and USB transport are separate milestones.
+
+## Hosted shell
+
+Build with CMake and start `bin/cvmmon`. Type `HELP` for commands, `INFO` for
+the hosted firmware version and image limit, `MEM` for execution budgets,
+and `QUIT` to disconnect. Use `--batch` to suppress the banner and prompts
+when feeding a script. EOF drops any unterminated command. Errors start with
+`ERR` and the next complete line can still be processed.
