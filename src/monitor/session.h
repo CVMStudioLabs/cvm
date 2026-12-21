@@ -5,6 +5,7 @@
 #define RESPONSE 2048
 extern char response[RESPONSE];
 extern int running;
+int monitor_agent(const char *name);
 int active(void);
 void tick(void);
 void session_reset(void);

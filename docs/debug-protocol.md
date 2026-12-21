@@ -1,5 +1,7 @@
 # CVM debug stream version 1
 
+Use [the monitor agent](monitor.md#debug-an-installed-application) to debug an installed application slot.
+
 See the [user guide](debugger.md#remote-debugging) for the Linux example.
 The [agent](../src/debugger/agent.c) serves one session on a reliable
 bidirectional byte stream. Call `cvm_agent` with an initialized `CvmLink`
