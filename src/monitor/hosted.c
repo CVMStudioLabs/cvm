@@ -2,12 +2,12 @@
 #include "monitor.h"
 #include "tool_version.h"
 #include <stdlib.h>
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
 
-#define RAM 131072u
-#define REGISTERS 2048u
-#define FRAMES 256u
-#include "store.h"
-static Store store;
+#include "loader.h"
 #define IS(s) (!strcmp(v[0], s))
 static int prompt = 1;
 static int dispatch(void *ctx, int n, char **v) {
@@ -15,7 +15,9 @@ static int dispatch(void *ctx, int n, char **v) {
   if (n == 1 && IS("QUIT"))
     return MON_QUIT;
   if (n == 1 && IS("HELP"))
-    puts("HELP INFO MEM DIR DELETE AUTORUN QUIT");
+    puts(
+        "HELP INFO MEM LOAD XMODEM VERIFY BEGIN WRITE COMMIT CANCEL DIR DELETE "
+        "AUTORUN QUIT");
   else if (n == 1 && IS("INFO"))
     printf("CVM %s hosted CVM1 CVM2 max_image=%lu\n", CVM_VERSION,
            (unsigned long)LIMIT);
@@ -34,8 +36,13 @@ static int dispatch(void *ctx, int n, char **v) {
     if (!slot_change(&store, v[1], IS("DELETE")))
       return MON_BAD;
     puts("OK");
-  } else
-    return MON_BAD;
+  } else {
+    const char *error = transfer(n, v);
+    if (error)
+      printf("ERR %s\n", error);
+    else
+      puts("OK");
+  }
   return MON_OK;
 }
 static void ready(void) {
@@ -44,9 +51,16 @@ static void ready(void) {
   fflush(stdout);
 }
 int main(int argc, char **argv) {
+  HostOptions options = {0};
+  char *defaults[] = {"--target", "sim-pico2", NULL};
+  int j = 0;
   Monitor m = {0};
   int c, rc, i;
   const char *file = NULL;
+#ifdef _WIN32
+  _setmode(_fileno(stdin), _O_BINARY);
+  _setmode(_fileno(stdout), _O_BINARY);
+#endif
   if (version_requested(argc, argv))
     return 0;
   for (i = 1; i < argc; i++) {
@@ -63,6 +77,14 @@ int main(int argc, char **argv) {
     fputs("flash busy, unreadable or corrupt\n", stderr);
     return 2;
   }
+  if (!host_option(defaults, &j, &options))
+    return 2;
+  options.with_tmp102 = options.with_oled = 1;
+  options.tmp_celsius = 25;
+  host = hosted_init(&sim, &vm, &options, NULL);
+  if (!host)
+    return 2;
+  cvm_hal_uart(&sim.hal, NULL);
   m.dispatch = dispatch;
   if (prompt)
     puts("CVM hosted monitor " CVM_VERSION " | HELP for commands");

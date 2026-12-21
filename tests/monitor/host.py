@@ -2,6 +2,7 @@
 import subprocess
 import sys
 import tempfile
+from images import image, checksum, sample
 from pathlib import Path
 
 exe, case = sys.argv[1:3]
@@ -27,5 +28,26 @@ with tempfile.TemporaryDirectory() as work:
         assert shell("dir\n", *opts) == "END\n"
         Path(work, "bank").write_bytes(b"broken")
         assert subprocess.run([exe, *opts], cwd=work, input=b"").returncode == 2
+    elif case == "load":
+        opts = ("--flash", "bank")
+        Path(work, "ok").write_bytes(sample)
+        Path(work, "bad").write_bytes(image((255, 0, 0, 0)))
+        assert shell("load a ok\nload a bad\nverify a\n", *opts).splitlines()[1].startswith("ERR")
+        assert shell("verify a\ndir\n", *opts).startswith("OK\na 96")
+    elif case == "upload":
+        data = sample.hex()
+        result = shell(f"begin a 96 {checksum(sample)}\nwrite 0 {data}\ncommit\nverify a\n")
+        assert result == "OK\n" * 4, result
+    elif case == "partial":
+        result = shell("begin a 131073 0\nbegin a 2 0\nwrite 1 ab\nwrite 0 0z\n"
+                       "commit\nwrite 0 abcd\ncommit\ncancel\ndir\n")
+        assert result.count("ERR") == 5 and result.endswith("OK\nEND\n"), result
+    elif case == "xmodem":
+        import binascii
+        block = sample.ljust(128, b"\x1a")
+        frame = bytes([1, 1, 254]) + block + binascii.crc_hqx(block, 0).to_bytes(2, "big")
+        stream = b"xmodem a 96\n" + frame[:-2] + bytes(2) + frame * 2 + b"\x04verify a\n"
+        reply = subprocess.check_output([exe, "--batch"], input=stream, cwd=work, timeout=4)
+        assert reply == b"C\x15\x06\x06\x06OK\nOK\n", reply
     else:
         raise ValueError(case)
