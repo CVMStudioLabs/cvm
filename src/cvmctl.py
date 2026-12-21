@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Control the hosted monitor through MON1."""
+import argparse
+from pathlib import Path
+import sys
+import time
+from studio_monitor_client import Client, MonitorError
+
+
+def run(client, name, timeout):
+    client.request("RUN", name)
+    deadline = time.monotonic() + timeout
+    while True:
+        status = client.request("STATUS")
+        data = client.read()
+        sys.stdout.buffer.write(data)
+        sys.stdout.buffer.flush()
+        if not status.startswith("running ") and not data:
+            print(status, file=sys.stderr)
+            return 0 if status.startswith("halted ") and "dropped=0 " in status else 1
+        if time.monotonic() > deadline:
+            raise MonitorError("Run timed out")
+        if not data:
+            time.sleep(.01)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--flash", default="cvmmon.flash")
+    parser.add_argument("--timeout", type=float, default=30, help="run limit in seconds")
+    parser.add_argument("command", choices=("info", "devices", "mem", "list", "upload",
+                        "verify", "delete", "autorun", "run", "shell", "console"))
+    parser.add_argument("args", nargs="*")
+    options = parser.parse_args()
+    cmd, args = options.command, options.args
+    if cmd == "upload" and len(args) not in (1, 2):
+        parser.error("upload FILE [NAME]")
+    if cmd in ("run", "console") and len(args) != 1:
+        parser.error("run NAME")
+    with Client(Path(__file__).parent, options.flash) as client:
+        if cmd == "upload":
+            print(client.upload(*args))
+        elif cmd in ("run", "console"):
+            return run(client, args[0], options.timeout)
+        elif cmd == "shell":
+            for line in sys.stdin:
+                words = line.split()
+                if not words:
+                    continue
+                if words[0].upper() == "QUIT":
+                    break
+                try:
+                    if words[0].upper() == "CONSOLE":
+                        sys.stdout.flush()
+                        sys.stdout.buffer.write(client.read())
+                        sys.stdout.buffer.flush()
+                    else:
+                        print(client.request(*words), flush=True)
+                except MonitorError as exc:
+                    print("ERR", exc, file=sys.stderr)
+        else:
+            print(client.request("DIR" if cmd == "list" else cmd, *args))
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (OSError, MonitorError, KeyboardInterrupt) as error:
+        sys.exit(str(error) or "Interrupted")

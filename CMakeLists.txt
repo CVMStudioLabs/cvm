@@ -67,7 +67,7 @@ add_library(cvm_sim STATIC src/sim/i2c.c src/sim/tmp102.c src/sim/emc2101.c src/
 add_dependencies(cvm_sim output_dirs)
 target_include_directories(cvm_sim PUBLIC src)
 
-add_executable(cvmmon src/monitor/hosted.c src/monitor/store.c src/monitor/loader.c src/monitor/session.c)
+add_executable(cvmmon src/monitor/hosted.c src/monitor/store.c src/monitor/loader.c src/monitor/session.c src/monitor/wire.c)
 target_link_libraries(cvmmon PRIVATE cvm_monitor)
 install(TARGETS cvmmon RUNTIME DESTINATION bin)
 add_executable(cvmagent src/agent.c src/debugger/agent.c)
@@ -243,6 +243,7 @@ file(GLOB studio_modules CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/src/studio_*.p
 list(REMOVE_ITEM studio_modules "${PROJECT_SOURCE_DIR}/src/studio_build.py")
 list(APPEND studio_modules "${PROJECT_SOURCE_DIR}/src/cvmproject.py")
 add_custom_target(cvmlab ALL
+  COMMAND "${CMAKE_COMMAND}" -E copy "${PROJECT_SOURCE_DIR}/src/cvmctl.py" "${bin_dir}/cvmctl"
   COMMAND "${CMAKE_COMMAND}" -E copy "${PROJECT_SOURCE_DIR}/src/cvmpack.py" "${bin_dir}/cvmpack"
   COMMAND "${CMAKE_COMMAND}" -E copy "${PROJECT_SOURCE_DIR}/src/cvmlab.py" "${bin_dir}/cvmlab"
   COMMAND "${CMAKE_COMMAND}" -E copy "${PROJECT_SOURCE_DIR}/src/cvmstudio.py" "${bin_dir}/cvmstudio"
@@ -252,6 +253,7 @@ if(BUILD_TESTING)
   add_dependencies(test-binaries cvmlab)
 endif()
 install(PROGRAMS src/cvmpack.py DESTINATION bin RENAME cvmpack)
+install(PROGRAMS src/cvmctl.py DESTINATION bin RENAME cvmctl)
 install(PROGRAMS src/cvmlab.py DESTINATION bin RENAME cvmlab)
 install(FILES libraries/ssd1306/device.json DESTINATION share/cvm/libraries/ssd1306)
 install(PROGRAMS src/cvmstudio.py DESTINATION bin RENAME cvmstudio)
