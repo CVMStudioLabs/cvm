@@ -9,6 +9,30 @@ on:
 permissions:
   contents: read
 jobs:
+  pico2:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Install Arm tools and pinned Pico SDK
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-dev
+          git clone --depth 1 --branch 2.2.0 https://github.com/raspberrypi/pico-sdk.git build/sdk
+          test "$(git -C build/sdk rev-parse HEAD)" = a1438dff1d38bd9c65dbd693f0e5db4b9ae91779
+          git -C build/sdk submodule update --init --depth 1 lib/tinyusb
+      - name: Build Cortex-M33 firmware
+        run: |
+          cmake -S platform/pico2 -B build/pico2 -DPICO_SDK_PATH="$PWD/build/sdk" -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/pico2 --parallel 4
+          arm-none-eabi-size build/pico2/cvmmon-pico2-arm.elf
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: pico2-arm-monitor
+          path: |
+            bin/cvmmon-pico2-arm.uf2
+            build/pico2/cvmmon-pico2-arm.elf
+            build/pico2/cvmmon-pico2-arm.elf.map
   test:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -81,7 +105,7 @@ jobs:
           xvfb-run -a python tests/studio/pico.py "build/Studio SDK/bin"
           xvfb-run -a python tests/studio/stress.py "build/Studio SDK/bin"
       - name: Install bundler
-        run: python -m pip install pyinstaller==6.22.3
+        run: python -m pip install pyinstaller==6.22.3 pyserial==3.5
       - name: Package Linux and exercise AppImage without FUSE
         if: runner.os == 'Linux'
         run: |

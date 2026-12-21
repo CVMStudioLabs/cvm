@@ -13,42 +13,8 @@
 static int protocol;
 #define IS(s) (!strcmp(v[0], s))
 static int prompt = 1;
-/** Format only fixed messages, checked names and machine words. */
-static const char *request(int n, char **v) {
-  strcpy(response, "OK");
-  if (n == 1 && IS("HELP"))
-    strcpy(response, "HELP INFO MEM DEVICES LOAD XMODEM VERIFY BEGIN WRITE "
-                     "COMMIT CANCEL DIR DELETE AUTORUN RUN STATUS STOP PAUSE "
-                     "CONTINUE RESET RESTART REBOOT INPUT READ CONSOLE DEBUG "
-                     "BREAK STEP REGS QUIT");
-  else if (n == 1 && IS("INFO"))
-    sprintf(response, "CVM %s hosted CVM1 CVM2 MON1 sim-pico2 max_image=%lu",
-            CVM_VERSION, (unsigned long)LIMIT);
-  else if (n == 1 && IS("MEM"))
-    sprintf(response, "ram=%u registers=%u frames=%u", RAM, REGISTERS, FRAMES);
-  else if (n == 1 && IS("DIR")) {
-    int i;
-    response[0] = 0;
-    for (i = 0; i < SLOTS; i++) {
-      Slot *slot = &store.slots[i];
-      if (slot->length)
-        sprintf(response + strlen(response), "%s %lu%s\n", slot->name,
-                (unsigned long)slot->length,
-                store.boot == (unsigned)i + 1 ? " autorun" : "");
-    }
-    strcat(response, "END");
-  } else if (IS("DELETE") || IS("AUTORUN")) {
-    if (active() || n != 2 || !slot_change(&store, v[1], IS("DELETE")))
-      return "cannot update directory";
-  } else if (IS("LOAD") || IS("XMODEM") || IS("VERIFY") || IS("BEGIN") ||
-             IS("WRITE") || IS("COMMIT") || IS("CANCEL")) {
-    if (active())
-      return "stop guest first";
-    return transfer(n, v);
-  } else
-    return control(n, v);
-  return NULL;
-}
+void reset_devices(void) { sim_reset(&sim); }
+int delay_pending(void) { return 0; }
 static int dispatch(void *ctx, int n, char **v) {
   const char *error;
   (void)ctx;

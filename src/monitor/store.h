@@ -8,7 +8,11 @@
 typedef struct {
   char name[NAME_BYTES];
   Word length;
+#ifdef CVM_PICO2
+  const unsigned char *image; /* Direct flash view. */
+#else
   unsigned char image[LIMIT];
+#endif
 } Slot;
 typedef struct {
   Slot slots[SLOTS];

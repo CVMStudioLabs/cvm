@@ -6,6 +6,7 @@
 extern char response[RESPONSE];
 extern int running;
 int monitor_agent(const char *name);
+const char *request(int n, char **v);
 int active(void);
 void tick(void);
 void session_reset(void);

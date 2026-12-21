@@ -74,6 +74,7 @@ a read-only image with caller-provided memory and optional byte I/O callbacks.
 - [Fixed-point math](docs/fixed.md) — integer-only arithmetic for embedded guests.
 - [Offline Studio packages](docs/packaging.md) — installers, archives and self-tests.
 - [Versions and releases](docs/releases.md) — identify builds, publish tags and verify downloads.
+- [Pico 2 USB firmware](docs/pico2.md) — Cortex-M33 setup, Blink, OLED-only test and recovery.
 - [Monitor](docs/monitor.md) — hosted Pico 2 shell, cvmctl, simulated flash and Studio controls.
 - [Pico 2, monitor and IDE roadmap](docs/roadmap.md) — milestones from the first board boot to source debugging over USB.
 - [Debugger](docs/debugger.md) — debug C source and bytecode in a [console view](docs/debugger.md#console-view), inspect devices or [connect to a remote VM](docs/debugger.md#remote-debugging).

@@ -36,7 +36,7 @@ The version gates do not replace testing on the oldest supported OS.
 ## Building packages
 
 From the repository root, use a Python environment with Tk. Install
-PyInstaller 6.22.3 in the build environment. Start from a clean CMake install
+PyInstaller 6.22.3 in the build environment. For Windows USB support also install pyserial 3.5. Start from a clean CMake install
 prefix to avoid shipping old files. Windows needs Inno Setup 6 on PATH.
 Linux also needs squashfs-tools and a verified type-2 x86-64 AppImage runtime.
 The [CI recipe](../.github/workflows/cvm.yml) checks the runtime SHA-256.

@@ -14,7 +14,7 @@ static int flush_link(void *context) {
   (void)context;
   return fflush(stdout);
 }
-static void reset_devices(void *context) { sim_reset(context); }
+static void agent_reset(void *context) { sim_reset(context); }
 
 int monitor_agent(const char *name) {
   CvmLink link = {NULL, read_link, write_link, flush_link, 0};
@@ -27,7 +27,7 @@ int monitor_agent(const char *name) {
   if (prepare(&check, slot))
     return 2;
   return cvm_agent_host(&link, &vm, slot->image, slot->length, host,
-                        reset_devices, &sim)
+                        agent_reset, &sim)
              ? 125
              : 0;
 }

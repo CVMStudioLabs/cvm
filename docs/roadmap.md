@@ -24,8 +24,7 @@ and [cvmdbg](debugger.md) provides console source debugging. The
 [HAL](hal.md) has Linux simulations and the [debug agent](debug-protocol.md)
 can control a plain VM over a byte stream. The [simulation lab](simulation.md) now supports a virtual Pico 2, sensor,
 display, scheduled inputs and an offline catalog. [CVM Studio](studio.md)
-offers a Tk desktop. Physical Pico 2
-firmware and the application loader are planned.
+offers a Tk desktop. The [Pico 2 Cortex-M33 firmware](pico2.md) and USB loader are ready for board qualification.
 
 Prioritize the peripheral contract and repeatable headless examples before
 graphical UI work. The graphical workspace can use the same inputs and
@@ -112,6 +111,11 @@ unavailable services, event overflow and independence of two VM instances.
 Run the existing Feather and F446RE profile tests unchanged.
 
 ### P2 — First Arm firmware
+
+The first build uses a USB CDC monitor and a separately loaded Blink guest.
+CI cross-builds the UF2, native ELF and map. Validate board behavior with
+the [first boot checklist](pico2.md). UART and a linked counter remain
+separate qualification exercises.
 
 Create a separate native firmware build using the [Pico C/C++ SDK](https://github.com/raspberrypi/pico-sdk)
 and its `pico2` board definition. Record the SDK revision, compiler and

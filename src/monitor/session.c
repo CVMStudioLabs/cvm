@@ -41,15 +41,15 @@ void session_reset(void) {
   selected[0] = 0;
   in_count = out_count = 0;
   dropped = 0;
-  sim_reset(&sim);
+  reset_devices();
   memset(&state, 0, sizeof state);
 }
 const char *start_guest(const char *name) {
-  int i = slot_number(&store, name);
+  const Slot *slot = lookup_image(name);
   const char *error;
-  if (i < 0)
+  if (!slot)
     return "unknown application";
-  sim_reset(&sim);
+  reset_devices();
   vm.input = read_byte;
   vm.output = write_byte;
   vm.context = NULL;
@@ -57,13 +57,13 @@ const char *start_guest(const char *name) {
   vm.result = 0;
   out_count = 0;
   dropped = 0;
-  error = prepare(&state, &store.slots[i]);
+  error = prepare(&state, slot);
   if (error) {
     session_reset();
     return error;
   }
   breakpoint = 0;
-  strcpy(selected, store.slots[i].name);
+  strcpy(selected, slot->name);
   running = 1;
   paused = 0;
   reason = "running";
@@ -78,17 +78,19 @@ void tick(void) {
   unsigned i;
   if (!running)
     return;
+#ifndef CVM_PICO2
   if (!breakpoint) {
     if (cvm_slice(&state, 256, NULL) != CVM_READY)
       stopped();
     return;
   }
-  for (i = 0; i < 256; i++) {
+#endif
+  for (i = 0; i < 256 && !delay_pending(); i++) {
     if (cvm_step(&state) != CVM_READY) {
       stopped();
       return;
     }
-    if (state.pc == breakpoint) {
+    if (breakpoint && state.pc == breakpoint) {
       paused = 1;
       running = 0;
       reason = "breakpoint";
@@ -130,7 +132,7 @@ const char *control(int n, char **v) {
   } else if (n == 2 && IS("BREAK") && paused && number(v[1], &value) &&
              value < state.size) {
     breakpoint = value;
-  } else if (n == 1 && IS("STEP") && paused) {
+  } else if (n == 1 && IS("STEP") && paused && !delay_pending()) {
     if (cvm_step(&state) != CVM_READY)
       stopped();
     else
@@ -145,8 +147,13 @@ const char *control(int n, char **v) {
             (unsigned long)vm.result, out_count, (unsigned long)dropped,
             state.error ? state.error : "");
   } else if (n == 1 && IS("DEVICES")) {
+#ifdef CVM_PICO2
+    strcpy(response,
+           "pico2 GP25 timer fixed float I2C0 GP4/GP5 allowed=48,3c,3d");
+#else
     sprintf(response, "sim-pico2 GP25 TMP102@48 SSD1306@%lx",
             (unsigned long)sim.oled_address);
+#endif
   } else if (n == 1 && (IS("READ") || IS("CONSOLE"))) {
     drain(IS("CONSOLE"));
   } else if (n == 2 && IS("INPUT")) {
@@ -162,7 +169,7 @@ const char *control(int n, char **v) {
     paused = running = 0;
     in_count = 0;
     reason = "stopped";
-    sim_reset(&sim);
+    reset_devices();
   } else if (n == 1 && IS("PAUSE") && running) {
     paused = 1;
     running = 0;
