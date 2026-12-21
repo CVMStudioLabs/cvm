@@ -34,3 +34,23 @@ little-endian snapshot via a sibling temporary file. An abandoned temporary
 file is ignored. A broken snapshot fails closed. Back it up before choosing
 a new flash path. This models process interruption, not physical flash wear
 or power-loss durability.
+
+## Load and verify
+
+Run `LOAD demo build/demo.cvm` with a local path without spaces. Then use
+`VERIFY demo` to check the stored image. The host uses the Pico 2 simulator
+with TMP102 at 25 °C and SSD1306 at 0x3c. Guest filesystem access is off.
+The VM checks the image and service bindings against 128 KiB of linear RAM,
+2,048 registers and 256 frames. Runtime checks remain necessary.
+
+For a binary-clean, trusted stream use `XMODEM demo 176` with the exact
+unpadded byte length, a single LF and a sender using 128-byte CRC blocks.
+Wait for C before sending. This synchronous terminal operation owns the stream
+through EOT, cancellation or disconnect. Use the chunk protocol for automation.
+The host terminal must already be raw for binary transfers.
+
+For staged upload send `BEGIN name size checksum`, then `WRITE offset hex`
+in order (up to 256 bytes per line), then `COMMIT`. Numbers are unsigned
+decimal. Use the 32-bit FNV-1a image fingerprint from checksum.h. CANCEL or
+disconnect discards staging. A failed commit leaves the existing app intact.
+The fingerprint detects accidental changes and does not authenticate a guest.
