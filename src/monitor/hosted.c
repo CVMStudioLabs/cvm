@@ -9,6 +9,8 @@
 
 #include "poll.h"
 #include "session.h"
+#include "wire.h"
+static int protocol;
 #define IS(s) (!strcmp(v[0], s))
 static int prompt = 1;
 /** Format only fixed messages, checked names and machine words. */
@@ -19,8 +21,8 @@ static const char *request(int n, char **v) {
                      "COMMIT CANCEL DIR DELETE AUTORUN RUN STATUS STOP PAUSE "
                      "CONTINUE RESET RESTART REBOOT INPUT READ CONSOLE QUIT");
   else if (n == 1 && IS("INFO"))
-    sprintf(response, "CVM %s hosted CVM1 CVM2 max_image=%lu", CVM_VERSION,
-            (unsigned long)LIMIT);
+    sprintf(response, "CVM %s hosted CVM1 CVM2 MON1 sim-pico2 max_image=%lu",
+            CVM_VERSION, (unsigned long)LIMIT);
   else if (n == 1 && IS("MEM"))
     sprintf(response, "ram=%u registers=%u frames=%u", RAM, REGISTERS, FRAMES);
   else if (n == 1 && IS("DIR")) {
@@ -49,6 +51,8 @@ static const char *request(int n, char **v) {
 static int dispatch(void *ctx, int n, char **v) {
   const char *error;
   (void)ctx;
+  if (protocol)
+    return wire_request(n, v, request);
   if (n == 1 && IS("QUIT"))
     return MON_QUIT;
   error = request(n, v);
@@ -79,12 +83,16 @@ int main(int argc, char **argv) {
   for (i = 1; i < argc; i++) {
     if (!strcmp(argv[i], "--recovery"))
       recovery = 1;
-    else if (!strcmp(argv[i], "--batch"))
+    else if (!strcmp(argv[i], "--protocol")) {
+      protocol = 1;
+      prompt = 0;
+    } else if (!strcmp(argv[i], "--batch"))
       prompt = 0;
     else if (!strcmp(argv[i], "--flash") && i + 1 < argc)
       file = argv[++i];
     else {
-      fputs("usage: cvmmon [--batch] [--flash FILE] [--recovery]\n", stderr);
+      fputs("usage: cvmmon [--batch|--protocol] [--flash FILE] [--recovery]\n",
+            stderr);
       return 2;
     }
   }
@@ -120,7 +128,9 @@ int main(int argc, char **argv) {
     rc = mon_feed(&m, c);
     if (rc == MON_QUIT)
       break;
-    if (rc == MON_BAD)
+    if (rc == MON_BAD && protocol)
+      wire_bad();
+    else if (rc == MON_BAD)
       puts("ERR invalid command or arguments");
     if (c == '\n' || c == '\r') {
       tick();

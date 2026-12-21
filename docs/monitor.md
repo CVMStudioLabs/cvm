@@ -87,3 +87,50 @@ Up to 512 input bytes and 4096 output bytes fit. Excess output returns a
 write error and increments the drop count. CONSOLE drains the raw output
 then prints OK. READ drains up to 256 bytes encoded as hexadecimal.
 A new run discards unread output. No guest callback waits for a terminal.
+
+## Command-line client
+
+The SDK includes a Python 3.8+ standard-library client. On Windows use
+`python path/to/bin/cvmctl`. Each invocation owns one hosted peer and opens
+`cvmmon.flash` in the current directory by default. Pass `--flash PATH`
+before the command to choose another store. The client starts in recovery
+mode so inspecting or replacing a startup image cannot run it by accident.
+
+```sh
+bin/cvmctl info
+bin/cvmctl upload build/demo.cvm demo
+bin/cvmctl list
+bin/cvmctl verify demo
+bin/cvmctl run demo
+bin/cvmctl shell
+```
+
+RUN (also CONSOLE) streams output to stdout and reports VM status on stderr.
+The default run deadline is 30 seconds. Use `--timeout SECONDS` to change it.
+A normal halt succeeds even for a nonzero guest result. A trap or dropped
+output fails the command. Use `shell` for multiple commands on the same live
+VM. Try RUN, PAUSE, STATUS, CONTINUE, STOP and QUIT there. INPUT accepts hex.
+CONSOLE in the shell drains a single chunk. Files may have spaces when
+uploaded through the client with a separate simple application name.
+
+## MON1 protocol
+
+Start `cvmmon --protocol --recovery --flash PATH` over trusted local pipes.
+One controller sends one LF-terminated printable ASCII request at a time.
+The first token is `MON1:id` followed by an uppercase command and up to
+three arguments separated by spaces. Use strictly increasing decimal IDs
+from 1 to 4294967295. Limit the line to 639 bytes before LF. All numbers
+in the control grammar are decimal. Serialized image words are little-endian.
+
+Replies contain the same tag, OK or ERR, and the hexadecimal encoding of
+the response text, followed by LF. Reject an unexpected ID. Invalid framing
+uses ID zero. For example `MON1:1 DIR` on empty storage returns
+`MON1:1 OK 454e44`. READ carries console data as DATA followed by a space
+and hexadecimal bytes. This keeps guest bytes out of the framing.
+LOAD, XMODEM and raw CONSOLE are terminal-only. Disconnect with EOF.
+
+Within one connection repeating the latest ID and tokens returns the cached
+reply without repeating a side effect. Older IDs and conflicting reuse fail.
+The client waits five seconds per reply, then disconnects. After reconnecting,
+inspect DIR and STATUS before retrying. A disconnected guest stops and
+uncommitted bytes disappear. Persistence covers installed images only.

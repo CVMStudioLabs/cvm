@@ -71,5 +71,38 @@ with tempfile.TemporaryDirectory() as work:
             shell("load demo app\nautorun demo\n", *args)
             assert "result=42" in shell("status\n", *args)
             assert "idle" in shell("status\n", *args, "--recovery")
+    elif case == "wire":
+        peer = subprocess.Popen([exe, "--protocol"], stdin=subprocess.PIPE,
+                                stdout=subprocess.PIPE, cwd=work)
+        def request(line):
+            for chunk in (line[:3], line[3:] + "\n"):
+                peer.stdin.write(chunk.encode())
+                peer.stdin.flush()
+            return peer.stdout.readline().decode()
+        assert request("MON2:1 DIR").startswith("MON1:0 ERR")
+        assert request("MON1:1 LOAD name path").startswith("MON1:1 ERR")
+        assert request(f"MON1:2 BEGIN app 96 {checksum(sample)}").startswith("MON1:2 OK")
+        line = "MON1:3 WRITE 0 " + sample.hex()
+        assert request(line) == request(line) == "MON1:3 OK 4f4b\n"
+        assert "ERR" in request("MON1:3 CANCEL")
+        assert "OK" in request("MON1:4 COMMIT")
+        assert "OK" in request("MON1:4 COMMIT")
+        assert "ERR" in request(line)
+        assert request("x" * 800).startswith("MON1:0 ERR")
+        peer.stdin.close()
+        assert peer.wait(timeout=3) == 0
+    elif case == "disconnect":
+        args = ("--flash", "bank")
+        shell("begin bad 96 1\nwrite 0 abcd\n", *args)
+        assert shell("dir\n", *args) == "END\n"
+    elif case == "cli":
+        ctl = [sys.executable, str(Path(exe).with_name("cvmctl"))]
+        Path(work, "two words.cvm").write_bytes(sample)
+        def invoke(*args):
+            return subprocess.check_output([*ctl, *args], cwd=work, timeout=4)
+        assert invoke("upload", "two words.cvm", "demo").strip() == b"demo"
+        assert invoke("list").startswith(b"demo 96")
+        assert invoke("run", "demo") == b""
+        assert invoke("delete", "demo").strip() == b"OK"
     else:
         raise ValueError(case)
