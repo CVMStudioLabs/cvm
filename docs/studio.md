@@ -721,6 +721,16 @@ recognizes both old and new hashes during replacement. A partial pair may
 remain until retry. Run and Debug always compile fresh temporary images.
 Double-click a Problems row to navigate. Stop cancels the active tool.
 
+## Pico 2 USB monitor
+
+Install the [Cortex-M33 monitor](pico2.md) and choose **Build → Pico 2 USB monitor**.
+Enter the serial port explicitly. Try Blink with **Build into RAM only** checked.
+**Build & run** and **Build & debug** then use volatile memory. Clear the
+checkbox to install into a named flash slot. Run, Debug, Verify, Delete
+and Autorun operate on named slots. The instruction controls are the same
+as in the hosted window. Close the monitor to release the port before
+using cvmctl. No temperature sensor is required for Blink or oled_check.
+
 ## Hosted monitor
 
 Use **Build → Hosted monitor** to try installing and controlling applications
@@ -1096,6 +1106,7 @@ this session. Reset window layout restores hidden panels and divider sizes.
 | Check buffers | Run the frontend against unsaved source. |
 | Build / Rebuild / Clean | Compile and verify, rebuild from scratch or remove recognized artifacts for the selected configuration. |
 | Run / Stop | Run the project or standalone source, or stop the active job. |
+| Pico 2 USB monitor | Connect to [physical hardware](#pico-2-usb-monitor) by serial port. |
 | Hosted monitor | Connect to the [hosted Pico 2 monitor](#hosted-monitor). |
 | Run current file | Run just the selected C source on Desktop VM, even when a project is active. |
 | Next diagnostic / Previous diagnostic | Visit compiler messages with recognized source locations. |

@@ -10,7 +10,13 @@ static Word registers[REGISTERS];
 static Frame frames[FRAMES];
 Cvm vm = {memory, RAM,  registers, REGISTERS, frames,
           FRAMES, NULL, NULL,      NULL,      0};
+#ifndef CVM_PICO2
 Sim sim;
+#define staging upload.image
+#else
+static unsigned char staging[LIMIT];
+static Slot temporary;
+#endif
 const CvmHost *host;
 Store store;
 static Slot upload;
@@ -50,7 +56,17 @@ int unhex(const char *s, unsigned char *out, Word capacity) {
   }
   return n;
 }
-static const char *commit(void) {
+/** The reserved name "-" selects verified volatile storage on the board. */
+const Slot *lookup_image(const char *name) {
+  int i = slot_number(&store, name);
+#ifdef CVM_PICO2
+  if (!strcmp(name, "-") && temporary.length)
+    return &temporary;
+#endif
+  return i < 0 ? NULL : &store.slots[i];
+}
+
+static const char *commit(int ram) {
   CvmState state;
   const char *error;
   if (!upload.length || used != upload.length)
@@ -60,11 +76,22 @@ static const char *commit(void) {
   error = prepare(&state, &upload);
   if (error)
     return error;
+#ifdef CVM_PICO2
+  if (ram) {
+    temporary = upload;
+    strcpy(temporary.name, "-");
+    upload.length = 0;
+    return NULL;
+  }
+#else
+  (void)ram;
+#endif
   if (!slot_install(&store, upload.name, upload.image, used))
     return "no free slot or flash write failed";
   upload.length = 0;
   return NULL;
 }
+#ifndef CVM_PICO2
 /** Receive 128-byte XMODEM-CRC blocks on a binary-clean terminal.
  * A repeated previous block means its acknowledgement was lost. */
 static int reply(int c) { return putchar(c) != EOF && !fflush(stdout); }
@@ -83,7 +110,7 @@ static const char *receive(const char *name, Word length) {
       strcpy(upload.name, name);
       upload.length = length;
       expected = fingerprint(&upload);
-      error = commit();
+      error = commit(0);
       upload.length = 0;
       reply(error ? 24 : 6);
       return error;
@@ -118,6 +145,13 @@ static const char *receive(const char *name, Word length) {
   reply(24);
   return "incomplete XMODEM transfer";
 }
+#endif
+void cancel_upload(void) {
+  upload.length = 0;
+#ifdef CVM_PICO2
+  temporary.length = 0;
+#endif
+}
 const char *transfer(int n, char **v) {
   Word offset, len, hash;
   unsigned char chunk[256];
@@ -126,22 +160,26 @@ const char *transfer(int n, char **v) {
     upload.length = 0;
     return NULL;
   }
+#ifdef CVM_PICO2
+  if (n == 1 && !strcmp(v[0], "STAGE"))
+    return commit(1);
+#endif
   if (n == 1 && !strcmp(v[0], "COMMIT"))
-    return commit();
+    return commit(0);
   if (n == 3 && !strcmp(v[0], "WRITE")) {
     if (!upload.length || !number(v[1], &offset) || offset != used)
       return "unexpected offset";
     count = unhex(v[2], chunk, sizeof chunk);
     if (count <= 0 || (Word)count > upload.length - used)
       return "invalid chunk";
-    memcpy(upload.image + used, chunk, count);
+    memcpy(staging + used, chunk, count);
     used += count;
     return NULL;
   }
   if (n == 2 && !strcmp(v[0], "VERIFY")) {
     CvmState state;
-    int i = slot_number(&store, v[1]);
-    return i < 0 ? "unknown application" : prepare(&state, &store.slots[i]);
+    const Slot *slot = lookup_image(v[1]);
+    return slot ? prepare(&state, slot) : "unknown application";
   }
   if (n < 2 || !slot_valid(v[1]))
     return "invalid name or command";
@@ -152,10 +190,15 @@ const char *transfer(int n, char **v) {
       return "invalid size or checksum";
     strcpy(upload.name, v[1]);
     upload.length = len;
+#ifdef CVM_PICO2
+    temporary.length = 0;
+    upload.image = staging;
+#endif
     expected = hash;
     used = 0;
     return NULL;
   }
+#ifndef CVM_PICO2
   if (n == 3 && !strcmp(v[0], "XMODEM") && number(v[2], &len) && len &&
       len <= LIMIT)
     return receive(v[1], len);
@@ -173,9 +216,10 @@ const char *transfer(int n, char **v) {
     strcpy(upload.name, v[1]);
     upload.length = used;
     expected = fingerprint(&upload);
-    error = commit();
+    error = commit(0);
     upload.length = 0;
     return error;
   }
+#endif
   return "unknown command or arguments";
 }

@@ -10,7 +10,7 @@ A malformed or overlong line (more than 639 bytes) is discarded through the
 delimiter, so a truncated prefix cannot execute. Drop partial input on disconnect.
 
 This is the hosted development path for the [Pico 2 roadmap](roadmap.md).
-Board firmware and USB transport are separate milestones.
+For USB deployment see the [Pico 2 firmware guide](pico2.md).
 
 ## Hosted shell
 

@@ -1,0 +1,72 @@
+"""Drive the board endpoint over a real pseudo-terminal, without a USB device."""
+import os
+from pathlib import Path
+import pty
+import subprocess
+import sys
+import tempfile
+import tty
+
+peer, tools, case = sys.argv[1:]
+sys.path.insert(0, tools)
+from studio_monitor_client import Client, MonitorError
+from images import sample
+
+master, slave = pty.openpty()
+tty.setraw(slave)
+port = os.ttyname(slave)
+proc = subprocess.Popen([peer, case], stdin=master, stdout=master)
+tools = Path(tools)
+try:
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp, "demo.cvm")
+        path.write_bytes(sample)
+        if case in ("blink", "thermometer", "oled_check", "missing"):
+            guest = "thermometer" if case == "missing" else case
+            src = Path(__file__).resolve().parents[2] / "examples" / "simulation"
+            subprocess.run([tools / "cvmcc", "-g", src / (guest + ".c"), "-lperipherals",
+                            "-lfixed", "-o", path], check=True)
+            cmd = [sys.executable, tools / "cvmctl", "--port", port]
+            volatile = subprocess.check_output(cmd + ["try", path])
+            assert subprocess.check_output(cmd + ["list"]) == b"END\n"
+            subprocess.check_call(cmd + ["upload", path])
+            result = subprocess.run(cmd + ["run", "demo"], capture_output=True, check=True)
+            assert volatile == result.stdout
+            assert b"result=0 " in result.stderr, result
+            expected = {"blink": b"LED on\nLED off\n" * 2,
+                        "thermometer": b"25 C\n" * 5,
+                        "missing": b"sensor unavailable\n" * 5,
+                        "oled_check": b"OLED pattern sent\n"}
+            assert result.stdout == expected[case], result
+        elif case == "debug":
+            with Client(tools, None, port=port) as client:
+                client.upload(path)
+                client.request("DEBUG", "demo")
+                client.request("STEP")
+                assert "depth=0" in client.request("REGS")
+                client.request("CONTINUE")
+                assert "result=42" in client.request("STATUS")
+        elif case == "reconnect":
+            with Client(tools, None, port=port) as client:
+                client.request("BEGIN", "a", 1, 2)
+                os.write(slave, b"MON1:4 WRI\x04")
+            with Client(tools, None, port=port) as client:
+                client.upload(path)
+                assert "demo 96" in client.request("DIR")
+        elif case == "reject":
+            with Client(tools, None, port=port) as client:
+                client.upload(path)
+                path.write_bytes(b"invalid")
+                try:
+                    client.upload(path)
+                except MonitorError:
+                    pass
+                else:
+                    raise AssertionError("invalid replacement accepted")
+                client.request("VERIFY", "demo")
+                assert "demo 96" in client.request("DIR")
+finally:
+    proc.terminate()
+    proc.wait()
+    os.close(master)
+    os.close(slave)

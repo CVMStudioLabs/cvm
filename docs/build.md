@@ -153,7 +153,7 @@ and [Studio development guide](studio-development.md) for individual checks.
 - **HTML manuals** require Doxygen and a POSIX shell. On Debian or Ubuntu
   install `doxygen`, then run `sh scripts/build-docs` and open
   `doc/out/html/index.html`. The Markdown manuals are already included.
-- **Installers** require PyInstaller and platform tools. Linux needs
+- **Installers** require PyInstaller and platform tools. Windows also needs pyserial 3.5. Linux needs
   squashfs-tools and the verified AppImage runtime, Windows needs Inno
   Setup 6, and macOS uses the system disk image and archive tools. Follow
   the [packaging guide](packaging.md) for versions and platform checks.

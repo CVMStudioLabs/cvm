@@ -4,5 +4,6 @@
 #include "monitor.h"
 typedef const char *(*Request)(int, char **);
 int wire_request(int n, char **v, Request request);
+void wire_reset(void);
 void wire_bad(void);
 #endif

@@ -3,7 +3,7 @@
 The first CVM project is a **Raspberry Pi Pico 2 thermometer** with a
 TMP102 sensor and a 128 × 64 SSD1306 display. Run it today in
 [Studio](studio.md) or with `bin/cvmlab show thermometer`.
-The [physical port and resident USB monitor](roadmap.md) remain planned.
+The [Cortex-M33 monitor](pico2.md) is ready for hardware bring-up.
 Use the [hosted monitor](monitor.md) to exercise uploads, control and debugging on a development computer.
 No board measurements are available yet.
 
@@ -25,7 +25,7 @@ remain candidates for later portability testing.
 
 Use the [Pico 2 pinout](https://www.raspberrypi.com/documentation/microcontrollers/pico-series.html)
 and the [pico2 SDK board definition](https://github.com/raspberrypi/pico-sdk/blob/master/src/boards/include/boards/pico2.h).
-The proposed port uses I²C0. Wire the board with power disconnected.
+The Arm port uses I²C0. Wire the board with power disconnected.
 Connect a [Qwiic to male header cable](https://www.adafruit.com/product/4209)
 via the breadboard to the [TMP102 breakout, SEN-16304](https://www.sparkfun.com/sparkfun-digital-temperature-sensor-tmp102-qwiic.html).
 Connect the remaining socket to the [SSD1306, LCD-23453](https://www.sparkfun.com/sparkfun-qwiic-oled-1-3in-128x64.html)
@@ -80,10 +80,8 @@ services through the [HAL](hal.md) and keep interrupts in native drivers.
    the board startup code and drivers. Keep Pico SDK headers in the platform
    layer. The caller provides [VM storage](../src/cvm.h). No heap, filesystem
    or operating system is required by the interpreter.
-3. For the first boot, link a read-only image into flash as in the
-   [embedding test](../tests/embedded.c). Check the linker map for accidental
-   SRAM copies. Later the [resident monitor](roadmap.md#resident-vm-monitor)
-   will load applications independently of the firmware. The hosted
+3. Install the [USB monitor](pico2.md) once. Load applications into RAM
+   or a named flash slot independently of the firmware. The hosted
    `--standalone` option produces a desktop executable and is unsuitable
    for flashing the Pico 2.
 

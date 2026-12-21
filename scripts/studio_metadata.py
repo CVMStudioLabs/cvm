@@ -20,6 +20,11 @@ def describe(app, sdk, version, system, arch):
     notices = [Path(sysconfig.get_path('stdlib'))/'LICENSE.txt',
                Path(sys.base_prefix)/'LICENSE.txt', tcl/'license.terms',
                tcl.parent/'tk8.6/license.terms']
+    if system == 'windows':
+        serial = metadata.distribution('pyserial')
+        for item in serial.files or []:
+            if item.name.lower().startswith(('license', 'copying')):
+                notices.append(Path(serial.locate_file(item)))
     for item in distribution.files or []:
         if item.name.lower().startswith(('license', 'copying')):
             notices.append(Path(distribution.locate_file(item)))
