@@ -4,6 +4,7 @@ The first CVM project is a **Raspberry Pi Pico 2 thermometer** with a
 TMP102 sensor and a 128 × 64 SSD1306 display. Run it today in
 [Studio](studio.md) or with `bin/cvmlab show thermometer`.
 The [physical port and resident USB monitor](roadmap.md) remain planned.
+Use the [hosted monitor](monitor.md) to exercise uploads, control and debugging on a development computer.
 No board measurements are available yet.
 
 ## Why this board

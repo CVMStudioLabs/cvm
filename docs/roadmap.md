@@ -152,6 +152,12 @@ separately. Repeat monitor and debugger tests on both CPUs once available.
 
 ## Resident VM monitor
 
+The [hosted monitor](monitor.md) implements the desktop reference shell,
+two file-backed slots, MON1 client, sliced execution, DBG1 agent and Studio
+controls. The board milestones below still require hardware qualification.
+The desktop adapter allocates additional copies for staging and file commits.
+Do not use its RAM footprint as the firmware budget.
+
 The monitor is native firmware that owns the application slots, transport,
 VM buffers and device bindings. It remains available when the guest exits
 or traps. The host owns builds, source files, symbols and project settings.
@@ -162,7 +168,7 @@ code out of application images and grant guests only declared HAL services.
 
 Write a versioned wire specification and a host reference peer before
 adding USB. Implement a small CLI usable from scripts and the IDE. The
-following operations are proposals, not current shell commands.
+following table specifies board behavior. See MON1 for hosted commands.
 
 | Operation | Required behavior |
 | --- | --- |

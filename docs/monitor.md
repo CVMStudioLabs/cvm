@@ -166,3 +166,17 @@ checks the image fingerprint before using local symbols. The agent starts
 a fresh session even with autorun set. Disconnect terminates it and releases
 the flash lock. Reopen the monitor to resume control. DBG1 and MON1 run in
 separate sessions on the host, without interleaving bytes.
+
+## Studio
+
+Choose **Build → Hosted monitor**. Studio starts a local peer in recovery
+mode and shows the path of its private simulated flash. The peer defaults
+to OLED address 0x3c. Use `--ssd1306=0x3d` with cvmmon or cvmctl to match the thermometer
+project. Studio selects that address when the project is open before connecting.
+See the [walkthrough](studio.md#hosted-monitor) for the complete workflow.
+
+The protocol client and Tk adapter are separate. A worker serializes calls
+to the same client as cvmctl. Compilation uses the normal Studio build job.
+Only a successful fresh build triggers upload. Closing the window disconnects
+the peer. The desktop simulator, DBG1 and hosted monitor use independent
+sessions. No physical device is probed or programmed.

@@ -145,7 +145,8 @@ const char *control(int n, char **v) {
             (unsigned long)vm.result, out_count, (unsigned long)dropped,
             state.error ? state.error : "");
   } else if (n == 1 && IS("DEVICES")) {
-    strcpy(response, "sim-pico2 GP25 TMP102@48 SSD1306@3c");
+    sprintf(response, "sim-pico2 GP25 TMP102@48 SSD1306@%lx",
+            (unsigned long)sim.oled_address);
   } else if (n == 1 && (IS("READ") || IS("CONSOLE"))) {
     drain(IS("CONSOLE"));
   } else if (n == 2 && IS("INPUT")) {

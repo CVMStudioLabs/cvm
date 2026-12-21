@@ -721,6 +721,38 @@ recognizes both old and new hashes during replacement. A partial pair may
 remain until retry. Run and Debug always compile fresh temporary images.
 Double-click a Problems row to navigate. Stop cancels the active tool.
 
+## Hosted monitor
+
+Use **Build → Hosted monitor** to try installing and controlling applications
+on a simulated Pico 2. This separate window uses a local SDK with cvmmon.
+It needs no USB device. Ordinary Studio Run and Debug still launch their
+own sessions.
+
+1. Open the Digital thermometer project before opening the monitor. The
+   window shows its simulated flash path and OLED address. Check for 0x3d
+   with this project. Reopen the monitor if the address changes.
+2. Enter a short application name such as `thermo`. Select **Build & run**.
+   Studio builds and verifies the current program and uploads it to one of
+   two slots. Confirm before replacing an existing name. The hosted sensor
+   stays at 25 °C. Expect five readings and a halted result of zero.
+3. Use **Run** to run the installed copy again. **Verify** checks it.
+   **Pause**, **Continue** and **Stop** control a running guest.
+4. Select **Debug** to start an installed copy paused at its entry PC, or
+   **Build & debug** to rebuild and replace the selected slot first.
+   **Step** executes one instruction. **Regs** shows the register values.
+   Enter `BREAK 12` for a stop at instruction 12, or `BREAK 0` to clear it.
+   Use normal Studio Debug for source stepping and watches.
+5. **Autorun** marks the selected application for startup. **Reboot** tries
+   it. **Disable autorun** cancels that selection. **Delete** removes a slot.
+   Closing the monitor stops the guest and preserves the directory.
+   Studio always reconnects in recovery mode. Select a name to run it.
+
+The monitor uses fixed simulated inputs and the monitor memory budget.
+Project replay traces, live instruments and desktop filesystem grants apply
+to ordinary Studio sessions. For control commands and limits see the
+[monitor reference](monitor.md).
+
+
 ## Desktop console
 
 Run streams output to Console and diagnostics to Stderr. The **View → Console** submenu
@@ -1064,6 +1096,7 @@ this session. Reset window layout restores hidden panels and divider sizes.
 | Check buffers | Run the frontend against unsaved source. |
 | Build / Rebuild / Clean | Compile and verify, rebuild from scratch or remove recognized artifacts for the selected configuration. |
 | Run / Stop | Run the project or standalone source, or stop the active job. |
+| Hosted monitor | Connect to the [hosted Pico 2 monitor](#hosted-monitor). |
 | Run current file | Run just the selected C source on Desktop VM, even when a project is active. |
 | Next diagnostic / Previous diagnostic | Visit compiler messages with recognized source locations. |
 | Build type / Target | Choose Debug or Release and, for a project, select a VM target. |

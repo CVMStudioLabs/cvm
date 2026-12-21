@@ -8,3 +8,6 @@
 .cvmstudio/
 .cvmbench/
 __pycache__/
+cvmmon.flash
+cvmmon.flash.lock
+cvmmon.flash.tmp

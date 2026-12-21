@@ -27,6 +27,8 @@ def run(client, name, timeout):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--flash", default="cvmmon.flash")
+    parser.add_argument("--ssd1306", choices=("0x3c", "0x3d"), default="0x3c",
+                        help="simulated OLED address")
     parser.add_argument("--timeout", type=float, default=30, help="run limit in seconds")
     parser.add_argument("command", choices=("info", "devices", "mem", "list", "upload",
                         "verify", "delete", "autorun", "run", "shell", "console"))
@@ -37,7 +39,7 @@ def main():
         parser.error("upload FILE [NAME]")
     if cmd in ("run", "console") and len(args) != 1:
         parser.error("run NAME")
-    with Client(Path(__file__).parent, options.flash) as client:
+    with Client(Path(__file__).parent, options.flash, oled=int(options.ssd1306, 16)) as client:
         if cmd == "upload":
             print(client.upload(*args))
         elif cmd in ("run", "console"):
