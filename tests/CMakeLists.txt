@@ -448,3 +448,7 @@ if(UNIX AND Python3_Interpreter_FOUND AND NOT CMAKE_CROSSCOMPILING)
     set_tests_properties(package.${case} PROPERTIES LABELS "simulation;package" TIMEOUT 30)
   endforeach()
 endif()
+
+add_executable(monitor_parser monitor/parser.c)
+target_link_libraries(monitor_parser PRIVATE cvm_monitor)
+add_test(NAME monitor.parser COMMAND monitor_parser)
