@@ -19,3 +19,18 @@ the hosted firmware version and image limit, `MEM` for execution budgets,
 and `QUIT` to disconnect. Use `--batch` to suppress the banner and prompts
 when feeding a script. EOF drops any unterminated command. Errors start with
 `ERR` and the next complete line can still be processed.
+
+## Simulated flash
+
+Use `cvmmon --flash lab.flash` in a trusted writable folder to retain two
+named applications between sessions. Without it the directory is volatile.
+`DIR` shows names, byte counts and the optional startup selection.
+`AUTORUN name` selects an installed app, `AUTORUN -` disables startup, and
+`DELETE name` frees a slot and clears its selection. Names are case sensitive,
+1–31 ASCII letters, digits, underscores or hyphens. A single hyphen is reserved.
+
+One writer owns the sidecar lock until exit. The host replaces a checksummed
+little-endian snapshot via a sibling temporary file. An abandoned temporary
+file is ignored. A broken snapshot fails closed. Back it up before choosing
+a new flash path. This models process interruption, not physical flash wear
+or power-loss durability.

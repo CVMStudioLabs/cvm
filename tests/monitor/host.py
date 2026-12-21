@@ -20,5 +20,12 @@ with tempfile.TemporaryDirectory() as work:
     elif case == "bad_line":
         result = shell("x" * 650 + "\ninfo extra\nmem\n")
         assert result.count("ERR") == 2 and "frames=256" in result
+    elif case == "flash":
+        opts = ("--flash", "bank")
+        assert shell("autorun -\n", *opts) == "OK\n"
+        Path(work, "bank.tmp").write_bytes(b"interrupted")
+        assert shell("dir\n", *opts) == "END\n"
+        Path(work, "bank").write_bytes(b"broken")
+        assert subprocess.run([exe, *opts], cwd=work, input=b"").returncode == 2
     else:
         raise ValueError(case)
