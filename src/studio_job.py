@@ -110,6 +110,9 @@ class Job:
         with Client(BIN, None, port=self.port) as client:
             self.port_failed = False
             try:
+                info = client.request('INFO')
+                directory = client.request('DIR').splitlines()[:-1]
+                self.messages.put(('device', (info, directory)))
                 yield client
             except (OSError, MonitorError):
                 # MON1 closes on wire errors. Raw DBG1 bypasses that check.

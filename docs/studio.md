@@ -760,7 +760,11 @@ never starts a simulation.
 Use **Build → Pico 2 USB port…** to change the selection while idle.
 Close the separate monitor window first. Clear the field and click
 **OK** to ask again next time. Cancel keeps the current choice. The
-**Physical Pico 2** panel shows the selected port. Studio prompts again
+**Physical Pico 2** panel shows the selected port. It reports RAM execution,
+paused debugging or monitor activity. The last firmware and flash directory
+snapshot refreshes on connection tests, Run, Debug and monitor requests.
+The startup marker identifies the autorun slot. A cached list does not
+mean the cable is still connected. Use **Manage applications…** to reconnect. Studio prompts again
 if a detected device disappears, its reported USB serial number changes,
 or the connection failed. If USB serial numbers are unavailable, check
 the port manually when swapping boards. Neither the port nor the USB

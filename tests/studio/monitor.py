@@ -135,6 +135,7 @@ with tempfile.TemporaryDirectory() as home, patch.dict(os.environ, HOME=home, AP
             panel.name.set("demo")
             press("Build & debug")
             assert "paused" in panel.state_text.get() and "demo" in panel.slots.get()
+            assert "demo" in app.board_summary.get()
             press("Stop")
             with patch("studio_monitor.messagebox.askyesno", return_value=False) as replace:
                 press("Build & run")

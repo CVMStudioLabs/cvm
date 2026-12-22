@@ -474,6 +474,12 @@ class Desktop(FileCommands):
         self.led.place(relx=1.0, y=0, anchor='ne')
         self.devices = ttk.Label(panel, foreground=self.theme['accent'])
         self.devices.pack(anchor='w', pady=5)
+        self.hardware = ttk.Frame(panel)
+        self.board_summary = tk.StringVar()
+        ttk.Label(self.hardware, textvariable=self.board_summary, wraplength=230).pack(anchor='w')
+        self.manage = ttk.Button(self.hardware, text='Manage applications…',
+                                 command=lambda: studio_monitor.show(self, usb=True))
+        self.manage.pack(anchor='w', pady=4)
         self.oled = tk.Canvas(panel, width=256, height=128, bg=self.theme['display'],
                               highlightthickness=0)
         self.oled.pack(pady=6)
@@ -558,6 +564,10 @@ class Desktop(FileCommands):
             elif name == 'Stop':
                 enabled = not idle
             button.configure(state='normal' if enabled else 'disabled')
+        self.manage.configure(state='normal' if idle else 'disabled')
+        if self.job and self.job.port:
+            state = 'Paused' if self.ready and self.paused else 'Running' if self.ready or self.live or self.job.action == 'run' else 'USB session'
+            self.clock.set(state + ' · RAM only')
         self.menu_states(idle)
         self.list_points()
         for widget in (self.spin, self.apply):
@@ -829,14 +839,24 @@ class Desktop(FileCommands):
         self.reset()
         self.controls()
 
+    def device_snapshot(self, info, directory):
+        """Cache reported metadata without keeping the serial device open."""
+        version = info.split()[1] if info.startswith('CVM ') and len(info.split()) > 1 else '?'
+        apps = ['  ' + row.replace(' autorun', ' B · startup') +
+                ('' if row.endswith(' autorun') else ' B') for row in directory]
+        self.board_summary.set('Cortex-M33 · Monitor ' + version + '\nInstalled (last check)\n' +
+                               ('\n'.join(apps) if apps else '  No applications'))
+
     def target_panel(self, plan, port=None):
         self.host.pack_forget()
         self.sim.pack_forget()
+        self.hardware.pack_forget()
         if plan.usb or port:
+            self.hardware.pack(fill='x')
             self.board_heading.configure(text='PHYSICAL PICO 2')
             self.led.place_forget()
             self.devices.configure(text=port or self.usb_port or 'Run or Debug to choose a USB port')
-            self.clock.set('USB · RAM only')
+            self.clock.set('Connecting · RAM only' if port else 'Run and Debug use RAM')
             for widget in (self.instruments.bar, self.oled, self.temp_row, self.event):
                 widget.pack_forget()
             self.sim.pack(fill='x')
@@ -1098,7 +1118,10 @@ class Desktop(FileCommands):
             self.log(name, '', True)
         self.output_mode()
         self.values.delete(0, 'end')
-        self.clock.set('Waiting for a session')
+        if self.session and self.session.plan and self.session.plan.usb:
+            self.clock.set('Run and Debug use RAM')
+        else:
+            self.clock.set('Waiting for a session')
         self.led.configure(text='●', foreground=self.theme['muted'])
         self.temp.set('23')
         self.pixels(b'')
@@ -1336,10 +1359,15 @@ class Desktop(FileCommands):
                 self.code.receive(*value)
             elif self.job.cancelled.is_set():
                 continue
+            elif key == 'device':
+                self.device_snapshot(*value)
+                self.clock.set('Connected · RAM only')
             elif key == 'stage':
                 self.status.set(self.build_name + '  ·  ' + value)
             elif key == 'running':
                 self.live = value
+                if self.job.port:
+                    self.clock.set('Running · RAM only')
                 self.status.set('Running · enter input below' if value else 'Running')
                 self.logs.select(self.views['Console'])
                 self.controls()
