@@ -101,6 +101,99 @@ def execution_port(app, action):
                        "Upload to RAM and " + action + " on the physical Pico 2.")
 
 
+def inspect_device(port):
+    """Query firmware and directory without reading guest output or changing flash."""
+    with Client(BIN, None, port=port) as client:
+        info = client.request("INFO")
+        devices = client.request("DEVICES")
+        status = client.request("STATUS")
+        directory = client.request("DIR").splitlines()[:-1]
+    return info, devices, status, directory
+
+
+def connect(app):
+    """Offer offline instructions and an explicit, short-lived serial test."""
+    from studio_help import manual
+    from studio_settings import Wizard, USB_TARGET
+
+    win = tk.Toplevel(app.root)
+    win.title("Connect your Pico 2")
+    win.transient(app.root)
+    body = ttk.Frame(win, padding=18)
+    body.pack(fill="both", expand=True)
+    for title, text in (
+            ("1   Prepare a non-wireless Raspberry Pi Pico 2",
+             "Already running the CVM monitor? Skip to step 2. Otherwise back up board data. "
+             "Hold BOOTSEL while connecting a Micro-USB data cable. Release it and copy "
+             "cvmmon-pico2-arm.uf2 to RP2350. This replaces existing firmware."),
+            ("2   Test USB",
+             "Wait for the drive to disappear. Close serial terminals and device monitors. "
+             "Confirm the board’s serial port. On Linux, check serial group access after login."),
+            ("3   Try Blink LED",
+             "Create a Debug project. F5 runs in RAM. Set a breakpoint on delay_ms, "
+             "press F6 and Continue. Stop before installing to flash.")):
+        ttk.Label(body, text=title, font=("TkDefaultFont", 11, "bold")).pack(anchor="w", pady=5)
+        ttk.Label(body, text=text, wraplength=500).pack(anchor="w")
+    result = tk.StringVar(value="Test reads device information only.")
+    ttk.Label(body, textvariable=result, wraplength=500).pack(anchor="w", pady=12)
+    actions = ttk.Frame(body)
+    actions.pack(anchor="w")
+
+    def blink():
+        win.destroy()
+        wizard = Wizard(app)
+        wizard.target.set(USB_TARGET)
+        wizard.mode.set("Debug")
+        wizard.template.set("Blink LED")
+
+    def test():
+        panel = getattr(app, "monitor", None)
+        if app.job or (panel and panel.winfo_exists()):
+            result.set("Stop the active job and close the device monitor before testing.")
+            return
+        port = choose_port(app, "Test connection", "Read Pico 2 firmware and capabilities.", change=True)
+        if not port:
+            return
+        replies = queue.Queue()
+
+        def probe():
+            try:
+                replies.put(inspect_device(port))
+            except (OSError, MonitorError) as exc:
+                replies.put(str(exc))
+
+        def finish():
+            if replies.empty():
+                win.after(50, finish)
+                return
+            win.grab_release()
+            win.protocol("WM_DELETE_WINDOW", win.destroy)
+            for button in actions.winfo_children():
+                button.configure(state="normal")
+            reply = replies.get()
+            if isinstance(reply, str):
+                forget_port(app)
+                result.set(reply)
+                return
+            info, devices, status, directory = reply
+            debug = "Source debugging available" if "DBG1" in info.split() else "Update UF2 for source debugging"
+            result.set(f"Test passed on {port} · {info}\n{debug}\n{devices}")
+
+        result.set("Testing " + port + "…")
+        for button in actions.winfo_children():
+            button.configure(state="disabled")
+        win.grab_set()
+        win.protocol("WM_DELETE_WINDOW", lambda: None)
+        threading.Thread(target=probe, daemon=True).start()
+        finish()
+
+    ttk.Button(actions, text="Installation guide", command=lambda: manual(
+        app, "pico2", section="install-the-monitor-once")).pack(side="left")
+    ttk.Button(actions, text="Test connection", command=test).pack(side="left", padx=6)
+    ttk.Button(actions, text="New Blink project…", command=blink).pack(side="left")
+    return win
+
+
 def show(app, usb=False):
     """Open the monitor on the selected session port or prompt for one."""
     if app.job and app.job.port:

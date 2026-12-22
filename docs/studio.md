@@ -775,6 +775,15 @@ Simulator injection, replay and virtual instruments are unavailable.
 Pause takes effect between execution batches and can wait for guest I/O
 or a delay. See the [Blink exercise](pico2.md#debug-blink-on-a-physical-pico-2).
 
+## Connect your Pico 2
+
+Choose **Connect your Pico 2…** on the welcome screen or in Help.
+**Installation guide** opens the offline BOOTSEL steps. **Test connection**
+asks for a port and checks firmware, source debugging support and board
+capabilities. It releases the connection after the check and leaves flash
+and guest output alone. **New Blink project…** opens the wizard with the
+hardware target and Debug build selected.
+
 ## USB troubleshooting
 
 Look in the Hardware Device Monitor console, the Build tab for Run or the Debugger

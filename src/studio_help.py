@@ -247,6 +247,7 @@ def manual(app, topic='studio', section=''):
 
 
 def install(app, menu):
+    import studio_monitor
     help_menu = tk.Menu(menu, tearoff=False)
     menu.add_cascade(label='Help', menu=help_menu)
     help_menu.add_command(label='Studio manual', accelerator='F1', command=lambda: manual(app))
@@ -254,6 +255,7 @@ def install(app, menu):
     help_menu.add_command(label='Getting started', command=lambda: manual(app, section='working-with-individual-files'))
     help_menu.add_command(label='Multi-file tutorial',
                           command=lambda: manual(app, section='build-and-debug-a-multi-file-project'))
+    help_menu.add_command(label='Connect your Pico 2…', command=lambda: studio_monitor.connect(app))
     help_menu.add_command(label='Pico 2 tutorial',
                           command=lambda: manual(app, section='build-a-pico-2-thermometer'))
     help_menu.add_separator()
