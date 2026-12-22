@@ -1,27 +1,27 @@
 /** @file Shared shell and MON1 operations. */
 #include "session.h"
 #define IS(s) (!strcmp(v[0], s))
+/* Some libc headers implement strcpy and sprintf as fortified macros. */
+#ifdef CVM_PICO2
+#define EXTRA_COMMANDS "STAGE "
+#define INFO_FORMAT "CVM %s pico2 Cortex-M33 CVM1 CVM2 MON1 max_image=%lu"
+#else
+#define EXTRA_COMMANDS "LOAD XMODEM QUIT "
+#define INFO_FORMAT "CVM %s hosted CVM1 CVM2 MON1 sim-pico2 max_image=%lu"
+#endif
+
 /** Format only fixed messages, checked names and machine words. */
 const char *request(int n, char **v) {
   strcpy(response, "OK");
   if (n == 1 && IS("HELP"))
     strcpy(response, "HELP INFO MEM DEVICES "
-#ifndef CVM_PICO2
-                     "LOAD XMODEM QUIT "
-#else
-                     "STAGE "
-#endif
+                     EXTRA_COMMANDS
                      "VERIFY BEGIN WRITE "
                      "COMMIT CANCEL DIR DELETE AUTORUN RUN STATUS STOP PAUSE "
                      "CONTINUE RESET RESTART REBOOT INPUT READ CONSOLE DEBUG "
                      "BREAK STEP REGS");
   else if (n == 1 && IS("INFO"))
-#ifdef CVM_PICO2
-    sprintf(response, "CVM %s pico2 Cortex-M33 CVM1 CVM2 MON1 max_image=%lu",
-#else
-    sprintf(response, "CVM %s hosted CVM1 CVM2 MON1 sim-pico2 max_image=%lu",
-#endif
-            CVM_VERSION, (unsigned long)LIMIT);
+    sprintf(response, INFO_FORMAT, CVM_VERSION, (unsigned long)LIMIT);
   else if (n == 1 && IS("MEM"))
     sprintf(response, "ram=%u registers=%u frames=%u", RAM, REGISTERS, FRAMES);
   else if (n == 1 && IS("DIR")) {
