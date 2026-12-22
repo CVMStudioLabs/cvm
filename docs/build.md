@@ -3,8 +3,9 @@
 **Download only [CVMStudioLabs/cvm](https://github.com/CVMStudioLabs/cvm).**
 The default branch contains matching sources for Studio, the C compiler,
 experimental integer BASIC compiler, linker, VM, debugger, simulator,
-guest libraries, starter projects and offline manuals. No submodules,
-board, external SDK or separate component checkouts are needed.
+guest libraries, starter projects and offline manuals. The desktop build needs no submodules,
+board, external SDK or separate component checkouts. For the separate
+firmware build see [Pico 2 dependencies](pico2.md#cross-build).
 
 For a self-contained application with Python and Tk included, follow
 [Install Studio](install.md). The source build below uses your own Python
@@ -144,9 +145,46 @@ cmake --build build --target test-binaries --parallel 4
 ctest --test-dir build --parallel 4 --output-on-failure
 ```
 
-CTest comes with CMake. Available compilers, Python, Tk and virtual display
-tools affect which tests are registered. See the [test guide](../tests/README.md)
-and [Studio development guide](studio-development.md) for individual checks.
+CTest comes with CMake. See the [test guide](../tests/README.md) and
+[Studio development guide](studio-development.md) for individual checks.
+
+### Read the configuration summary
+
+Run `cmake -S . -B build` again after installing or removing tools. From
+inside `build/`, the equivalent command is `cmake ..`. The summary shows
+the compiler, build configuration, Python and Tk versions, optional tools,
+firmware prerequisites and test coverage. Check the **Tests skipped** line
+even if CTest reports 100% success. CTest only runs registered tests.
+
+| Missing dependency | What happens |
+| --- | --- |
+| C compiler, supported generator or a required POSIX shell | Configuration stops. Install the native build tools and ensure sh is on PATH for Unix builds and shell tests. |
+| Python 3.8+ | Windows needs Python to build guest libraries. On Unix, CMake warns about unavailable Python tools and lists omitted test groups. Select an interpreter with `-DPython3_EXECUTABLE=/path/to/python3`. |
+| Tk 8.6+ for the selected Python | Studio cannot launch. Install the matching Tkinter package. The probe imports Tkinter without opening a window. |
+| Tkinter, xvfb-run, Xvfb or xauth on Linux | Four graphical tests are omitted together, including the monitor walkthrough. On Debian and Ubuntu install `python3-tk xvfb xauth`. |
+| GCC or Clang | The corresponding differential tests are omitted. The other compiler's comparisons can still run. |
+| Doxygen | HTML documentation is unavailable. Markdown manuals remain available. |
+| Arm tools, Pico SDK or TinyUSB | The desktop build warns. The separate [Pico 2 build](pico2.md#cross-build) requires them. |
+
+The enabled count comes from the CMake test registry. Skipped counts cover
+tests excluded for missing dependencies in this configuration. Each case
+counts once, even with several missing tools. Platform-specific cases and
+features deliberately disabled with options such as `CVM_FLOAT=OFF` fall
+outside that count. With `BUILD_TESTING=OFF` the summary says testing is
+disabled and CMake skips test-only dependency checks.
+
+For a complete host suite, use the same strict policy as the Linux GCC CI job.
+
+```sh
+cmake -S . -B build -DBUILD_TESTING=ON -DCVM_STRICT_DEPS=ON
+cmake --build build --target check --parallel 4
+```
+
+Strict mode fails configuration if a missing dependency would omit any
+selected test. Optional firmware and documentation tools remain optional
+for host tests. The setting persists in the build directory. Restore the
+default warning behavior with `cmake -S . -B build -DCVM_STRICT_DEPS=OFF`.
+Use `ctest --test-dir build -N` to inspect the registered test list.
 
 ## Optional tools and repositories
 

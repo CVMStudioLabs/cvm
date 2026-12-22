@@ -1,5 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 project(cvm LANGUAGES C)
+include(CTest)
+include(cmake/Dependencies.cmake)
 option(CVM_FLOAT "Enable native IEEE floating point in the HAL" ON)
 if(NOT CVM_FLOAT)
   add_compile_definitions(CVM_NO_FLOAT)
@@ -25,7 +27,6 @@ add_custom_target(output_dirs ALL
           "${bin_dir}" "${lib_dir}" "${PROJECT_SOURCE_DIR}/build"
   VERBATIM)
 if(WIN32)
-  find_package(Python3 3.8 REQUIRED COMPONENTS Interpreter)
   set(driver "${bin_dir}/studio_build.py")
   add_custom_command(OUTPUT "${driver}"
     COMMAND "${CMAKE_COMMAND}" -E copy "${PROJECT_SOURCE_DIR}/src/studio_build.py" "${driver}"
@@ -92,7 +93,6 @@ add_executable(cvmld src/link.c)
 add_dependencies(cvmld output_dirs)
 add_dependencies(cvmcc cvmpp cvmscan cvmparse cvmgen cvmbasic cvmld)
 
-include(CTest)
 if(BUILD_TESTING)
   add_subdirectory(tests EXCLUDE_FROM_ALL)
 
@@ -116,11 +116,13 @@ add_custom_target(benchmark
   DEPENDS cvmcc cvm cvmbench
   WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
   VERBATIM)
-add_custom_target(benchmark-python
-  COMMAND python3 benchmarks/compare_python.py
-  DEPENDS cvmcc cvmbench
-  WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
-  VERBATIM)
+if(Python3_Interpreter_FOUND)
+  add_custom_target(benchmark-python
+    COMMAND "${Python3_EXECUTABLE}" benchmarks/compare_python.py
+    DEPENDS cvmcc cvmbench
+    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+    VERBATIM)
+endif()
 
 # Keep target headers out of the native compiler's include search path.
 install(TARGETS cvm cvmdbg cvmagent cvmpp cvmscan cvmparse cvmgen cvmbasic cvmld
@@ -265,11 +267,13 @@ install(FILES examples/hal/events.c DESTINATION share/cvm/examples/hal)
 install(DIRECTORY themes DESTINATION share/cvm)
 
 if(UNIX AND TARGET fixed_library)
-  add_custom_target(benchmark-numeric
-    COMMAND python3 benchmarks/compare_numeric.py
-    DEPENDS cvmcc cvm cvmbench fixed_library fixed_hal_library math_library
-    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
-    VERBATIM)
+  if(Python3_Interpreter_FOUND)
+    add_custom_target(benchmark-numeric
+      COMMAND "${Python3_EXECUTABLE}" benchmarks/compare_numeric.py
+      DEPENDS cvmcc cvm cvmbench fixed_library fixed_hal_library math_library
+      WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
+      VERBATIM)
+  endif()
   if(BUILD_TESTING)
     add_dependencies(test-binaries cvmbench)
   endif()
@@ -279,3 +283,5 @@ if(UNIX AND TARGET fixed_library)
     WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}"
     VERBATIM)
 endif()
+
+cvm_summary()

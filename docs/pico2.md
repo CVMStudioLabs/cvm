@@ -121,6 +121,22 @@ cmake --build build/pico2 --parallel 4
 arm-none-eabi-size build/pico2/cvmmon-pico2-arm.elf
 ```
 
+CMake checks the SDK import and initialization files, the TinyUSB device
+sources and Raspberry Pi board support, and the Arm GNU executables
+(gcc, g++, objcopy and objdump). GCC must locate newlib's `nosys.specs`
+for the Cortex-M33. If that check fails, select a complete Arm GNU
+bare-metal toolchain with newlib. A picolibc-only package can lack this
+file even when the compiler is present.
+
+Use `-DPICO_TOOLCHAIN_PATH=/path/to/toolchain` for a toolchain containing
+a bin directory outside PATH. For a separate TinyUSB checkout use
+`-DPICO_TINYUSB_PATH=/path/to/tinyusb`. The desktop summary and firmware
+build both accept these variables and `PICO_SDK_PATH` through the
+environment or `-D`. CMake caches are separate, so pass paths to each
+configuration or export them in the same shell. Use a fresh firmware build
+directory when changing compilers. The desktop check never imports the
+SDK or downloads picotool.
+
 The default build copies the UF2 into bin/. Native debug symbols, the
 ELF map, per-function stack usage and compiler flags stay in build/pico2/.
 Use the ELF with an SWD debugger for firmware work. A Release cross-build

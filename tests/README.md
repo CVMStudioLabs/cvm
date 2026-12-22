@@ -10,12 +10,12 @@ or another selection from the build directory. The examples below
 use the repository root as the working directory.
 
 For CMake versions before 3.20, run `ctest` from inside `build/` without
-`--test-dir build`. No installed testing framework, Python, LLVM or hardware
-is required. These are host tests of the CVM1 and CVM2 targets. The compiler driver
+`--test-dir build`. The core tests require no installed testing framework, Python, LLVM or hardware. These are host tests of the CVM1 and CVM2 targets. The compiler driver
 uses a POSIX shell and the usual Unix utilities.
 
 | Label | Scope |
 | --- | --- |
+| cmake | Isolated configure checks for optional and required dependencies, skipped counts, strict mode and firmware preflight. Run with `ctest --test-dir build -L cmake`. See [configuration summary](../docs/build.md#read-the-configuration-summary). |
 | unit | 192 direct interpreter tests with independently encoded bytecode |
 | step | The same 192 fixtures run one instruction at a time, including repeated terminal steps |
 | debugger | Stepping fixtures, a comparison with continuous execution and [scripted sessions](debug/check.sh) and [simulator inspection and event watches](hal/debugger.sh) |

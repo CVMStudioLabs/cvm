@@ -257,18 +257,13 @@ endforeach()
 
 # Only compare programs independent of host pointer width and signed overflow.
 foreach(reference gcc clang)
-  find_program(CVM_REFERENCE_${reference} NAMES ${reference})
-  if(CVM_REFERENCE_${reference})
-    foreach(case shift_type pointer_sum unary_width unsigned_negate reverse_index
-                 recursion indirect globals struct_copy switch short_circuit
-                 narrow_assignment sign_extend direct_calls local_string)
-      add_test(NAME differential.${reference}.${case}
-        COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/differential.sh"
-                "${CVM_REFERENCE_${reference}}" "${case}")
-      set_tests_properties(differential.${reference}.${case}
-        PROPERTIES LABELS "vm;differential;${reference}" TIMEOUT 30)
-    endforeach()
-  endif()
+  foreach(case shift_type pointer_sum unary_width unsigned_negate reverse_index
+               recursion indirect globals struct_copy switch short_circuit
+               narrow_assignment sign_extend direct_calls local_string)
+    cvm_optional_test(${reference} differential.${reference}.${case} 30 "vm;differential;${reference}"
+      sh "${CMAKE_CURRENT_SOURCE_DIR}/differential.sh"
+      "${CVM_REFERENCE_${reference}}" "${case}")
+  endforeach()
 endforeach()
 
 foreach(case archive collect bundle)
@@ -311,20 +306,15 @@ if(NOT CMAKE_CROSSCOMPILING)
   endforeach()
 endif()
 
-find_package(Python3 3.8 QUIET COMPONENTS Interpreter)
-if(Python3_Interpreter_FOUND AND NOT CMAKE_CROSSCOMPILING)
+if(NOT CMAKE_CROSSCOMPILING)
   foreach(case examples address model schema catalog_path paths version service pin escape duplicate)
-    add_test(NAME catalog.${case} COMMAND "${Python3_EXECUTABLE}"
-      "${CMAKE_CURRENT_SOURCE_DIR}/simulation/catalog.py" "${case}")
-    set_tests_properties(catalog.${case} PROPERTIES LABELS "simulation;catalog" TIMEOUT 30)
+    cvm_optional_test(python catalog.${case} 30 "simulation;catalog"
+      "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/simulation/catalog.py" "${case}")
   endforeach()
-endif()
 
-if(Python3_Interpreter_FOUND AND NOT CMAKE_CROSSCOMPILING)
   function(studio_project name scenario)
-    add_test(NAME studio.${name}.${scenario} COMMAND "${Python3_EXECUTABLE}"
-      "${CMAKE_CURRENT_SOURCE_DIR}/studio/projects.py" "${name}" "${scenario}")
-    set_tests_properties(studio.${name}.${scenario} PROPERTIES LABELS "studio;vm" TIMEOUT 30)
+    cvm_optional_test(python studio.${name}.${scenario} 30 "studio;vm"
+      "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/studio/projects.py" "${name}" "${scenario}")
   endfunction()
   foreach(name resistor parts maze)
     studio_project(${name} Debug)
@@ -335,38 +325,27 @@ if(Python3_Interpreter_FOUND AND NOT CMAKE_CROSSCOMPILING)
   studio_project(maze blocked)
   studio_project(maze invalid)
 
-  add_test(NAME studio.settings_paths COMMAND "${Python3_EXECUTABLE}"
-    "${CMAKE_CURRENT_SOURCE_DIR}/studio/settings_paths.py" "${PROJECT_SOURCE_DIR}")
-  set_tests_properties(studio.settings_paths PROPERTIES LABELS "studio;vm" TIMEOUT 30)
+  cvm_optional_test(python studio.settings_paths 30 "studio;vm"
+    "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/studio/settings_paths.py" "${PROJECT_SOURCE_DIR}")
 
   foreach(case linux_install installation pico_share pico_led examples recovery external budget paths invalid create targets modes membership import_sources
                duplicate_main missing_module converter_module standalone_cycle standalone_scope standalone_outputs standalone_errors standalone_disk manifest layers cleanup publication denied_save unicode_io limits macros arguments manuals tutorial)
-    add_test(NAME studio.${case} COMMAND "${Python3_EXECUTABLE}"
-      "${CMAKE_CURRENT_SOURCE_DIR}/studio/check.py" "${case}")
-    set_tests_properties(studio.${case} PROPERTIES LABELS "simulation;studio" TIMEOUT 30)
+    cvm_optional_test(python studio.${case} 30 "simulation;studio"
+      "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/studio/check.py" "${case}")
   endforeach()
 
 endif()
 
-if(Python3_Interpreter_FOUND AND NOT CMAKE_CROSSCOMPILING AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
-  find_program(XVFB_RUN xvfb-run)
-  find_program(XAUTH xauth)
-  execute_process(COMMAND "${Python3_EXECUTABLE}" -c "import tkinter"
-                  RESULT_VARIABLE studio_tk ERROR_QUIET)
-  if(XVFB_RUN AND XAUTH AND studio_tk EQUAL 0)
-    add_test(NAME studio.pico_walkthrough COMMAND "${XVFB_RUN}" -a "${Python3_EXECUTABLE}"
-      "${CMAKE_CURRENT_SOURCE_DIR}/studio/pico.py" "${bin_dir}")
-    set_tests_properties(studio.pico_walkthrough PROPERTIES LABELS "simulation;studio" TIMEOUT 60)
-    add_test(NAME studio.desktop COMMAND "${XVFB_RUN}" -a "${Python3_EXECUTABLE}"
-      "${CMAKE_CURRENT_SOURCE_DIR}/studio/desktop.py" "${bin_dir}")
-    set_tests_properties(studio.desktop PROPERTIES LABELS "simulation;studio" TIMEOUT 90)
-  endif()
-endif()
-
-if(TEST studio.desktop)
-  add_test(NAME studio.stress COMMAND "${XVFB_RUN}" -a "${Python3_EXECUTABLE}"
-    "${CMAKE_CURRENT_SOURCE_DIR}/studio/stress.py" "${bin_dir}")
-  set_tests_properties(studio.stress PROPERTIES LABELS "studio;qualification" TIMEOUT 90)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT CMAKE_CROSSCOMPILING)
+  cvm_optional_test(gui studio.pico_walkthrough 60 "simulation;studio"
+    "${XVFB_RUN}" -a "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/studio/pico.py" "${bin_dir}")
+  cvm_optional_test(gui studio.desktop 90 "simulation;studio"
+    "${XVFB_RUN}" -a "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/studio/desktop.py" "${bin_dir}")
+  cvm_optional_test(gui studio.stress 90 "studio;qualification"
+    "${XVFB_RUN}" -a "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/studio/stress.py" "${bin_dir}")
+  cvm_optional_test(gui monitor.studio 60 "monitor;studio"
+    "${XVFB_RUN}" -a "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/studio/monitor.py"
+    "${bin_dir}" $<TARGET_FILE:pico_peer>)
 endif()
 
 add_executable(sim_tmp102 simulation/tmp102_model.c)
@@ -384,9 +363,10 @@ if(TARGET cvmcc AND NOT WIN32 AND NOT CMAKE_CROSSCOMPILING)
     "bin/cvmcc examples/vm/library_versions.c -lguest -lperipherals -o build/versions.cvm && bin/cvm build/versions.cvm")
   set_tests_properties(sdk.guest_versions PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
 endif()
-if(Python3_Interpreter_FOUND AND NOT CMAKE_CROSSCOMPILING)
+if(NOT CMAKE_CROSSCOMPILING)
   foreach(case updates metadata dmg icons baseline header tag packages stable prerelease)
-    add_test(NAME release.${case} COMMAND "${Python3_EXECUTABLE}" -B
+    cvm_optional_test(python release.${case} 0 ""
+      "${Python3_EXECUTABLE}" -B
       "${CMAKE_CURRENT_SOURCE_DIR}/release_checks.py" Release.test_${case})
   endforeach()
 endif()
@@ -412,69 +392,53 @@ if(UNIX AND NOT CMAKE_CROSSCOMPILING)
   endforeach()
 endif()
 
-if(UNIX AND Python3_Interpreter_FOUND AND NOT CMAKE_CROSSCOMPILING)
+if(UNIX AND NOT CMAKE_CROSSCOMPILING)
   foreach(group arithmetic scaling geometry integer_powers functions angles parity)
-    add_test(NAME fixed.reference.${group} COMMAND "${Python3_EXECUTABLE}"
-      "${CMAKE_CURRENT_SOURCE_DIR}/fixed/reference.py" ${group})
-    set_tests_properties(fixed.reference.${group} PROPERTIES LABELS "vm;fixed;reference" TIMEOUT 60)
+    cvm_optional_test(python fixed.reference.${group} 60 "vm;fixed;reference"
+      "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/fixed/reference.py" ${group})
   endforeach()
-endif()
 
-if(UNIX AND Python3_Interpreter_FOUND AND NOT CMAKE_CROSSCOMPILING)
   foreach(work addition multiply divide lerp sensor math circular growth vector)
-    add_test(NAME numeric.${work} COMMAND "${Python3_EXECUTABLE}"
-      "${PROJECT_SOURCE_DIR}/benchmarks/compare_numeric.py" --workload ${work} --trials 1)
-    set_tests_properties(numeric.${work} PROPERTIES LABELS "vm;benchmark" TIMEOUT 120)
+    cvm_optional_test(python numeric.${work} 120 "vm;benchmark"
+      "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/benchmarks/compare_numeric.py" --workload ${work} --trials 1)
   endforeach()
-endif()
 
-if(UNIX AND Python3_Interpreter_FOUND AND NOT CMAKE_CROSSCOMPILING)
   foreach(case debug release optimized step legacy compact location name overflow nesting trailing missing)
-    add_test(NAME basic.${case} COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/basic.py" ${case})
-    set_tests_properties(basic.${case} PROPERTIES TIMEOUT 30 LABELS "vm;basic")
+    cvm_optional_test(python basic.${case} 30 "vm;basic"
+      "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/basic.py" ${case})
   endforeach()
 endif()
 
-if(Python3_Interpreter_FOUND AND NOT CMAKE_CROSSCOMPILING)
-  add_test(NAME studio.external_sdk COMMAND "${Python3_EXECUTABLE}"
-    "${CMAKE_CURRENT_SOURCE_DIR}/studio/sdk.py" "${PROJECT_SOURCE_DIR}")
-  set_tests_properties(studio.external_sdk PROPERTIES LABELS "studio;vm" TIMEOUT 45)
+if(NOT CMAKE_CROSSCOMPILING)
+  cvm_optional_test(python studio.external_sdk 45 "studio;vm"
+    "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/studio/sdk.py" "${PROJECT_SOURCE_DIR}")
 endif()
 
-if(UNIX AND Python3_Interpreter_FOUND AND NOT CMAKE_CROSSCOMPILING)
+if(UNIX AND NOT CMAKE_CROSSCOMPILING)
   foreach(case install traversal hook extra symlink unknown paths)
-    add_test(NAME package.${case} COMMAND "${Python3_EXECUTABLE}"
-      "${CMAKE_CURRENT_SOURCE_DIR}/packages.py" ${case})
-    set_tests_properties(package.${case} PROPERTIES LABELS "simulation;package" TIMEOUT 30)
+    cvm_optional_test(python package.${case} 30 "simulation;package"
+      "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/packages.py" ${case})
   endforeach()
 endif()
 
 add_executable(monitor_parser monitor/parser.c)
 target_link_libraries(monitor_parser PRIVATE cvm_monitor)
 add_test(NAME monitor.parser COMMAND monitor_parser)
-if(Python3_Interpreter_FOUND AND NOT CMAKE_CROSSCOMPILING)
+if(NOT CMAKE_CROSSCOMPILING)
   foreach(scenario shell bad_line backpressure exclusive debug agent wire disconnect cli run trap loop console boot xmodem load upload partial flash)
-    add_test(NAME monitor.${scenario} COMMAND "${Python3_EXECUTABLE}"
-      "${CMAKE_CURRENT_SOURCE_DIR}/monitor/host.py" $<TARGET_FILE:cvmmon> ${scenario})
-    set_tests_properties(monitor.${scenario} PROPERTIES TIMEOUT 15 LABELS monitor)
+    cvm_optional_test(python monitor.${scenario} 15 monitor
+      "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/monitor/host.py" $<TARGET_FILE:cvmmon> ${scenario})
   endforeach()
 endif()
 add_executable(monitor_store monitor/store.c ../src/monitor/store.c ../src/monitor/directory.c)
 target_link_libraries(monitor_store PRIVATE cvm_monitor)
 add_test(NAME monitor.slots COMMAND monitor_store)
-if(UNIX AND Python3_Interpreter_FOUND AND NOT CMAKE_CROSSCOMPILING)
+if(UNIX AND NOT CMAKE_CROSSCOMPILING)
   foreach(mode source mismatch)
-    add_test(NAME monitor.remote.${mode} COMMAND sh
-      "${CMAKE_CURRENT_SOURCE_DIR}/monitor/remote.sh" ${mode})
-    set_tests_properties(monitor.remote.${mode} PROPERTIES TIMEOUT 15 LABELS "debugger;monitor")
+    cvm_optional_test(python monitor.remote.${mode} 15 "debugger;monitor"
+      sh "${CMAKE_CURRENT_SOURCE_DIR}/monitor/remote.sh" ${mode})
   endforeach()
 endif()
-if(TEST studio.desktop)
-  add_test(NAME monitor.studio COMMAND "${XVFB_RUN}" -a "${Python3_EXECUTABLE}"
-    "${CMAKE_CURRENT_SOURCE_DIR}/studio/monitor.py" "${bin_dir}" $<TARGET_FILE:pico_peer>)
-  set_tests_properties(monitor.studio PROPERTIES LABELS "monitor;studio" TIMEOUT 60)
-endif()
-
 # Compile the device storage and endpoint on the host without the Pico SDK.
 set(pico_dir "${PROJECT_SOURCE_DIR}/platform/pico2")
 set(mon_dir "${PROJECT_SOURCE_DIR}/src/monitor")
@@ -484,16 +448,32 @@ target_include_directories(pico_flash PRIVATE ${pico_dir} ${mon_dir} ../src)
 foreach(scenario interrupt corruption capacity)
   add_test(NAME monitor.pico2.${scenario} COMMAND pico_flash ${scenario})
 endforeach()
-if(UNIX AND Python3_Interpreter_FOUND)
-  add_executable(pico_peer monitor/pico_peer.c ${pico_dir}/board.c ${pico_dir}/endpoint.c
-    ${pico_dir}/flash.c ${mon_dir}/directory.c ${mon_dir}/request.c ${mon_dir}/loader.c
-    ${mon_dir}/session.c ${mon_dir}/wire.c)
-  target_include_directories(pico_peer PRIVATE ${pico_dir} ${mon_dir})
-  target_compile_definitions(pico_peer PRIVATE CVM_PICO2)
-  target_link_libraries(pico_peer PRIVATE cvm_monitor cvm_core cvm_hal)
+if(UNIX AND NOT CMAKE_CROSSCOMPILING)
+  if(Python3_Interpreter_FOUND)
+    add_executable(pico_peer monitor/pico_peer.c ${pico_dir}/board.c ${pico_dir}/endpoint.c
+      ${pico_dir}/flash.c ${mon_dir}/directory.c ${mon_dir}/request.c ${mon_dir}/loader.c
+      ${mon_dir}/session.c ${mon_dir}/wire.c)
+    target_include_directories(pico_peer PRIVATE ${pico_dir} ${mon_dir})
+    target_compile_definitions(pico_peer PRIVATE CVM_PICO2)
+    target_link_libraries(pico_peer PRIVATE cvm_monitor cvm_core cvm_hal)
+  endif()
   foreach(scenario blink thermometer oled_check missing debug reconnect reject)
-    add_test(NAME monitor.usb.${scenario} COMMAND "${Python3_EXECUTABLE}"
-      "${CMAKE_CURRENT_SOURCE_DIR}/monitor/usb.py" $<TARGET_FILE:pico_peer> "${bin_dir}" ${scenario})
-    set_tests_properties(monitor.usb.${scenario} PROPERTIES LABELS monitor TIMEOUT 20)
+    cvm_optional_test(python monitor.usb.${scenario} 20 monitor
+      "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/monitor/usb.py" $<TARGET_FILE:pico_peer> "${bin_dir}" ${scenario})
+  endforeach()
+endif()
+
+# Exercise configure-time diagnostics without building in the nested trees.
+if(UNIX AND NOT CMAKE_CROSSCOMPILING)
+  set(dependency_cases python compiler strict disabled shell pico arm_runtime)
+  if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    list(APPEND dependency_cases xvfb)
+  endif()
+  foreach(case IN LISTS dependency_cases)
+    add_test(NAME cmake.dependencies.${case}
+      COMMAND "${CMAKE_COMMAND}" "-Dcase=${case}" "-Dsource=${PROJECT_SOURCE_DIR}"
+        "-Dgenerator=${CMAKE_GENERATOR}" "-Dcompiler=${CMAKE_C_COMPILER}"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/dependencies.cmake")
+    set_tests_properties(cmake.dependencies.${case} PROPERTIES LABELS cmake TIMEOUT 60)
   endforeach()
 endif()
