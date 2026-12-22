@@ -44,15 +44,49 @@ def serve(commands, results, flash, oled, port=None):
         results.put(("Disconnected. " + str(exc),))
 
 
-def choose_port(app, title, purpose):
-    """Suggest only an unambiguous match. Opening a device requires OK."""
+def forget_port(app):
+    app.usb_port = app.usb_serial = None
+    if app.session and app.session.plan and app.session.plan.usb:
+        app.devices.configure(text="Run or Debug to choose a USB port")
+
+
+def choose_port(app, title, purpose, change=False):
+    """Keep the choice in this Studio window. Recheck identity before reuse."""
     ports = candidates()
+    if app.usb_port:
+        # None denotes a manually entered port absent from discovery.
+        if ports.get(app.usb_port) != app.usb_serial:
+            forget_port(app)
+            purpose += "\nThe previous USB device changed or is unavailable."
+        elif not change:
+            return app.usb_port
     hint = "Serial port (e.g. /dev/ttyACM0, /dev/cu.usbmodem… or COM4)"
     if len(ports) > 1:
         hint = "Multiple Pico ports detected. Enter one of these or another port.\n" + ", ".join(ports)
+    initial = app.usb_port or (next(iter(ports)) if len(ports) == 1 else "")
     selected = simpledialog.askstring(title, purpose + "\n" + hint, parent=app.root,
-                                      initialvalue=ports[0] if len(ports) == 1 else "")
-    return (selected or "").strip()
+                                      initialvalue=initial)
+    if selected is None:
+        return ""
+    port = selected.strip()
+    if port:
+        app.usb_port, app.usb_serial = port, ports.get(port)
+        if app.session and app.session.plan and app.session.plan.usb:
+            app.devices.configure(text=port)
+    elif change:
+        forget_port(app)
+    return port
+
+
+def change_port(app):
+    """Change or clear the session choice without opening a device."""
+    panel = getattr(app, "monitor", None)
+    if panel and panel.winfo_exists() and panel.port:
+        panel.lift()
+        panel.state_text.set("Close this monitor before changing the USB port.")
+        return
+    choose_port(app, "Pico 2 USB port",
+                "Use this port until Studio closes. Clear the field to ask again.", change=True)
 
 
 def execution_port(app, action):
@@ -68,7 +102,7 @@ def execution_port(app, action):
 
 
 def show(app, usb=False):
-    """Require explicit device selection before opening a physical monitor."""
+    """Open the monitor on the selected session port or prompt for one."""
     if app.job and app.job.port:
         app.status.set("Stop USB execution before opening the monitor.")
         return
@@ -254,6 +288,8 @@ class MonitorWindow(tk.Toplevel):
             if isinstance(result, str):
                 self.write("Error: " + result + "\n")
             elif len(result) == 1:
+                if self.port and self.port == self.app.usb_port:
+                    forget_port(self.app)
                 self.state_text.set(result[0] + " Close and reopen the monitor.")
                 self.closed = True
                 for button in self.buttons.values():

@@ -17,23 +17,28 @@ def linux_ports(root):
         except (OSError, ValueError):
             continue  # Device removed or unreadable.
         if ids == PICO_CDC:
-            yield '/dev/' + tty.name
+            try:
+                serial = (device / 'serial').read_text().strip()
+            except (OSError, ValueError):
+                serial = ''
+            yield '/dev/' + tty.name, serial
 
 
-def apple_ports(nodes, pico=False):
+def apple_ports(nodes, serial=None):
     """Associate each callout node with its nearest USB device."""
     for node in nodes:
-        match = pico
+        match = serial
         if 'idVendor' in node:
-            match = (node['idVendor'], node.get('idProduct')) == PICO_CDC
+            pico = (node['idVendor'], node.get('idProduct')) == PICO_CDC
+            match = (node.get('USB Serial Number') or '') if pico else None
         path = node.get('IOCalloutDevice')
-        if match and isinstance(path, str) and path.startswith('/dev/cu.'):
-            yield path
+        if match is not None and isinstance(path, str) and path.startswith('/dev/cu.'):
+            yield path, match
         yield from apple_ports(node.get('IORegistryEntryChildren', []), match)
 
 
 def candidates():
-    """An unavailable registry or driver must never block manual entry."""
+    """Map port names to USB serial numbers, using an empty string if unavailable."""
     try:
         if sys.platform.startswith('linux'):
             ports = linux_ports(Path('/sys/class/tty'))
@@ -44,10 +49,11 @@ def candidates():
             ports = apple_ports(plistlib.loads(raw))
         elif sys.platform == 'win32':
             from serial.tools.list_ports import comports
-            ports = (p.device for p in comports() if (p.vid, p.pid) == PICO_CDC)
+            ports = ((p.device, p.serial_number or '') for p in comports()
+                     if (p.vid, p.pid) == PICO_CDC)
         else:
-            return []
-        return sorted(set(ports))
+            return {}
+        return dict(sorted(ports))
     except (OSError, ImportError, ValueError, plistlib.InvalidFileException,
             subprocess.SubprocessError):
-        return []
+        return {}

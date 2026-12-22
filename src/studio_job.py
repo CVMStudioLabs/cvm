@@ -1,5 +1,6 @@
 """Process ownership and asynchronous debugger transport."""
 import codecs
+from contextlib import contextmanager
 import os
 from pathlib import Path
 import queue
@@ -22,6 +23,7 @@ class Job:
         self.interactive = False
         self.files = False
         self.port = None
+        self.port_failed = False
         self.sites = {}
         self.lines = queue.Queue(32)
 
@@ -101,12 +103,26 @@ class Job:
         # A multibyte character can straddle pipe reads in either runner.
         self.stream(stream, 'guest', bytearray())
 
+    @contextmanager
+    def usb_client(self):
+        """Forget a failed connection, but keep the port after a guest trap or Stop."""
+        self.port_failed = True
+        with Client(BIN, None, port=self.port) as client:
+            self.port_failed = False
+            try:
+                yield client
+            except (OSError, MonitorError):
+                # MON1 closes on wire errors. Raw DBG1 bypasses that check.
+                debug_error = self.action == 'debug' and not self.cancelled.is_set()
+                self.port_failed = client.closed or debug_error
+                raise
+
     def usb_run(self, image):
         """Run the verified image in RAM. Stream UTF-8 across READ boundaries."""
         decoder = codecs.getincrementaldecoder('utf-8')('replace')
         tail = bytearray()
         self.messages.put(('stage', 'Uploading to Pico 2 RAM on ' + self.port))
-        with Client(BIN, None, port=self.port) as client:
+        with self.usb_client() as client:
             if self.cancelled.is_set():
                 raise InterruptedError()
             client.upload(image, ram=True, cancelled=self.cancelled)
@@ -139,7 +155,7 @@ class Job:
         if not self.port:
             return self.debug_process([command[0], '--studio', *flags, *command[2:]])
         self.messages.put(('stage', 'Uploading to Pico 2 RAM on ' + self.port))
-        with Client(command[0].parent, None, port=self.port) as client:
+        with self.usb_client() as client:
             if self.cancelled.is_set():
                 raise InterruptedError()
             client.begin_debug(command[-1], cancelled=self.cancelled)

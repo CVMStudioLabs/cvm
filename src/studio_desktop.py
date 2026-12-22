@@ -40,6 +40,7 @@ class Desktop(FileCommands):
         self.root = root
         self.last_source = None
         self.session = self.job = None
+        self.usb_port = self.usb_serial = None
         self.editors = []
         self.messages = queue.Queue(maxsize=256)
         self.paused = self.closing = self.ready = False
@@ -291,6 +292,7 @@ class Desktop(FileCommands):
             command(build, name, self.buttons[name].invoke, keys[name])
         command(build, 'Run current file', lambda: self.start('run', current=True))
         command(build, 'Hosted monitor…', lambda: studio_monitor.show(self))
+        command(build, 'Pico 2 USB port…', lambda: studio_monitor.change_port(self))
         command(build, 'Pico 2 USB monitor…', lambda: studio_monitor.show(self, usb=True))
         build.add_separator()
         command(build, 'Next diagnostic', self.next_error, keys['Next error'])
@@ -831,7 +833,7 @@ class Desktop(FileCommands):
         if plan.usb or port:
             self.board_heading.configure(text='PHYSICAL PICO 2')
             self.led.place_forget()
-            self.devices.configure(text=port or 'Run or Debug to choose a USB port')
+            self.devices.configure(text=port or self.usb_port or 'Run or Debug to choose a USB port')
             self.clock.set('USB · RAM only')
             for widget in (self.instruments.bar, self.oled, self.temp_row, self.event):
                 widget.pack_forget()
@@ -1453,6 +1455,8 @@ class Desktop(FileCommands):
         monitor_done = getattr(self.job, "monitor_done", None)
         s = self.job.session
         if self.job.port:
+            if self.job.port_failed:
+                studio_monitor.forget_port(self)
             self.target_panel(self.session.plan)
             if not self.session.plan.usb:
                 self.clock.set('USB disconnected')

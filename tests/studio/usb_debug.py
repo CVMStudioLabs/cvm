@@ -52,11 +52,11 @@ def check(port, project):
         assert 'usb' not in app.session.shared_data()
         assert port not in app.session.local.read_text()
     assert app.board_heading.cget('text') == 'PHYSICAL PICO 2'
-    with patch('studio_monitor.candidates', return_value=[port]), \
+    with patch('studio_monitor.candidates', return_value={port: 'board-A'}), \
          patch('studio_monitor.simpledialog.askstring', return_value=None) as prompt:
         app.buttons['Run'].invoke()
         assert not app.job and prompt.call_args.kwargs['initialvalue'] == port
-    with patch('studio_monitor.candidates', return_value=[port]), \
+    with patch('studio_monitor.candidates', return_value={port: 'board-A'}), \
          patch('studio_monitor.simpledialog.askstring', return_value=port):
         app.buttons['Run'].invoke()
     assert app.job.port == port
@@ -66,14 +66,10 @@ def check(port, project):
     editor = app.editors[0]
     editor.text.mark_set('insert', '13.0')
     app.breakpoints()
-    action = 'Debug Pico 2 over USB…'
-    with patch('studio_debug.simpledialog.askstring', return_value=None):
-        app.menus['Debug'].invoke(action)
-        assert not app.job
-    with patch('studio_monitor.candidates', return_value=[port]), \
-         patch('studio_monitor.simpledialog.askstring', return_value=port) as prompt:
+    with patch('studio_monitor.candidates', return_value={port: 'board-A', 'other': 'board-B'}), \
+         patch('studio_monitor.simpledialog.askstring') as prompt:
         app.buttons['Debug'].invoke()
-        assert prompt.call_args.kwargs['initialvalue'] == port
+        prompt.assert_not_called()
     wait(lambda: app.ready and app.active_points)
     assert app.job.port == port and not app.can_inject()
     assert app.board_heading.cget('text') == 'PHYSICAL PICO 2'
@@ -106,6 +102,32 @@ def check(port, project):
     assert app.paused
     app.stop()
     wait(lambda: app.job is None)
+    assert app.usb_port == port
+    with patch('studio_monitor.candidates', return_value={port: 'board-B'}), \
+         patch('studio_monitor.simpledialog.askstring', return_value=None) as prompt:
+        app.buttons['Run'].invoke()
+        prompt.assert_called_once()
+        assert app.usb_port is None and not app.job
+    with patch('studio_monitor.candidates', return_value={}), \
+         patch('studio_monitor.simpledialog.askstring', side_effect=[port, None, 'other', '']):
+        def choose():
+            app.menus['Build'].invoke('Pico 2 USB port…')
+        choose()
+        assert app.usb_port == port
+        choose()
+        assert app.usb_port == port
+        choose()
+        assert app.usb_port == 'other'
+        choose()
+        assert app.usb_port is None
+    with patch('studio_monitor.candidates', return_value={}), \
+         patch('studio_monitor.simpledialog.askstring', return_value=port), \
+         patch('studio_job.Client', side_effect=OSError('port busy')):
+        app.buttons['Run'].invoke()
+        wait(lambda: not app.job)
+        assert app.usb_port is None and 'port busy' in app.status.get()
+    if project:
+        assert port not in app.session.local.read_text()
     assert app.board.get() == 'Pico 2 (USB)'
     app.build_choices['Target'].invoke('Pico 2')
     assert app.board_heading.cget('text') == 'SIMULATOR'

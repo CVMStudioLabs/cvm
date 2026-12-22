@@ -743,11 +743,20 @@ Studio checks USB metadata for Pico SDK serial devices (2e8a:0009)
 using Linux sysfs, macOS ioreg or Windows pySerial. This check opens no
 ports. One match pre-fills the editable field. Multiple matches appear
 in the prompt with no default. If detection fails, type the port, such
-as `/dev/ttyACM0`, `/dev/cu.usbmodem…` or `COM4`. Verify the selection
-each time. Other firmware can have the same USB ID. After you click
-**OK**, Studio checks the monitor identity before transferring the image.
-Cancel leaves the board untouched. A connection error never starts a
-simulation. The **Physical Pico 2** indicator identifies the USB target.
+as `/dev/ttyACM0`, `/dev/cu.usbmodem…` or `COM4`. Verify the first
+selection and click **OK**. Studio remembers that port for Run, Debug
+and the USB monitor across tabs and projects until you quit Studio.
+It checks the monitor identity on each connection. A connection error
+never starts a simulation.
+
+Use **Build → Pico 2 USB port…** to change the selection while idle.
+Close the separate monitor window first. Clear the field and click
+**OK** to ask again next time. Cancel keeps the current choice. The
+**Physical Pico 2** panel shows the selected port. Studio prompts again
+if a detected device disappears, its reported USB serial number changes,
+or the connection failed. If USB serial numbers are unavailable, check
+the port manually when swapping boards. Neither the port nor the USB
+serial number is written to settings.
 
 Source debugging requires firmware advertising DBG1. The debugger loads a fresh
 RAM copy, checks the image fingerprint, and stops at entry. Click a gutter
@@ -761,7 +770,7 @@ or a delay. See the [Blink exercise](pico2.md#debug-blink-on-a-physical-pico-2).
 ## Pico 2 USB monitor
 
 Install the [Cortex-M33 monitor](pico2.md) and choose **Build → Pico 2 USB monitor**.
-Confirm the suggested port or enter one. Try Blink with **Build into RAM only** checked.
+Confirm or enter a port if prompted. Try Blink with **Build into RAM only** checked.
 **Build & run** and **Build & debug** then use volatile memory. Clear the
 checkbox to install into a named flash slot. Run, Debug, Verify, Delete
 and Autorun operate on named slots. The instruction controls are the same
@@ -1142,6 +1151,7 @@ this session. Reset window layout restores hidden panels and divider sizes.
 | Check buffers | Run the frontend against unsaved source. |
 | Build / Rebuild / Clean | Compile and verify, rebuild from scratch or remove recognized artifacts for the selected configuration. |
 | Run / Stop | Run the project or standalone source, or stop the active job. |
+| Pico 2 USB port | Change or clear the port for this Studio session. |
 | Pico 2 USB monitor | Connect to [physical hardware](#pico-2-usb-monitor) by serial port. |
 | Hosted monitor | Connect to the [hosted Pico 2 monitor](#hosted-monitor). |
 | Run current file | Run just the selected source using its file settings. The default is Desktop VM. |
