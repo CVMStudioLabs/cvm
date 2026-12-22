@@ -1,0 +1,71 @@
+# Shared by the desktop inventory and the standalone firmware preflight.
+# No SDK imports or cross-compiler selection in the desktop project.
+function(cvm_pico_dependencies required)
+  set(missing "")
+  set(sdk "${PICO_SDK_PATH}")
+  if(NOT sdk)
+    set(sdk "$ENV{PICO_SDK_PATH}")
+  endif()
+  set(usb "${PICO_TINYUSB_PATH}")
+  if(NOT usb)
+    set(usb "$ENV{PICO_TINYUSB_PATH}")
+  endif()
+  if(NOT usb)
+    set(usb "${sdk}/lib/tinyusb")
+  endif()
+  if(NOT EXISTS "${sdk}/external/pico_sdk_import.cmake" OR
+     NOT EXISTS "${sdk}/pico_sdk_init.cmake")
+    list(APPEND missing "Set PICO_SDK_PATH to a Pico SDK checkout (tested with 2.2.0).")
+    set(sdk "Missing")
+  endif()
+  if(NOT IS_DIRECTORY "${usb}/hw/bsp/rp2040" OR
+     NOT EXISTS "${usb}/src/tusb.h" OR NOT EXISTS "${usb}/src/device/usbd.c")
+    list(APPEND missing "Initialize TinyUSB with git -C <sdk> submodule update --init lib/tinyusb.")
+    set(usb "Missing")
+  endif()
+
+  set(tools "")
+  foreach(tool gcc g++ objcopy objdump)
+    # Avoid keeping an obsolete result after a toolchain or PATH change.
+    unset(cvm_arm_tool CACHE)
+    find_program(cvm_arm_tool NAMES arm-none-eabi-${tool}
+      HINTS "${PICO_TOOLCHAIN_PATH}" "$ENV{PICO_TOOLCHAIN_PATH}"
+      PATH_SUFFIXES bin NO_CMAKE_FIND_ROOT_PATH)
+    if(NOT cvm_arm_tool)
+      list(APPEND tools "arm-none-eabi-${tool}")
+    elseif(tool STREQUAL "gcc")
+      set(compiler "${cvm_arm_tool}")
+    endif()
+  endforeach()
+  unset(cvm_arm_tool CACHE)
+  if(tools)
+    list(JOIN tools ", " names)
+    list(APPEND missing "Install Arm GNU bare-metal tools (${names}) on PATH or set PICO_TOOLCHAIN_PATH.")
+    set(compiler "Missing ${names}")
+  endif()
+  if(compiler AND NOT tools)
+    # A GCC package built for picolibc may have the right executable names
+    # but lack the specs used by pico_runtime at link time.
+    execute_process(COMMAND "${compiler}" -mcpu=cortex-m33 -mthumb
+      -mfloat-abi=softfp -print-file-name=nosys.specs
+      RESULT_VARIABLE status OUTPUT_VARIABLE specs
+      OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET TIMEOUT 10)
+    if(NOT status STREQUAL "0" OR NOT EXISTS "${specs}")
+      list(APPEND missing "Install Arm GNU with newlib (nosys.specs missing).")
+      string(APPEND compiler " (missing nosys.specs)")
+    endif()
+  endif()
+  message(STATUS "  ARM toolchain      ${compiler}")
+  message(STATUS "  Pico SDK           ${sdk}")
+  message(STATUS "  TinyUSB            ${usb}")
+  if(missing)
+    list(JOIN missing "\n  " fixes)
+    if(required)
+      message(FATAL_ERROR "Pico 2 firmware dependencies missing.\n  ${fixes}\nSee docs/pico2.md.")
+    endif()
+    message(STATUS "  Pico 2 firmware    Unavailable")
+    set(cvm_pico_warning "Optional Pico 2 firmware build unavailable.\n  ${fixes}\nSee docs/pico2.md." PARENT_SCOPE)
+  else()
+    message(STATUS "  Pico 2 firmware    Prerequisites found")
+  endif()
+endfunction()

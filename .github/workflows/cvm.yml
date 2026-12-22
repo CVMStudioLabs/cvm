@@ -42,6 +42,12 @@ jobs:
         mode: [gcc, clang, sanitize, linux32, coverage, arm]
     steps:
       - uses: actions/checkout@v7.0.1
+      - name: Require the complete host test suite
+        if: matrix.mode == 'gcc'
+        run: |
+          sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- update
+          sudo apt-get install -y clang python3-tk xvfb xauth fonts-dejavu-core
+          CC=gcc CFLAGS=-Werror cmake -S . -B build -DBUILD_TESTING=ON -DCVM_STRICT_DEPS=ON -DPython3_EXECUTABLE=/usr/bin/python3
       - name: Install 32-bit Linux development files
         if: matrix.mode == 'linux32'
         run: |
