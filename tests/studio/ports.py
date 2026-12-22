@@ -20,21 +20,22 @@ if case == 'linux':
             (tty / 'device').mkdir(parents=True)
             (tty / 'idVendor').write_text('2e8a' if index < 2 else '1234')
             (tty / 'idProduct').write_text(product)
-        assert list(studio_ports.linux_ports(Path(root))) == ['/dev/ttyACM0']
+        (Path(root) / 'ttyACM0' / 'serial').write_text('board-A\n')
+        assert dict(studio_ports.linux_ports(Path(root))) == {'/dev/ttyACM0': 'board-A'}
 elif case == 'mac':
-    nodes = [{'idVendor': 0x2e8a, 'idProduct': 9, 'IORegistryEntryChildren': [
+    nodes = [{'idVendor': 0x2e8a, 'idProduct': 9, 'USB Serial Number': 'board-B', 'IORegistryEntryChildren': [
         {'IOCalloutDevice': '/dev/cu.usbmodem1'},
-        {'idVendor': 123, 'idProduct': 9, 'IORegistryEntryChildren': [
+        {'idVendor': 123, 'idProduct': 9, 'USB Serial Number': 'board-B', 'IORegistryEntryChildren': [
             {'IOCalloutDevice': '/dev/cu.usbmodem2'}]}]}]
     with patch('studio_ports.sys.platform', 'darwin'), \
          patch('studio_ports.subprocess.check_output', return_value=plistlib.dumps(nodes)):
-        assert studio_ports.candidates() == ['/dev/cu.usbmodem1']
+        assert studio_ports.candidates() == {'/dev/cu.usbmodem1': 'board-B'}
 elif case == 'windows':
-    matches = [SimpleNamespace(device='COM3', vid=0x2e8a, pid=9),
+    matches = [SimpleNamespace(device='COM3', vid=0x2e8a, pid=9, serial_number='board-C'),
                SimpleNamespace(device='COM7', vid=None, pid=None)]
     with patch('studio_ports.sys.platform', 'win32'), \
          patch.dict(sys.modules, {'serial.tools.list_ports': SimpleNamespace(comports=lambda: matches)}):
-        assert studio_ports.candidates() == ['COM3']
+        assert studio_ports.candidates() == {'COM3': 'board-C'}
 elif case in ('cancel', 'trap', 'stream'):
     job = Job(None, 'run', Queue(), b'')
     job.port = 'fixture'

@@ -94,7 +94,7 @@ exercises need no SWD probe or temperature sensor.
    Linux and macOS need only Python 3 for cvmctl.
    Windows source runs need `python -m pip install pyserial==3.5`.
 4. Choose **Build → Pico 2 USB monitor** in Studio. Confirm or enter the
-   port, then check for `pico2 Cortex-M33` and `MON1`. Close this window
+   port if prompted, then check for `pico2 Cortex-M33` and `MON1`. Close this window
    before using the toolbar. A serial terminal with DTR asserted,
    115200 8N1 and local echo also works. Type `HELP` followed by Enter.
    The monitor waits silently for commands.
@@ -110,10 +110,12 @@ application slots and their autorun selection. See recovery below.
 2. In the main window's **Target** pull-down choose **Pico 2 (USB)**.
    **Pico 2** by itself selects the simulator. The controls are active
    when a buildable source or project is open and execution is stopped.
-3. Click **Run** (F5). If one Pico serial port is detected, Studio fills
-   in its name. Check that it belongs to this board. With multiple matches,
+3. Click **Run** (F5). On the first USB connection, if Studio detects
+   one Pico serial port, it fills in its name. Check that it belongs to this board. With multiple matches,
    enter one of the listed names. With no match, type the port you found
-   during installation. Click **OK** to build and run from RAM.
+   during installation. Click **OK** to use this port until Studio closes.
+   Run and Debug reuse it after Stop. To switch boards or clear the choice
+   use **Build → Pico 2 USB port…**. No port is saved to disk.
 4. Expect two blinks, four alternating LED lines in **Console**, and
    exit code zero. **Stop** interrupts a running guest. Closing Studio
    or stopping a run does not install the application in flash.
@@ -139,8 +141,8 @@ For C source lines, locals and breakpoints use the integrated debugger below.
 3. Click the gutter beside `delay_ms(250);` in the editor. A breakpoint
    should appear. Stop any previous guest and close the separate monitor
    window to free the serial connection.
-4. Click **Debug** (F6) and confirm or enter the board's serial
-   port. Studio compiles, verifies and uploads a temporary image to RAM.
+4. Click **Debug** (F6). Confirm the port if prompted. Studio compiles,
+   verifies and uploads a temporary image to RAM.
    No application slot or autorun setting is written. A mismatch or
    unsupported monitor stops the session. There is no simulator fallback.
 5. At entry, click **Continue**. Expect the green LED to stay on and the

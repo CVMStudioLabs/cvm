@@ -86,13 +86,13 @@ with tempfile.TemporaryDirectory() as home, patch.dict(os.environ, HOME=home, AP
         tty.setraw(slave)
         peer = subprocess.Popen([sys.argv[2]], stdin=master, stdout=master)
         try:
-            with patch("studio_monitor.candidates", return_value=["COM4", "COM5"]), \
+            with patch("studio_monitor.candidates", return_value={"COM4": "A", "COM5": "B"}), \
                  patch("studio_monitor.simpledialog.askstring", return_value=None) as prompt:
                 app.menus["Build"].invoke("Pico 2 USB monitor…")
                 assert not app.monitor.winfo_exists()
                 assert prompt.call_args.kwargs["initialvalue"] == ""
                 assert "COM4, COM5" in prompt.call_args.args[1]
-            with patch("studio_monitor.candidates", return_value=[]), \
+            with patch("studio_monitor.candidates", return_value={}), \
                  patch("studio_monitor.simpledialog.askstring", return_value=os.ttyname(slave)) as prompt:
                 app.menus["Build"].invoke("Pico 2 USB monitor…")
             assert prompt.call_args.kwargs["initialvalue"] == ""
