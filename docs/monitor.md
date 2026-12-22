@@ -25,6 +25,9 @@ when feeding a script. EOF drops any unterminated command. Errors start with
 Use `cvmmon --flash lab.flash` in a trusted writable folder to retain two
 named applications between sessions. Without it the directory is volatile.
 `DIR` shows names, byte counts and the optional startup selection.
+If HELP advertises CHECKSUM, `CHECKSUM name` returns the unsigned decimal
+32-bit upload checksum of an installed slot. It is a build comparison aid,
+not proof of authenticity. Older firmware still supports VERIFY.
 `AUTORUN name` selects an installed app, `AUTORUN -` disables startup, and
 `DELETE name` frees a slot and clears its selection. Names are case sensitive,
 1–31 ASCII letters, digits, underscores or hyphens. A single hyphen is reserved.

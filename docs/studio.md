@@ -825,6 +825,19 @@ Studio verifies the installed image before setting startup or launching.
 If a later operation fails, check **Build → Manage installed applications…**
 before retrying. The image may already be installed.
 
+## Manage installed applications
+
+Choose **Build → Manage installed applications…**. Select a row to run,
+verify, replace or delete that slot. **Autorun** selects the sole startup
+application. **Disable autorun** clears startup for the whole board.
+**Reboot** restarts the guest environment and tries that selection.
+
+**Verify** checks the installed VM image. Its table result compares size
+and, when firmware advertises CHECKSUM, the upload checksum with the last
+saved build of the selected configuration. Build again after editing, then
+verify again. A matching size alone cannot establish a match. Older monitor
+versions can still validate the application. The comparison is informational.
+
 ## Hardware Device Monitor
 
 Install the [Cortex-M33 monitor](pico2.md) and choose **Build → Hardware Device Monitor**.

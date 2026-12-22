@@ -14,7 +14,7 @@
 const char *request(int n, char **v) {
   strcpy(response, "OK");
   if (n == 1 && IS("HELP"))
-    strcpy(response, "HELP INFO MEM DEVICES "
+    strcpy(response, "HELP INFO MEM DEVICES CHECKSUM "
                      EXTRA_COMMANDS
                      "VERIFY BEGIN WRITE "
                      "COMMIT CANCEL DIR DELETE AUTORUN RUN STATUS STOP PAUSE "
@@ -24,7 +24,12 @@ const char *request(int n, char **v) {
     sprintf(response, INFO_FORMAT, CVM_VERSION, (unsigned long)LIMIT);
   else if (n == 1 && IS("MEM"))
     sprintf(response, "ram=%u registers=%u frames=%u", RAM, REGISTERS, FRAMES);
-  else if (n == 1 && IS("DIR")) {
+  else if (n == 2 && IS("CHECKSUM")) {
+    int i = slot_number(&store, v[1]);
+    if (i < 0 || !store.slots[i].length)
+      return "unknown application";
+    sprintf(response, "%lu", (unsigned long)fingerprint(&store.slots[i]));
+  } else if (n == 1 && IS("DIR")) {
     int i;
     response[0] = 0;
     for (i = 0; i < SLOTS; i++) {

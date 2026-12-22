@@ -157,6 +157,21 @@ with tempfile.TemporaryDirectory() as home, patch.dict(os.environ, HOME=home, AP
             wait(lambda: not panel.busy and not panel.playing)
             assert "second" in panel.slots.get() and "autorun" in panel.slots.get()
             assert "Installed second" in output()
+            assert panel.table.set("second", "Startup") == "Automatic"
+            press("Verify")
+            assert "build matches" in panel.table.set("second", "Status"), output()
+            length = panel.table.set("second", "Bytes")
+            assert "unavailable" in panel.comparison(length, None)
+            assert "differs" in panel.comparison(length, "not-a-match")
+            assert "different size" in panel.comparison(1, None)
+            panel.table.selection_set("demo")
+            root.update()
+            assert panel.name.get() == "demo"
+            press("Disable autorun")
+            assert panel.table.set("second", "Startup") == "Manual"
+            with patch("studio_monitor.messagebox.askyesno", return_value=True):
+                press("Delete")
+            assert not panel.table.exists("demo") and panel.table.exists("second")
             app.load(create("timer", Path(home) / "Other"))
             wait(lambda: panel.name.get() == "timer")
             assert panel.ram.get() and not panel.source[2]
