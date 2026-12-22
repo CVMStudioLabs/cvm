@@ -93,9 +93,9 @@ exercises need no SWD probe or temperature sensor.
    instead. Neither command is run by Studio or setup.
    Linux and macOS need only Python 3 for cvmctl.
    Windows source runs need `python -m pip install pyserial==3.5`.
-4. Choose **Build → Pico 2 USB monitor** in Studio. Enter the port, then
-   check for `pico2 Cortex-M33` and `MON1`. Ordinary Run, Debug and
-   Hosted monitor remain local. A serial terminal with DTR asserted,
+4. Choose **Build → Pico 2 USB monitor** in Studio. Confirm or enter the
+   port, then check for `pico2 Cortex-M33` and `MON1`. Close this window
+   before using the toolbar. A serial terminal with DTR asserted,
    115200 8N1 and local echo also works. Type `HELP` followed by Enter.
    The monitor waits silently for commands.
 
@@ -105,11 +105,22 @@ application slots and their autorun selection. See recovery below.
 
 ## First run with the bare board
 
-Open [blink.c](../examples/simulation/blink.c) as a source file, select
-**Build → Target → Pico 2**, then choose
-**Build & run** in the USB monitor. Leave **Build into RAM only** checked.
-Expect two blinks, four alternating LED lines and a halted result of zero.
-Try **Build & debug**, **Step**, **Regs**, **Continue** and **Stop**.
+1. Close serial terminals and the separate USB monitor window. Open
+   [blink.c](../examples/simulation/blink.c) using **File → Open file**.
+2. In the main window's **Target** pull-down choose **Pico 2 (USB)**.
+   **Pico 2** by itself selects the simulator. The controls are active
+   when a buildable source or project is open and execution is stopped.
+3. Click **Run** (F5). If one Pico serial port is detected, Studio fills
+   in its name. Check that it belongs to this board. With multiple matches,
+   enter one of the listed names. With no match, type the port you found
+   during installation. Click **OK** to build and run from RAM.
+4. Expect two blinks, four alternating LED lines in **Console**, and
+   exit code zero. **Stop** interrupts a running guest. Closing Studio
+   or stopping a run does not install the application in flash.
+
+For the low-level controls, open **Build → Pico 2 USB monitor** separately.
+Leave **Build into RAM only** checked. Try **Build & debug**, **Step**,
+**Regs**, **Continue** and **Stop**.
 A manual `STEP` during a delay must wait for the timer to expire.
 Use the [monitor command reference](monitor.md) for breakpoints and console I/O.
 For C source lines, locals and breakpoints use the integrated debugger below.
@@ -124,11 +135,11 @@ For C source lines, locals and breakpoints use the integrated debugger below.
    `bin/cvmmon-pico2-arm.uf2` using BOOTSEL as described above.
 2. Start Studio. Open `examples/simulation/blink.c` via **File → Open file**,
    or use **File → Open examples → GPIO and timing → Blink twice**.
-   Choose **Pico 2** in Target and **Debug** in Build type.
+   Choose **Pico 2 (USB)** in Target and **Debug** in Build type.
 3. Click the gutter beside `delay_ms(250);` in the editor. A breakpoint
    should appear. Stop any previous guest and close the separate monitor
    window to free the serial connection.
-4. Choose **Debug → Debug Pico 2 over USB…** and enter the board's serial
+4. Click **Debug** (F6) and confirm or enter the board's serial
    port. Studio compiles, verifies and uploads a temporary image to RAM.
    No application slot or autorun setting is written. A mismatch or
    unsupported monitor stops the session. There is no simulator fallback.
@@ -145,7 +156,8 @@ For C source lines, locals and breakpoints use the integrated debugger below.
    unplug or a timeout. If a temporary Linux port permission was granted,
    reconnecting creates a new device node. Check its permissions again.
 
-The main **Debug** button and ordinary **Run** use the local simulator.
+To debug once while **Pico 2** (simulator) is selected, use
+**Debug → Debug Pico 2 over USB…**. It leaves the selected target unchanged.
 The separate **Build → Pico 2 USB monitor** window still provides VM
 instruction stepping, registers and flash management. The integrated
 debugger steps CVM guest code. Debugging the native firmware itself

@@ -227,6 +227,7 @@ def decode(output):
 class RunSettings:
     """Per-document target and inputs. Only mode and interactive may be restored."""
     board: str = 'vm'
+    usb: bool = False
     mode: str = ''
     interactive: bool = False
     stdin: str = ''
@@ -344,7 +345,7 @@ class Session(Documents):
         # Until this cleanup succeeds the old overrides still select the same plan.
         if self.original_settings is not None:
             local = read_settings(self.local)
-            save_json(self.local, {k: local[k] for k in ('build_type', 'execution') if k in local})
+            save_json(self.local, {k: local[k] for k in ('build_type', 'execution', 'usb') if k in local})
             self.original_settings = self.settings_bytes()
 
     def update(self, data):
@@ -362,8 +363,13 @@ class Session(Documents):
         self.data, self.plan = data, plan
         self.reset()
 
-    def configure(self, build_type, board):
-        self.update(dict(self.data, build_type=build_type, board=board))
+    def configure(self, build_type, board, usb=False):
+        data = dict(self.data, build_type=build_type, board=board)
+        if usb:
+            data['usb'] = True
+        else:
+            data.pop('usb', None)
+        self.update(data)
 
     def update_membership(self, data):
         self.check_settings()
@@ -542,7 +548,8 @@ class Session(Documents):
         self.build += '\nBuild time %.3f s   %d warnings   %d errors   %d source diagnostics\n' % (
             time.monotonic() - started, warnings, errors, len(self.issues))
 
-    def execute(self, action, debug=None, run=subprocess.run, input_data=b'', arguments=''):
+    def execute(self, action, debug=None, run=subprocess.run, input_data=b'', arguments='',
+                usb_run=None):
         """Build every time. Only a freshly verified image reaches either runner."""
         self.reset()
         require(self.load() == self.plan, 'Project changed. Reopen before building.')
@@ -625,6 +632,11 @@ class Session(Documents):
                 status, output = debug([*command, image])
                 self.console = decode(output)
                 return 'Debugger exit %d' % status
+            if usb_run:
+                started = time.monotonic()
+                result, self.console = usb_run(image)
+                self.build += 'USB run time %.3f s\n' % (time.monotonic() - started)
+                return 'Guest exit %d' % result
             snapshot = Path(folder)/'board.state'
             if not self.plan.desktop:
                 vm.extend(['--snapshot', snapshot])
@@ -654,7 +666,7 @@ class SingleFile(Session):
         self.scratch = scratch
         options = options or {}
         build = options.get('build', {})
-        config = dict(board=buf.execution.board, devices={}, pins=[], trace=None, requires=[],
+        config = dict(board=buf.execution.board, usb=buf.execution.usb, devices={}, pins=[], trace=None, requires=[],
                       build_type=mode, source=buf.path.name,
                       build={key: build[key] for key in ('flags', 'defines') if key in build})
         board_defaults(config)

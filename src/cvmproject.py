@@ -130,7 +130,7 @@ def read_settings(path):
     require(path.stat().st_size <= 16384, 'Settings file too large')
     data = json.loads(path.read_text(encoding='utf-8'), object_pairs_hook=unique)
     require(isinstance(data, dict) and set(data) <= {
-        'board', 'build_type', 'execution', 'oled_address', 'build', 'devices', 'pins', 'requires', 'trace'
+        'board', 'build_type', 'execution', 'oled_address', 'build', 'devices', 'pins', 'requires', 'trace', 'usb'
     }, 'Invalid settings in ' + str(path))
     build = data.get('build', {})
     require(isinstance(build, dict) and not {'sources', 'headers'}.intersection(build),
@@ -171,6 +171,9 @@ def project(name, entries, catalog_root=SDK):
 
 def validate_project(base, config, entries):
     board = config['board']
+    usb = config.get('usb', False)
+    require(type(usb) is bool and (not usb or board == 'sim-pico2'),
+            'USB execution requires the Pico 2 board profile')
     oled = config.get('oled_address')
     if oled is not None:
         require(type(oled) is int and oled in (0x3c, 0x3d) and
@@ -266,7 +269,7 @@ def build_plan(base, config, options):
     require(all(re.fullmatch('[A-Za-z0-9_]+', lib) for lib in libraries),
             'invalid library name')
     return Project(sources, headers, flags, libraries, options, list(config['devices']), build_type,
-                   output, settings.get('budget', 1000000))
+                   output, settings.get('budget', 1000000), config.get('usb', False))
 
 
 @dataclass
@@ -280,6 +283,7 @@ class Project:
     build_type: str
     output: str = 'build/app'
     budget: int = 1000000
+    usb: bool = False
 
     @property
     def desktop(self):
