@@ -137,6 +137,7 @@ class MonitorWindow(tk.Toplevel):
         self.flash = user_directory() / "monitor.flash"
         plan = app.session.plan if app.session else None
         self.oled = 0x3d if not self.port and plan and "--ssd1306=0x3d" in plan.options else 0x3c
+        self.source = self.context()
         name = plan.sources[0].stem if plan else "app"
         self.name = tk.StringVar(self, re.sub("[^A-Za-z0-9_-]", "_", name)[:31])
         self.state_text = tk.StringVar(self, "Connecting…")
@@ -205,11 +206,31 @@ class MonitorWindow(tk.Toplevel):
             self.closed = True
             self.commands.put(None)
 
+    def context(self):
+        session = self.app.session
+        if session and session.plan:
+            return session.path, session.plan.sources[0], session.plan.usb
+
+    def refresh_source(self):
+        current = self.context()
+        if self.source != current:
+            self.source = current
+            self.name.set(re.sub("[^A-Za-z0-9_-]", "_", current[1].stem)[:31] if current else "")
+            self.ram.set(bool(self.port))
+            self.state_text.set("Source changed. Review the application name and destination.")
+            return True
+        return False
+
     def build(self, verb):
         if self.closed:
             return
         if self.busy or self.app.job or self.playing:
             self.state_text.set("Stop the guest and wait for the current job first.")
+            return
+        if self.refresh_source():
+            return
+        if not self.source or (self.port and not self.source[2]):
+            self.state_text.set("Open a buildable source and select Pico 2 (Hardware) for USB deployment.")
             return
         name = "-" if self.ram.get() else self.name.get()
         if not self.ram.get() and (not re.fullmatch("[a-zA-Z0-9_-]{1,31}", name) or name == "-"):
@@ -223,17 +244,18 @@ class MonitorWindow(tk.Toplevel):
             self.state_text.set("Reopen the monitor to use this project’s OLED address.")
             return
         if name in self.names.cget("values") and not messagebox.askyesno(
-                "Replace application?", "Replace the installed copy of " + name + "?",
+                "Replace application?", f"Replace {name} on {self.port or 'simulated flash'} with the build from {self.source[0]}?",
                 parent=self):
             return
-        if self.port and plan and plan.options[1] != "sim-pico2":
-            self.state_text.set("Select Pico 2 (Hardware) in Build → Target before deploying over USB.")
+        if self.context() != self.source:
+            self.state_text.set("Source changed. Review deployment before retrying.")
             return
         self.app.start("build")
         if self.app.job:
             self.busy = True
             self.state_text.set("Building " + name + "…")
-            self.app.job.monitor_done = lambda image: self.built(verb, name, image)
+            source = self.source
+            self.app.job.monitor_done = lambda image: self.built(verb, name, image if self.context() == source else None)
         else:
             self.state_text.set("Open a buildable project or source file first.")
 
@@ -275,6 +297,7 @@ class MonitorWindow(tk.Toplevel):
             self.commands.put((verb, args, image))
 
     def poll(self):
+        self.refresh_source()
         try:
             result = self.results.get_nowait()
         except queue.Empty:
