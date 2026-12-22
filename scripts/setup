@@ -9,14 +9,24 @@ if [[ -n "${_PROJECT_NAME:-}" ]]; then
 fi
 
 usage() {
-    printf 'Usage: %s [--clean] [debug|release|profile]\n' "$0" >&2
-    exit 2
+    printf 'Usage: %s [--install-pico2] [--clean] [debug|release|profile]\n' "$0"
+    echo '  --install-pico2  Review and confirm user-local Pico SDK, TinyUSB and Arm GNU installation (x86-64 Linux). See docs/pico2.md.'
+    echo '  --clean          Remove checkout build and staging outputs before configuration.'
+    exit "${1:-2}"
 }
 
+install_pico=false
 clean_first=false
 build_type=""
 for arg in "$@"; do
     case "$arg" in
+        -h|--help) usage 0 ;;
+        --install-pico2)
+            if [[ "$install_pico" == true ]]; then
+                usage
+            fi
+            install_pico=true
+            ;;
         --clean)
             if [[ "$clean_first" == true ]]; then
                 usage
@@ -53,6 +63,10 @@ esac
 
 project_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 build_dir="$project_root/build"
+
+if [[ "$install_pico" == true ]]; then
+    bash "$project_root/scripts/install-pico2" "$clean_first"
+fi
 
 if [[ "$clean_first" == true ]]; then
     "$project_root/scripts/clean"
