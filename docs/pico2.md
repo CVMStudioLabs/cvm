@@ -19,7 +19,7 @@ Choose the row that matches what you want to do.
 | --- | --- |
 | Build Studio, run the simulator or write applications | Type `build`. No Pico SDK is needed. |
 | Run applications on a supported Pico 2 | Type `build`, then [install the prebuilt monitor](#install-the-monitor-once). |
-| Compile the resident monitor yourself | Complete the [one-time tool installation](#cross-build) below. Then type `build pico2`. |
+| Compile the resident monitor yourself | Type `exit`. On x86-64 Linux, check the [prerequisites](#cross-build), then run `./scripts/setup --install-pico2 release` from the repository root. In the new shell type `build pico2`. |
 
 **Treat `build/` as disposable.** A clean setup deletes that directory,
 both CMake caches and the generated files in `bin/` and `lib/`. It leaves
@@ -171,7 +171,10 @@ delay and volatile upload. External display contents may remain visible.
 
 This section is for **firmware developers**. Cross-compilation means that
 the compiler runs on your computer and produces native instructions for
-the board. The Pico SDK supplies startup code and hardware libraries.
+the board. The resident monitor is CVM source code in `src/monitor/` and
+`platform/pico2/`. The [firmware build file](../platform/pico2/CMakeLists.txt)
+combines it with our VM and hardware abstraction layer. Raspberry Pi
+supplies startup code and hardware libraries through the Pico SDK.
 TinyUSB supplies USB support. The same Arm compiler builds those components
 and CVM into one image. You do not need to build the SDK separately.
 
@@ -182,29 +185,146 @@ Use the SDK appropriate to that board.
 
 ### 1. Prepare the build computer
 
-The following commands cover a fresh **x86-64 Debian or Ubuntu** host.
-Run them in order in one shell. You need an internet connection for the
-downloads and the first build. You can leave the board unplugged.
+These instructions cover **x86-64 Debian or Ubuntu Linux**. The installer
+uses the Linux x86-64 Arm GNU archive. For other hosts use the manual
+instructions with a host-specific compiler. Leave the board unplugged.
+If the project shell is open, type `exit` first.
+
+Check your system and available home directory space. Expect `Linux`,
+`x86_64` and at least 2 GiB free for tools and temporary files, plus
+room for the checkout and build. Use an account allowed to execute
+programs in its home directory.
+
+```sh
+uname -s
+uname -m
+df -h "$HOME"
+```
+
+On a fresh machine, the following **optional system-wide changes** require
+administrator privileges. Skip them if these packages are already present.
+The first command refreshes the package index. The second asks the system
+package manager to install the native C/C++ compilers, Make, CMake,
+Python, Git, HTTPS certificates, downloader, checksum and extraction
+utilities. Review the package manager's proposed changes before accepting.
+CVM setup never runs these commands.
 
 ```sh
 sudo apt update
-sudo apt install build-essential cmake git python3 wget ca-certificates xz-utils
+sudo apt install build-essential cmake git python3 wget ca-certificates coreutils tar xz-utils
 ```
 
-If you started `scripts/setup`, type `exit` to leave the project shell
-and return to the directory where you launched it. Run the following
-steps from the CVM repository root. For a new checkout first run
+For a new checkout, run these commands in the directory where you want
+the `cvm/` source tree. If you already have it, change to its root instead.
 
 ```sh
 git clone https://github.com/CVMStudioLabs/cvm.git
 cd cvm
 ```
 
-The commands below keep the SDK and compiler in your home directory so
-you can recreate `build/` without downloading them again. Only the first
-step above requires administrator privileges.
+### Automatic installation
 
-### 2. Install the Raspberry Pi Pico SDK and TinyUSB
+Use this option **or** the manual steps 2 and 3 below. Ordinary
+`./scripts/setup release` and `./scripts/setup --clean release` check for
+the tools without installing them. The optional installer only uses
+the default locations. If you set `PICO_SDK_PATH`, `PICO_TINYUSB_PATH`
+or `PICO_TOOLCHAIN_PATH`, keep those paths and use ordinary setup, or
+unset those variables in this terminal before requesting the default install.
+
+```sh
+./scripts/setup --install-pico2 release
+```
+
+Read the plan printed in the terminal. **Type `yes` and press Enter**
+to approve. Press Enter alone to cancel before downloads, cleanup or
+CMake configuration. You can combine the options as
+`./scripts/setup --install-pico2 --clean release`. This deletes the
+checkout's `bin/`, `build/`, `lib/`, `doc/out/`, `share/` and `temp/`
+only after the installer succeeds. Use this form to discard old CMake
+path selections if you previously configured a different toolchain.
+
+#### What gets installed and why
+
+All paths in the table are relative to **`$HOME/.local/opt/cvm-pico2/`**.
+Setup creates this directory if necessary. The tools are shared by
+checkouts using this account. No shell profile, permanent PATH, system
+package, USB device or board flash is changed by the installer.
+
+| Source and version | Destination | Purpose |
+| --- | --- | --- |
+| [Raspberry Pi Pico SDK 2.2.0](https://github.com/raspberrypi/pico-sdk/tree/2.2.0) | `pico-sdk/` | Shallow Git checkout of startup code, board definitions, drivers and CMake support |
+| [TinyUSB at the SDK revision](https://github.com/hathach/tinyusb/tree/86ad6e56c1700e85f1c5678607a762cfe3aa2f47) | `pico-sdk/lib/tinyusb/` | The SDK submodule for the monitor's USB serial connection |
+| [Arm GNU 14.2.Rel1 archive](https://developer.arm.com/-/media/Files/downloads/gnu/14.2.rel1/binrel/arm-gnu-toolchain-14.2.rel1-x86_64-arm-none-eabi.tar.xz) | `arm-gnu-toolchain-14.2.rel1-x86_64-arm-none-eabi/` | Separate native Linux executables that compile and link Cortex-M33 firmware, plus headers and newlib |
+| [Raspberry Pi picotool 2.2.0](https://github.com/raspberrypi/picotool/tree/2.2.0) | `picotool-cache/` | **Later, during the first firmware build**, the SDK can fetch and compile this host tool to generate UF2 files if no suitable copy is available |
+
+The installer checks the following Git revisions and compares the new
+Arm download with the pinned [Arm SHA-256 checksum](https://developer.arm.com/-/media/Files/downloads/gnu/14.2.rel1/binrel/arm-gnu-toolchain-14.2.rel1-x86_64-arm-none-eabi.tar.xz.sha256asc)
+before extracting the archive.
+
+```text
+Pico SDK  a1438dff1d38bd9c65dbd693f0e5db4b9ae91779
+TinyUSB   86ad6e56c1700e85f1c5678607a762cfe3aa2f47
+Arm SHA   62a63b981fe391a9cbad7ef51b17e49aeaa3e7b0d029b36ca1e9c3b2a9b78823
+```
+
+New tools are checked in a temporary `.install.*` directory under the
+same parent before being moved into place. The installer removes its
+temporary directory, Wget HSTS cache and archive on normal exit or failure. A checksum
+error stops extraction. Check connectivity and retry the same command.
+Do not disable verification.
+
+Repeated installs reuse matching destinations. Setup checks Git HEADs
+and required files, looks for compiler tools and runs the compiler to
+check GCC 14.2.1 and newlib's `nosys.specs`. These checks do not authenticate
+existing files or discard local edits. Use only trusted installations.
+If a destination is incomplete or incompatible, inspect it and move
+it aside before retrying. Setup never updates or replaces it.
+
+#### Verify and build
+
+After confirmation and installation, setup configures the desktop tree
+and starts the project shell in `cvm/build/`. Look for
+`Pico 2 firmware    Prerequisites found`. Run these commands there.
+
+```sh
+tools="$HOME/.local/opt/cvm-pico2"
+git -C "$tools/pico-sdk" rev-parse HEAD
+git -C "$tools/pico-sdk/lib/tinyusb" rev-parse HEAD
+"$tools/arm-gnu-toolchain-14.2.rel1-x86_64-arm-none-eabi/bin/arm-none-eabi-gcc" --version
+build pico2
+ls -lh ../bin/cvmmon-pico2-arm.uf2
+exit
+```
+
+Compare the revisions above and look for GCC 14.2.1. A successful
+build ends with `Built target pico2`. It does not flash the board.
+On future visits use `./scripts/setup release` followed by `build pico2`.
+You can now skip the manual installation instructions.
+
+#### Remove the tools
+
+Exit the project shell. Check for personal files or changes in the SDK
+and confirm that other checkouts do not need these tools. To disable
+automatic discovery while retaining a backup, run the following once.
+
+```sh
+tools="$HOME/.local/opt/cvm-pico2"
+ls -la "$tools"
+mv -T -i "$tools" "$tools.backup"
+```
+
+Run `./scripts/setup --clean release` from the repository root to
+clear cached paths and generated outputs. To reclaim disk space, use
+your file manager to delete only the reviewed backup directory.
+System packages installed separately with apt remain installed.
+
+### Manual installation
+
+If you prefer to perform each download yourself, complete step 1 above,
+then run steps 2 through 4 in one terminal from the repository root.
+Start with unused destination paths. Stop on any error.
+
+#### 2. Install the Raspberry Pi Pico SDK and TinyUSB
 
 Use the [Pico SDK 2.2.0 source](https://github.com/raspberrypi/pico-sdk/tree/2.2.0).
 This one SDK supports multiple Raspberry Pi boards, including Pico 2.
@@ -215,9 +335,13 @@ tools="$HOME/.local/opt/cvm-pico2"
 mkdir -p "$tools"
 git clone --depth 1 --branch 2.2.0 https://github.com/raspberrypi/pico-sdk.git "$tools/pico-sdk"
 git -C "$tools/pico-sdk" submodule update --init --depth 1 lib/tinyusb
+git -C "$tools/pico-sdk" rev-parse HEAD
+git -C "$tools/pico-sdk/lib/tinyusb" rev-parse HEAD
 ```
 
-### 3. Install the Arm GNU Toolchain
+Compare both revisions with the values above before proceeding.
+
+#### 3. Install the Arm GNU Toolchain
 
 Choose **arm-none-eabi**, the bare-metal target. The archive below is
 Arm GNU 14.2.Rel1 for an x86-64 Linux computer. For another host, choose
@@ -231,17 +355,19 @@ GCC, G++, binutils, C++ headers and newlib.
   cd "$tools"
   base=https://developer.arm.com/-/media/Files/downloads/gnu/14.2.rel1/binrel
   archive=arm-gnu-toolchain-14.2.rel1-x86_64-arm-none-eabi.tar.xz
+  test ! -e "$archive" && test ! -e "$archive.sha256asc" || exit 1
   wget -nv "$base/$archive.sha256asc"
   wget -nv "$base/$archive"
   sha256sum -c "$archive.sha256asc"
   tar -xf "$archive"
+  rm -- "$archive" "$archive.sha256asc"
 )
 ```
 
 Check that the checksum reports `OK` before continuing. The parentheses
 keep your shell in the CVM repository root.
 
-### 4. Configure and build the resident monitor
+#### 4. Configure and build the resident monitor
 
 For the project shell, follow [Clean setup](#clean-setup). To build the
 firmware directly from the repository root without the desktop project,

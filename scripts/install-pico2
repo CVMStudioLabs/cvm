@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+# Called by scripts/setup before cleaning or configuring the checkout.
+set -euo pipefail
+
+fail() {
+    printf 'Pico installation stopped: %s\nSee docs/pico2.md under Cross-build.\n' "$*" >&2
+    exit 1
+}
+
+[[ $(uname -s) == Linux && $(uname -m) == x86_64 ]] ||
+    fail 'Automatic installation requires x86-64 Linux. Use custom installation paths on other hosts.'
+[[ ${HOME:-} == /* && $HOME != / ]] || fail 'Set HOME to your absolute home directory.'
+for name in PICO_SDK_PATH PICO_TOOLCHAIN_PATH PICO_TINYUSB_PATH; do
+    [[ -z ${!name:-} ]] || fail "$name is set. Use ordinary setup for custom paths or unset it first."
+done
+
+root="$HOME/.local/opt/cvm-pico2"
+sdk_url=https://github.com/raspberrypi/pico-sdk.git
+sdk_rev=a1438dff1d38bd9c65dbd693f0e5db4b9ae91779
+usb_rev=86ad6e56c1700e85f1c5678607a762cfe3aa2f47
+arm=arm-gnu-toolchain-14.2.rel1-x86_64-arm-none-eabi
+arm_url="https://developer.arm.com/-/media/Files/downloads/gnu/14.2.rel1/binrel/$arm.tar.xz"
+digest=62a63b981fe391a9cbad7ef51b17e49aeaa3e7b0d029b36ca1e9c3b2a9b78823
+
+check_sdk() {
+    local sdk=$1
+    [[ -f "$sdk/external/pico_sdk_import.cmake" && -f "$sdk/pico_sdk_init.cmake" &&
+       $(git -C "$sdk" rev-parse HEAD) == "$sdk_rev" &&
+       -f "$sdk/lib/tinyusb/src/tusb.h" && -f "$sdk/lib/tinyusb/src/device/usbd.c" &&
+       -d "$sdk/lib/tinyusb/hw/bsp/rp2040" &&
+       $(git -C "$sdk/lib/tinyusb" rev-parse HEAD) == "$usb_rev" ]] ||
+        fail "Expected Pico SDK 2.2.0 and matching TinyUSB at $sdk. No replacement attempted."
+}
+
+check_arm() {
+    local bin="$1/bin" tool specs
+    for tool in gcc g++ objcopy objdump; do
+        [[ -x "$bin/arm-none-eabi-$tool" ]] || fail "Missing $bin/arm-none-eabi-$tool"
+    done
+    specs=$("$bin/arm-none-eabi-gcc" -mcpu=cortex-m33 -mthumb -mfloat-abi=softfp -print-file-name=nosys.specs)
+    [[ -f "$specs" && $("$bin/arm-none-eabi-gcc" -dumpfullversion) == 14.2.1 ]] ||
+        fail "Expected Arm GNU 14.2.Rel1 with newlib in $bin. No replacement attempted."
+}
+
+sdk_action=Download
+arm_action=Download
+if [[ -e "$root/pico-sdk" || -L "$root/pico-sdk" ]]; then sdk_action=Reuse; fi
+if [[ -e "$root/$arm" || -L "$root/$arm" ]]; then arm_action=Reuse; fi
+
+cat <<PLAN
+Pico 2 firmware development only. No sudo, package installation, profile changes or board access.
+$sdk_action Pico SDK 2.2.0 (startup and hardware libraries) at $root/pico-sdk
+  $sdk_url @ $sdk_rev
+  USB device support in lib/tinyusb from https://github.com/hathach/tinyusb.git @ $usb_rev
+$arm_action Arm GNU 14.2.Rel1 (cross-compiler and newlib) at $root/$arm
+  $arm_url
+  SHA-256 for new downloads: $digest
+Check existing Git revisions and run the compiler to check its version and newlib.
+New files are staged under $root/.install.* and temporary downloads removed.
+Allow 2 GiB free. Later, build pico2 may fetch https://github.com/raspberrypi/picotool.git
+into $root/picotool-cache to produce UF2 files.
+PLAN
+if [[ ${1:-false} == true ]]; then
+    echo 'After installation --clean will remove bin/, build/, lib/, doc/out/, share/ and temp/ in this checkout.'
+fi
+printf 'Continue with installation and project setup? Type yes to proceed: '
+if ! read -r answer || [[ $answer != yes ]]; then
+    fail 'Cancelled before installation or cleanup.'
+fi
+
+for cmd in git wget tar xz sha256sum mktemp mv cmake; do
+    command -v "$cmd" >/dev/null || fail "Missing prerequisite: $cmd"
+done
+if [[ $sdk_action == Reuse ]]; then check_sdk "$root/pico-sdk"; fi
+if [[ $arm_action == Reuse ]]; then check_arm "$root/$arm"; fi
+
+if [[ $sdk_action == Download || $arm_action == Download ]]; then
+    mkdir -p -- "$root"
+    stage=$(mktemp -d "$root/.install.XXXXXXXX")
+    trap 'rm -rf -- "$stage"' EXIT
+    trap 'exit 1' HUP INT TERM
+    if [[ $sdk_action == Download ]]; then
+        git clone --depth 1 --branch 2.2.0 "$sdk_url" "$stage/pico-sdk"
+        [[ $(git -C "$stage/pico-sdk" rev-parse HEAD) == "$sdk_rev" ]] || fail 'Unexpected SDK revision.'
+        git -C "$stage/pico-sdk" submodule update --init --depth 1 lib/tinyusb
+        check_sdk "$stage/pico-sdk"
+    fi
+    if [[ $arm_action == Download ]]; then
+        wget --https-only -nv -O "$stage/arm.tar.xz" --hsts-file="$stage/hsts" "$arm_url" ||
+            fail 'Arm download failed. Check connectivity and available disk space, then retry.'
+        (cd "$stage" && printf '%s  arm.tar.xz\n' "$digest" | sha256sum -c -) ||
+            fail 'Arm archive checksum mismatch. Nothing extracted.'
+        tar -xJf "$stage/arm.tar.xz" -C "$stage"
+        check_arm "$stage/$arm"
+    fi
+    # Publish only validated directories, never replacing a concurrent install.
+    for item in pico-sdk "$arm"; do
+        if [[ -d "$stage/$item" ]]; then
+            mv -nT -- "$stage/$item" "$root/$item"
+            [[ ! -e "$stage/$item" ]] || fail "Destination appeared during installation: $root/$item"
+        fi
+    done
+fi
+echo 'Pico tools ready. At the project shell prompt run: build pico2'
