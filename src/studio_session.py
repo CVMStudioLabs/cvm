@@ -225,7 +225,8 @@ def decode(output):
 
 @dataclass
 class RunSettings:
-    """Per-document Desktop VM inputs. Only mode and interactive may be restored."""
+    """Per-document target and inputs. Only mode and interactive may be restored."""
+    board: str = 'vm'
     mode: str = ''
     interactive: bool = False
     stdin: str = ''
@@ -653,9 +654,10 @@ class SingleFile(Session):
         self.scratch = scratch
         options = options or {}
         build = options.get('build', {})
-        config = dict(board='vm', devices={}, pins=[], trace=None, requires=[],
+        config = dict(board=buf.execution.board, devices={}, pins=[], trace=None, requires=[],
                       build_type=mode, source=buf.path.name,
                       build={key: build[key] for key in ('flags', 'defines') if key in build})
+        board_defaults(config)
         self.plan = validate_project(buf.path.parent, config, {})
         self.reset()
 

@@ -625,7 +625,13 @@ as a private conflict file and reports its location for manual comparison.
 ## Targets and build types
 
 Use the **Target** and **Build type** selectors in the top bar.
-They save immediately to the [local settings file](#configuration-locations). The CLI reads
+For standalone files each open tab remembers its own target and build
+type until closed. New files start on Desktop VM. For a standalone
+`blink.c`, select **Build → Target → Pico 2**. Ordinary Run and Debug
+use the simulator. Choose the USB monitor explicitly for hardware.
+The monitor disables Stop after the program finishes or stops.
+
+Project choices save immediately to the [local settings file](#configuration-locations). The CLI reads
 the same values. Stop execution before changing settings.
 
 | Target | JSON `board` | Use |

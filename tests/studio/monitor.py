@@ -34,11 +34,31 @@ with tempfile.TemporaryDirectory() as home, patch.dict(os.environ, HOME=home, AP
     root = tk.Tk()
     root.report_callback_exception = lambda typ, exc, tb: sys.exit(str(exc))
     app = Desktop(root)
+    blink = create("blink", Path(home) / "Standalone").with_name("blink.c")
+    app.open_file(blink)
+    root.update()
+    assert app.board.get() == "Desktop VM"
+    app.build_choices["Target"].invoke("Pico 2")
+    root.update()
+    assert app.session.plan.options[1] == "sim-pico2"
+    assert "--gc-sections" in app.session.plan.flags
+    app.start("build")
+    wait(lambda: not app.job)
+    assert app.status.get() == "Build passed", app.status.get()
+    other = Path(home) / "other.c"
+    other.write_text("int main(void) { return 0; }")
+    app.open_file(other)
+    root.update()
+    assert app.board.get() == "Desktop VM"
+    app.tabs.select(0)
+    root.update()
+    assert app.board.get() == "Pico 2"
     app.load(create("thermometer", Path(home) / "Demo"))
     root.update()
     app.menus["Build"].invoke("Hosted monitor…")
     panel = app.monitor
     wait(lambda: not panel.busy)
+    assert panel.buttons["Stop"].instate(["disabled"])
     assert panel.oled == 0x3d and "MON1" in output(), output()
     panel.name.set("demo")
     press("Build & run")
@@ -51,6 +71,7 @@ with tempfile.TemporaryDirectory() as home, patch.dict(os.environ, HOME=home, AP
     press("Regs")
     assert "depth=0" in output()
     press("Stop")
+    assert panel.buttons["Stop"].instate(["disabled"])
     panel.name.set("second")
     press("Build & debug")
     assert "paused" in panel.state_text.get(), output()

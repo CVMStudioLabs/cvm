@@ -98,8 +98,6 @@ def install(app, primary, mod):
                 enabled = idle and buildable
                 if item == 'Stop':
                     enabled = not idle
-                if item == 'Target':
-                    enabled = idle and project
                 if item in ('Hosted monitor…', 'Pico 2 USB monitor…'):
                     enabled = idle
                 if item == 'Run current file':
