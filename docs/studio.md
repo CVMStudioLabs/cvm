@@ -740,8 +740,9 @@ Double-click a Problems row to navigate. Stop cancels the active tool.
 
 ## Source debugging over USB
 
-Choose **Pico 2 (Hardware)** for a standalone file or project. Close the
-monitor window and any serial terminal. **Run** (F5) streams output to
+Choose **Pico 2 (Hardware)** for a standalone file or project. Close any serial terminal.
+Studio automatically releases an idle hardware monitor for Run and Debug.
+Stop its guest first if active. **Run** (F5) streams output to
 Console. **Debug** (F6) requires the Debug build type. Both use RAM only.
 Build, Rebuild and Clean work without a board. To return to simulation
 select **Pico 2 (Simulator)**. The one-time **Debug → Debug Pico 2 over USB…**
@@ -840,13 +841,19 @@ versions can still validate the application. The comparison is informational.
 
 ## Hardware Device Monitor
 
+**Source debug** hands the USB port back to Studio and starts a fresh
+Debug build of the open hardware project or file in RAM. It leaves the
+selected flash slot intact. Use **Advanced → Instruction Debug** to step
+the installed copy at VM instruction level. The advanced section contains
+registers, instruction stepping and raw monitor commands.
+
 Install the [Cortex-M33 monitor](pico2.md) and choose **Build → Hardware Device Monitor**.
 Select **Pico 2 (Hardware)** before deploying over USB. Switching project,
 standalone source or execution destination resets the suggested application
 name and restores RAM mode on hardware. Check the source path and slot
 in the replacement prompt before confirming.
 Confirm or enter a port if prompted. Try Blink with **Build into RAM only** checked.
-**Build & run** and **Build & debug** then use volatile memory. Clear the
+**Build & run** and **Build & instruction debug** then use volatile memory. Clear the
 checkbox to install into a named flash slot. Run, Debug, Verify, Delete
 and Autorun operate on named slots. Select an installed name to enable
 slot operations. Pause requires a running guest. Continue, Step and Regs
@@ -869,8 +876,8 @@ It needs no USB device. Close this window before using the USB target.
    stays at 25 °C. Expect five readings and a halted result of zero.
 3. Use **Run** to run the installed copy again. **Verify** checks it.
    **Pause**, **Continue** and **Stop** control a running guest.
-4. Select **Debug** to start an installed copy paused at its entry PC, or
-   **Build & debug** to rebuild and replace the selected slot first.
+4. Expand **Advanced** and select **Instruction Debug** to start an installed copy paused at its entry PC, or
+   **Build & instruction debug** to rebuild and replace the selected slot first.
    **Step** executes one instruction. **Regs** shows the register values.
    Enter `BREAK 12` for a stop at instruction 12, or `BREAK 0` to clear it.
    Use normal Studio Debug for source stepping and watches.

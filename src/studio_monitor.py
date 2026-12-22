@@ -115,12 +115,20 @@ def change_port(app):
 
 def execution_port(app, action):
     panel = getattr(app, "monitor", None)
-    if panel and panel.winfo_exists():
-        panel.lift()
-        message = "Close this monitor before running or debugging over USB."
-        app.status.set(message)
-        panel.state_text.set(message)
-        return ""
+    if panel and panel.winfo_exists() and panel.port:
+        if not panel.closed and (panel.busy or panel.active):
+            panel.lift()
+            message = "Stop the monitor guest first." if panel.active else "Wait for the monitor request to finish."
+            app.status.set(message)
+            panel.state_text.set(message)
+            return ""
+        panel.destroy()
+    if panel and panel.port and panel.worker.is_alive():
+        # An idle worker has already been sent its shutdown token.
+        panel.worker.join(timeout=0.15)
+        if panel.worker.is_alive():
+            app.status.set("USB is still disconnecting. Retry when the port is released.")
+            return ""
     return choose_port(app, action.capitalize() + " on Pico 2 over USB",
                        "Upload to RAM and " + action + " on the physical Pico 2.")
 
@@ -353,8 +361,9 @@ class MonitorWindow(tk.Toplevel):
         ttk.Label(row, text="Application").pack(side="left")
         self.names = ttk.Combobox(row, textvariable=self.name, width=20)
         self.names.pack(side="left", padx=6)
-        for label, verb in [("Build & run", "RUN"), ("Build & debug", "DEBUG")]:
-            self.button(row, label, lambda verb=verb: self.build(verb))
+        self.button(row, "Build & run", lambda: self.build("RUN"))
+        if port:
+            self.button(row, "Source debug", lambda: app.start("debug"))
         self.slots = tk.StringVar(self)
         self.table = ttk.Treeview(box, columns=("Application", "Bytes", "Startup", "Status"),
                                   show="headings", height=2, selectmode="browse")
@@ -367,8 +376,8 @@ class MonitorWindow(tk.Toplevel):
         self.button(row, "Replace…", lambda: self.prepare_install(False))
         if not port:
             self.buttons["Replace…"].pack_forget()
-        for actions in (("Run", "Debug", "Pause", "Continue", "Step", "Regs", "Stop"),
-                        ("Verify", "Autorun", "Disable autorun", "Reboot", "Delete")):
+        for actions in (("Run", "Pause", "Continue", "Stop", "Reboot"),
+                        ("Verify", "Autorun", "Disable autorun", "Delete")):
             row = ttk.Frame(box)
             row.pack(fill="x", pady=2)
             for label in actions:
@@ -376,20 +385,36 @@ class MonitorWindow(tk.Toplevel):
         self.console = ScrolledText(box, width=78, height=9, wrap="word", state="disabled")
         self.console.pack(fill="both", expand=True, pady=8)
         ttk.Label(box, textvariable=self.state_text, wraplength=660).pack(anchor="w")
-        row = ttk.Frame(box)
+        self.advanced = ttk.Frame(box)
+        ttk.Checkbutton(box, text="Advanced · VM instructions and commands",
+                        command=self.toggle_advanced).pack(anchor="w")
+        row = ttk.Frame(self.advanced)
+        row.pack(fill="x")
+        self.button(row, "Instruction Debug", lambda: self.action("Debug"))
+        self.button(row, "Build & instruction debug", lambda: self.build("DEBUG"))
+        for label in ("Step", "Regs"):
+            self.button(row, label, lambda name=label: self.action(name))
+        row = ttk.Frame(self.advanced)
         row.pack(fill="x", pady=4)
         ttk.Label(row, text="Command").pack(side="left")
         self.entry = ttk.Entry(row)
         self.entry.pack(side="left", expand=True, fill="x", padx=6)
         self.entry.bind("<Return>", self.send)
         self.button(row, "Send", self.send)
-        ttk.Label(box, text="Try STATUS, BREAK 12, REGS or INPUT 410a. Close to disconnect.").pack(anchor="w")
+        ttk.Label(self.advanced, text="Try STATUS, BREAK 12, REGS or INPUT 410a. Close to disconnect.").pack(anchor="w")
         self.bind("<Destroy>", self.disconnect)
-        threading.Thread(target=serve, args=(self.commands, self.results, self.flash,
-                                             self.oled, port), daemon=True).start()
+        self.worker = threading.Thread(target=serve, args=(self.commands, self.results, self.flash,
+                                                          self.oled, port), daemon=True)
+        self.worker.start()
         self.name.trace_add("write", self.controls)
         self.submit("INFO")
         self.after(40, self.poll)
+
+    def toggle_advanced(self):
+        if self.advanced.winfo_manager():
+            self.advanced.pack_forget()
+        else:
+            self.advanced.pack(fill="x", pady=4)
 
     def select_slot(self, event):
         selected = self.table.selection()
@@ -445,8 +470,10 @@ class MonitorWindow(tk.Toplevel):
         states = {"Pause": self.playing, "Stop": self.active,
                   "Step": self.paused, "Regs": self.paused, "Continue": self.paused,
                   "Disable autorun": idle and self.autorun}
-        for label in ("Run", "Debug", "Verify", "Autorun", "Delete"):
+        for label in ("Run", "Instruction Debug", "Verify", "Autorun", "Delete"):
             states[label] = idle and installed
+        states["Source debug"] = (idle and self.source and self.source[2] and
+                                  self.app.session.plan.debuggable and not self.app.job)
         states["Replace…"] = idle and installed and self.source and self.source[2]
         if self.table.selection() and self.table.selection()[0] != self.name.get():
             self.table.selection_remove(*self.table.selection())
