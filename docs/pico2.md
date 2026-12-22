@@ -1,18 +1,45 @@
 # Pico 2 Cortex-M33 monitor
 
-This is experimental firmware for the **non-wireless Raspberry Pi Pico 2**.
-It runs the VM on one Arm core. USB carries commands, guest console data
-and instruction debugging. No SWD probe or temperature sensor is needed
-for the first two exercises. The cross-build and host loopback tests are
-available now. Physical USB, flash, timing and I²C checks are still pending.
+**Writing an application for a supported Pico 2?** Install CVM Studio and
+the prebuilt monitor once. You can skip the SDK, Arm compiler and CMake.
+For simulation alone, you only need Studio.
+
+**Adding a board or changing the monitor?** Follow the
+[firmware build instructions](#cross-build). Only the resident firmware
+requires cross-compilation.
+
+## What runs where
+
+| What you build | Tool | Output | Runs on |
+| --- | --- | --- | --- |
+| C or BASIC application | Studio or the CVM command-line tools | Portable bytecode (`.cvm`) | The VM on the board or in the simulator |
+| Resident monitor firmware | Arm GNU Toolchain and Raspberry Pi Pico SDK | Board image (`.uf2`) | The Pico 2 Cortex-M33 |
+| Desktop tools from source (optional) | [Native desktop build](build.md) | Studio, compilers, VM and utilities | Your computer |
+
+CVM distributes the compiled board support **inside the monitor UF2**.
+It contains the VM, monitor, CVM hardware drivers and the compiled parts
+of the Raspberry Pi Pico SDK and TinyUSB they use. You only need the full SDK to build
+firmware, for example to add support for a new Raspberry Pi board.
+
+The current development builds provide the UF2 as a **separate download**
+alongside the desktop packages. Once installed, the monitor stays on the
+board while Studio sends new applications over USB. Reflash the UF2 only
+to install, update or recover the monitor.
+
+This experimental image targets the **non-wireless Raspberry Pi Pico 2**.
+Physical USB, flash, timing and I²C checks are still pending. The first two
+exercises need no SWD probe or temperature sensor.
 
 ## Install the monitor once
 
-1. Use a current development build of CVM. Get `cvmmon-pico2-arm.uf2`
-   from the **pico2-arm-monitor** artifact of a successful CVM Actions run
-   or follow the build steps below. Save anything you need from existing
-   board flash first. The monitor replaces the installed firmware and
-   reserves the last 392 KiB for its own data.
+1. Use a current [Studio development build](install.md#development-builds).
+   Sign in to GitHub, open [CVM Actions](https://github.com/CVMStudioLabs/cvm/actions/workflows/cvm.yml?query=branch%3Amaster)
+   and choose a successful `master` run. Under **Artifacts**, download
+   **pico2-arm-monitor** from the same run as Studio. Extract the ZIP and
+   locate `bin/cvmmon-pico2-arm.uf2`. The ELF and map are for firmware
+   developers. Save anything you need from existing board flash first.
+   The monitor replaces the installed firmware and reserves the last
+   392 KiB for its own data.
 2. Leave peripherals disconnected. Hold BOOTSEL while connecting a
    Micro-USB **data** cable, release it when the boot drive appears, then
    copy only the UF2 to the RP2350 drive. The drive disappears as the
@@ -108,44 +135,135 @@ delay and volatile upload. External display contents may remain visible.
 
 ## Cross-build
 
-Use a separate CMake tree. The desktop build has no Pico SDK dependency.
-Use Git, CMake, Make, Python 3, a native C++ compiler for picotool, Arm GNU
-bare-metal GCC/G++, binutils, newlib and C++ headers. The first configure
-can fetch picotool. These commands use [Pico SDK 2.2.0](https://github.com/raspberrypi/pico-sdk/tree/2.2.0).
+This section is for **firmware developers**. Cross-compilation means that
+the compiler runs on your computer and produces native instructions for
+the board. The Pico SDK supplies startup code and hardware libraries.
+TinyUSB supplies USB support. The same Arm compiler builds those components
+and CVM into one image. You do not need to build the SDK separately.
+
+For a new board, start with the [Pico 2 port](../platform/pico2/).
+Its CMake project explicitly selects `pico2` and `rp2350-arm-s`. A port
+needs the target's native toolchain, hardware bindings and flash layout.
+Use the SDK appropriate to that board.
+
+### 1. Prepare the build computer
+
+The following commands cover a fresh **x86-64 Debian or Ubuntu** host.
+Run them in order in one shell. You need an internet connection for the
+downloads and the first build. You can leave the board unplugged.
 
 ```sh
-git clone --depth 1 --branch 2.2.0 https://github.com/raspberrypi/pico-sdk.git build/sdk
-git -C build/sdk submodule update --init --depth 1 lib/tinyusb
-cmake -S platform/pico2 -B build/pico2 -DPICO_SDK_PATH="$PWD/build/sdk" -DCMAKE_BUILD_TYPE=Release
-cmake --build build/pico2 --parallel 4
-arm-none-eabi-size build/pico2/cvmmon-pico2-arm.elf
+sudo apt update
+sudo apt install build-essential cmake git python3 wget ca-certificates xz-utils
 ```
 
-CMake checks the SDK import and initialization files, the TinyUSB device
-sources and Raspberry Pi board support, and the Arm GNU executables
-(gcc, g++, objcopy and objdump). GCC must locate newlib's `nosys.specs`
-for the Cortex-M33. If that check fails, select a complete Arm GNU
-bare-metal toolchain with newlib. A picolibc-only package can lack this
-file even when the compiler is present.
+If you already have CVM, change to the repository root. From `cvm/build/`
+use `cd ..`. For a new checkout run these commands instead.
 
-Use `-DPICO_TOOLCHAIN_PATH=/path/to/toolchain` for a toolchain containing
-a bin directory outside PATH. For a separate TinyUSB checkout use
-`-DPICO_TINYUSB_PATH=/path/to/tinyusb`. The desktop summary and firmware
-build both accept these variables and `PICO_SDK_PATH` through the
-environment or `-D`. CMake caches are separate, so pass paths to each
-configuration or export them in the same shell. Use a fresh firmware build
-directory when changing compilers. The desktop check never imports the
-SDK or downloads picotool.
+```sh
+git clone https://github.com/CVMStudioLabs/cvm.git
+cd cvm
+```
 
-The default build copies the UF2 into bin/. Native debug symbols, the
-ELF map, per-function stack usage and compiler flags stay in build/pico2/.
-Use the ELF with an SWD debugger for firmware work. A Release cross-build
-with Arm GCC 14.2.1 used about 83 KB of flash and 293 KB of BSS. Check
-the map for each build. The Cortex-M33 build uses Thumb, softfp calling
-convention and hardware single precision. The VM core compiles as C90.
-The SDK owns startup, USB and interrupt handlers.
+The commands below keep the SDK and compiler in your home directory so
+you can recreate `build/` without downloading them again. Only the first
+step above requires administrator privileges.
+
+### 2. Install the Raspberry Pi Pico SDK and TinyUSB
+
+Use the [Pico SDK 2.2.0 source](https://github.com/raspberrypi/pico-sdk/tree/2.2.0).
+This one SDK supports multiple Raspberry Pi boards, including Pico 2.
+The submodule command checks out the TinyUSB revision selected by the SDK.
+
+```sh
+tools="$HOME/.local/opt/cvm-pico2"
+mkdir -p "$tools"
+git clone --depth 1 --branch 2.2.0 https://github.com/raspberrypi/pico-sdk.git "$tools/pico-sdk"
+git -C "$tools/pico-sdk" submodule update --init --depth 1 lib/tinyusb
+```
+
+### 3. Install the Arm GNU Toolchain
+
+Choose **arm-none-eabi**, the bare-metal target. The archive below is
+Arm GNU 14.2.Rel1 for an x86-64 Linux computer. For another host, choose
+the matching host package from [Arm GNU Toolchain downloads](https://developer.arm.com/downloads/-/arm-gnu-toolchain-downloads)
+and use its installation directory in step 4. The toolchain must include
+GCC, G++, binutils, C++ headers and newlib.
+
+```sh
+(
+  set -e
+  cd "$tools"
+  base=https://developer.arm.com/-/media/Files/downloads/gnu/14.2.rel1/binrel
+  archive=arm-gnu-toolchain-14.2.rel1-x86_64-arm-none-eabi.tar.xz
+  wget -nv "$base/$archive.sha256asc"
+  wget -nv "$base/$archive"
+  sha256sum -c "$archive.sha256asc"
+  tar -xf "$archive"
+)
+```
+
+Check that the checksum reports `OK` before continuing. The parentheses
+keep your shell in the CVM repository root.
+
+### 4. Configure and build the resident monitor
+
+The first three lines restore the paths in a new shell. Point
+`PICO_TOOLCHAIN_PATH` at the directory containing `bin/`. Passing both
+paths to CMake with `-D` saves them in the firmware build directory.
+
+```sh
+tools="$HOME/.local/opt/cvm-pico2"
+export PICO_SDK_PATH="$tools/pico-sdk"
+export PICO_TOOLCHAIN_PATH="$tools/arm-gnu-toolchain-14.2.rel1-x86_64-arm-none-eabi"
+
+"$PICO_TOOLCHAIN_PATH/bin/arm-none-eabi-gcc" --version
+cmake -S platform/pico2 -B build/pico2 -DCMAKE_BUILD_TYPE=Release \
+  -DPICO_SDK_PATH="$PICO_SDK_PATH" -DPICO_TOOLCHAIN_PATH="$PICO_TOOLCHAIN_PATH"
+cmake --build build/pico2 --parallel 4
+"$PICO_TOOLCHAIN_PATH/bin/arm-none-eabi-size" build/pico2/cvmmon-pico2-arm.elf
+ls -lh bin/cvmmon-pico2-arm.uf2
+```
+
+Look for `Pico 2 firmware    Prerequisites found` during configuration.
+The SDK can download and build `picotool` with your computer's native
+C++ compiler on the first run. It uses that tool to generate the UF2.
+
+The file to [install on the board](#install-the-monitor-once) is
+**`bin/cvmmon-pico2-arm.uf2`**. The ELF with native debug symbols, linker
+map and stack usage reports stay in `build/pico2/`. Use the ELF with an
+SWD debugger when debugging the firmware itself.
+
+### Rebuilds and troubleshooting
+
+The desktop and firmware projects have independent CMake caches.
+After initial configuration, use the command for your current directory.
+
+| Current directory | Rebuild firmware | Rebuild desktop tools |
+| --- | --- | --- |
+| CVM repository root | `cmake --build build/pico2 --parallel 4` | `cmake --build build --parallel 4` |
+| `cvm/build/` | `cmake --build pico2 --parallel 4` | `cmake --build . --parallel 4` |
+
+- **Desktop summary says firmware unavailable.** Desktop builds and
+  application development still work. To refresh the optional inventory,
+  export the paths in step 4 and run `cmake -S . -B build` from the root.
+  This checks prerequisites only. It does not build firmware.
+- **Missing SDK or TinyUSB.** Check that `PICO_SDK_PATH` points to the SDK
+  root and repeat the submodule command. For a separate checkout, set
+  `PICO_TINYUSB_PATH` to the TinyUSB root.
+- **Missing `nosys.specs`.** Some distribution packages use picolibc
+  alone. Install the newlib toolchain in step 3. When switching compilers,
+  configure a fresh firmware directory such as `build/pico2-new` and use
+  that same directory in the build command.
+- **Missing UF2 after cleaning.** The desktop clean target removes the
+  shared `bin/` directory. Rebuild the firmware to copy the UF2 back.
 
 ## Implementation and test boundaries
+
+A Release build with Arm GCC 14.2.1 used about 83 KB of flash and 293 KB
+of BSS. Check the map for each build. The Cortex-M33 build uses Thumb,
+the softfp calling convention and hardware single precision. The VM core
+compiles as C90. The SDK owns startup, USB and interrupt handlers.
 
 - A single CDC connection accepts the shell or [MON1](monitor.md).
   The client sends `SYNC`, expects `MON1 READY`, then verifies INFO.
