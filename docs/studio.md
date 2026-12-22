@@ -767,6 +767,27 @@ Simulator injection, replay and virtual instruments are unavailable.
 Pause takes effect between execution batches and can wait for guest I/O
 or a delay. See the [Blink exercise](pico2.md#debug-blink-on-a-physical-pico-2).
 
+## USB troubleshooting
+
+Look in the USB monitor console, the Build tab for Run or the Debugger
+tab for Debug. A port can appear in the selection dialog even when
+your login cannot open it. On Linux, reconnecting a Pico removes
+temporary permissions, even when the port name stays the same.
+
+For a port owned by `dialout`, compare `id -nG` (active session) with
+`id -nG "$USER"` (account membership). If only the second lists
+`dialout`, save your work and **log out of the desktop and back in**.
+Opening another terminal usually inherits the old groups. Start Studio
+again after logging in. If both list the group, check the current port
+and device permissions. If neither does, see the
+[Linux access instructions](pico2.md#linux-permissions-after-reconnecting)
+for permanent and temporary options.
+
+For a busy port, close other serial applications. For a missing port,
+check the USB cable and choose **Build → Pico 2 USB port…** again.
+For a timeout or incompatible reply, verify the port and monitor version.
+See [USB troubleshooting for the Pico 2](pico2.md#usb-troubleshooting).
+
 ## Pico 2 USB monitor
 
 Install the [Cortex-M33 monitor](pico2.md) and choose **Build → Pico 2 USB monitor**.
@@ -1290,6 +1311,7 @@ to the editor history.
 | The target change fails | Clear incompatible simulator devices, pins, trace and service requirements together in Project settings. |
 | The thermometer says sensor unavailable | The third sample in the bundled trace intentionally disconnects the sensor. For other failures check the trace, device and address. |
 | A tab or panel is hidden | Use View → Output or toggle a sidebar. Drag a divider to enlarge a pane. |
+| Pico serial connection fails | Check [USB troubleshooting](#usb-troubleshooting), especially Linux group access after a power cycle. |
 | A guest file operation fails | Check the path and permissions. Review [host file access](#host-file-access) before granting it to trusted code. |
 
 If a problem persists, include the steps, expected result and the first
