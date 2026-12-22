@@ -1,5 +1,7 @@
 """Single-owner MON1 client, shared by Studio and cvmctl."""
+import errno
 import os
+import sys
 from pathlib import Path
 import queue
 import subprocess
@@ -9,6 +11,55 @@ import time
 
 class MonitorError(Exception):
     """The monitor rejected a request or the transport failed."""
+
+
+def permission_hint(port):
+    """Compare the running process with the account database, read-only."""
+    if sys.platform == "win32":
+        return ("Close other serial applications and check access in Device Manager. "
+                "Windows can report a busy COM port as access denied.")
+    if sys.platform.startswith("linux"):
+        try:
+            import grp
+            import pwd
+            gid = os.stat(port).st_gid
+            group = grp.getgrgid(gid).gr_name
+            user = pwd.getpwuid(os.getuid())
+            if gid in os.getgroups() or gid == os.getegid():
+                return (f"The {group} group is already active. Check the device permissions, "
+                        "ACLs and application restrictions.")
+            if gid in os.getgrouplist(user.pw_name, user.pw_gid):
+                return (f"Your account belongs to {group}, but this session does not. "
+                        "Log out of the Linux desktop and back in, then reopen Studio. "
+                        "Opening a new terminal usually keeps the old groups.")
+            if group == "dialout":
+                return ("Your account is missing dialout membership. See the Studio manual "
+                        "under USB troubleshooting for group access or a temporary grant.")
+            return f"Check device permissions and ask your administrator about access to group {group}."
+        except (ImportError, KeyError, OSError, OverflowError):
+            pass
+    return "Check device permissions and your account's serial access."
+
+
+def port_error(port, error):
+    """Keep distinct open, lock and wire failures actionable in Studio and cvmctl."""
+    # pySerial may wrap the original Windows exception without copying errno.
+    cause = error.__context__ if isinstance(error.__context__, OSError) else error
+    code = cause.errno
+    win = getattr(cause, "winerror", None)
+    if code in (errno.EBUSY, errno.EAGAIN, errno.EWOULDBLOCK) or win == 32:
+        detail = "Port busy. Close other serial monitors, terminals and Studio sessions, then retry."
+    elif code in (errno.EACCES, errno.EPERM) or win == 5 or isinstance(cause, PermissionError):
+        detail = "Permission denied. " + permission_hint(port)
+    elif code == errno.ENOENT or win in (2, 3) or isinstance(cause, FileNotFoundError):
+        detail = "Port not found. Check the USB data cable and select the current port after reconnecting."
+    elif isinstance(cause, TimeoutError):
+        detail = "Monitor timed out. Check the selected port, cable and Pico 2 monitor firmware."
+    elif code in (errno.EIO, errno.ENODEV, errno.ENXIO) or isinstance(cause, ConnectionError):
+        detail = "USB connection lost. Reconnect the board and check its current port."
+    else:
+        detail = f"Serial communication failed ({error}). Check the port and reconnect the board."
+    return MonitorError(f"{port} — {detail}")
 
 
 def fingerprint(data):
@@ -48,7 +99,9 @@ class UsbPort:
                 termios.tcflush(self.fd, termios.TCIOFLUSH)
             except (OSError, termios.error, MonitorError) as exc:
                 os.close(self.fd)
-                raise MonitorError(f"Cannot configure {port}: {exc}") from exc
+                if isinstance(exc, termios.error):
+                    raise OSError(*exc.args) from exc
+                raise
 
     def debug_write(self, data):
         """Send binary DBG1 bytes without line framing or partial writes."""
@@ -82,7 +135,7 @@ class UsbPort:
 
     def exchange(self, data):
         if self.closed:
-            raise OSError("Disconnected")
+            raise ConnectionError("Disconnected")
         if os.name == "nt":
             self.device.write(data)
             reply = self.device.read_until(b"\n", 4200)
@@ -92,8 +145,10 @@ class UsbPort:
             reply = bytearray()
             while data or not reply.endswith(b"\n"):
                 left = end - time.monotonic()
-                if left <= 0 or len(reply) >= 4200:
-                    raise OSError("Incomplete USB reply")
+                if left <= 0:
+                    raise TimeoutError("Incomplete USB reply")
+                if len(reply) >= 4200:
+                    raise MonitorError("Oversized response. Check the selected port and MON1 firmware.")
                 r, w, _ = select.select([] if data else [self.fd],
                                         [self.fd] if data else [], [], left)
                 if w:
@@ -101,10 +156,10 @@ class UsbPort:
                 if r:
                     chunk = os.read(self.fd, 4200 - len(reply))
                     if not chunk:
-                        raise OSError("USB disconnected")
+                        raise ConnectionError("USB disconnected")
                     reply.extend(chunk)
         if not reply.endswith(b"\n"):
-            raise OSError("USB timeout")
+            raise TimeoutError("USB timeout")
         return bytes(reply)
 
     def close(self):
@@ -130,15 +185,19 @@ class Client:
         self.timeout = timeout
         self.serial = 0
         self.usb = None
+        self.port = port
         if port is not None:
-            self.usb = UsbPort(port, timeout)
             try:
+                self.usb = UsbPort(port, timeout)
                 if self.usb.exchange(b"SYNC\n").rstrip() != b"MON1 READY":
-                    raise MonitorError("Expected a CVM MON1 monitor")
+                    raise MonitorError(f"{port} — Unexpected reply. Check the port and install the Pico 2 MON1 monitor UF2 if needed.")
                 if " pico2 Cortex-M33 " not in self.request("INFO"):
-                    raise MonitorError("Expected Pico 2 Cortex-M33 firmware")
-            except (OSError, MonitorError):
-                self.close()
+                    raise MonitorError(f"{port} — Incompatible firmware. Select a Pico 2 running the Cortex-M33 monitor UF2.")
+            except (OSError, MonitorError) as exc:
+                if self.usb:
+                    self.close()
+                if isinstance(exc, OSError):
+                    raise port_error(port, exc) from exc
                 raise
             return
         self.replies = queue.Queue()
@@ -204,8 +263,12 @@ class Client:
             if key != tag or result not in ("OK", "ERR"):
                 raise ValueError("unexpected reply")
             text = bytes.fromhex(payload).decode("ascii")
-        except (OSError, ValueError, queue.Empty) as exc:
+        except (OSError, ValueError, queue.Empty, MonitorError) as exc:
             self.close()
+            if self.usb:
+                if isinstance(exc, OSError):
+                    raise port_error(self.port, exc) from exc
+                raise MonitorError(f"{self.port} — Invalid MON1 reply. Check the port and monitor firmware, then reconnect.") from exc
             raise MonitorError("Monitor unavailable, busy or invalid reply") from exc
         if result == "ERR":
             raise MonitorError(text)
@@ -236,7 +299,7 @@ class Client:
     def begin_debug(self, image, cancelled=None):
         """Transfer a fresh RAM image before switching to exclusive DBG1."""
         if not self.usb or "DBG1" not in self.request("INFO").split():
-            raise MonitorError("Update the Pico 2 monitor UF2 for DBG1 source debugging.")
+            raise MonitorError(f"{self.port} — Update the Pico 2 monitor UF2 for DBG1 source debugging.")
         self.upload(image, ram=True, cancelled=cancelled)
         self.usb.debug_write(b"DBG1\n")
 

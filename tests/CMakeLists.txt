@@ -328,6 +328,16 @@ if(NOT CMAKE_CROSSCOMPILING)
   cvm_optional_test(python studio.settings_paths 30 "studio;vm"
     "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/studio/settings_paths.py" "${PROJECT_SOURCE_DIR}")
 
+  set(usb_errors stale missing_group active busy absent windows_access timeout
+                 disconnect wrong_monitor wrong_board invalid)
+  if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux")
+    list(APPEND usb_errors lock)
+  endif()
+  foreach(case IN LISTS usb_errors)
+    cvm_optional_test(python studio.usb.error.${case} 15 "studio;monitor"
+      "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/studio/usb_errors.py" "${bin_dir}" ${case})
+  endforeach()
+
   foreach(case linux mac windows cancel trap stream)
     cvm_optional_test(python studio.usb.${case} 15 "studio;monitor"
       "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/studio/ports.py" "${bin_dir}" ${case})

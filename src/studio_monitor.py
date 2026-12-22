@@ -290,7 +290,8 @@ class MonitorWindow(tk.Toplevel):
             elif len(result) == 1:
                 if self.port and self.port == self.app.usb_port:
                     forget_port(self.app)
-                self.state_text.set(result[0] + " Close and reopen the monitor.")
+                self.write(result[0] + "\n")
+                self.state_text.set("Disconnected. See the console above, then close and reopen the monitor.")
                 self.closed = True
                 for button in self.buttons.values():
                     button.configure(state="disabled")

@@ -83,14 +83,8 @@ exercises need no SWD probe or temperature sensor.
 3. Find the new serial port. On Linux compare `ls /dev/ttyACM*` before and
    after plugging in. On macOS look for `/dev/cu.usbmodem*`. On Windows
    use Device Manager → Ports. Use the port owned by this board only.
-   Close competing terminals. Check your serial group permissions if
-   access is denied. For example, on Linux run `ls -l /dev/ttyACM0`
-   and `id -nG`. If the device belongs to `dialout` and your login lacks
-   that group, `sudo usermod -aG dialout "$USER"` grants ongoing access
-   to **all** serial devices in that group after logout and login.
-   For access only until this device disconnects, use
-   `sudo setfacl -m u:"$USER":rw /dev/ttyACM0` on the verified port
-   instead. Neither command is run by Studio or setup.
+   Close competing terminals. If Studio finds a port but cannot open it,
+   check [USB troubleshooting](#usb-troubleshooting) below.
    Linux and macOS need only Python 3 for cvmctl.
    Windows source runs need `python -m pip install pyserial==3.5`.
 4. Choose **Build → Pico 2 USB monitor** in Studio. Confirm or enter the
@@ -102,6 +96,76 @@ exercises need no SWD probe or temperature sensor.
 To recover a board, repeat BOOTSEL installation. The ROM bootloader works
 independently of the guest. Replacing just the firmware can preserve old
 application slots and their autorun selection. See recovery below.
+
+## USB troubleshooting
+
+A Pico can run Blink from flash while the computer denies serial access.
+Unplugging the board removes its Linux device node and any temporary
+permissions on it. Reconnecting creates a new node, even if the path is
+still `/dev/ttyACM0`. Detecting the port only requires USB metadata.
+An access error by itself is no reason to reinstall the monitor.
+
+### Linux permissions after reconnecting
+
+1. Close Studio's USB monitor and other serial terminals. Find the port
+   that belongs to this board. Replace the example path if necessary.
+
+   ```sh
+   ls -l /dev/serial/by-id/
+   port=/dev/ttyACM0
+   ls -l "$port"
+   id -nG
+   id -nG "$USER"
+   ```
+
+2. Read the group column in the file listing. For example,
+   `crw-rw---- ... root dialout` means members of `dialout` can read
+   and write the port. The first `id` command shows the current shell's
+   active groups. The second looks up the account's configured groups.
+
+   - **Only the second lists dialout.** Membership is already saved.
+     Save your work, log out of the entire graphical desktop, then log
+     back in. A new terminal, a new shell or a Studio restart inside the
+     old session usually inherits the old groups. Locking the screen
+     also leaves that session running.
+   - **Neither lists dialout.** If the port belongs to `dialout` and
+     you want ongoing access to **all devices accessible by that group**,
+     run `sudo usermod -aG dialout "$USER"` once. This adds membership
+     while keeping existing groups. Log out of the desktop and back in.
+     For a different device group, check your distribution's access policy
+     before changing membership.
+   - **Both list dialout.** Check the current port path and access with
+     the commands below. If denied, inspect `getfacl /dev/ttyACM0`
+     and any application sandbox restrictions.
+
+3. In a terminal after login, check the active groups and the port
+   permissions. Run these commands as the same user who starts Studio.
+
+   ```sh
+   id -nG
+   port=/dev/ttyACM0
+   test -r "$port" && test -w "$port" && echo "Port access OK"
+   ```
+
+4. Reopen Studio and choose **Build → Pico 2 USB monitor…**. Confirm
+   the correct port. Expect `pico2 Cortex-M33` and `MON1`. After an
+   autorun test, look for `blink` and `autorun` under Installed. This
+   checks the saved selection without reinstalling Blink.
+
+For a temporary grant on one verified device, if `setfacl` is installed,
+run `sudo setfacl -m u:"$USER":rw /dev/ttyACM0`. This gives your user
+read and write access until the device is unplugged or recreated. Studio
+and setup never change permissions or group memberships.
+
+### Other connection failures
+
+| Message | Next step |
+| --- | --- |
+| Port busy | Stop any active debug session. Close other Studio instances, serial terminals and monitors. On Linux, `fuser /dev/ttyACM0` can identify the owner. |
+| Port not found or USB connection lost | Check the data cable, reconnect normally without BOOTSEL and select the new port in **Build → Pico 2 USB port…**. |
+| Monitor timed out or invalid reply | Check the selected board, close competing serial tools and retry. Confirm that the Pico is running the CVM monitor. |
+| Incompatible firmware | Check that the board is a Pico 2 with the Cortex-M33 monitor. If INFO lists MON1 without DBG1, update the UF2 for source debugging. |
+| Windows access denied | Close other COM port users and check the port number in Device Manager. Windows can report an occupied port as access denied. |
 
 ## First run with the bare board
 

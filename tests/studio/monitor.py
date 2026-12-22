@@ -86,6 +86,15 @@ with tempfile.TemporaryDirectory() as home, patch.dict(os.environ, HOME=home, AP
         tty.setraw(slave)
         peer = subprocess.Popen([sys.argv[2]], stdin=master, stdout=master)
         try:
+            with patch("studio_monitor.candidates", return_value={}), \
+                 patch("studio_monitor.simpledialog.askstring", return_value="/missing"), \
+                 patch("studio_monitor_client.UsbPort", side_effect=FileNotFoundError()):
+                app.menus["Build"].invoke("Pico 2 USB monitor…")
+                panel = app.monitor
+                wait(lambda: panel.closed)
+                assert "Port not found" in output() and "/missing" in output()
+                assert app.usb_port is None
+                panel.destroy()
             with patch("studio_monitor.candidates", return_value={"COM4": "A", "COM5": "B"}), \
                  patch("studio_monitor.simpledialog.askstring", return_value=None) as prompt:
                 app.menus["Build"].invoke("Pico 2 USB monitor…")
