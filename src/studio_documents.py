@@ -117,7 +117,7 @@ class FileCommands:
         context = self.single_file(buf) if buf else None
         self.session.plan = context.plan if context else None
         self.session.path = buf.path if buf else None
-        self.board.set(target_name(context.plan.options[1]) if context else 'Desktop VM')
+        self.board.set(target_name(context.plan.options[1], context.plan.usb) if context else 'Desktop VM')
         self.mode.set(context.plan.build_type if context else '')
         if context:
             self.target_panel(context.plan)

@@ -24,7 +24,7 @@ from studio_debug import Inspector
 from studio_code import Code
 from studio_sim import Instruments
 from studio_session import EXAMPLES, Session, create, new_project
-from studio_settings import Wizard, Settings, scroll_body, TARGETS, load_theme, target_name
+from studio_settings import Wizard, Settings, scroll_body, WORKSPACE_TARGETS, USB_TARGET, load_theme, target_name
 
 
 from studio_documents import FileCommands
@@ -98,7 +98,7 @@ class Desktop(FileCommands):
                  fg=self.theme['header_accent'], bg=self.theme['header'], padx=17, pady=11).pack(side='left')
         self.selectors = []
         for label, variable, choices in [('Build type', self.mode, ('Debug', 'Release')),
-                                         ('Target', self.board, tuple(TARGETS))]:
+                                         ('Target', self.board, tuple(WORKSPACE_TARGETS))]:
             box = ttk.Combobox(top, state='disabled', values=choices, textvariable=variable,
                                width=max(map(len, choices)) + 1)
             box.pack(side='right', padx=(5, 12))
@@ -298,7 +298,7 @@ class Desktop(FileCommands):
         build.add_separator()
         self.build_choices = {}
         for label, var, choices in [('Build type', self.mode, ('Debug', 'Release')),
-                                    ('Target', self.board, TARGETS)]:
+                                    ('Target', self.board, WORKSPACE_TARGETS)]:
             sub = submenu(build, label)
             self.build_choices[label] = sub
             for value in choices:
@@ -398,7 +398,7 @@ class Desktop(FileCommands):
         names = {'Console', 'Build', 'Problems'}
         if debugging:
             names = {'Console', 'Debugger', 'Stack', 'Breakpoints', 'Watches'}
-            if not self.session.plan.desktop:
+            if not self.session.plan.desktop and not self.job.port:
                 names.add('Inputs')
         if self.views['Stderr'].compare('end-1c', '>', '1.0'):
             names.add('Stderr')
@@ -819,13 +819,26 @@ class Desktop(FileCommands):
     def settings(self):
         self.explorer.inventory()
         plan = self.session.plan
-        self.board.set(target_name(plan.options[1]))
+        self.board.set(target_name(plan.options[1], plan.usb))
         self.mode.set(plan.build_type)
         self.target_panel(plan)
         self.reset()
         self.controls()
 
-    def target_panel(self, plan):
+    def target_panel(self, plan, port=None):
+        self.host.pack_forget()
+        self.sim.pack_forget()
+        if plan.usb or port:
+            self.board_heading.configure(text='PHYSICAL PICO 2')
+            self.led.place_forget()
+            self.devices.configure(text=port or 'Run or Debug to choose a USB port')
+            self.clock.set('USB · RAM only')
+            for widget in (self.instruments.bar, self.oled, self.temp_row, self.event):
+                widget.pack_forget()
+            self.sim.pack(fill='x')
+            return
+        self.board_heading.configure(text='SIMULATOR')
+        self.led.place(relx=1.0, y=0, anchor='ne')
         if 'tmp102' in plan.devices:
             self.spin.configure(from_=-40, to=125, increment=0.0625, format='%.4f')
         else:
@@ -844,8 +857,6 @@ class Desktop(FileCommands):
         self.instruments.bar.pack(fill='x', pady=3)
         self.devices.configure(text=('Simulated: ' + ', '.join(plan.devices)
                                      if plan.devices else 'Board only'), wraplength=248)
-        self.host.pack_forget()
-        self.sim.pack_forget()
         panel = self.host if plan.desktop else self.sim
         panel.pack(fill='x')
         self.target_body.master.yview_moveto(0)
@@ -862,13 +873,15 @@ class Desktop(FileCommands):
         if not self.session.project:
             settings = self.editors[self.tabs.index('current')].buf.execution
             settings.mode = self.mode.get()
-            settings.board = TARGETS[self.board.get()]
+            settings.board = WORKSPACE_TARGETS[self.board.get()]
+            settings.usb = self.board.get() == USB_TARGET
             self.code.invalidate()
             self.allow_files.set(False)
             self.select_source()
             return
         try:
-            self.session.configure(self.mode.get(), TARGETS[self.board.get()])
+            self.session.configure(self.mode.get(), WORKSPACE_TARGETS[self.board.get()],
+                                   self.board.get() == USB_TARGET)
             self.status.set('Project settings saved')
         except (OSError, ValueError, TypeError) as error:
             messagebox.showerror('Cannot change project settings', str(error))
@@ -1160,7 +1173,7 @@ class Desktop(FileCommands):
                 default='no', parent=self.root):
             self.allow_files.set(False)
 
-    def start(self, action, current=False, port=None):
+    def start(self, action, current=False, usb=False):
         if self.job or not self.session:
             return
         context = self.session
@@ -1175,6 +1188,14 @@ class Desktop(FileCommands):
         if action == 'debug' and not context.plan.debuggable:
             self.status.set('Select Debug before starting the debugger')
             return
+        port = None
+        if action in ('run', 'debug') and (usb or context.plan.usb):
+            if context.plan.options[1] != 'sim-pico2':
+                self.status.set('Choose Build → Target → Pico 2 for USB debugging.')
+                return
+            port = studio_monitor.execution_port(self, action)
+            if not port:
+                return
         self.code.invalidate()
         self.reset()
         self.panes.enter(action if action in ('run', 'debug') else 'build')
@@ -1194,15 +1215,7 @@ class Desktop(FileCommands):
         self.job = Job(context, action, self.messages, data)
         self.job.port = port
         if port:
-            self.sim.pack_forget()
-            self.board_heading.configure(text='PHYSICAL PICO 2')
-            self.led.place_forget()
-            self.devices.configure(text=port)
-            self.clock.set('USB source debugging · RAM only')
-            self.instruments.bar.pack_forget()
-            for widget in (self.oled, self.temp_row, self.event):
-                widget.pack_forget()
-            self.sim.pack(fill='x')
+            self.target_panel(context.plan, port)
         if context.plan.desktop:
             self.job.files = self.allow_files.get() and not (current and self.session.project)
             self.job.interactive = self.live_mode.get()
@@ -1440,10 +1453,9 @@ class Desktop(FileCommands):
         monitor_done = getattr(self.job, "monitor_done", None)
         s = self.job.session
         if self.job.port:
-            self.board_heading.configure(text='SIMULATOR')
-            self.led.place(relx=1.0, y=0, anchor='ne')
-            self.target_panel(s.plan)
-            self.clock.set('USB debugger disconnected')
+            self.target_panel(self.session.plan)
+            if not self.session.plan.usb:
+                self.clock.set('USB disconnected')
         self.job = None
         self.panes.enter('edit')
         self.output_mode()
@@ -1481,6 +1493,10 @@ class Desktop(FileCommands):
             self.logs.select(self.problems if s.issues else self.views['Build'])
             self.next_error()
         elif action == 'run' and s.resources:
+            if status.startswith('Action failed'):
+                self.log('Build', status + '\n')
+                self.show_output(self.views['Build'])
+                return
             self.log('Build', s.runtime)
             self.logs.select(self.views['Build' if s.runtime else 'Console'])
             for key, value in s.snapshot:

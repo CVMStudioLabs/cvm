@@ -328,6 +328,11 @@ if(NOT CMAKE_CROSSCOMPILING)
   cvm_optional_test(python studio.settings_paths 30 "studio;vm"
     "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/studio/settings_paths.py" "${PROJECT_SOURCE_DIR}")
 
+  foreach(case linux mac windows cancel trap stream)
+    cvm_optional_test(python studio.usb.${case} 15 "studio;monitor"
+      "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/studio/ports.py" "${bin_dir}" ${case})
+  endforeach()
+
   foreach(case linux_install installation pico_share pico_led examples recovery external budget paths invalid create targets modes membership import_sources
                duplicate_main missing_module converter_module standalone_cycle standalone_scope standalone_outputs standalone_errors standalone_disk manifest layers cleanup publication denied_save unicode_io limits macros arguments manuals tutorial)
     cvm_optional_test(python studio.${case} 30 "simulation;studio"

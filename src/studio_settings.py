@@ -13,6 +13,12 @@ TARGETS = {'Desktop VM': 'vm', 'Feather RP2350': 'sim-feather', 'Pico 2': 'sim-p
            'STM32 F446RE': 'sim-f446re', 'Generic simulator': 'sim'}
 
 
+# The USB route uses the same guest ABI and verifier as the simulator.
+# Only open workspaces can opt into hardware. Never share it as a default.
+USB_TARGET = 'Pico 2 (USB)'
+WORKSPACE_TARGETS = {**TARGETS, USB_TARGET: 'sim-pico2'}
+
+
 def load_theme(path=None, base=None):
     """Merge a small, data-only override with the SDK palette."""
     palette = dict(base) if base else json.loads((SDK/'themes/light.json').read_text(encoding='utf-8'))
@@ -31,7 +37,9 @@ def load_theme(path=None, base=None):
     return palette
 
 
-def target_name(board):
+def target_name(board, usb=False):
+    if usb:
+        return USB_TARGET
     return next(name for name, target in TARGETS.items() if target == board)
 
 
@@ -92,8 +100,8 @@ class Settings(tk.Toplevel):
         overrides = [key for key in data if data[key] != shared.get(key)]
         ttk.Label(general, text='Local differences: ' + (', '.join(overrides) or 'none'),
                   wraplength=520).pack(anchor='w')
-        self.target = self.select(general, 'Execution target', list(TARGETS),
-                                  target_name(data['board']))
+        self.target = self.select(general, 'Execution target', list(WORKSPACE_TARGETS),
+                                  target_name(data['board'], self.session.plan.usb))
         self.mode = self.select(general, 'Build type', ['Debug', 'Release'],
                                 self.session.plan.build_type)
         ttk.Label(general, text='Debug includes source information. Release uses -O2.\n'
@@ -172,7 +180,7 @@ class Settings(tk.Toplevel):
 
     def hardware_status(self, *args):
         board = self.target.get()
-        title = board + ('   ·   GP25 LED   ·   I²C0 GP4/GP5' if board == 'Pico 2' else '')
+        title = board + ('   ·   GP25 LED   ·   I²C0 GP4/GP5' if board in ('Pico 2', USB_TARGET) else '')
         active = [k for k, v in self.devices.items() if v.get()]
         if active and board == 'Desktop VM':
             detail = 'Select a board to use simulated devices.'
@@ -239,7 +247,7 @@ class Settings(tk.Toplevel):
 
     def add_library(self, name):
         if self.defaults.get():
-            names = ['guest' if TARGETS[self.target.get()] == 'vm' else 'peripherals']
+            names = ['guest' if WORKSPACE_TARGETS[self.target.get()] == 'vm' else 'peripherals']
         else:
             names = self.entries('libraries')
         # These archives export the same symbols. Keep their link position.
@@ -283,6 +291,10 @@ class Settings(tk.Toplevel):
         return [s.strip() for s in self.inputs[key].get('1.0', 'end').splitlines() if s.strip()]
 
     def save_defaults(self):
+        if self.target.get() == USB_TARGET:
+            messagebox.showinfo('New project defaults',
+                'USB is a local project choice. Select Pico 2 to save simulator defaults.', parent=self)
+            return
         path = user_directory()/'settings.json'
         if not messagebox.askyesno('New project defaults',
                 'Save target, build type and compiler flags for new projects?\n' + str(path),
@@ -290,7 +302,7 @@ class Settings(tk.Toplevel):
             return
         try:
             settings = read_settings(path) if path.exists() else {}
-            settings.update(board=TARGETS[self.target.get()], build_type=self.mode.get())
+            settings.update(board=WORKSPACE_TARGETS[self.target.get()], build_type=self.mode.get())
             settings.setdefault('build', {})['flags'] = self.selected_flags()
             save_json(path, settings)
         except (ValueError, OSError) as error:
@@ -316,7 +328,11 @@ class Settings(tk.Toplevel):
             build['defines'] = self.entries('defines')
             data['execution'] = {k: v.get().strip() if k == 'output' else int(v.get())
                                  for k, v in self.limits.items() if v.get().strip()}
-            data.update(board=TARGETS[self.target.get()], build_type=self.mode.get(),
+            if self.target.get() == USB_TARGET:
+                data['usb'] = True
+            else:
+                data.pop('usb', None)
+            data.update(board=WORKSPACE_TARGETS[self.target.get()], build_type=self.mode.get(),
                         build=build, pins=[int(p) for p in self.entries('pins')],
                         trace=self.trace.get().strip() or None, requires=self.entries('requires'),
                         devices={k: self.models[k]['version'] for k, v in self.devices.items()

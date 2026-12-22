@@ -9,6 +9,7 @@ from tkinter.scrolledtext import ScrolledText
 
 from cvmproject import BIN, user_directory
 from studio_monitor_client import Client, MonitorError
+from studio_ports import candidates
 
 
 def serve(commands, results, flash, oled, port=None):
@@ -43,10 +44,33 @@ def serve(commands, results, flash, oled, port=None):
         results.put(("Disconnected. " + str(exc),))
 
 
+def choose_port(app, title, purpose):
+    """Suggest only an unambiguous match. Opening a device requires OK."""
+    ports = candidates()
+    hint = "Serial port (e.g. /dev/ttyACM0, /dev/cu.usbmodem… or COM4)"
+    if len(ports) > 1:
+        hint = "Multiple Pico ports detected. Enter one of these or another port.\n" + ", ".join(ports)
+    selected = simpledialog.askstring(title, purpose + "\n" + hint, parent=app.root,
+                                      initialvalue=ports[0] if len(ports) == 1 else "")
+    return (selected or "").strip()
+
+
+def execution_port(app, action):
+    panel = getattr(app, "monitor", None)
+    if panel and panel.winfo_exists():
+        panel.lift()
+        message = "Close this monitor before running or debugging over USB."
+        app.status.set(message)
+        panel.state_text.set(message)
+        return ""
+    return choose_port(app, action.capitalize() + " on Pico 2 over USB",
+                       "Upload to RAM and " + action + " on the physical Pico 2.")
+
+
 def show(app, usb=False):
     """Require explicit device selection before opening a physical monitor."""
     if app.job and app.job.port:
-        app.status.set("Stop USB source debugging before opening the monitor.")
+        app.status.set("Stop USB execution before opening the monitor.")
         return
     window = getattr(app, "monitor", None)
     if window and window.winfo_exists():
@@ -57,12 +81,9 @@ def show(app, usb=False):
         return
     port = None
     if usb:
-        port = simpledialog.askstring("Pico 2 USB monitor",
-                                      "Serial port (e.g. /dev/ttyACM0, /dev/cu.usbmodem… or COM4)",
-                                      parent=app.root)
-        if not port or not port.strip():
+        port = choose_port(app, "Pico 2 USB monitor", "Connect to the physical Pico 2.")
+        if not port:
             return
-        port = port.strip()
     app.monitor = MonitorWindow(app, port)
 
 

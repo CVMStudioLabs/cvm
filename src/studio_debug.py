@@ -60,22 +60,8 @@ class Inspector:
             action(name, lambda cmd=command: app.send(cmd))
 
     def usb_debug(self):
-        """Ordinary Debug stays local. Never connect to a remembered port."""
-        app = self.app
-        panel = getattr(app, 'monitor', None)
-        if panel and panel.winfo_exists():
-            panel.lift()
-            app.status.set('Close the monitor window before source debugging.')
-            panel.state_text.set('Close this window, then choose Debug → Debug Pico 2 over USB.')
-            return
-        if not app.session or not app.session.plan or app.session.plan.options[1] != 'sim-pico2':
-            app.status.set('Choose Build → Target → Pico 2 for USB debugging.')
-            return
-        port = simpledialog.askstring('Debug Pico 2 over USB',
-            'Upload to RAM and debug on the physical Pico 2.\nSerial port (e.g. /dev/ttyACM0 or COM4)',
-            parent=app.root)
-        if port and port.strip():
-            app.start('debug', port=port.strip())
+        """Explicit one-time route even when the simulator is selected."""
+        self.app.start('debug', usb=True)
 
     def clear(self):
         for box in self.boxes.values():

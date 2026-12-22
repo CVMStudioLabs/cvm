@@ -13,7 +13,7 @@ from unittest.mock import patch
 sys.path.insert(0, sys.argv[1])
 from studio_desktop import Desktop
 from studio_monitor_client import Client
-from studio_session import create
+from studio_session import create, Session
 
 
 def wait(condition):
@@ -40,6 +40,29 @@ def check(port, project):
         root.update()
         app.build_choices['Target'].invoke('Pico 2')
     root.update()
+    # Select the physical target through the main toolbar.
+    selector = app.selectors[1]
+    assert selector.instate(['readonly'])
+    selector.set('Pico 2 (USB)')
+    selector.event_generate('<<ComboboxSelected>>')
+    root.update()
+    assert app.session.plan.usb
+    if project:
+        assert Session(path).plan.usb
+        assert 'usb' not in app.session.shared_data()
+        assert port not in app.session.local.read_text()
+    assert app.board_heading.cget('text') == 'PHYSICAL PICO 2'
+    with patch('studio_monitor.candidates', return_value=[port]), \
+         patch('studio_monitor.simpledialog.askstring', return_value=None) as prompt:
+        app.buttons['Run'].invoke()
+        assert not app.job and prompt.call_args.kwargs['initialvalue'] == port
+    with patch('studio_monitor.candidates', return_value=[port]), \
+         patch('studio_monitor.simpledialog.askstring', return_value=port):
+        app.buttons['Run'].invoke()
+    assert app.job.port == port
+    wait(lambda: not app.job)
+    assert 'exit code 0' in app.status.get(), app.status.get()
+    assert app.views['Console'].get('1.0', 'end-1c') == 'LED on\nLED off\n' * 2
     editor = app.editors[0]
     editor.text.mark_set('insert', '13.0')
     app.breakpoints()
@@ -47,8 +70,10 @@ def check(port, project):
     with patch('studio_debug.simpledialog.askstring', return_value=None):
         app.menus['Debug'].invoke(action)
         assert not app.job
-    with patch('studio_debug.simpledialog.askstring', return_value=port):
-        app.menus['Debug'].invoke(action)
+    with patch('studio_monitor.candidates', return_value=[port]), \
+         patch('studio_monitor.simpledialog.askstring', return_value=port) as prompt:
+        app.buttons['Debug'].invoke()
+        assert prompt.call_args.kwargs['initialvalue'] == port
     wait(lambda: app.ready and app.active_points)
     assert app.job.port == port and not app.can_inject()
     assert app.board_heading.cget('text') == 'PHYSICAL PICO 2'
@@ -81,7 +106,12 @@ def check(port, project):
     assert app.paused
     app.stop()
     wait(lambda: app.job is None)
+    assert app.board.get() == 'Pico 2 (USB)'
+    app.build_choices['Target'].invoke('Pico 2')
     assert app.board_heading.cget('text') == 'SIMULATOR'
+    assert not app.session.plan.usb
+    if project:
+        assert not Session(path).plan.usb
     with Client(Path(sys.argv[1]), None, port=port) as client:
         assert client.request('DIR') == 'END'
 

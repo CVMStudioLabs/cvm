@@ -7,7 +7,8 @@ import subprocess
 import threading
 
 from studio_session import decode
-from studio_monitor_client import Client
+from studio_monitor_client import Client, MonitorError
+from cvmproject import BIN
 
 
 class Job:
@@ -100,6 +101,39 @@ class Job:
         # A multibyte character can straddle pipe reads in either runner.
         self.stream(stream, 'guest', bytearray())
 
+    def usb_run(self, image):
+        """Run the verified image in RAM. Stream UTF-8 across READ boundaries."""
+        decoder = codecs.getincrementaldecoder('utf-8')('replace')
+        tail = bytearray()
+        self.messages.put(('stage', 'Uploading to Pico 2 RAM on ' + self.port))
+        with Client(BIN, None, port=self.port) as client:
+            if self.cancelled.is_set():
+                raise InterruptedError()
+            client.upload(image, ram=True, cancelled=self.cancelled)
+            client.request('RUN', '-')
+            self.messages.put(('running', False))
+            while True:
+                status = client.request('STATUS')
+                state, *fields = status.split()
+                if self.cancelled.is_set():
+                    if state in ('running', 'paused', 'breakpoint'):
+                        client.request('STOP')
+                    raise InterruptedError()
+                data = client.read()
+                tail.extend(data)
+                del tail[:-131072]
+                finished = state != 'running' and not data
+                text = decoder.decode(data, final=finished)
+                if text:
+                    self.messages.put(('guest', text))
+                if finished:
+                    if state != 'halted' or 'dropped=0' not in fields:
+                        raise MonitorError('Pico 2: ' + status)
+                    result = next(field[7:] for field in fields if field.startswith('result='))
+                    return int(result), decode(tail)
+                if not data:
+                    self.cancelled.wait(.01)
+
     def debug(self, command):
         flags = ['--files'] if self.files else []
         if not self.port:
@@ -108,7 +142,7 @@ class Job:
         with Client(command[0].parent, None, port=self.port) as client:
             if self.cancelled.is_set():
                 raise InterruptedError()
-            client.begin_debug(command[-1])
+            client.begin_debug(command[-1], cancelled=self.cancelled)
             try:
                 return self.debug_process([command[0], '--studio', '--studio-usb', command[-1]],
                                           client.usb)
@@ -153,7 +187,8 @@ class Job:
 
     def work(self):
         try:
-            status = self.session.execute(self.action, self.debug, self.run, self.input_data, self.arguments)
+            status = self.session.execute(self.action, self.debug, self.run, self.input_data, self.arguments,
+                                          usb_run=self.usb_run if self.port and self.action == 'run' else None)
         except Exception as error:
             status = 'Action failed: ' + str(error)
         self.messages.put(('done', 'Stopped' if self.cancelled.is_set() else status))

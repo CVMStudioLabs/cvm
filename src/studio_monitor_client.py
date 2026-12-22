@@ -211,7 +211,7 @@ class Client:
             raise MonitorError(text)
         return text
 
-    def upload(self, file, name=None, ram=False):
+    def upload(self, file, name=None, ram=False, cancelled=None):
         path = Path(file)
         with path.open("rb") as source:
             data = source.read(131073)
@@ -221,19 +221,23 @@ class Client:
         self.request("BEGIN", name, len(data), fingerprint(data))
         try:
             for offset in range(0, len(data), 256):
+                if cancelled and cancelled.is_set():
+                    raise InterruptedError()
                 self.request("WRITE", offset, data[offset:offset+256].hex())
+            if cancelled and cancelled.is_set():
+                raise InterruptedError()
             self.request("STAGE" if ram else "COMMIT")
-        except MonitorError:
+        except (MonitorError, InterruptedError):
             if not self.closed:
                 self.request("CANCEL")
             raise
         return "-" if ram else name
 
-    def begin_debug(self, image):
+    def begin_debug(self, image, cancelled=None):
         """Transfer a fresh RAM image before switching to exclusive DBG1."""
         if not self.usb or "DBG1" not in self.request("INFO").split():
             raise MonitorError("Update the Pico 2 monitor UF2 for DBG1 source debugging.")
-        self.upload(image, ram=True)
+        self.upload(image, ram=True, cancelled=cancelled)
         self.usb.debug_write(b"DBG1\n")
 
     def read(self):

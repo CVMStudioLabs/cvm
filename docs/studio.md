@@ -626,19 +626,22 @@ as a private conflict file and reports its location for manual comparison.
 
 Use the **Target** and **Build type** selectors in the top bar.
 For standalone files each open tab remembers its own target and build
-type until closed. New files start on Desktop VM. For a standalone
-`blink.c`, select **Build → Target → Pico 2**. Ordinary Run and Debug
-use the simulator. Use a USB command explicitly for hardware.
-The monitor disables Stop after the program finishes or stops.
+type until closed. New files start on Desktop VM. Open a buildable
+source or project and stop execution to activate the pull-downs.
+**Build → Target** provides the same choices.
 
-Project choices save immediately to the [local settings file](#configuration-locations). The CLI reads
-the same values. Stop execution before changing settings.
+Project choices save immediately to the [local settings file](#configuration-locations).
+**Pico 2 (USB)** adds `"usb": true` locally to the Pico 2 build profile.
+This setting stays on this computer when you share project settings.
+The CLI uses the board profile for local verification and simulation.
+The port name is never saved in project settings.
 
 | Target | JSON `board` | Use |
 | --- | --- | --- |
 | Desktop VM | `vm` | Programs running locally on the development computer |
 | Feather RP2350 | `sim-feather` | Virtual Feather and compatible peripherals |
 | Pico 2 | `sim-pico2` | Simulated Pico 2 |
+| Pico 2 (USB) | `sim-pico2` with local `usb` enabled | Physical Pico 2 via its resident monitor |
 | STM32 F446RE | `sim-f446re` | Simulated STM32 board |
 | Generic simulator | `sim` | Generic virtual devices |
 
@@ -729,13 +732,24 @@ Double-click a Problems row to navigate. Stop cancels the active tool.
 
 ## Source debugging over USB
 
-Choose **Pico 2** and **Debug** for a standalone file or a project. Close
-the monitor window and any serial terminal. Choose **Debug → Debug Pico 2
-over USB…** and type a port such as `/dev/ttyACM0`, `/dev/cu.usbmodem…`
-or `COM4`. Studio requests the port each time. The **Physical Pico 2**
-indicator identifies the hardware session. Standard Debug stays local.
+Choose **Pico 2 (USB)** for a standalone file or project. Close the
+monitor window and any serial terminal. **Run** (F5) streams output to
+Console. **Debug** (F6) requires the Debug build type. Both use RAM only.
+Build, Rebuild and Clean work without a board. To return to simulation
+select **Pico 2**. The one-time **Debug → Debug Pico 2 over USB…**
+command also works from the simulator without changing the selection.
 
-The current firmware must advertise DBG1. The debugger loads a fresh
+Studio checks USB metadata for Pico SDK serial devices (2e8a:0009)
+using Linux sysfs, macOS ioreg or Windows pySerial. This check opens no
+ports. One match pre-fills the editable field. Multiple matches appear
+in the prompt with no default. If detection fails, type the port, such
+as `/dev/ttyACM0`, `/dev/cu.usbmodem…` or `COM4`. Verify the selection
+each time. Other firmware can have the same USB ID. After you click
+**OK**, Studio checks the monitor identity before transferring the image.
+Cancel leaves the board untouched. A connection error never starts a
+simulation. The **Physical Pico 2** indicator identifies the USB target.
+
+Source debugging requires firmware advertising DBG1. The debugger loads a fresh
 RAM copy, checks the image fingerprint, and stops at entry. Click a gutter
 line, press Continue and inspect the highlighted line, Locals, Watches,
 Stack and Console. Restart resets the guest. Stop releases the port. Flash
@@ -747,7 +761,7 @@ or a delay. See the [Blink exercise](pico2.md#debug-blink-on-a-physical-pico-2).
 ## Pico 2 USB monitor
 
 Install the [Cortex-M33 monitor](pico2.md) and choose **Build → Pico 2 USB monitor**.
-Enter the serial port explicitly. Try Blink with **Build into RAM only** checked.
+Confirm the suggested port or enter one. Try Blink with **Build into RAM only** checked.
 **Build & run** and **Build & debug** then use volatile memory. Clear the
 checkbox to install into a named flash slot. Run, Debug, Verify, Delete
 and Autorun operate on named slots. The instruction controls are the same
@@ -758,8 +772,7 @@ using cvmctl. No temperature sensor is required for Blink or oled_check.
 
 Use **Build → Hosted monitor** to try installing and controlling applications
 on a simulated Pico 2. This separate window uses a local SDK with cvmmon.
-It needs no USB device. Ordinary Studio Run and Debug still launch their
-own sessions.
+It needs no USB device. Close this window before using the USB target.
 
 1. Open the Digital thermometer project before opening the monitor. The
    window shows its simulated flash path and OLED address. Check for 0x3d
