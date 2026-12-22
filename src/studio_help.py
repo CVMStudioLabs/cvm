@@ -256,6 +256,8 @@ def install(app, menu):
     help_menu.add_command(label='Multi-file tutorial',
                           command=lambda: manual(app, section='build-and-debug-a-multi-file-project'))
     help_menu.add_command(label='Connect your Pico 2…', command=lambda: studio_monitor.connect(app))
+    help_menu.add_command(label='Physical Pico 2 tutorial',
+                          command=lambda: manual(app, section='blink-on-a-physical-pico-2'))
     help_menu.add_command(label='Pico 2 tutorial',
                           command=lambda: manual(app, section='build-a-pico-2-thermometer'))
     help_menu.add_separator()

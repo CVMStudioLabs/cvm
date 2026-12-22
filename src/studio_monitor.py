@@ -364,7 +364,6 @@ class MonitorWindow(tk.Toplevel):
         self.button(row, "Build & run", lambda: self.build("RUN"))
         if port:
             self.button(row, "Source debug", lambda: app.start("debug"))
-        self.slots = tk.StringVar(self)
         self.table = ttk.Treeview(box, columns=("Application", "Bytes", "Startup", "Status"),
                                   show="headings", height=2, selectmode="browse")
         for column, width in zip(self.table["columns"], (160, 80, 100, 245)):
@@ -386,8 +385,9 @@ class MonitorWindow(tk.Toplevel):
         self.console.pack(fill="both", expand=True, pady=8)
         ttk.Label(box, textvariable=self.state_text, wraplength=660).pack(anchor="w")
         self.advanced = ttk.Frame(box)
+        self.expanded = tk.BooleanVar(self, False)
         ttk.Checkbutton(box, text="Advanced · VM instructions and commands",
-                        command=self.toggle_advanced).pack(anchor="w")
+                        variable=self.expanded, command=self.toggle_advanced).pack(anchor="w")
         row = ttk.Frame(self.advanced)
         row.pack(fill="x")
         self.button(row, "Instruction Debug", lambda: self.action("Debug"))
@@ -473,7 +473,7 @@ class MonitorWindow(tk.Toplevel):
         for label in ("Run", "Instruction Debug", "Verify", "Autorun", "Delete"):
             states[label] = idle and installed
         states["Source debug"] = (idle and self.source and self.source[2] and
-                                  self.app.session.plan.debuggable and not self.app.job)
+                                  self.source[3] == "Debug" and not self.app.job)
         states["Replace…"] = idle and installed and self.source and self.source[2]
         if self.table.selection() and self.table.selection()[0] != self.name.get():
             self.table.selection_remove(*self.table.selection())
@@ -506,7 +506,7 @@ class MonitorWindow(tk.Toplevel):
     def context(self):
         session = self.app.session
         if session and session.plan:
-            return session.path, session.plan.sources[0], session.plan.usb
+            return session.path, session.plan.sources[0], session.plan.usb, session.plan.build_type
 
     def refresh_source(self):
         current = self.context()
@@ -521,7 +521,10 @@ class MonitorWindow(tk.Toplevel):
         return False
 
     def prepare_install(self, run):
-        if self.active or self.closed or self.busy or self.app.job:
+        if self.closed:
+            self.state_text.set("Disconnected. Close this window and reconnect before installing.")
+            return
+        if self.active or self.busy or self.app.job:
             self.state_text.set("Stop the guest or finish the request before installing.")
             return
         self.refresh_source()
@@ -553,7 +556,7 @@ class MonitorWindow(tk.Toplevel):
     def build(self, verb):
         if self.closed:
             return
-        if self.busy or self.app.job or self.playing:
+        if self.busy or self.app.job or self.active:
             self.state_text.set("Stop the guest and wait for the current job first.")
             return
         if self.refresh_source():
@@ -672,7 +675,6 @@ class MonitorWindow(tk.Toplevel):
                 self.directory = directory
                 self.show_directory(verified)
                 self.names.configure(values=[line.split()[0] for line in directory])
-                self.slots.set("Installed    " + ("     ".join(directory) or "No applications"))
                 if text:
                     self.write(text + "\n")
                 if data:

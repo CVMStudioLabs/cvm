@@ -2,7 +2,9 @@
 
 **Writing an application for a supported Pico 2?** Install CVM Studio and
 the prebuilt monitor once. You can skip the SDK, Arm compiler and CMake.
-For simulation alone, you only need Studio.
+For simulation alone, you only need Studio. See the illustrated
+[Blink walkthrough](studio.md#blink-on-a-physical-pico-2) for project
+creation, source debugging, flash installation and startup.
 
 **Adding a board or changing the monitor?** Follow the
 [firmware build instructions](#cross-build). Only the resident firmware
@@ -148,7 +150,7 @@ An access error by itself is no reason to reinstall the monitor.
 
 4. Reopen Studio and choose **Build → Hardware Device Monitor…**. Confirm
    the correct port. Expect `pico2 Cortex-M33` and `MON1`. After an
-   autorun test, look for `blink` and `autorun` under Installed. This
+   autorun test, look for **Automatic** in the Startup column of the blink row. This
    checks the saved selection without reinstalling Blink.
 
 For a temporary grant on one verified device, if `setfacl` is installed,
@@ -184,7 +186,7 @@ and setup never change permissions or group memberships.
    or stopping a run does not install the application in flash.
 
 For the low-level controls, open **Build → Hardware Device Monitor** separately.
-Leave **Build into RAM only** checked. Try **Build & debug**, **Step**,
+Leave **Build into RAM only** checked. Expand **Advanced** and try **Build & instruction debug**, **Step**,
 **Regs**, **Continue** and **Stop**.
 A manual `STEP` during a delay must wait for the timer to expire.
 Use the [monitor command reference](monitor.md) for breakpoints and console I/O.
@@ -202,8 +204,7 @@ For C source lines, locals and breakpoints use the integrated debugger below.
    or use **File → Open examples → GPIO and timing → Blink twice**.
    Choose **Pico 2 (Hardware)** in Target and **Debug** in Build type.
 3. Click the gutter beside `delay_ms(250);` in the editor. A breakpoint
-   should appear. Stop any previous guest and close the separate monitor
-   window to free the serial connection.
+   should appear. Stop any previous guest. Studio releases an idle hardware monitor automatically.
 4. Click **Debug** (F6). Confirm the port if prompted. Studio compiles,
    verifies and uploads a temporary image to RAM.
    No application slot or autorun setting is written. A mismatch or

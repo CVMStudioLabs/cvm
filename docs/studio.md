@@ -1,7 +1,8 @@
 # CVM Studio user manual
 
 Write ANSI C, run it on the Desktop VM, or try a board with simulated
-peripherals. You can complete every exercise here without physical hardware.
+peripherals. The [physical Blink tutorial](#blink-on-a-physical-pico-2) uses
+a Raspberry Pi Pico 2. The simulated thermometer requires no board.
 The screenshots show Studio on Linux. The numbered labels are annotations.
 
 ## Contents
@@ -19,7 +20,7 @@ choose a [startup mode](#startup-and-layout).
 8. [Build, run and read diagnostics](#building-a-project)
 9. [Give a program input and arguments](#desktop-console)
 10. [Debug a shopping list](#source-debugging)
-11. [Build a Pico 2 thermometer](#build-a-pico-2-thermometer) and [replay inputs](#record-and-replay-input)
+11. [Run Blink on hardware](#blink-on-a-physical-pico-2), [Build a Pico 2 thermometer](#build-a-pico-2-thermometer) and [replay inputs](#record-and-replay-input)
 12. [Look up toolbar buttons and output tabs](#toolbar-and-output-reference)
 13. [Look up menu commands](#menu-reference)
 14. [Look up keyboard shortcuts](#keyboard-shortcuts)
@@ -738,6 +739,74 @@ recognizes both old and new hashes during replacement. A partial pair may
 remain until retry. Run and Debug always compile fresh temporary images.
 Double-click a Problems row to navigate. Stop cancels the active tool.
 
+## Blink on a physical Pico 2
+
+**What you need.** Use the non-wireless Raspberry Pi Pico 2 and a Micro-USB
+data cable. The onboard LED is enough. USB supplies power and carries
+debugging traffic. No external probe, Pico SDK or cross-compiler is needed.
+
+### Prepare and connect
+
+1. From Welcome or Help choose **Connect your Pico 2…**. If this board
+   already runs the CVM monitor, connect normally and go to step 3.
+2. Open **Installation guide** to get the matching monitor UF2. Back up
+   anything you need on the board. Hold BOOTSEL while connecting USB,
+   release it, then copy the UF2 to the RP2350 drive. This replaces the
+   firmware. Wait for the drive to disappear and a serial port to appear.
+3. Choose **Test connection**. Confirm the suggested port belongs to this
+   board. Expect Cortex-M33 and source debugging support. If the check
+   fails, see [USB troubleshooting](#usb-troubleshooting). A port name
+   alone does not identify the firmware.
+
+### Create FirstBlink
+
+Click **New Blink project…**. Alternatively choose **Project → New project…**
+and select the target, build type and template shown below. Name it
+FirstBlink, choose a writable project folder and click **Create**.
+
+![New hardware project with Debug and Blink LED selected.](images/studio-usb-wizard.png)
+
+### Run and debug in RAM
+
+1. Press **F5**. Confirm the port if prompted. The LED should blink twice.
+   Expect two pairs of LED on and LED off lines in Console and exit code 0.
+2. Click the gutter beside the delay_ms call. Press **F6** and then
+   **Continue**. Look for the highlighted line, **Paused · RAM only**
+   in the right pane and **edge = 0** under Locals.
+3. Click **Next** to step over the delay. Continue to the next breakpoint.
+   The LED should now be off and edge should be 1. Click **Stop**.
+
+![First delay breakpoint on the physical board with the loop counter visible.](images/studio-usb-debug.png)
+
+### Install and check startup
+
+1. Choose **Build → Install application…**. Confirm the source, physical
+   port and available space. On a fresh board both slots are free.
+   The example below already has an older blink application installed.
+2. Name the application blink. Select **Run automatically at startup**,
+   click **Install application** and review any replacement or startup
+   change. Wait for the installed and verified message before unplugging.
+   This command saves the image without starting it immediately.
+
+![Flash review showing the project, port, image size, slot capacity and automatic startup.](images/studio-usb-install.png)
+
+3. In **Build → Manage installed applications…**, select blink and click
+   **Verify**. Look for **Automatic** under Startup. The example below
+   shows the older, valid 156-byte copy before replacement. Its size
+   differs from the 284-byte Debug build above. After installation expect
+   a matching build on firmware with CHECKSUM support. See
+   [verification results](#manage-installed-applications) for older firmware.
+
+![Application directory with the existing automatic startup slot and one available slot.](images/studio-usb-manager.png)
+
+4. Click **Reboot** to test guest startup. Close the monitor, unplug USB,
+   then reconnect normally without BOOTSEL. Blink should run once and
+   finish with the LED off. You can repeat the power test without Studio.
+   If the board blinks but Studio loses access, recheck the port and
+   Linux group permissions after reconnecting.
+5. To undo startup, choose **Disable autorun**. This leaves the program
+   installed. Select its row and choose **Delete** only to remove it.
+
 ## Source debugging over USB
 
 Choose **Pico 2 (Hardware)** for a standalone file or project. Close any serial terminal.
@@ -854,7 +923,7 @@ name and restores RAM mode on hardware. Check the source path and slot
 in the replacement prompt before confirming.
 Confirm or enter a port if prompted. Try Blink with **Build into RAM only** checked.
 **Build & run** and **Build & instruction debug** then use volatile memory. Clear the
-checkbox to install into a named flash slot. Run, Debug, Verify, Delete
+checkbox to install into a named flash slot. Run, Instruction Debug, Verify, Delete
 and Autorun operate on named slots. Select an installed name to enable
 slot operations. Pause requires a running guest. Continue, Step and Regs
 require a paused guest. Stop the guest before changing flash. The instruction controls are the same
@@ -865,7 +934,7 @@ using cvmctl. No temperature sensor is required for Blink or oled_check.
 
 Use **Developer Tools → Simulated Device Monitor** to try installing and controlling applications
 on a simulated Pico 2. This separate window uses a local SDK with cvmmon.
-It needs no USB device. Close this window before using the USB target.
+It needs no USB device. Close it before opening the Hardware Device Monitor.
 
 1. Open the Digital thermometer project before opening the monitor. The
    window shows its simulated flash path and OLED address. Check for 0x3d
@@ -1398,7 +1467,7 @@ file independently.
 **Do I need a development board?** No. Desktop VM runs on your computer.
 Choose **Pico 2 (Simulator)** to run embedded code locally. **Pico 2 (Hardware)**
 runs it in RAM on a physical board over USB. To install a program in flash,
-use **Build → Hardware Device Monitor**.
+use **Build → Install application…**.
 
 **Where did my executable go?** Single-file builds are temporary. To retain
 a build, create a project. Project Build saves a VM image in the selected

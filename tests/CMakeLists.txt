@@ -363,6 +363,9 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT CMAKE_CROSSCOMPILING)
       "${XVFB_RUN}" -a "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/studio/usb_debug.py"
       "${bin_dir}" $<TARGET_FILE:pico_peer> ${case})
   endforeach()
+  cvm_optional_test(gui monitor.studio.install 60 "monitor;studio"
+    "${XVFB_RUN}" -a "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/studio/pico_install.py"
+    "${bin_dir}" $<TARGET_FILE:pico_peer>)
   cvm_optional_test(gui monitor.studio 60 "monitor;studio"
     "${XVFB_RUN}" -a "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/studio/monitor.py"
     "${bin_dir}" $<TARGET_FILE:pico_peer>)

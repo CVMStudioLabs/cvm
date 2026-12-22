@@ -43,6 +43,10 @@ elif case in ('cancel', 'trap', 'stream'):
         peer = client.return_value.__enter__.return_value
         if case == 'cancel':
             def request(verb, *args):
+                if verb == 'INFO':
+                    return 'CVM test pico2 Cortex-M33 MON1 DBG1'
+                if verb == 'DIR':
+                    return 'END'
                 if verb == 'STATUS':
                     job.cancelled.set()
                     return 'running app=-'
@@ -51,6 +55,7 @@ elif case in ('cancel', 'trap', 'stream'):
                 job.usb_run(None)
             except InterruptedError:
                 assert peer.request.call_args.args == ('STOP',)
+                assert ('device', ('CVM test pico2 Cortex-M33 MON1 DBG1', [])) in list(job.messages.queue)
             else:
                 raise AssertionError('cancellation ignored')
         elif case == 'trap':
