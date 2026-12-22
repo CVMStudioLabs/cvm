@@ -88,8 +88,7 @@ exercises need no SWD probe or temperature sensor.
    Linux and macOS need only Python 3 for cvmctl.
    Windows source runs need `python -m pip install pyserial==3.5`.
 4. Choose **Build → Hardware Device Monitor** in Studio. Confirm or enter the
-   port if prompted, then check for `pico2 Cortex-M33` and `MON1`. Close this window
-   before using the toolbar. A serial terminal with DTR asserted,
+   port if prompted, then check for `pico2 Cortex-M33` and `MON1`. Run and Debug release an idle hardware monitor automatically. A serial terminal with DTR asserted,
    115200 8N1 and local echo also works. Type `HELP` followed by Enter.
    The monitor waits silently for commands.
 
@@ -169,7 +168,7 @@ and setup never change permissions or group memberships.
 
 ## First run with the bare board
 
-1. Close serial terminals and the separate Hardware Device Monitor window. Open
+1. Close serial terminals and stop any active monitor guest. Open
    [blink.c](../examples/simulation/blink.c) using **File → Open file**.
 2. In the main window's **Target** pull-down choose **Pico 2 (Hardware)**.
    **Pico 2 (Simulator)** runs locally. The controls are active

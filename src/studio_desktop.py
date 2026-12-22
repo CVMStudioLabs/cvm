@@ -482,9 +482,9 @@ class Desktop(FileCommands):
         ttk.Label(self.hardware, textvariable=self.board_summary, wraplength=230).pack(anchor='w')
         self.install_button = ttk.Button(self.hardware, text='Install…', command=lambda: studio_monitor.install(self))
         self.install_button.pack(anchor='w', pady=2)
-        self.manage = ttk.Button(self.hardware, text='Manage applications…',
+        self.manage_button = ttk.Button(self.hardware, text='Manage applications…',
                                  command=lambda: studio_monitor.show(self, usb=True))
-        self.manage.pack(anchor='w', pady=4)
+        self.manage_button.pack(anchor='w', pady=4)
         self.oled = tk.Canvas(panel, width=256, height=128, bg=self.theme['display'],
                               highlightthickness=0)
         self.oled.pack(pady=6)
@@ -571,7 +571,7 @@ class Desktop(FileCommands):
             button.configure(state='normal' if enabled else 'disabled')
         can_install = idle and self.session and self.session.plan and self.session.plan.usb
         self.install_button.configure(state='normal' if can_install else 'disabled')
-        self.manage.configure(state='normal' if idle else 'disabled')
+        self.manage_button.configure(state='normal' if idle else 'disabled')
         if self.job and self.job.port:
             state = 'Paused' if self.ready and self.paused else 'Running' if self.ready or self.live or self.job.action == 'run' else 'USB session'
             self.clock.set(state + ' · RAM only')
