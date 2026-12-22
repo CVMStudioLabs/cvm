@@ -9,13 +9,14 @@ from pathlib import Path
 from cvmproject import SDK, catalog, unique, require, user_directory, read_settings
 from studio_session import save_json
 
-TARGETS = {'Desktop VM': 'vm', 'Feather RP2350': 'sim-feather', 'Pico 2': 'sim-pico2',
+PICO_SIM_TARGET = 'Pico 2 (Simulator)'
+TARGETS = {'Desktop VM': 'vm', 'Feather RP2350': 'sim-feather', PICO_SIM_TARGET: 'sim-pico2',
            'STM32 F446RE': 'sim-f446re', 'Generic simulator': 'sim'}
 
 
 # The USB route uses the same guest ABI and verifier as the simulator.
 # Only open workspaces can opt into hardware. Never share it as a default.
-USB_TARGET = 'Pico 2 (USB)'
+USB_TARGET = 'Pico 2 (Hardware)'
 WORKSPACE_TARGETS = {**TARGETS, USB_TARGET: 'sim-pico2'}
 
 
@@ -180,7 +181,7 @@ class Settings(tk.Toplevel):
 
     def hardware_status(self, *args):
         board = self.target.get()
-        title = board + ('   ·   GP25 LED   ·   I²C0 GP4/GP5' if board in ('Pico 2', USB_TARGET) else '')
+        title = board + ('   ·   GP25 LED   ·   I²C0 GP4/GP5' if board in (PICO_SIM_TARGET, USB_TARGET) else '')
         active = [k for k, v in self.devices.items() if v.get()]
         if active and board == 'Desktop VM':
             detail = 'Select a board to use simulated devices.'
@@ -293,7 +294,7 @@ class Settings(tk.Toplevel):
     def save_defaults(self):
         if self.target.get() == USB_TARGET:
             messagebox.showinfo('New project defaults',
-                'USB is a local project choice. Select Pico 2 to save simulator defaults.', parent=self)
+                'USB is a local project choice. Select Pico 2 (Simulator) to save simulator defaults.', parent=self)
             return
         path = user_directory()/'settings.json'
         if not messagebox.askyesno('New project defaults',
@@ -413,7 +414,7 @@ class Wizard(tk.Toplevel):
     def adjust(self, *args):
         kind = self.template.get()
         example = kind == 'Copy an example'
-        pico = self.target.get() == 'Pico 2'
+        pico = self.target.get() == PICO_SIM_TARGET
         choices = self.templates + (tuple(PICO_STARTERS) if pico else ())
         self.fields['Template'].configure(values=choices)
         if kind not in choices:
@@ -434,10 +435,8 @@ class Wizard(tk.Toplevel):
                                        'Build a counter in main.c, counter.c and counter.h.'),
             'Import existing files': 'After Create, select Sources and headers to copy.',
             'Empty project': 'Start with a blank main.c on the selected target.',
-            'Copy an example': 'Uses the example settings for ' + (
-                'Desktop VM' if self.example.get() in ('desktop', 'parts', 'resistor', 'maze')
-                else 'Pico 2') + '.',
-            **{label: 'Start with configured Pico 2 hardware and drivers.'
+            'Copy an example': 'Uses the target and build settings supplied with the example.',
+            **{label: 'Start with simulated Pico 2 devices and drivers.'
                for label in PICO_STARTERS}
         }.get(kind, 'Create a new directory containing a runnable greeting.'))
 

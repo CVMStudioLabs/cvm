@@ -38,7 +38,7 @@ with tempfile.TemporaryDirectory() as home, patch.dict(os.environ, HOME=home, AP
     app.open_file(blink)
     root.update()
     assert app.board.get() == "Desktop VM"
-    app.build_choices["Target"].invoke("Pico 2")
+    app.build_choices["Target"].invoke("Pico 2 (Simulator)")
     root.update()
     assert app.session.plan.options[1] == "sim-pico2"
     assert "--gc-sections" in app.session.plan.flags
@@ -52,10 +52,14 @@ with tempfile.TemporaryDirectory() as home, patch.dict(os.environ, HOME=home, AP
     assert app.board.get() == "Desktop VM"
     app.tabs.select(0)
     root.update()
-    assert app.board.get() == "Pico 2"
+    assert app.board.get() == "Pico 2 (Simulator)"
     app.load(create("thermometer", Path(home) / "Demo"))
     root.update()
-    app.menus["Build"].invoke("Hosted monitor…")
+    build = app.menus["Build"]
+    assert all(build.entrycget(i, "label") not in ("Hosted monitor…", "Simulated Device Monitor…")
+               for i in range(build.index("end") + 1) if build.type(i) != "separator")
+    app.menus["Developer Tools"].invoke("Simulated Device Monitor…")
+    assert app.monitor.title() == "Simulated Device Monitor" and not app.monitor.port
     panel = app.monitor
     wait(lambda: not panel.busy)
     assert panel.buttons["Stop"].instate(["disabled"])
@@ -89,7 +93,7 @@ with tempfile.TemporaryDirectory() as home, patch.dict(os.environ, HOME=home, AP
             with patch("studio_monitor.candidates", return_value={}), \
                  patch("studio_monitor.simpledialog.askstring", return_value="/missing"), \
                  patch("studio_monitor_client.UsbPort", side_effect=FileNotFoundError()):
-                app.menus["Build"].invoke("Pico 2 USB monitor…")
+                app.menus["Build"].invoke("Hardware Device Monitor…")
                 panel = app.monitor
                 wait(lambda: panel.closed)
                 assert "Port not found" in output() and "/missing" in output()
@@ -97,16 +101,17 @@ with tempfile.TemporaryDirectory() as home, patch.dict(os.environ, HOME=home, AP
                 panel.destroy()
             with patch("studio_monitor.candidates", return_value={"COM4": "A", "COM5": "B"}), \
                  patch("studio_monitor.simpledialog.askstring", return_value=None) as prompt:
-                app.menus["Build"].invoke("Pico 2 USB monitor…")
+                app.menus["Build"].invoke("Hardware Device Monitor…")
                 assert not app.monitor.winfo_exists()
                 assert prompt.call_args.kwargs["initialvalue"] == ""
                 assert "COM4, COM5" in prompt.call_args.args[1]
             with patch("studio_monitor.candidates", return_value={}), \
                  patch("studio_monitor.simpledialog.askstring", return_value=os.ttyname(slave)) as prompt:
-                app.menus["Build"].invoke("Pico 2 USB monitor…")
+                app.menus["Build"].invoke("Hardware Device Monitor…")
             assert prompt.call_args.kwargs["initialvalue"] == ""
             panel = app.monitor
             wait(lambda: not panel.busy)
+            assert panel.title() == "Hardware Device Monitor" and panel.port == os.ttyname(slave)
             assert "Cortex-M33" in output() and panel.ram.get(), output()
             press("Build & run")
             wait(lambda: "halted" in panel.state_text.get())

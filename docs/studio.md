@@ -127,7 +127,7 @@ Use **Top** to return to the contents. Choose **View full size** below a screens
 
 New project starts with your saved target and build type. The name becomes
 a new directory under Location. Use **Single-file application** for the
-target's greeting. Select **Pico 2** to reveal **Blink LED**, **Virtual timer**,
+target's greeting. Select **Pico 2 (Simulator)** to reveal **Blink LED**, **Virtual timer**,
 **Temperature sensor**, **OLED display** and **Digital thermometer**.
 These starters include their device configuration. The blink program
 toggles GP25 four times in one second of virtual time. All targets offer **Empty project** (blank main.c),
@@ -631,7 +631,14 @@ source or project and stop execution to activate the pull-downs.
 **Build → Target** provides the same choices.
 
 Project choices save immediately to the [local settings file](#configuration-locations).
-**Pico 2 (USB)** adds `"usb": true` locally to the Pico 2 build profile.
+The target controls where **Run** and **Debug** execute. Neither action
+installs a program in flash. To manage installed applications, open
+[Build → Hardware Device Monitor](#hardware-device-monitor) for the physical
+board or [Developer Tools → Simulated Device Monitor](#simulated-device-monitor)
+for local testing. Each monitor connects to its own destination regardless
+of the selected target.
+
+**Pico 2 (Hardware)** adds `"usb": true` locally to the Pico 2 build profile.
 This setting stays on this computer when you share project settings.
 The CLI uses the board profile for local verification and simulation.
 The port name is never saved in project settings.
@@ -640,8 +647,8 @@ The port name is never saved in project settings.
 | --- | --- | --- |
 | Desktop VM | `vm` | Programs running locally on the development computer |
 | Feather RP2350 | `sim-feather` | Virtual Feather and compatible peripherals |
-| Pico 2 | `sim-pico2` | Simulated Pico 2 |
-| Pico 2 (USB) | `sim-pico2` with local `usb` enabled | Physical Pico 2 via its resident monitor |
+| Pico 2 (Simulator) | `sim-pico2` | Simulated Pico 2 |
+| Pico 2 (Hardware) | `sim-pico2` with local `usb` enabled | Physical Pico 2 via its resident monitor |
 | STM32 F446RE | `sim-f446re` | Simulated STM32 board |
 | Generic simulator | `sim` | Generic virtual devices |
 
@@ -732,11 +739,11 @@ Double-click a Problems row to navigate. Stop cancels the active tool.
 
 ## Source debugging over USB
 
-Choose **Pico 2 (USB)** for a standalone file or project. Close the
+Choose **Pico 2 (Hardware)** for a standalone file or project. Close the
 monitor window and any serial terminal. **Run** (F5) streams output to
 Console. **Debug** (F6) requires the Debug build type. Both use RAM only.
 Build, Rebuild and Clean work without a board. To return to simulation
-select **Pico 2**. The one-time **Debug → Debug Pico 2 over USB…**
+select **Pico 2 (Simulator)**. The one-time **Debug → Debug Pico 2 over USB…**
 command also works from the simulator without changing the selection.
 
 Studio checks USB metadata for Pico SDK serial devices (2e8a:0009)
@@ -745,7 +752,7 @@ ports. One match pre-fills the editable field. Multiple matches appear
 in the prompt with no default. If detection fails, type the port, such
 as `/dev/ttyACM0`, `/dev/cu.usbmodem…` or `COM4`. Verify the first
 selection and click **OK**. Studio remembers that port for Run, Debug
-and the USB monitor across tabs and projects until you quit Studio.
+and the Hardware Device Monitor across tabs and projects until you quit Studio.
 It checks the monitor identity on each connection. A connection error
 never starts a simulation.
 
@@ -769,7 +776,7 @@ or a delay. See the [Blink exercise](pico2.md#debug-blink-on-a-physical-pico-2).
 
 ## USB troubleshooting
 
-Look in the USB monitor console, the Build tab for Run or the Debugger
+Look in the Hardware Device Monitor console, the Build tab for Run or the Debugger
 tab for Debug. A port can appear in the selection dialog even when
 your login cannot open it. On Linux, reconnecting a Pico removes
 temporary permissions, even when the port name stays the same.
@@ -788,19 +795,19 @@ check the USB cable and choose **Build → Pico 2 USB port…** again.
 For a timeout or incompatible reply, verify the port and monitor version.
 See [USB troubleshooting for the Pico 2](pico2.md#usb-troubleshooting).
 
-## Pico 2 USB monitor
+## Hardware Device Monitor
 
-Install the [Cortex-M33 monitor](pico2.md) and choose **Build → Pico 2 USB monitor**.
+Install the [Cortex-M33 monitor](pico2.md) and choose **Build → Hardware Device Monitor**.
 Confirm or enter a port if prompted. Try Blink with **Build into RAM only** checked.
 **Build & run** and **Build & debug** then use volatile memory. Clear the
 checkbox to install into a named flash slot. Run, Debug, Verify, Delete
 and Autorun operate on named slots. The instruction controls are the same
-as in the hosted window. Close the monitor to release the port before
+as in the Simulated Device Monitor. Close the monitor to release the port before
 using cvmctl. No temperature sensor is required for Blink or oled_check.
 
-## Hosted monitor
+## Simulated Device Monitor
 
-Use **Build → Hosted monitor** to try installing and controlling applications
+Use **Developer Tools → Simulated Device Monitor** to try installing and controlling applications
 on a simulated Pico 2. This separate window uses a local SDK with cvmmon.
 It needs no USB device. Close this window before using the USB target.
 
@@ -809,7 +816,7 @@ It needs no USB device. Close this window before using the USB target.
    with this project. Reopen the monitor if the address changes.
 2. Enter a short application name such as `thermo`. Select **Build & run**.
    Studio builds and verifies the current program and uploads it to one of
-   two slots. Confirm before replacing an existing name. The hosted sensor
+   two slots. Confirm before replacing an existing name. The simulated sensor
    stays at 25 °C. Expect five readings and a halted result of zero.
 3. Use **Run** to run the installed copy again. **Verify** checks it.
    **Pause**, **Continue** and **Stop** control a running guest.
@@ -964,7 +971,7 @@ an SSD1306 OLED. From Studio, **Help → Pico 2 tutorial** opens this page.
 No board, debugger probe or external SDK is required.
 
 1. Choose **Project → New project**, enter `Thermometer` and choose
-   **Pico 2** as the target. Leave the build type at **Debug**.
+   **Pico 2 (Simulator)** as the target. Leave the build type at **Debug**.
 2. Choose **Digital thermometer** under Template and click **Create**.
    Studio copies the program and a scenario file into your project folder.
 3. Open **Project → Project settings → Hardware**. Check the reserved
@@ -996,7 +1003,7 @@ Use a breakpoint in the loop to inspect intermediate states.
 
 ### Control the Pico 2 thermometer
 
-1. With the project open, confirm **Pico 2** (1) and press F5.
+1. With the project open, confirm **Pico 2 (Simulator)** (1) and press F5.
    You can also use **File → Open examples → Displays → thermometer**.
    Find the call to `tmp102_sample(&value)` (2) in `thermometer.c`.
 2. Check the simulated devices (3), the final OLED frame (4) and the
@@ -1112,7 +1119,7 @@ selection length, UTF-8 encoding and line ending.
 
 ## Menu reference
 
-Studio groups related commands into seven menus. Unavailable commands
+Studio groups related commands into eight menus. Unavailable commands
 are dimmed. The application menu on macOS contains Preferences and Quit.
 
 ### File
@@ -1173,8 +1180,7 @@ this session. Reset window layout restores hidden panels and divider sizes.
 | Build / Rebuild / Clean | Compile and verify, rebuild from scratch or remove recognized artifacts for the selected configuration. |
 | Run / Stop | Run the project or standalone source, or stop the active job. |
 | Pico 2 USB port | Change or clear the port for this Studio session. |
-| Pico 2 USB monitor | Connect to [physical hardware](#pico-2-usb-monitor) by serial port. |
-| Hosted monitor | Connect to the [hosted Pico 2 monitor](#hosted-monitor). |
+| Hardware Device Monitor | Connect to [physical hardware](#hardware-device-monitor) by serial port. |
 | Run current file | Run just the selected source using its file settings. The default is Desktop VM. |
 | Next diagnostic / Previous diagnostic | Visit compiler messages with recognized source locations. |
 | Build type / Target | Choose Debug or Release and select a target for the project or standalone file. |
@@ -1242,6 +1248,12 @@ Use **Project → New project → Copy an example** to make another independent 
 | weather / emc2101 | Feather weather example and EMC2101 sensor. |
 | counter / hello | Multiple translation units and a simulator greeting. |
 | led / timer / events | GPIO, virtual time and injected events. |
+
+### Developer Tools
+
+**Simulated Device Monitor…** opens a [local monitor](#simulated-device-monitor)
+with simulated flash. Use it to test installation, reboot and autorun without a board.
+For ordinary source debugging, select **Pico 2 (Simulator)** and press F6.
 
 ### Help
 
@@ -1326,8 +1338,9 @@ Run current file** for the active source. Close the project to debug that
 file independently.
 
 **Do I need a development board?** No. Desktop VM runs on your computer.
-Board targets use local simulation. Selecting Pico 2 does not program a
-physical board.
+Choose **Pico 2 (Simulator)** to run embedded code locally. **Pico 2 (Hardware)**
+runs it in RAM on a physical board over USB. To install a program in flash,
+use **Build → Hardware Device Monitor**.
 
 **Where did my executable go?** Single-file builds are temporary. To retain
 a build, create a project. Project Build saves a VM image in the selected

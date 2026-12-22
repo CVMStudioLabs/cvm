@@ -178,11 +178,11 @@ See the [physical debugging walkthrough](pico2.md#debug-blink-on-a-physical-pico
 
 ## Studio
 
-Choose **Build → Hosted monitor**. Studio starts a local peer in recovery
+Choose **Developer Tools → Simulated Device Monitor**. Studio starts a local peer in recovery
 mode and shows the path of its private simulated flash. The peer defaults
 to OLED address 0x3c. Use `--ssd1306=0x3d` with cvmmon or cvmctl to match the thermometer
 project. Studio selects that address when the project is open before connecting.
-See the [walkthrough](studio.md#hosted-monitor) for the complete workflow.
+See the [walkthrough](studio.md#simulated-device-monitor) for the complete workflow.
 
 The protocol client and Tk adapter are separate. A worker serializes calls
 to the same client as cvmctl. Compilation uses the normal Studio build job.

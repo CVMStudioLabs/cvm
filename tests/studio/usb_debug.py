@@ -38,12 +38,12 @@ def check(port, project):
     else:
         app.open_file(path.with_name('blink.c'))
         root.update()
-        app.build_choices['Target'].invoke('Pico 2')
+        app.build_choices['Target'].invoke('Pico 2 (Simulator)')
     root.update()
     # Select the physical target through the main toolbar.
     selector = app.selectors[1]
     assert selector.instate(['readonly'])
-    selector.set('Pico 2 (USB)')
+    selector.set('Pico 2 (Hardware)')
     selector.event_generate('<<ComboboxSelected>>')
     root.update()
     assert app.session.plan.usb
@@ -128,8 +128,8 @@ def check(port, project):
         assert app.usb_port is None and 'port busy' in app.status.get()
     if project:
         assert port not in app.session.local.read_text()
-    assert app.board.get() == 'Pico 2 (USB)'
-    app.build_choices['Target'].invoke('Pico 2')
+    assert app.board.get() == 'Pico 2 (Hardware)'
+    app.build_choices['Target'].invoke('Pico 2 (Simulator)')
     assert app.board_heading.cget('text') == 'SIMULATOR'
     assert not app.session.plan.usb
     if project:

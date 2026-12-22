@@ -379,10 +379,10 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     wizard = Wizard(app)
     root.update()
     assert Path(wizard.location.get()) == projects
-    wizard.target.set('Pico 2')
+    wizard.target.set('Pico 2 (Simulator)')
     for kind in ('Empty project', 'Import existing files', 'Multi-file application'):
         wizard.template.set(kind)
-        assert wizard.target.get() == 'Pico 2'
+        assert wizard.target.get() == 'Pico 2 (Simulator)'
     assert 'Digital thermometer' in wizard.fields['Template']['values']
     wizard.name.set('First converter')
     wizard.template.set('Multi-file application')
@@ -629,7 +629,7 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     assert not app.temp_row.winfo_manager() and not app.oled.winfo_manager()
     app.load(create('thermometer', base/'thermometer'))
     root.update()
-    assert app.board.get() == 'Pico 2'
+    assert app.board.get() == 'Pico 2 (Simulator)'
     assert '--ssd1306=0x3d' in app.session.plan.options
     run('run')
     assert app.temp.get() == '27' and '4000 ms' in app.clock.get()
@@ -893,10 +893,10 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     assert app.session.artifact.is_file() and not app.session.artifact.with_suffix('.cvmd').exists()
     run('run')
     assert app.session.console == 'Q', app.session.build
-    app.board.set('Pico 2')
+    app.board.set('Pico 2 (Simulator)')
     app.configure()
     app.load(desktop)
-    assert app.mode.get() == 'Release' and app.board.get() == 'Pico 2'
+    assert app.mode.get() == 'Release' and app.board.get() == 'Pico 2 (Simulator)'
     app.mode.set('Debug')
     app.configure()
     app.load(base/'counter/project.json')
@@ -961,7 +961,7 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     editing.discard(app)
     menu = root.nametowidget(root['menu'])
     assert [menu.entrycget(i, 'label') for i in range(menu.index('end')+1)] == [
-        'File', 'Edit', 'View', 'Project', 'Build', 'Debug', 'Help']
+        'File', 'Edit', 'View', 'Project', 'Build', 'Debug', 'Developer Tools', 'Help']
     file_menu = app.menus['File']
     if sys.platform != 'darwin':
         assert file_menu.type(file_menu.index('Preferences…')-1) == 'separator'
