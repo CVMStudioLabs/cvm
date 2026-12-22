@@ -671,6 +671,8 @@ int main(int argc, char **argv) {
       remote.timeout = (int)ms;
     } else if (EQ(argv[i], "--tui"))
       tui = 1;
+    else if (EQ(argv[i], "--studio-usb"))
+      remote.studio = 1;
     else if (EQ(argv[i], "--studio"))
       studio = 1;
     else if (EQ(argv[i], "-x"))
@@ -692,7 +694,8 @@ int main(int argc, char **argv) {
       return 2;
     }
   }
-  if ((options.files && (options.profile || tx)) || (studio && (tui || script || tx)) || (!tx && remote.timeout) || (tx && options.profile) || i != argc - 1 ||
+  if ((remote.studio && (!studio || options.profile || options.files || data)) ||
+      (options.files && (options.profile || tx)) || (studio && (tui || script || tx)) || (!tx && remote.timeout) || (tx && options.profile) || i != argc - 1 ||
       argv[i][0] == '-' ||
       ((options.uart_console || options.with_sensor || options.with_tmp102 ||
         options.with_oled || options.trace) &&
@@ -722,7 +725,7 @@ int main(int argc, char **argv) {
     rc = 125;
     goto done;
   }
-  if (tx) {
+  if (tx || remote.studio) {
 #ifdef SIGPIPE
     signal(SIGPIPE, SIG_IGN);
 #endif

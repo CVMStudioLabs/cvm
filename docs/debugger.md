@@ -514,8 +514,12 @@ to **cvmagent**. Its native UART output is disabled to keep protocol bytes
 separate. Interactive model controls remain local. Remote memory updates
 include event records and I²C receives. The transport assumes a trusted,
 ordered, reliable link. It has no authentication, retries, device discovery,
-a firmware loader or automatic reconnection. Do not expose it to untrusted peers. Real
-UART or USB adapters and board timing still need hardware validation.
+a firmware loader or automatic reconnection. Do not expose it to untrusted peers. For a physical Pico 2 use
+[Studio USB debugging](studio.md#source-debugging-over-usb). Studio owns
+the serial port. Its internal `--studio --studio-usb` invocation exchanges
+bounded hexadecimal usb-read and usb-write records with the worker
+while the board uses binary DBG1. The same source maps, evaluation and
+breakpoint logic are used for both transports.
 
 On POSIX hosts both endpoints must already exist. Use named pipes or a
 configured serial device. A regular file cannot be used for transmission.

@@ -1,0 +1,103 @@
+"""Exercise Studio's source debugger through the Pico firmware CDC endpoint."""
+import os
+from pathlib import Path
+import pty
+import subprocess
+import sys
+import tempfile
+import time
+import tkinter as tk
+import tty
+from unittest.mock import patch
+
+sys.path.insert(0, sys.argv[1])
+from studio_desktop import Desktop
+from studio_monitor_client import Client
+from studio_session import create
+
+
+def wait(condition):
+    deadline = time.monotonic() + 12
+    while not condition():
+        root.update()
+        time.sleep(.01)
+        assert time.monotonic() < deadline, (app.status.get(), app.views['Debugger'].get('1.0', 'end'))
+
+
+def invoke(command):
+    app.menus['Debug'].invoke(command)
+    wait(lambda: app.ready)
+
+
+def check(port, project):
+    global app
+    app = Desktop(root)
+    path = create('blink', Path(home) / 'Pico test')
+    if project:
+        app.load(path)
+    else:
+        app.open_file(path.with_name('blink.c'))
+        root.update()
+        app.build_choices['Target'].invoke('Pico 2')
+    root.update()
+    editor = app.editors[0]
+    editor.text.mark_set('insert', '13.0')
+    app.breakpoints()
+    action = 'Debug Pico 2 over USB…'
+    with patch('studio_debug.simpledialog.askstring', return_value=None):
+        app.menus['Debug'].invoke(action)
+        assert not app.job
+    with patch('studio_debug.simpledialog.askstring', return_value=port):
+        app.menus['Debug'].invoke(action)
+    wait(lambda: app.ready and app.active_points)
+    assert app.job.port == port and not app.can_inject()
+    assert app.board_heading.cget('text') == 'PHYSICAL PICO 2'
+    invoke('Continue')
+    assert editor.text.index('current.first') == '13.0'
+    assert 'edge = 0' in app.values.get(0, 'end')
+    wait(lambda: 'LED on' in app.views['Console'].get('1.0', 'end'))
+    print('USB breakpoint', app.pc, app.locals, flush=True)
+    app.send('observe edge')
+    wait(lambda: app.ready)
+    assert 'edge = 0' in app.inspector.boxes['probe'].get(0, 'end')
+    invoke('Step into')
+    assert app.inspector.boxes['frame'].size() >= 2
+    invoke('Step out')
+    invoke('Continue')
+    assert 'edge = 1' in app.values.get(0, 'end')
+    invoke('Step over')
+    invoke('Restart')
+    invoke('Continue')
+    assert 'edge = 0' in app.values.get(0, 'end')
+    app.send('set edge = 2')
+    wait(lambda: app.ready)
+    assert 'edge = 2' in app.values.get(0, 'end')
+    app.send('delete #1')
+    wait(lambda: app.ready)
+    invoke('Continue')
+    wait(lambda: app.exit_status == 0)
+    print('USB halt', app.status.get(), flush=True)
+    invoke('Restart')
+    assert app.paused
+    app.stop()
+    wait(lambda: app.job is None)
+    assert app.board_heading.cget('text') == 'SIMULATOR'
+    with Client(Path(sys.argv[1]), None, port=port) as client:
+        assert client.request('DIR') == 'END'
+
+
+with tempfile.TemporaryDirectory() as home, patch.dict(os.environ, HOME=home, APPDATA=home,
+                                                       USERPROFILE=home):
+    root = tk.Tk()
+    root.report_callback_exception = lambda typ, exc, tb: sys.exit(str(exc))
+    master, slave = pty.openpty()
+    tty.setraw(slave)
+    peer = subprocess.Popen([sys.argv[2]], stdin=master, stdout=master)
+    try:
+        check(os.ttyname(slave), sys.argv[3] == 'project')
+    finally:
+        peer.terminate()
+        peer.wait()
+        os.close(master)
+        os.close(slave)
+        root.destroy()

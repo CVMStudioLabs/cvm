@@ -28,6 +28,7 @@ class Inspector:
             debug.add_command(label=label, command=fn, accelerator=key)
 
         action('Start debugging', app.buttons['Debug'].invoke, keys['Debug'])
+        action('Debug Pico 2 over USB…', self.usb_debug)
         action('Continue', app.buttons['Continue'].invoke, keys['Run'])
         action('Pause', self.pause)
         action('Restart', lambda: app.send('restart'), 'Ctrl+Shift+F5')
@@ -57,6 +58,24 @@ class Inspector:
         action('Memory…', lambda: self.ask('mem', 'Offset and byte count', '0 32'))
         for name, command in [('Registers', 'regs'), ('Disassemble', 'disasm'), ('Globals', 'globals')]:
             action(name, lambda cmd=command: app.send(cmd))
+
+    def usb_debug(self):
+        """Ordinary Debug stays local. Never connect to a remembered port."""
+        app = self.app
+        panel = getattr(app, 'monitor', None)
+        if panel and panel.winfo_exists():
+            panel.lift()
+            app.status.set('Close the monitor window before source debugging.')
+            panel.state_text.set('Close this window, then choose Debug → Debug Pico 2 over USB.')
+            return
+        if not app.session or not app.session.plan or app.session.plan.options[1] != 'sim-pico2':
+            app.status.set('Choose Build → Target → Pico 2 for USB debugging.')
+            return
+        port = simpledialog.askstring('Debug Pico 2 over USB',
+            'Upload to RAM and debug on the physical Pico 2.\nSerial port (e.g. /dev/ttyACM0 or COM4)',
+            parent=app.root)
+        if port and port.strip():
+            app.start('debug', port=port.strip())
 
     def clear(self):
         for box in self.boxes.values():
@@ -128,7 +147,7 @@ class Inspector:
         if self.app.ready:
             self.running = True
             self.expired = False
-            self.app.send('c 250000')
+            self.app.send('c 1024' if self.app.job.port else 'c 250000')
 
     def pause(self):
         self.running = False

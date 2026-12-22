@@ -45,6 +45,9 @@ def serve(commands, results, flash, oled, port=None):
 
 def show(app, usb=False):
     """Require explicit device selection before opening a physical monitor."""
+    if app.job and app.job.port:
+        app.status.set("Stop USB source debugging before opening the monitor.")
+        return
     window = getattr(app, "monitor", None)
     if window and window.winfo_exists():
         window.lift()

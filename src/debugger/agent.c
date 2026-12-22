@@ -129,6 +129,8 @@ static int serve(CvmLink *l, Cvm *vm, const unsigned char *image, size_t length,
         stops[i] = receive_word(l);
       while (!l->failed && done < limit && s.status == CVM_READY) {
         advance(l, &s);
+        if (l->wait && l->wait(l->context) < 0)
+          return -1;
         ++done;
         for (i = 0; i < count && stops[i] != s.pc; i++) {
         }

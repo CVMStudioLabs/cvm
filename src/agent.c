@@ -32,7 +32,7 @@ int main(int argc, char **argv) {
   unsigned char *image;
   Cvm vm = {ram,        MEMORY, regs, MAX_REGS, frames,
             CVM_FRAMES, NULL,   NULL, NULL,     0};
-  CvmLink link = {NULL, input, output, flush, 0};
+  CvmLink link = {NULL, input, output, flush, 0, NULL};
   HostOptions options = {0};
   int i;
   Sim sim;

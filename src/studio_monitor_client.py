@@ -50,6 +50,36 @@ class UsbPort:
                 os.close(self.fd)
                 raise MonitorError(f"Cannot configure {port}: {exc}") from exc
 
+    def debug_write(self, data):
+        """Send binary DBG1 bytes without line framing or partial writes."""
+        if os.name == "nt":
+            if self.device.write(data) != len(data):
+                raise MonitorError("Incomplete debug write")
+            return
+        import select
+        end = time.monotonic() + self.timeout
+        while data:
+            left = end - time.monotonic()
+            if left <= 0 or not select.select([], [self.fd], [], left)[1]:
+                raise MonitorError("USB debug write timed out")
+            sent = os.write(self.fd, data)
+            if not sent:
+                raise MonitorError("USB disconnected")
+            data = data[sent:]
+
+    def debug_read(self):
+        """Read one bounded chunk. A binary packet can contain newlines."""
+        if os.name == "nt":
+            data = self.device.read(min(512, self.device.in_waiting or 1))
+        else:
+            import select
+            if not select.select([self.fd], [], [], self.timeout)[0]:
+                raise MonitorError("USB debugger timed out")
+            data = os.read(self.fd, 512)
+        if not data:
+            raise MonitorError("USB debugger disconnected or timed out")
+        return data
+
     def exchange(self, data):
         if self.closed:
             raise OSError("Disconnected")
@@ -198,6 +228,13 @@ class Client:
                 self.request("CANCEL")
             raise
         return "-" if ram else name
+
+    def begin_debug(self, image):
+        """Transfer a fresh RAM image before switching to exclusive DBG1."""
+        if not self.usb or "DBG1" not in self.request("INFO").split():
+            raise MonitorError("Update the Pico 2 monitor UF2 for DBG1 source debugging.")
+        self.upload(image, ram=True)
+        self.usb.debug_write(b"DBG1\n")
 
     def read(self):
         return bytes.fromhex(self.request("READ")[5:])

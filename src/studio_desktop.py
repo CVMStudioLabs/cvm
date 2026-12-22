@@ -464,7 +464,7 @@ class Desktop(FileCommands):
         self.target_body = scroll_body(self.target_view, self.theme['background'], 264, 300)
         self.sim = panel = ttk.Frame(self.target_body)
         panel.pack(fill='x')
-        self.heading(panel, 'SIMULATOR')
+        self.board_heading = self.heading(panel, 'SIMULATOR')
         ttk.Label(panel, textvariable=self.clock, wraplength=240).pack(anchor='w')
         self.led = tk.Label(panel, text='●', foreground=self.theme['muted'], background=self.theme['background'])
         self.led.place(relx=1.0, y=0, anchor='ne')
@@ -531,7 +531,7 @@ class Desktop(FileCommands):
         self.oled.create_image(0, 0, anchor='nw', image=self.frame)
 
     def can_inject(self):
-        return self.ready and self.paused and not self.job.session.plan.desktop
+        return self.ready and self.paused and not self.job.port and not self.job.session.plan.desktop
 
     def controls(self):
         idle = self.job is None
@@ -1160,7 +1160,7 @@ class Desktop(FileCommands):
                 default='no', parent=self.root):
             self.allow_files.set(False)
 
-    def start(self, action, current=False):
+    def start(self, action, current=False, port=None):
         if self.job or not self.session:
             return
         context = self.session
@@ -1189,9 +1189,20 @@ class Desktop(FileCommands):
         self.first_debug_stop = action == 'debug'
         self.active_points = {}
         data = self.stdin.get('1.0', 'end-1c').encode() if context.plan.desktop else b''
-        if action == 'debug' and not context.plan.desktop:
+        if action == 'debug' and not context.plan.desktop and not port:
             self.instruments.begin(context.path)
         self.job = Job(context, action, self.messages, data)
+        self.job.port = port
+        if port:
+            self.sim.pack_forget()
+            self.board_heading.configure(text='PHYSICAL PICO 2')
+            self.led.place_forget()
+            self.devices.configure(text=port)
+            self.clock.set('USB source debugging · RAM only')
+            self.instruments.bar.pack_forget()
+            for widget in (self.oled, self.temp_row, self.event):
+                widget.pack_forget()
+            self.sim.pack(fill='x')
         if context.plan.desktop:
             self.job.files = self.allow_files.get() and not (current and self.session.project)
             self.job.interactive = self.live_mode.get()
@@ -1428,6 +1439,11 @@ class Desktop(FileCommands):
         action = self.job.action
         monitor_done = getattr(self.job, "monitor_done", None)
         s = self.job.session
+        if self.job.port:
+            self.board_heading.configure(text='SIMULATOR')
+            self.led.place(relx=1.0, y=0, anchor='ne')
+            self.target_panel(s.plan)
+            self.clock.set('USB debugger disconnected')
         self.job = None
         self.panes.enter('edit')
         self.output_mode()
@@ -1470,7 +1486,8 @@ class Desktop(FileCommands):
             for key, value in s.snapshot:
                 self.instrument(key, value)
         elif action == 'debug' and s.resources:
-            if status.startswith('Action failed'):
+            if status.startswith('Action failed') or status == 'Debugger exit 125':
+                self.log('Debugger', status + '\n')
                 self.show_output(self.views['Debugger'])
             else:
                 self.logs.select(self.views['Console'])

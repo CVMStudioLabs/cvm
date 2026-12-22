@@ -229,7 +229,12 @@ and recovery through the board's ROM bootloader.
 
 ### M4 — Guest debugging over the monitor
 
-Adapt the existing [DBG1 agent](debug-protocol.md) to a dedicated logical
+**Available for RAM programs.** Studio hands the Pico 2 USB connection
+to the [DBG1 agent](debug-protocol.md) after checking firmware support
+and staging a verified image. See [source debugging](pico2.md#debug-blink-on-a-physical-pico-2).
+The remaining work includes installed-slot debugging and recovery tests.
+
+Keep DBG1 on a dedicated logical
 channel. Define how the monitor passes exclusive VM ownership to the
 agent and regains it on detach. Start with a fresh debug session. DBG1
 resets the guest. Its hosted simulator reports event and I²C changes

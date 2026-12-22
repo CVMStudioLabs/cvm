@@ -343,6 +343,11 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT CMAKE_CROSSCOMPILING)
     "${XVFB_RUN}" -a "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/studio/desktop.py" "${bin_dir}")
   cvm_optional_test(gui studio.stress 90 "studio;qualification"
     "${XVFB_RUN}" -a "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/studio/stress.py" "${bin_dir}")
+  foreach(case file project)
+    cvm_optional_test(gui monitor.source.${case} 60 "monitor;studio;debugger"
+      "${XVFB_RUN}" -a "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/studio/usb_debug.py"
+      "${bin_dir}" $<TARGET_FILE:pico_peer> ${case})
+  endforeach()
   cvm_optional_test(gui monitor.studio 60 "monitor;studio"
     "${XVFB_RUN}" -a "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/studio/monitor.py"
     "${bin_dir}" $<TARGET_FILE:pico_peer>)
@@ -450,14 +455,14 @@ foreach(scenario interrupt corruption capacity)
 endforeach()
 if(UNIX AND NOT CMAKE_CROSSCOMPILING)
   if(Python3_Interpreter_FOUND)
-    add_executable(pico_peer monitor/pico_peer.c ${pico_dir}/board.c ${pico_dir}/endpoint.c
+    add_executable(pico_peer monitor/pico_peer.c ${PROJECT_SOURCE_DIR}/src/debugger/agent.c ${pico_dir}/board.c ${pico_dir}/endpoint.c
       ${pico_dir}/flash.c ${mon_dir}/directory.c ${mon_dir}/request.c ${mon_dir}/loader.c
       ${mon_dir}/session.c ${mon_dir}/wire.c)
     target_include_directories(pico_peer PRIVATE ${pico_dir} ${mon_dir})
     target_compile_definitions(pico_peer PRIVATE CVM_PICO2)
     target_link_libraries(pico_peer PRIVATE cvm_monitor cvm_core cvm_hal)
   endif()
-  foreach(scenario blink thermometer oled_check missing debug reconnect reject)
+  foreach(scenario blink thermometer oled_check missing debug reconnect reject source old)
     cvm_optional_test(python monitor.usb.${scenario} 20 monitor
       "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/monitor/usb.py" $<TARGET_FILE:pico_peer> "${bin_dir}" ${scenario})
   endforeach()

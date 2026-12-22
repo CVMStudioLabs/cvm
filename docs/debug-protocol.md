@@ -9,6 +9,11 @@ bidirectional byte stream. Call `cvm_agent` with an initialized `CvmLink`
 Read returns one unsigned byte or a negative value for failure. Write takes
 a byte and a context and returns a nonnegative value on success. Flush
 must push buffered output to the peer and return nonnegative on success.
+Initialize the optional `wait` callback to NULL on synchronous targets.
+The Pico firmware uses it after each instruction to honor guest delays
+and cancel on USB disconnect. During a long delay it sends a single
+`D` heartbeat with no payload every half second. This USB extension is
+accepted only by the Studio USB adapter. Other DBG1 streams are unchanged.
 The target needs the stepping object built with `CVM_STEP` and the agent
 implementation. It does not need the source debugger or a shell.
 

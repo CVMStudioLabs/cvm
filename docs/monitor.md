@@ -167,6 +167,15 @@ a fresh session even with autorun set. Disconnect terminates it and releases
 the flash lock. Reopen the monitor to resume control. DBG1 and MON1 run in
 separate sessions on the host, without interleaving bytes.
 
+## Pico 2 source sessions
+
+The physical endpoint advertises `DBG1` in INFO. Studio checks this before
+staging a RAM image with MON1. It then sends the standalone ASCII line
+`DBG1` terminated by LF. An idle board with a verified RAM image switches
+to the [binary agent](debug-protocol.md). Q or USB disconnect releases
+the session and resets the guest devices. Use SYNC before resuming MON1.
+See the [physical debugging walkthrough](pico2.md#debug-blink-on-a-physical-pico-2).
+
 ## Studio
 
 Choose **Build → Hosted monitor**. Studio starts a local peer in recovery
