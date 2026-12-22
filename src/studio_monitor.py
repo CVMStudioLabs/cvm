@@ -8,7 +8,7 @@ from tkinter import messagebox, simpledialog, ttk
 from tkinter.scrolledtext import ScrolledText
 
 from cvmproject import BIN, user_directory
-from studio_monitor_client import Client, MonitorError
+from studio_monitor_client import Client, MonitorError, fingerprint
 from studio_ports import candidates
 
 
@@ -42,6 +42,12 @@ def serve(commands, results, flash, oled, port=None):
                             text += " · follow-up failed: " + str(exc)
                     else:
                         text = client.request(op, *args) if op else ""
+                    verified = None
+                    if op == "VERIFY" and len(args) == 1:
+                        checksum = None
+                        if "CHECKSUM" in client.request("HELP").split():
+                            checksum = client.request("CHECKSUM", args[0])
+                        verified = (args[0], checksum)
                     status = client.request("STATUS")
                     output = bytearray()
                     for _ in range(16):
@@ -50,7 +56,7 @@ def serve(commands, results, flash, oled, port=None):
                             break
                         output.extend(data)
                     directory = client.request("DIR").splitlines()[:-1]
-                    results.put((text, status, output, directory))
+                    results.put((text, status, output, directory, verified))
                 except MonitorError as exc:
                     if client.closed:
                         raise
@@ -350,14 +356,24 @@ class MonitorWindow(tk.Toplevel):
         for label, verb in [("Build & run", "RUN"), ("Build & debug", "DEBUG")]:
             self.button(row, label, lambda verb=verb: self.build(verb))
         self.slots = tk.StringVar(self)
-        ttk.Label(box, textvariable=self.slots).pack(anchor="w", pady=6)
+        self.table = ttk.Treeview(box, columns=("Application", "Bytes", "Startup", "Status"),
+                                  show="headings", height=2, selectmode="browse")
+        for column, width in zip(self.table["columns"], (160, 80, 100, 245)):
+            self.table.heading(column, text=column)
+            self.table.column(column, width=width, anchor="w")
+        self.table.pack(fill="x", pady=6)
+        self.table.bind("<<TreeviewSelect>>", self.select_slot)
+        self.verified = {}
+        self.button(row, "Replace…", lambda: self.prepare_install(False))
+        if not port:
+            self.buttons["Replace…"].pack_forget()
         for actions in (("Run", "Debug", "Pause", "Continue", "Step", "Regs", "Stop"),
                         ("Verify", "Autorun", "Disable autorun", "Reboot", "Delete")):
             row = ttk.Frame(box)
             row.pack(fill="x", pady=2)
             for label in actions:
                 self.button(row, label, lambda label=label: self.action(label))
-        self.console = ScrolledText(box, width=78, height=13, wrap="word", state="disabled")
+        self.console = ScrolledText(box, width=78, height=9, wrap="word", state="disabled")
         self.console.pack(fill="both", expand=True, pady=8)
         ttk.Label(box, textvariable=self.state_text, wraplength=660).pack(anchor="w")
         row = ttk.Frame(box)
@@ -375,6 +391,53 @@ class MonitorWindow(tk.Toplevel):
         self.submit("INFO")
         self.after(40, self.poll)
 
+    def select_slot(self, event):
+        selected = self.table.selection()
+        if selected and selected[0] in self.names.cget("values"):
+            self.name.set(selected[0])
+
+    def comparison(self, size, checksum):
+        """Compare against the selected configuration's last saved build."""
+        if not self.source:
+            return "Valid · no local build"
+        session = self.app.session
+        if not session.project:
+            session = self.app.single_file(self.app.editors[self.app.tabs.index("current")].buf)
+        if not session:
+            return "Valid · no local build"
+        try:
+            image, _ = session.outputs()
+            with image.open("rb") as stream:
+                data = stream.read(131073)
+        except (OSError, ValueError, TypeError):
+            return "Valid · build unavailable"
+        if len(data) != int(size):
+            return "Valid · different size"
+        if checksum is None:
+            return "Valid · comparison unavailable"
+        return "Valid · build matches" if str(fingerprint(data)) == checksum else "Valid · build differs"
+
+    def show_directory(self, verified):
+        rows = [line.split() for line in self.directory]
+        if verified:
+            name, checksum = verified
+            for row in rows:
+                if row[0] == name:
+                    self.verified[name] = self.comparison(row[1], checksum)
+                    self.write(name + ": " + self.verified[name] + "\n")
+        items = {row[0]: (row[0], row[1], "Automatic" if len(row) > 2 else "Manual",
+                          self.verified.get(row[0], "Unchecked")) for row in rows}
+        for n in range(len(rows), 2):
+            items["#free" + str(n)] = ("Available", "", "", "")
+        for key in self.table.get_children():
+            if key not in items:
+                self.table.delete(key)
+        for key, values in items.items():
+            if self.table.exists(key):
+                self.table.item(key, values=values)
+            else:
+                self.table.insert("", "end", iid=key, values=values)
+
     def controls(self, *_):
         """Match the monitor protocol's execution and directory constraints."""
         installed = self.name.get() in self.names.cget("values")
@@ -384,6 +447,9 @@ class MonitorWindow(tk.Toplevel):
                   "Disable autorun": idle and self.autorun}
         for label in ("Run", "Debug", "Verify", "Autorun", "Delete"):
             states[label] = idle and installed
+        states["Replace…"] = idle and installed and self.source and self.source[2]
+        if self.table.selection() and self.table.selection()[0] != self.name.get():
+            self.table.selection_remove(*self.table.selection())
         for label, button in self.buttons.items():
             enabled = not (self.closed or self.busy) and states.get(label, idle or label == "Send")
             button.configure(state="normal" if enabled else "disabled")
@@ -418,6 +484,8 @@ class MonitorWindow(tk.Toplevel):
     def refresh_source(self):
         current = self.context()
         if self.source != current:
+            self.verified.clear()
+            self.show_directory(None)
             self.source = current
             self.name.set(re.sub("[^A-Za-z0-9_-]", "_", current[1].stem)[:31] if current else "")
             self.ram.set(bool(self.port))
@@ -510,6 +578,10 @@ class MonitorWindow(tk.Toplevel):
             if label == "Delete" and not messagebox.askyesno(
                     "Delete application?", "Remove " + name + " from flash?", parent=self):
                 return
+            if label == "Autorun" and self.autorun and not any(
+                    row.split()[0] == name and row.endswith(" autorun") for row in self.directory):
+                if not messagebox.askyesno("Change startup?", "Switch automatic startup to " + name + "?", parent=self):
+                    return
             self.submit(label.upper(), name)
         else:
             self.submit(label.upper())
@@ -525,6 +597,8 @@ class MonitorWindow(tk.Toplevel):
             self.state_text.set("Waiting for the current request. Try again when it finishes.")
             return
         if not self.closed:
+            if image or verb in ("DELETE", "COMMIT"):
+                self.verified.clear()
             self.busy = bool(verb)
             if not verb:
                 self.polling = True
@@ -556,7 +630,7 @@ class MonitorWindow(tk.Toplevel):
                     button.configure(state="disabled")
                 return
             else:
-                text, status, data, directory = result
+                text, status, data, directory, verified = result
                 if self.port:
                     if text.startswith("CVM "):
                         self.info = text
@@ -569,6 +643,7 @@ class MonitorWindow(tk.Toplevel):
                 self.autorun = any(line.endswith(" autorun") for line in directory)
                 self.playing = status.startswith("running ")
                 self.directory = directory
+                self.show_directory(verified)
                 self.names.configure(values=[line.split()[0] for line in directory])
                 self.slots.set("Installed    " + ("     ".join(directory) or "No applications"))
                 if text:
