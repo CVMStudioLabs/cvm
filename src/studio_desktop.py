@@ -573,8 +573,9 @@ class Desktop(FileCommands):
         self.install_button.configure(state='normal' if can_install else 'disabled')
         self.manage_button.configure(state='normal' if idle else 'disabled')
         if self.job and self.job.port:
-            state = 'Paused' if self.ready and self.paused else 'Running' if self.ready or self.live or self.job.action == 'run' else 'USB session'
-            self.clock.set(state + ' · RAM only')
+            if self.ready or self.live:
+                state = 'Paused' if self.ready and self.paused else 'Running'
+                self.clock.set(state + ' · RAM only')
         self.menu_states(idle)
         self.list_points()
         for widget in (self.spin, self.apply):

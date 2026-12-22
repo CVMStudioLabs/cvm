@@ -791,7 +791,7 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     help_window = manual(app)
     root.update()
     reader = next(w for w in help_window.winfo_children() if isinstance(w, tk.Text))
-    assert len(reader.image_names()) == 14
+    assert len(reader.image_names()) == 18
     assert '#include <stdio.h>' in reader.get('1.0', 'end')
 
     def follow_link(label):
@@ -803,6 +803,8 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
         reader.event_generate('<Button-1>', x=x + width//2, y=y + height//2)
         root.update()
 
+    follow_link('Run Blink on hardware')
+    assert reader.get('insert', 'insert lineend') == 'Blink on a physical Pico 2'
     follow_link('Build a Pico 2 thermometer')
     assert reader.get('insert', 'insert lineend') == 'Build a Pico 2 thermometer'
     follow_link('First launch')

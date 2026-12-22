@@ -87,7 +87,7 @@ with tempfile.TemporaryDirectory() as home, patch.dict(os.environ, HOME=home, AP
     press("Build & instruction debug")
     assert "paused" in panel.state_text.get(), output()
     press("Stop")
-    assert "second" in panel.slots.get()
+    assert panel.table.exists("second")
     panel.destroy()
     if len(sys.argv) > 2:
         import pty
@@ -133,11 +133,11 @@ with tempfile.TemporaryDirectory() as home, patch.dict(os.environ, HOME=home, AP
             wait(lambda: panel.source[2])
             press("Build & run")
             wait(lambda: "halted" in panel.state_text.get())
-            assert "25 C" in output() and "No applications" in panel.slots.get()
+            assert "25 C" in output() and not panel.directory
             panel.ram.set(False)
             panel.name.set("demo")
             press("Build & instruction debug")
-            assert "paused" in panel.state_text.get() and "demo" in panel.slots.get()
+            assert "paused" in panel.state_text.get() and panel.table.exists("demo")
             assert "demo" in app.board_summary.get()
             press("Stop")
             with patch("studio_monitor.messagebox.askyesno", return_value=False) as replace:
@@ -158,9 +158,8 @@ with tempfile.TemporaryDirectory() as home, patch.dict(os.environ, HOME=home, AP
             with patch("studio_monitor.messagebox.askyesno", return_value=True):
                 panel.dialog.commit()
             wait(lambda: not panel.busy and not panel.playing)
-            assert "second" in panel.slots.get() and "autorun" in panel.slots.get()
-            assert "Installed second" in output()
             assert panel.table.set("second", "Startup") == "Automatic"
+            assert "Installed second" in output()
             press("Verify")
             assert "build matches" in panel.table.set("second", "Status"), output()
             length = panel.table.set("second", "Bytes")
