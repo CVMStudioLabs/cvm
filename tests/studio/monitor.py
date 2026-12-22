@@ -94,6 +94,13 @@ with tempfile.TemporaryDirectory() as home, patch.dict(os.environ, HOME=home, AP
         tty.setraw(slave)
         peer = subprocess.Popen([sys.argv[2]], stdin=master, stdout=master)
         try:
+            from studio_monitor import inspect_device, connect
+            guide = connect(app)
+            assert guide.title() == "Connect your Pico 2"
+            guide.destroy()
+            info, devices, status, directory = inspect_device(os.ttyname(slave))
+            assert "DBG1" in info and "GP25" in devices and not directory
+            assert status.startswith("idle ")
             with patch("studio_monitor.candidates", return_value={}), \
                  patch("studio_monitor.simpledialog.askstring", return_value="/missing"), \
                  patch("studio_monitor_client.UsbPort", side_effect=FileNotFoundError()):

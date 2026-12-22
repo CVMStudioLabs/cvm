@@ -2,6 +2,7 @@
 from tkinter import ttk
 
 import studio_help
+import studio_monitor
 from studio_settings import Wizard, scroll_body, TARGETS, target_name
 from studio_workspace import Preferences
 from studio_session import defaults, save_json
@@ -52,6 +53,8 @@ class Welcome(ttk.Frame):
         ttk.Label(self.history, text='Explore Pico 2', font=('TkDefaultFont', 12, 'bold')).pack(anchor='w')
         ttk.Label(self.history, text='Simulate an OLED and thermometer. No board required.',
                   wraplength=340).pack(anchor='w', pady=4)
+        ttk.Button(self.history, text='Connect your Pico 2…',
+                   command=lambda: studio_monitor.connect(self.app)).pack(anchor='w', pady=4)
         self.demo = ttk.Button(self.history, text='Open thermometer',
                                command=lambda: self.app.example('thermometer'))
         self.demo.pack(anchor='w')
