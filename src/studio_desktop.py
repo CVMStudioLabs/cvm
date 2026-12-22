@@ -292,6 +292,9 @@ class Desktop(FileCommands):
             command(build, name, self.buttons[name].invoke, keys[name])
         command(build, 'Run current file', lambda: self.start('run', current=True))
         build.add_separator()
+        command(build, 'Install application…', lambda: studio_monitor.install(self))
+        command(build, 'Install and run…', lambda: studio_monitor.install(self, run=True))
+        command(build, 'Manage installed applications…', lambda: studio_monitor.show(self, usb=True))
         command(build, 'Pico 2 USB port…', lambda: studio_monitor.change_port(self))
         command(build, 'Hardware Device Monitor…', lambda: studio_monitor.show(self, usb=True))
         build.add_separator()
@@ -477,6 +480,8 @@ class Desktop(FileCommands):
         self.hardware = ttk.Frame(panel)
         self.board_summary = tk.StringVar()
         ttk.Label(self.hardware, textvariable=self.board_summary, wraplength=230).pack(anchor='w')
+        self.install_button = ttk.Button(self.hardware, text='Install…', command=lambda: studio_monitor.install(self))
+        self.install_button.pack(anchor='w', pady=2)
         self.manage = ttk.Button(self.hardware, text='Manage applications…',
                                  command=lambda: studio_monitor.show(self, usb=True))
         self.manage.pack(anchor='w', pady=4)
@@ -564,6 +569,8 @@ class Desktop(FileCommands):
             elif name == 'Stop':
                 enabled = not idle
             button.configure(state='normal' if enabled else 'disabled')
+        can_install = idle and self.session and self.session.plan and self.session.plan.usb
+        self.install_button.configure(state='normal' if can_install else 'disabled')
         self.manage.configure(state='normal' if idle else 'disabled')
         if self.job and self.job.port:
             state = 'Paused' if self.ready and self.paused else 'Running' if self.ready or self.live or self.job.action == 'run' else 'USB session'

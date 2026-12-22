@@ -140,6 +140,23 @@ with tempfile.TemporaryDirectory() as home, patch.dict(os.environ, HOME=home, AP
             with patch("studio_monitor.messagebox.askyesno", return_value=False) as replace:
                 press("Build & run")
                 assert str(app.session.path) in replace.call_args.args[1]
+            app.menus["Build"].invoke("Install application…")
+            wait(lambda: hasattr(panel, "dialog"))
+            draft = panel.dialog
+            draft.name.set("-")
+            draft.commit()
+            assert "reserved" in draft.error.get()
+            draft.destroy()
+            assert len(panel.directory) == 1
+            app.menus["Build"].invoke("Install and run…")
+            wait(lambda: panel.dialog is not draft)
+            panel.dialog.name.set("second")
+            panel.dialog.startup.set(True)
+            with patch("studio_monitor.messagebox.askyesno", return_value=True):
+                panel.dialog.commit()
+            wait(lambda: not panel.busy and not panel.playing)
+            assert "second" in panel.slots.get() and "autorun" in panel.slots.get()
+            assert "Installed second" in output()
             app.load(create("timer", Path(home) / "Other"))
             wait(lambda: panel.name.get() == "timer")
             assert panel.ram.get() and not panel.source[2]

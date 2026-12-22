@@ -26,7 +26,22 @@ def serve(commands, results, flash, oled, port=None):
                 try:
                     if image:
                         client.upload(image, args[0], ram=args[0] == "-")
-                    text = client.request(op, *args) if op else ""
+                    if op == "INSTALL" and image:
+                        name, startup, run = args
+                        text = "Installed " + name
+                        try:
+                            client.request("VERIFY", name)
+                            text += " · verified"
+                            if startup:
+                                client.request("AUTORUN", startup)
+                            if run:
+                                client.request("RUN", name)
+                        except MonitorError as exc:
+                            if client.closed:
+                                raise
+                            text += " · follow-up failed: " + str(exc)
+                    else:
+                        text = client.request(op, *args) if op else ""
                     status = client.request("STATUS")
                     output = bytearray()
                     for _ in range(16):
@@ -198,6 +213,77 @@ def connect(app):
     return win
 
 
+def install(app, run=False):
+    """Reuse the single serial owner and wait for its directory before building."""
+    if not app.session or not app.session.plan or not app.session.plan.usb or app.job:
+        return
+    panel = show(app, usb=True)
+    if panel:
+        if panel.busy and not panel.info:
+            panel.pending_install = run
+        else:
+            panel.prepare_install(run)
+
+
+class InstallDialog(tk.Toplevel):
+    """Confirm an immutable build, slot name and startup policy before upload."""
+    def __init__(self, panel, image, run):
+        super().__init__(panel)
+        self.panel, self.image, self.run = panel, image, run
+        self.source = panel.source
+        self.title("Install and run" if run else "Install application")
+        self.transient(panel)
+        body = ttk.Frame(self, padding=16)
+        body.pack(fill="both", expand=True)
+        self.names = [row.split()[0] for row in panel.directory]
+        self.boot = next((row.split()[0] for row in panel.directory if row.endswith(" autorun")), "")
+        self.name = tk.StringVar(self, panel.name.get())
+        self.startup = tk.BooleanVar(self, self.name.get() == self.boot)
+        limit = re.search(r"max_image=(\d+)", panel.info)
+        self.limit = int(limit.group(1)) if limit else 131072
+        for line in (str(self.source[0]), "Pico 2 flash · " + panel.port,
+                     f"{len(image):,} bytes of {self.limit:,} per slot · {2-len(self.names)} of 2 slots free",
+                     "Current startup: " + (self.boot or "none"), "Application name"):
+            ttk.Label(body, text=line, wraplength=460).pack(anchor="w", pady=3)
+        self.selector = ttk.Combobox(body, values=self.names, textvariable=self.name, width=36)
+        self.selector.pack(fill="x")
+        self.name.trace_add("write", lambda *_: self.startup.set(self.name.get() == self.boot))
+        ttk.Checkbutton(body, text="Run automatically at startup", variable=self.startup).pack(anchor="w", pady=8)
+        self.error = tk.StringVar()
+        ttk.Label(body, textvariable=self.error, wraplength=430).pack(anchor="w")
+        ttk.Button(body, text=self.title(), command=self.commit).pack(side="right")
+        ttk.Button(body, text="Cancel", command=self.destroy).pack(side="right", padx=6)
+        self.grab_set()
+        self.bind("<Escape>", lambda event: self.destroy())
+
+    def commit(self):
+        panel, name = self.panel, self.name.get()
+        if panel.context() != self.source or panel.busy or panel.active or panel.closed:
+            self.error.set("Deployment context changed. Cancel and build again.")
+            return
+        if not re.fullmatch("[A-Za-z0-9_-]{1,31}", name) or name == "-":
+            self.error.set("Use 1–31 letters, digits, underscores or hyphens. A lone hyphen is reserved.")
+            return
+        if len(self.image) > self.limit:
+            self.error.set("Image exceeds the device limit. Try a Release build.")
+            return
+        if len(self.names) >= 2 and name not in self.names:
+            self.error.set("Both slots are occupied. Select a name to replace or delete an application first.")
+            return
+        startup = name if self.startup.get() else "-" if self.boot == name else ""
+        changes = []
+        if name in self.names:
+            changes.append("Replace " + name)
+        if startup and startup != self.boot:
+            changes.append("Startup: " + (self.boot or "none") + " → " + ("none" if startup == "-" else startup))
+        if changes and not messagebox.askyesno("Confirm flash changes",
+                f"{self.source[0]} → {panel.port} / {name}\n" + "\n".join(changes), parent=self):
+            return
+        panel.name.set(name)
+        panel.submit("INSTALL", name, startup, self.run, image=self.image)
+        self.destroy()
+
+
 def show(app, usb=False):
     """Open the monitor on the selected session port or prompt for one."""
     if app.job and app.job.port:
@@ -209,13 +295,15 @@ def show(app, usb=False):
         if bool(window.port) != usb:
             messagebox.showinfo("Monitor", "Close the current monitor before switching targets.",
                                 parent=window)
-        return
+            return
+        return window
     port = None
     if usb:
         port = choose_port(app, "Hardware Device Monitor", "Connect to the physical Pico 2.")
         if not port:
             return
     app.monitor = MonitorWindow(app, port)
+    return app.monitor
 
 
 class MonitorWindow(tk.Toplevel):
@@ -226,6 +314,8 @@ class MonitorWindow(tk.Toplevel):
         self.app = app
         self.port = port
         self.info = ""
+        self.directory = []
+        self.pending_install = None
         self.title("Hardware Device Monitor" if port else "Simulated Device Monitor")
         self.transient(app.root)
         self.commands, self.results = queue.Queue(), queue.Queue()
@@ -334,6 +424,36 @@ class MonitorWindow(tk.Toplevel):
             self.state_text.set("Source changed. Review the application name and destination.")
             return True
         return False
+
+    def prepare_install(self, run):
+        if self.active or self.closed or self.busy or self.app.job:
+            self.state_text.set("Stop the guest or finish the request before installing.")
+            return
+        self.refresh_source()
+        source = self.source
+        if not source or not source[2]:
+            return
+
+        def review(image):
+            self.busy = False
+            if self.closed:
+                return
+            self.controls()
+            if not image or source != self.context():
+                self.state_text.set("No upload. Check the source and build log.")
+                return
+            try:
+                self.dialog = InstallDialog(self, image.read_bytes(), run)
+                self.state_text.set("Review the image before installing.")
+            except OSError as exc:
+                self.state_text.set(str(exc))
+
+        self.app.start("build")
+        if self.app.job:
+            self.busy = True
+            self.controls()
+            self.state_text.set("Building for installation…")
+            self.app.job.monitor_done = review
 
     def build(self, verb):
         if self.closed:
@@ -448,6 +568,7 @@ class MonitorWindow(tk.Toplevel):
                 self.active = self.paused or status.startswith("running ")
                 self.autorun = any(line.endswith(" autorun") for line in directory)
                 self.playing = status.startswith("running ")
+                self.directory = directory
                 self.names.configure(values=[line.split()[0] for line in directory])
                 self.slots.set("Installed    " + ("     ".join(directory) or "No applications"))
                 if text:
@@ -455,4 +576,7 @@ class MonitorWindow(tk.Toplevel):
                 if data:
                     self.write(self.decoder.decode(data))
         self.controls()
+        if self.pending_install is not None and not self.busy:
+            run, self.pending_install = self.pending_install, None
+            self.prepare_install(run)
         self.after(80, self.poll)
