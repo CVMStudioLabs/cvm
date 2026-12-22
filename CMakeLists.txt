@@ -284,4 +284,17 @@ if(UNIX AND TARGET fixed_library)
     VERBATIM)
 endif()
 
+# Opt in only. A desktop configuration never imports the SDK or downloads tools.
+set(pico_options "")
+foreach(path PICO_SDK_PATH PICO_TOOLCHAIN_PATH PICO_TINYUSB_PATH PICOTOOL_FETCH_FROM_GIT_PATH)
+  if(${path})
+    list(APPEND pico_options "-D${path}:PATH=${${path}}")
+  endif()
+endforeach()
+add_custom_target(pico2
+  COMMAND "${CMAKE_COMMAND}" -S "${PROJECT_SOURCE_DIR}/platform/pico2"
+          -B "${PROJECT_BINARY_DIR}/pico2" -DCMAKE_BUILD_TYPE=Release ${pico_options}
+  COMMAND "${CMAKE_COMMAND}" --build "${PROJECT_BINARY_DIR}/pico2" --config Release --parallel 4
+  USES_TERMINAL VERBATIM)
+
 cvm_summary()

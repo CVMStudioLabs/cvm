@@ -8,6 +8,40 @@ For simulation alone, you only need Studio.
 [firmware build instructions](#cross-build). Only the resident firmware
 requires cross-compilation.
 
+## Clean setup
+
+If you see **Optional Pico 2 firmware build unavailable** while running
+`./scripts/setup --clean release`, the desktop project shell still opens in
+`cvm/build/`.
+Choose the row that matches what you want to do.
+
+| Goal | At the project shell prompt |
+| --- | --- |
+| Build Studio, run the simulator or write applications | Type `build`. No Pico SDK is needed. |
+| Run applications on a supported Pico 2 | Type `build`, then [install the prebuilt monitor](#install-the-monitor-once). |
+| Compile the resident monitor yourself | Complete the [one-time tool installation](#cross-build) below. Then type `build pico2`. |
+
+**Treat `build/` as disposable.** A clean setup deletes that directory,
+both CMake caches and the generated files in `bin/` and `lib/`. It leaves
+the SDK and toolchain in `~/.local/opt/cvm-pico2/` intact. CMake checks
+that location automatically on every fresh setup. If your previous
+installation was inside `build/`, repeat the one-time installation.
+
+After installing the tools, start from the repository root. If the project
+shell is already open, run `cmake ..` there to refresh the summary and
+skip directly to `build pico2`. Otherwise run these commands in sequence.
+
+```sh
+./scripts/setup --clean release
+# At the project shell prompt in cvm/build/
+build pico2
+ls -lh ../bin/cvmmon-pico2-arm.uf2
+```
+
+`build pico2` configures the firmware build directory when needed and
+creates the Release UF2. It never flashes a board. The plain `build`
+command builds only the desktop suite.
+
 ## What runs where
 
 | What you build | Tool | Output | Runs on |
@@ -157,8 +191,9 @@ sudo apt update
 sudo apt install build-essential cmake git python3 wget ca-certificates xz-utils
 ```
 
-If you already have CVM, change to the repository root. From `cvm/build/`
-use `cd ..`. For a new checkout run these commands instead.
+If you started `scripts/setup`, type `exit` to leave the project shell
+and return to the directory where you launched it. Run the following
+steps from the CVM repository root. For a new checkout first run
 
 ```sh
 git clone https://github.com/CVMStudioLabs/cvm.git
@@ -187,7 +222,7 @@ git -C "$tools/pico-sdk" submodule update --init --depth 1 lib/tinyusb
 Choose **arm-none-eabi**, the bare-metal target. The archive below is
 Arm GNU 14.2.Rel1 for an x86-64 Linux computer. For another host, choose
 the matching host package from [Arm GNU Toolchain downloads](https://developer.arm.com/downloads/-/arm-gnu-toolchain-downloads)
-and use its installation directory in step 4. The toolchain must include
+and follow [Custom installation paths](#custom-installation-paths). The toolchain must include
 GCC, G++, binutils, C++ headers and newlib.
 
 ```sh
@@ -208,36 +243,50 @@ keep your shell in the CVM repository root.
 
 ### 4. Configure and build the resident monitor
 
-The first three lines restore the paths in a new shell. Point
-`PICO_TOOLCHAIN_PATH` at the directory containing `bin/`. Passing both
-paths to CMake with `-D` saves them in the firmware build directory.
+For the project shell, follow [Clean setup](#clean-setup). To build the
+firmware directly from the repository root without the desktop project,
+use these commands. The paths in steps 2 and 3 are detected automatically.
 
 ```sh
 tools="$HOME/.local/opt/cvm-pico2"
-export PICO_SDK_PATH="$tools/pico-sdk"
-export PICO_TOOLCHAIN_PATH="$tools/arm-gnu-toolchain-14.2.rel1-x86_64-arm-none-eabi"
+arm="$tools/arm-gnu-toolchain-14.2.rel1-x86_64-arm-none-eabi"
 
-"$PICO_TOOLCHAIN_PATH/bin/arm-none-eabi-gcc" --version
-cmake -S platform/pico2 -B build/pico2 -DCMAKE_BUILD_TYPE=Release \
-  -DPICO_SDK_PATH="$PICO_SDK_PATH" -DPICO_TOOLCHAIN_PATH="$PICO_TOOLCHAIN_PATH"
+"$arm/bin/arm-none-eabi-gcc" --version
+cmake -S platform/pico2 -B build/pico2 -DCMAKE_BUILD_TYPE=Release
 cmake --build build/pico2 --parallel 4
-"$PICO_TOOLCHAIN_PATH/bin/arm-none-eabi-size" build/pico2/cvmmon-pico2-arm.elf
+"$arm/bin/arm-none-eabi-size" build/pico2/cvmmon-pico2-arm.elf
 ls -lh bin/cvmmon-pico2-arm.uf2
 ```
 
 Look for `Pico 2 firmware    Prerequisites found` during configuration.
 The SDK can download and build `picotool` with your computer's native
 C++ compiler on the first run. It uses that tool to generate the UF2.
+For the default user installation, the SDK keeps its downloaded tool
+under `~/.local/opt/cvm-pico2/picotool-cache/`.
 
 The file to [install on the board](#install-the-monitor-once) is
 **`bin/cvmmon-pico2-arm.uf2`**. The ELF with native debug symbols, linker
 map and stack usage reports stay in `build/pico2/`. Use the ELF with an
 SWD debugger when debugging the firmware itself.
 
+### Custom installation paths
+
+For tools installed elsewhere, export the following variables **before**
+running `scripts/setup` or CMake. Substitute your actual directories.
+Put these exports in your shell startup file to keep them across new
+terminal sessions. A path passed only with `-D` disappears with its cache.
+
+```sh
+export PICO_SDK_PATH="/path/to/pico-sdk"
+export PICO_TOOLCHAIN_PATH="/path/to/toolchain-containing-bin"
+```
+
 ### Rebuilds and troubleshooting
 
 The desktop and firmware projects have independent CMake caches.
-After initial configuration, use the command for your current directory.
+After a clean setup, use `build pico2` in the project shell or
+`cmake --build build --target pico2` from the root. Once both build
+directories exist, you can rebuild either directly.
 
 | Current directory | Rebuild firmware | Rebuild desktop tools |
 | --- | --- | --- |
@@ -245,9 +294,8 @@ After initial configuration, use the command for your current directory.
 | `cvm/build/` | `cmake --build pico2 --parallel 4` | `cmake --build . --parallel 4` |
 
 - **Desktop summary says firmware unavailable.** Desktop builds and
-  application development still work. To refresh the optional inventory,
-  export the paths in step 4 and run `cmake -S . -B build` from the root.
-  This checks prerequisites only. It does not build firmware.
+  application development still work. See [Clean setup](#clean-setup) to
+  choose the next command.
 - **Missing SDK or TinyUSB.** Check that `PICO_SDK_PATH` points to the SDK
   root and repeat the submodule command. For a separate checkout, set
   `PICO_TINYUSB_PATH` to the TinyUSB root.
