@@ -383,7 +383,7 @@ class Wizard(tk.Toplevel):
         self.fields = {}
         for row, (label, var, choices) in enumerate([
                 ('Project name', self.name, None), ('Location', self.location, None),
-                ('Target', self.target, tuple(TARGETS)),
+                ('Target', self.target, tuple(WORKSPACE_TARGETS)),
                 ('Build type', self.mode, ('Debug', 'Release')),
                 ('Template', self.template, ('Single-file application', 'Multi-file application',
                                              'Empty project', 'Import existing files', 'Copy an example')),
@@ -414,7 +414,7 @@ class Wizard(tk.Toplevel):
     def adjust(self, *args):
         kind = self.template.get()
         example = kind == 'Copy an example'
-        pico = self.target.get() == PICO_SIM_TARGET
+        pico = self.target.get() in (PICO_SIM_TARGET, USB_TARGET)
         choices = self.templates + (tuple(PICO_STARTERS) if pico else ())
         self.fields['Template'].configure(values=choices)
         if kind not in choices:
@@ -439,6 +439,10 @@ class Wizard(tk.Toplevel):
             **{label: 'Start with simulated Pico 2 devices and drivers.'
                for label in PICO_STARTERS}
         }.get(kind, 'Create a new directory containing a runnable greeting.'))
+
+        if not example and self.target.get() == USB_TARGET:
+            self.hint.configure(text="Build offline. Run and Debug use USB and the resident monitor. "
+                                     "Blink LED needs only the Pico 2. Connect any other required devices first.")
 
     def browse(self):
         path = filedialog.askdirectory(parent=self, initialdir=self.location.get())
@@ -476,9 +480,12 @@ class Wizard(tk.Toplevel):
             elif kind in PICO_STARTERS:
                 from studio_session import Session
                 path = create(PICO_STARTERS[kind], folder)
-                Session(path).configure(self.mode.get(), 'sim-pico2')
+                Session(path).configure(self.mode.get(), 'sim-pico2', usb=self.target.get() == USB_TARGET)
             else:
-                path = new_project(folder, TARGETS[self.target.get()], self.mode.get(), sources)
+                path = new_project(folder, WORKSPACE_TARGETS[self.target.get()], self.mode.get(), sources)
+                if self.target.get() == USB_TARGET:
+                    from studio_session import Session
+                    Session(path).configure(self.mode.get(), 'sim-pico2', usb=True)
         except (OSError, ValueError, TypeError, KeyError) as error:
             messagebox.showerror('New project', str(error), parent=self)
             return

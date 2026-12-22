@@ -75,6 +75,19 @@ with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, HOME=tmp, APPD
     messagebox.showerror = unexpected_dialog
     app = Desktop(root)
     root.update()
+    for template in ('Blink LED', 'Multi-file application'):
+        wizard = Wizard(app)
+        wizard.location.set(str(base))
+        wizard.name.set('USB ' + template)
+        assert 'Pico 2 (Hardware)' in wizard.fields['Target'].cget('values')
+        wizard.target.set('Pico 2 (Hardware)')
+        assert set(PICO_STARTERS) <= set(wizard.fields['Template'].cget('values'))
+        wizard.template.set(template)
+        wizard.choose()
+        root.update()
+        assert app.session.plan.usb and 'usb' not in app.session.shared_data()
+        button('Build')
+        assert app.status.get() == 'Build passed'
     new('Board modules', 'Multi-file application')
     button('Run')
     assert 'counter ok' in app.session.console, app.session.build

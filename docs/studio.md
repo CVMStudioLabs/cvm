@@ -127,10 +127,11 @@ Use **Top** to return to the contents. Choose **View full size** below a screens
 
 New project starts with your saved target and build type. The name becomes
 a new directory under Location. Use **Single-file application** for the
-target's greeting. Select **Pico 2 (Simulator)** to reveal **Blink LED**, **Virtual timer**,
+target's greeting. Select **Pico 2 (Simulator)** or **Pico 2 (Hardware)** to reveal **Blink LED**, **Virtual timer**,
 **Temperature sensor**, **OLED display** and **Digital thermometer**.
 These starters include their device configuration. The blink program
-toggles GP25 four times in one second of virtual time. All targets offer **Empty project** (blank main.c),
+toggles GP25 four times. Hardware projects build without a board and save
+USB selection locally. Run and Debug require the resident monitor. All targets offer **Empty project** (blank main.c),
 **Multi-file application** (a minutes converter on Desktop VM or a
 three-file counter on a board) and **Import existing files**. Choose **Copy an example** for
 another independent copy with that example's target and settings.
