@@ -132,6 +132,7 @@ class MonitorWindow(tk.Toplevel):
         self.transient(app.root)
         self.commands, self.results = queue.Queue(), queue.Queue()
         self.busy = self.closed = self.playing = False
+        self.active = self.paused = self.autorun = False
         self.polling = False
         self.decoder = codecs.getincrementaldecoder("utf-8")("replace")
         self.flash = user_directory() / "monitor.flash"
@@ -182,9 +183,22 @@ class MonitorWindow(tk.Toplevel):
         self.bind("<Destroy>", self.disconnect)
         threading.Thread(target=serve, args=(self.commands, self.results, self.flash,
                                              self.oled, port), daemon=True).start()
-        self.buttons["Stop"].configure(state="disabled")
+        self.name.trace_add("write", self.controls)
         self.submit("INFO")
         self.after(40, self.poll)
+
+    def controls(self, *_):
+        """Match the monitor protocol's execution and directory constraints."""
+        installed = self.name.get() in self.names.cget("values")
+        idle = not self.active
+        states = {"Pause": self.playing, "Stop": self.active,
+                  "Step": self.paused, "Regs": self.paused, "Continue": self.paused,
+                  "Disable autorun": idle and self.autorun}
+        for label in ("Run", "Debug", "Verify", "Autorun", "Delete"):
+            states[label] = idle and installed
+        for label, button in self.buttons.items():
+            enabled = not (self.closed or self.busy) and states.get(label, idle or label == "Send")
+            button.configure(state="normal" if enabled else "disabled")
 
     def button(self, row, label, callback):
         button = ttk.Button(row, text=label, command=callback)
@@ -295,6 +309,7 @@ class MonitorWindow(tk.Toplevel):
             if not verb:
                 self.polling = True
             self.commands.put((verb, args, image))
+            self.controls()
 
     def poll(self):
         self.refresh_source()
@@ -309,6 +324,7 @@ class MonitorWindow(tk.Toplevel):
             else:
                 self.busy = False
             if isinstance(result, str):
+                self.state_text.set("Request failed. Check the selected application and guest state.")
                 self.write("Error: " + result + "\n")
             elif len(result) == 1:
                 if self.port and self.port == self.app.usb_port:
@@ -322,8 +338,9 @@ class MonitorWindow(tk.Toplevel):
             else:
                 text, status, data, directory = result
                 self.state_text.set(status)
-                active = status.startswith(("running ", "paused ", "breakpoint "))
-                self.buttons["Stop"].configure(state="normal" if active else "disabled")
+                self.paused = status.startswith(("paused ", "breakpoint "))
+                self.active = self.paused or status.startswith("running ")
+                self.autorun = any(line.endswith(" autorun") for line in directory)
                 self.playing = status.startswith("running ")
                 self.names.configure(values=[line.split()[0] for line in directory])
                 self.slots.set("Installed    " + ("     ".join(directory) or "No applications"))
@@ -331,4 +348,5 @@ class MonitorWindow(tk.Toplevel):
                     self.write(text + "\n")
                 if data:
                     self.write(self.decoder.decode(data))
+        self.controls()
         self.after(80, self.poll)

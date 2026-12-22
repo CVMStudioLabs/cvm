@@ -63,6 +63,8 @@ with tempfile.TemporaryDirectory() as home, patch.dict(os.environ, HOME=home, AP
     panel = app.monitor
     wait(lambda: not panel.busy)
     assert panel.buttons["Stop"].instate(["disabled"])
+    for key in ("Pause", "Continue", "Step", "Regs", "Verify", "Delete", "Autorun", "Run"):
+        assert panel.buttons[key].instate(["disabled"]), key
     assert panel.oled == 0x3d and "MON1" in output(), output()
     panel.name.set("demo")
     press("Build & run")
@@ -71,6 +73,8 @@ with tempfile.TemporaryDirectory() as home, patch.dict(os.environ, HOME=home, AP
     press("Verify")
     press("Debug")
     assert "paused" in panel.state_text.get()
+    assert panel.buttons["Continue"].instate(["!disabled"])
+    assert panel.buttons["Delete"].instate(["disabled"])
     press("Step")
     press("Regs")
     assert "depth=0" in output()

@@ -805,7 +805,9 @@ in the replacement prompt before confirming.
 Confirm or enter a port if prompted. Try Blink with **Build into RAM only** checked.
 **Build & run** and **Build & debug** then use volatile memory. Clear the
 checkbox to install into a named flash slot. Run, Debug, Verify, Delete
-and Autorun operate on named slots. The instruction controls are the same
+and Autorun operate on named slots. Select an installed name to enable
+slot operations. Pause requires a running guest. Continue, Step and Regs
+require a paused guest. Stop the guest before changing flash. The instruction controls are the same
 as in the Simulated Device Monitor. Close the monitor to release the port before
 using cvmctl. No temperature sensor is required for Blink or oled_check.
 
