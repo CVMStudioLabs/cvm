@@ -25,6 +25,38 @@ elseif(case STREQUAL "shell")
   list(APPEND options -DCVM_SH=OFF)
   set(expected "Install a POSIX shell")
   set(failure TRUE)
+elseif(case STREQUAL "pico_warning")
+  list(APPEND options "-DPICO_SDK_PATH=${tree}/missing")
+  set(expected "Optional Pico 2 firmware build unavailable.*Desktop builds.*Clean setup")
+elseif(case STREQUAL "pico_home" OR case STREQUAL "pico_env")
+  # No real SDK or network. Each configure gets a private home and no path cache.
+  set(ENV{HOME} "${tree}/test home")
+  foreach(path PICO_SDK_PATH PICO_TOOLCHAIN_PATH PICO_TINYUSB_PATH)
+    unset(ENV{${path}})
+  endforeach()
+  set(tools "$ENV{HOME}/.local/opt/cvm-pico2")
+  set(sdk "${tools}/pico-sdk")
+  set(arm "${tools}/arm-gnu-toolchain-14.2.rel1-x86_64-arm-none-eabi")
+  if(case STREQUAL "pico_env")
+    # An incomplete default must not shadow an explicit installation.
+    file(MAKE_DIRECTORY "${sdk}" "${arm}/bin")
+    set(sdk "${tools}/alternate-sdk")
+    set(arm "${tools}/alternate-compiler")
+    set(ENV{PICO_SDK_PATH} "${sdk}")
+    set(ENV{PICO_TOOLCHAIN_PATH} "${arm}")
+  endif()
+  file(MAKE_DIRECTORY "${sdk}/external" "${sdk}/lib/tinyusb/src/device"
+    "${sdk}/lib/tinyusb/hw/bsp/rp2040" "${arm}/bin")
+  file(TOUCH "${sdk}/external/pico_sdk_import.cmake" "${sdk}/pico_sdk_init.cmake"
+    "${sdk}/lib/tinyusb/src/tusb.h" "${sdk}/lib/tinyusb/src/device/usbd.c"
+    "${arm}/nosys.specs")
+  foreach(tool gcc g++ objcopy objdump)
+    set(stub "${tree}/arm-none-eabi-${tool}")
+    file(WRITE "${stub}" "#!/bin/sh\necho \"$(dirname \"$0\")/../nosys.specs\"\n")
+    file(COPY "${stub}" DESTINATION "${arm}/bin"
+      FILE_PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE)
+  endforeach()
+  set(expected "Pico 2 firmware +Prerequisites found")
 elseif(case STREQUAL "arm_runtime")
   # A picolibc-only compiler returns the bare name for missing specs.
   # Keep the SDK path empty so this can never start a firmware download.
@@ -54,6 +86,23 @@ execute_process(COMMAND "${CMAKE_COMMAND}" -S "${project}" -B "${tree}"
 if((failure AND status EQUAL 0) OR (NOT failure AND NOT status EQUAL 0)
     OR NOT report MATCHES "${expected}")
   message(FATAL_ERROR "Unexpected ${case} configuration (exit ${status})\n${report}")
+endif()
+if(case STREQUAL "pico_warning")
+  # The normal desktop configure succeeds. Only the explicit target should
+  # try the standalone firmware project, forwarding the missing SDK override.
+  execute_process(COMMAND "${CMAKE_COMMAND}" --build "${tree}" --target pico2
+    RESULT_VARIABLE rc OUTPUT_VARIABLE detail ERROR_VARIABLE detail)
+  if(rc EQUAL 0 OR NOT detail MATCHES "Pico 2 firmware dependencies missing" OR
+     NOT detail MATCHES "Set PICO_SDK_PATH")
+    message(FATAL_ERROR "Expected firmware preflight failure\n${detail}")
+  endif()
+endif()
+if(DEFINED arm)
+  string(FIND "${report}" "${arm}/bin/arm-none-eabi-gcc" compiler_index)
+  string(FIND "${report}" "${sdk}/lib/tinyusb" usb_index)
+  if(compiler_index LESS 0 OR usb_index LESS 0)
+    message(FATAL_ERROR "Wrong Pico 2 paths in summary\n${report}")
+  endif()
 endif()
 if(failure OR case STREQUAL "disabled")
   return()

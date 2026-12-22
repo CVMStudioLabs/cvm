@@ -465,7 +465,8 @@ endif()
 
 # Exercise configure-time diagnostics without building in the nested trees.
 if(UNIX AND NOT CMAKE_CROSSCOMPILING)
-  set(dependency_cases python compiler strict disabled shell pico arm_runtime)
+  set(dependency_cases python compiler strict disabled shell pico arm_runtime
+                       pico_home pico_env pico_warning)
   if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     list(APPEND dependency_cases xvfb)
   endif()

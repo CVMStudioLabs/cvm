@@ -164,7 +164,7 @@ even if CTest reports 100% success. CTest only runs registered tests.
 | Tkinter, xvfb-run, Xvfb or xauth on Linux | Four graphical tests are omitted together, including the monitor walkthrough. On Debian and Ubuntu install `python3-tk xvfb xauth`. |
 | GCC or Clang | The corresponding differential tests are omitted. The other compiler's comparisons can still run. |
 | Doxygen | HTML documentation is unavailable. Markdown manuals remain available. |
-| Arm tools, Pico SDK or TinyUSB | The desktop build warns. The separate [Pico 2 build](pico2.md#cross-build) requires them. |
+| Arm tools, Pico SDK or TinyUSB | Use `build` for the desktop suite. See [Clean setup](pico2.md#clean-setup) for the optional `build pico2` command and persistent tool locations. |
 
 The enabled count comes from the CMake test registry. Skipped counts cover
 tests excluded for missing dependencies in this configuration. Each case
