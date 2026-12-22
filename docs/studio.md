@@ -798,6 +798,10 @@ See [USB troubleshooting for the Pico 2](pico2.md#usb-troubleshooting).
 ## Hardware Device Monitor
 
 Install the [Cortex-M33 monitor](pico2.md) and choose **Build → Hardware Device Monitor**.
+Select **Pico 2 (Hardware)** before deploying over USB. Switching project,
+standalone source or execution destination resets the suggested application
+name and restores RAM mode on hardware. Check the source path and slot
+in the replacement prompt before confirming.
 Confirm or enter a port if prompted. Try Blink with **Build into RAM only** checked.
 **Build & run** and **Build & debug** then use volatile memory. Clear the
 checkbox to install into a named flash slot. Run, Debug, Verify, Delete

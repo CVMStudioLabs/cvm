@@ -114,6 +114,10 @@ with tempfile.TemporaryDirectory() as home, patch.dict(os.environ, HOME=home, AP
             assert panel.title() == "Hardware Device Monitor" and panel.port == os.ttyname(slave)
             assert "Cortex-M33" in output() and panel.ram.get(), output()
             press("Build & run")
+            assert "Pico 2 (Hardware)" in panel.state_text.get()
+            app.build_choices["Target"].invoke("Pico 2 (Hardware)")
+            wait(lambda: panel.source[2])
+            press("Build & run")
             wait(lambda: "halted" in panel.state_text.get())
             assert "25 C" in output() and "No applications" in panel.slots.get()
             panel.ram.set(False)
@@ -121,6 +125,12 @@ with tempfile.TemporaryDirectory() as home, patch.dict(os.environ, HOME=home, AP
             press("Build & debug")
             assert "paused" in panel.state_text.get() and "demo" in panel.slots.get()
             press("Stop")
+            with patch("studio_monitor.messagebox.askyesno", return_value=False) as replace:
+                press("Build & run")
+                assert str(app.session.path) in replace.call_args.args[1]
+            app.load(create("timer", Path(home) / "Other"))
+            wait(lambda: panel.name.get() == "timer")
+            assert panel.ram.get() and not panel.source[2]
             panel.destroy()
         finally:
             peer.terminate()
