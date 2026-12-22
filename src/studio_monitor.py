@@ -46,6 +46,7 @@ def serve(commands, results, flash, oled, port=None):
 
 def forget_port(app):
     app.usb_port = app.usb_serial = None
+    app.board_summary.set("")
     if app.session and app.session.plan and app.session.plan.usb:
         app.devices.configure(text="Run or Debug to choose a USB port")
 
@@ -70,6 +71,8 @@ def choose_port(app, title, purpose, change=False):
         return ""
     port = selected.strip()
     if port:
+        if app.usb_port != port:
+            app.board_summary.set("")
         app.usb_port, app.usb_serial = port, ports.get(port)
         if app.session and app.session.plan and app.session.plan.usb:
             app.devices.configure(text=port)
@@ -176,6 +179,7 @@ def connect(app):
                 result.set(reply)
                 return
             info, devices, status, directory = reply
+            app.device_snapshot(info, directory)
             debug = "Source debugging available" if "DBG1" in info.split() else "Update UF2 for source debugging"
             result.set(f"Test passed on {port} · {info}\n{debug}\n{devices}")
 
@@ -221,6 +225,7 @@ class MonitorWindow(tk.Toplevel):
         super().__init__(app.root)
         self.app = app
         self.port = port
+        self.info = ""
         self.title("Hardware Device Monitor" if port else "Simulated Device Monitor")
         self.transient(app.root)
         self.commands, self.results = queue.Queue(), queue.Queue()
@@ -311,6 +316,8 @@ class MonitorWindow(tk.Toplevel):
     def disconnect(self, event):
         if event.widget is self:
             self.closed = True
+            if self.port and self.app.session and self.app.session.plan and self.app.session.plan.usb:
+                self.app.clock.set("Run and Debug use RAM")
             self.commands.put(None)
 
     def context(self):
@@ -430,6 +437,12 @@ class MonitorWindow(tk.Toplevel):
                 return
             else:
                 text, status, data, directory = result
+                if self.port:
+                    if text.startswith("CVM "):
+                        self.info = text
+                    self.app.device_snapshot(self.info, directory)
+                    if self.app.session and self.app.session.plan and self.app.session.plan.usb:
+                        self.app.clock.set("Monitor · " + status.split()[0])
                 self.state_text.set(status)
                 self.paused = status.startswith(("paused ", "breakpoint "))
                 self.active = self.paused or status.startswith("running ")
