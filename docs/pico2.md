@@ -96,7 +96,8 @@ application slots and their autorun selection. See recovery below.
 
 ## First run with the bare board
 
-Open [blink.c](../examples/simulation/blink.c) as a source file and choose
+Open [blink.c](../examples/simulation/blink.c) as a source file, select
+**Build → Target → Pico 2**, then choose
 **Build & run** in the USB monitor. Leave **Build into RAM only** checked.
 Expect two blinks, four alternating LED lines and a halted result of zero.
 Try **Build & debug**, **Step**, **Regs**, **Continue** and **Stop**.

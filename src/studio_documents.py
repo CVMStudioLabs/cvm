@@ -6,6 +6,7 @@ import tempfile
 from cvmproject import read_settings, SOURCES
 from tkinter import filedialog, messagebox
 
+from studio_settings import target_name
 import studio_editing as editing
 import studio_workspace as workspace
 from studio_session import Buffer, Documents, SingleFile, local_includes, include_dirs
@@ -116,10 +117,13 @@ class FileCommands:
         context = self.single_file(buf) if buf else None
         self.session.plan = context.plan if context else None
         self.session.path = buf.path if buf else None
-        self.board.set('Desktop VM')
+        self.board.set(target_name(context.plan.options[1]) if context else 'Desktop VM')
         self.mode.set(context.plan.build_type if context else '')
-        self.sim.pack_forget()
-        self.host.pack(fill='x')
+        if context:
+            self.target_panel(context.plan)
+        else:
+            self.sim.pack_forget()
+            self.host.pack(fill='x')
         self.controls()
         if changed:
             self.session.issues = []

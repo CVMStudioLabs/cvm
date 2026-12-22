@@ -123,6 +123,7 @@ class MonitorWindow(tk.Toplevel):
         self.bind("<Destroy>", self.disconnect)
         threading.Thread(target=serve, args=(self.commands, self.results, self.flash,
                                              self.oled, port), daemon=True).start()
+        self.buttons["Stop"].configure(state="disabled")
         self.submit("INFO")
         self.after(40, self.poll)
 
@@ -166,6 +167,9 @@ class MonitorWindow(tk.Toplevel):
         if name in self.names.cget("values") and not messagebox.askyesno(
                 "Replace application?", "Replace the installed copy of " + name + "?",
                 parent=self):
+            return
+        if self.port and plan and plan.options[1] != "sim-pico2":
+            self.state_text.set("Select Pico 2 in Build → Target before deploying over USB.")
             return
         self.app.start("build")
         if self.app.job:
@@ -234,6 +238,8 @@ class MonitorWindow(tk.Toplevel):
             else:
                 text, status, data, directory = result
                 self.state_text.set(status)
+                active = status.startswith(("running ", "paused ", "breakpoint "))
+                self.buttons["Stop"].configure(state="normal" if active else "disabled")
                 self.playing = status.startswith("running ")
                 self.names.configure(values=[line.split()[0] for line in directory])
                 self.slots.set("Installed    " + ("     ".join(directory) or "No applications"))

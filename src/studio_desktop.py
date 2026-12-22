@@ -538,7 +538,7 @@ class Desktop(FileCommands):
         self.project_settings.configure(state='normal' if idle and self.session and self.session.project
                                         else 'disabled')
         for index, box in enumerate(self.selectors):
-            enabled = idle and self.session and (self.session.project or (index == 0 and self.session.plan))
+            enabled = idle and self.session and bool(self.session.plan or self.session.project)
             box.configure(state='readonly' if enabled else 'disabled')
         self.stdin.configure(state='normal' if idle else 'disabled')
         for name, button in self.buttons.items():
@@ -567,8 +567,7 @@ class Desktop(FileCommands):
         for title, menu in self.menus.items():
             self.refresh_menu(title, menu)
         for name, menu in self.build_choices.items():
-            enabled = idle and self.session and self.session.plan and (
-                name == 'Build type' or self.session.project)
+            enabled = idle and self.session and self.session.plan
             for index in range(menu.index('end') + 1):
                 menu.entryconfigure(index, state='normal' if enabled else 'disabled')
 
@@ -822,6 +821,11 @@ class Desktop(FileCommands):
         plan = self.session.plan
         self.board.set(target_name(plan.options[1]))
         self.mode.set(plan.build_type)
+        self.target_panel(plan)
+        self.reset()
+        self.controls()
+
+    def target_panel(self, plan):
         if 'tmp102' in plan.devices:
             self.spin.configure(from_=-40, to=125, increment=0.0625, format='%.4f')
         else:
@@ -835,7 +839,7 @@ class Desktop(FileCommands):
         if {'tmp102', 'emc2101'}.intersection(plan.devices):
             self.sensor.configure(text=('TMP102' if 'tmp102' in plan.devices else 'EMC2101') + ' °C')
             self.temp_row.pack(fill='x', pady=5)
-        if not plan.desktop and 'CVM_EVENT_POLL' in self.session.data.get('requires', []):
+        if self.session.project and not plan.desktop and 'CVM_EVENT_POLL' in self.session.data.get('requires', []):
             self.event.pack(fill='x', pady=4)
         self.instruments.bar.pack(fill='x', pady=3)
         self.devices.configure(text=('Simulated: ' + ', '.join(plan.devices)
@@ -845,8 +849,6 @@ class Desktop(FileCommands):
         panel = self.host if plan.desktop else self.sim
         panel.pack(fill='x')
         self.target_body.master.yview_moveto(0)
-        self.reset()
-        self.controls()
 
     def preferences(self):
         if self.session and self.session.project and not self.job:
@@ -858,7 +860,11 @@ class Desktop(FileCommands):
         if self.job or not self.session or not self.session.plan:
             return
         if not self.session.project:
-            self.editors[self.tabs.index('current')].buf.execution.mode = self.mode.get()
+            settings = self.editors[self.tabs.index('current')].buf.execution
+            settings.mode = self.mode.get()
+            settings.board = TARGETS[self.board.get()]
+            self.code.invalidate()
+            self.allow_files.set(False)
             self.select_source()
             return
         try:
