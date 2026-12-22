@@ -275,12 +275,14 @@ class Client:
         return text
 
     def upload(self, file, name=None, ram=False, cancelled=None):
-        path = Path(file)
-        with path.open("rb") as source:
-            data = source.read(131073)
+        if isinstance(file, bytes):
+            data = file
+        else:
+            with Path(file).open("rb") as source:
+                data = source.read(131073)
         if not 0 < len(data) <= 131072:
             raise MonitorError("Expected 1 to 131072 bytes")
-        name = "temporary" if ram else name or path.stem
+        name = "temporary" if ram else name or Path(file).stem
         self.request("BEGIN", name, len(data), fingerprint(data))
         try:
             for offset in range(0, len(data), 256):

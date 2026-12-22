@@ -98,7 +98,9 @@ def install(app, primary, mod):
                 enabled = idle and buildable
                 if item == 'Stop':
                     enabled = not idle
-                if item in ('Hardware Device Monitor…', 'Pico 2 USB port…'):
+                if item in ('Install application…', 'Install and run…'):
+                    enabled = idle and buildable and app.session.plan.usb
+                if item in ('Manage installed applications…', 'Hardware Device Monitor…', 'Pico 2 USB port…'):
                     enabled = idle
                 if item == 'Run current file':
                     enabled = idle and source

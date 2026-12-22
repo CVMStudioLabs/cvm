@@ -809,6 +809,22 @@ check the USB cable and choose **Build → Pico 2 USB port…** again.
 For a timeout or incompatible reply, verify the port and monitor version.
 See [USB troubleshooting for the Pico 2](pico2.md#usb-troubleshooting).
 
+## Install a Pico application
+
+Select **Pico 2 (Hardware)** and stop debugging. Choose **Build → Install
+application…** to save a fresh build in flash, or **Install and run…** to
+also start it immediately. The hardware panel offers **Install…** too.
+Check the source, serial port, byte count and available slots. Choose a
+name and optionally **Run automatically at startup**. Only one application
+starts automatically. Clearing that option for the current startup slot
+disables startup. Installing a different application with the option clear
+leaves startup alone. Review any replacement or startup change before
+confirming. Cancel leaves the board unchanged.
+
+Studio verifies the installed image before setting startup or launching.
+If a later operation fails, check **Build → Manage installed applications…**
+before retrying. The image may already be installed.
+
 ## Hardware Device Monitor
 
 Install the [Cortex-M33 monitor](pico2.md) and choose **Build → Hardware Device Monitor**.
@@ -1199,6 +1215,8 @@ this session. Reset window layout restores hidden panels and divider sizes.
 | Check buffers | Run the frontend against unsaved source. |
 | Build / Rebuild / Clean | Compile and verify, rebuild from scratch or remove recognized artifacts for the selected configuration. |
 | Run / Stop | Run the project or standalone source, or stop the active job. |
+| Install application / Install and run | Review and save a hardware build in flash. |
+| Manage installed applications | Inspect flash and startup settings. |
 | Pico 2 USB port | Change or clear the port for this Studio session. |
 | Hardware Device Monitor | Connect to [physical hardware](#hardware-device-monitor) by serial port. |
 | Run current file | Run just the selected source using its file settings. The default is Desktop VM. |
