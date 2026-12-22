@@ -28,7 +28,7 @@ def new(name, template):
     wizard = Wizard(app)
     wizard.location.set(str(base))
     wizard.name.set(name)
-    wizard.target.set('Pico 2')
+    wizard.target.set('Pico 2 (Simulator)')
     wizard.template.set(template)
     wizard.choose()
     root.update()

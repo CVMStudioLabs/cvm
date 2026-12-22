@@ -289,7 +289,7 @@ Reject stale source maps and show disassembly when source is unavailable.
 ### I3 — One project, two execution targets
 
 Studio can now suggest Pico SDK ports, check monitor capabilities and run
-or debug a RAM program using the main Pico 2 (USB) target. Extend resource preflight,
+or debug a RAM program using the main Pico 2 (Hardware) target. Extend resource preflight,
 upload progress, serial console and remote debug controls through the same
 client used by the CLI. Show the selected device identity before upload.
 Keep firmware installation separate from routine application deployment.

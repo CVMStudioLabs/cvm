@@ -115,7 +115,7 @@ def show(app, usb=False):
         return
     port = None
     if usb:
-        port = choose_port(app, "Pico 2 USB monitor", "Connect to the physical Pico 2.")
+        port = choose_port(app, "Hardware Device Monitor", "Connect to the physical Pico 2.")
         if not port:
             return
     app.monitor = MonitorWindow(app, port)
@@ -128,7 +128,7 @@ class MonitorWindow(tk.Toplevel):
         super().__init__(app.root)
         self.app = app
         self.port = port
-        self.title("Pico 2 USB monitor" if port else "Hosted monitor · Pico 2 simulator")
+        self.title("Hardware Device Monitor" if port else "Simulated Device Monitor")
         self.transient(app.root)
         self.commands, self.results = queue.Queue(), queue.Queue()
         self.busy = self.closed = self.playing = False
@@ -149,7 +149,7 @@ class MonitorWindow(tk.Toplevel):
             ttk.Checkbutton(box, variable=self.ram,
                             text="Build into RAM only (uncheck to install in flash)").pack(anchor="w")
         else:
-            ttk.Label(box, text="Hosted Pico 2   ·   TMP102 at 25 °C   ·   SSD1306 at 0x%02x" %
+            ttk.Label(box, text="Simulated Pico 2   ·   TMP102 at 25 °C   ·   SSD1306 at 0x%02x" %
                       self.oled).pack(anchor="w")
             ttk.Label(box, text=str(self.flash)).pack(anchor="w", pady=(0, 8))
         row = ttk.Frame(box)
@@ -227,7 +227,7 @@ class MonitorWindow(tk.Toplevel):
                 parent=self):
             return
         if self.port and plan and plan.options[1] != "sim-pico2":
-            self.state_text.set("Select Pico 2 in Build → Target before deploying over USB.")
+            self.state_text.set("Select Pico 2 (Hardware) in Build → Target before deploying over USB.")
             return
         self.app.start("build")
         if self.app.job:

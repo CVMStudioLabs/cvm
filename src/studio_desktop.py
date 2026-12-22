@@ -291,9 +291,9 @@ class Desktop(FileCommands):
         for name in ('Run', 'Stop'):
             command(build, name, self.buttons[name].invoke, keys[name])
         command(build, 'Run current file', lambda: self.start('run', current=True))
-        command(build, 'Hosted monitor…', lambda: studio_monitor.show(self))
+        build.add_separator()
         command(build, 'Pico 2 USB port…', lambda: studio_monitor.change_port(self))
-        command(build, 'Pico 2 USB monitor…', lambda: studio_monitor.show(self, usb=True))
+        command(build, 'Hardware Device Monitor…', lambda: studio_monitor.show(self, usb=True))
         build.add_separator()
         command(build, 'Next diagnostic', self.next_error, keys['Next error'])
         command(build, 'Previous diagnostic', lambda: self.next_error(direction=-1), 'Shift+F8')
@@ -375,6 +375,8 @@ class Desktop(FileCommands):
         view.add_separator()
         command(view, 'Next file', lambda: self.cycle(1), 'Ctrl+Tab')
         command(view, 'Previous file', lambda: self.cycle(-1), 'Ctrl+Shift+Tab')
+        developer = self.menus['Developer Tools'] = submenu(menu, 'Developer Tools')
+        command(developer, 'Simulated Device Monitor…', lambda: studio_monitor.show(self))
         studio_help.install(self, menu)
         studio_commands.install(self, primary, mod)
         self.welcome = Welcome(self, examples)
@@ -1193,7 +1195,7 @@ class Desktop(FileCommands):
         port = None
         if action in ('run', 'debug') and (usb or context.plan.usb):
             if context.plan.options[1] != 'sim-pico2':
-                self.status.set('Choose Build → Target → Pico 2 for USB debugging.')
+                self.status.set('Choose Build → Target → Pico 2 (Hardware) for USB debugging.')
                 return
             port = studio_monitor.execution_port(self, action)
             if not port:
