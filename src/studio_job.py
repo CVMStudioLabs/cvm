@@ -7,6 +7,7 @@ import subprocess
 import threading
 
 from studio_session import decode
+from studio_monitor_client import Client
 
 
 class Job:
@@ -19,6 +20,7 @@ class Job:
         self.arguments = ''
         self.interactive = False
         self.files = False
+        self.port = None
         self.sites = {}
         self.lines = queue.Queue(32)
 
@@ -100,7 +102,22 @@ class Job:
 
     def debug(self, command):
         flags = ['--files'] if self.files else []
-        with subprocess.Popen([command[0], '--studio', *flags, *command[2:]], stdin=subprocess.PIPE,
+        if not self.port:
+            return self.debug_process([command[0], '--studio', *flags, *command[2:]])
+        self.messages.put(('stage', 'Uploading to Pico 2 RAM on ' + self.port))
+        with Client(command[0].parent, None, port=self.port) as client:
+            if self.cancelled.is_set():
+                raise InterruptedError()
+            client.begin_debug(command[-1])
+            try:
+                return self.debug_process([command[0], '--studio', '--studio-usb', command[-1]],
+                                          client.usb)
+            finally:
+                client.usb.debug_write(b'Q')
+
+    def debug_process(self, command, usb=None):
+        """Service DBG1 records only during an explicitly selected USB job."""
+        with subprocess.Popen(command, stdin=subprocess.PIPE,
                               cwd=self.session.path.parent if self.files else None,
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE) as child:
             self.child = child
@@ -112,7 +129,18 @@ class Job:
                 line = decode(raw).rstrip('\r\n')
                 if line.startswith('\x1e'):
                     key, _, value = line[1:].partition(' ')
-                    if key == 'site':
+                    if usb and key in ('usb-read', 'usb-write'):
+                        try:
+                            if key == 'usb-read':
+                                child.stdin.write(usb.debug_read().hex().encode() + b'\n')
+                                child.stdin.flush()
+                            else:
+                                usb.debug_write(bytes.fromhex(value))
+                        except Exception:
+                            child.kill()
+                            reader.join()
+                            raise
+                    elif key == 'site':
                         pc, unit, row, path = value.split(' ', 3)
                         units = self.sites.setdefault((Path(path), int(row)), {})
                         units.setdefault(unit, pc)

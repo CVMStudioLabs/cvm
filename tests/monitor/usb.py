@@ -38,6 +38,33 @@ try:
                         "missing": b"sensor unavailable\n" * 5,
                         "oled_check": b"OLED pattern sent\n"}
             assert result.stdout == expected[case], result
+        elif case == "source":
+            with Client(tools, None, port=port) as client:
+                client.begin_debug(path)
+                def receive(n):
+                    data = b""
+                    while len(data) < n:
+                        data += client.usb.debug_read()
+                    assert len(data) == n
+                    return data
+                assert receive(20)[:4] == b"DBG1"
+                client.usb.debug_write(b"R")
+                state = receive(42)
+                assert state[:9] == b"S" + bytes(8)
+                client.usb.debug_write(b"Q")
+                assert client.request("STATUS").startswith("idle ")
+                assert client.request("DIR") == "END"
+        elif case == "old":
+            from unittest.mock import patch
+            with Client(tools, None, port=port) as client:
+                with patch.object(client, "request", return_value="pico2 Cortex-M33 MON1") as wire:
+                    try:
+                        client.begin_debug(path)
+                    except MonitorError as error:
+                        assert "Update" in str(error)
+                    else:
+                        raise AssertionError("legacy monitor accepted")
+                    wire.assert_called_once_with("INFO")
         elif case == "debug":
             with Client(tools, None, port=port) as client:
                 client.upload(path)

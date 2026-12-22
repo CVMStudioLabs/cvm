@@ -14,6 +14,8 @@ typedef struct {
   int (*write)(int, void *);
   int (*flush)(void *);
   int failed;
+  /** Optional device timing barrier. Negative means the host disconnected. */
+  int (*wait)(void *);
 } CvmLink;
 /** Serve a single session. Reserve the link for protocol bytes.
  * The agent borrows all buffers and uses the stepping interpreter.

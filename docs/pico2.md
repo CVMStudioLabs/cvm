@@ -61,7 +61,9 @@ board while Studio sends new applications over USB. Reflash the UF2 only
 to install, update or recover the monitor.
 
 This experimental image targets the **non-wireless Raspberry Pi Pico 2**.
-Physical USB, flash, timing and I²C checks are still pending. The first two
+On Linux, the USB monitor and integrated debugger have been tested with
+Blink on a physical Pico 2, both standalone and as a project.
+Flash recovery, timing and I²C still need hardware qualification. The first two
 exercises need no SWD probe or temperature sensor.
 
 ## Install the monitor once
@@ -82,7 +84,14 @@ exercises need no SWD probe or temperature sensor.
    after plugging in. On macOS look for `/dev/cu.usbmodem*`. On Windows
    use Device Manager → Ports. Use the port owned by this board only.
    Close competing terminals. Check your serial group permissions if
-   access is denied. Linux and macOS need only Python 3 for cvmctl.
+   access is denied. For example, on Linux run `ls -l /dev/ttyACM0`
+   and `id -nG`. If the device belongs to `dialout` and your login lacks
+   that group, `sudo usermod -aG dialout "$USER"` grants ongoing access
+   to **all** serial devices in that group after logout and login.
+   For access only until this device disconnects, use
+   `sudo setfacl -m u:"$USER":rw /dev/ttyACM0` on the verified port
+   instead. Neither command is run by Studio or setup.
+   Linux and macOS need only Python 3 for cvmctl.
    Windows source runs need `python -m pip install pyserial==3.5`.
 4. Choose **Build → Pico 2 USB monitor** in Studio. Enter the port, then
    check for `pico2 Cortex-M33` and `MON1`. Ordinary Run, Debug and
@@ -103,9 +112,48 @@ Expect two blinks, four alternating LED lines and a halted result of zero.
 Try **Build & debug**, **Step**, **Regs**, **Continue** and **Stop**.
 A manual `STEP` during a delay must wait for the timer to expire.
 Use the [monitor command reference](monitor.md) for breakpoints and console I/O.
-Source stepping with DBG1 remains a hosted feature.
+For C source lines, locals and breakpoints use the integrated debugger below.
 
-Alternatively, close the Studio monitor and use these commands in the
+## Debug Blink on a physical Pico 2
+
+1. Use the current Studio and monitor together. A monitor that lists
+   `MON1` alone can still run Blink. Source debugging requires **DBG1**
+   in the INFO reply. To check from the checkout root on Linux, close
+   any serial terminal and run `bin/cvmctl --port /dev/ttyACM0 info`
+   with your actual port. If DBG1 is missing, install the current
+   `bin/cvmmon-pico2-arm.uf2` using BOOTSEL as described above.
+2. Start Studio. Open `examples/simulation/blink.c` via **File → Open file**,
+   or use **File → Open examples → GPIO and timing → Blink twice**.
+   Choose **Pico 2** in Target and **Debug** in Build type.
+3. Click the gutter beside `delay_ms(250);` in the editor. A breakpoint
+   should appear. Stop any previous guest and close the separate monitor
+   window to free the serial connection.
+4. Choose **Debug → Debug Pico 2 over USB…** and enter the board's serial
+   port. Studio compiles, verifies and uploads a temporary image to RAM.
+   No application slot or autorun setting is written. A mismatch or
+   unsupported monitor stops the session. There is no simulator fallback.
+5. At entry, click **Continue**. Expect the green LED to stay on and the
+   delay line to be highlighted. **Locals** should show `edge = 0` and the
+   console should contain `LED on`. Select the local and choose
+   **Debug → Watches → Watch selected local**.
+6. Choose **Step over** to execute the delay, then **Continue** to reach
+   the next iteration. Expect the LED to be off and `edge = 1`. Use
+   **Step into** and the **Stack** tab to inspect a call. **Step out**
+   returns to the caller. The physical clock runs while you are paused.
+7. **Restart** starts the RAM program again. **Stop** ends the source
+   session and releases USB. Close and reopen the connection after an
+   unplug or a timeout. If a temporary Linux port permission was granted,
+   reconnecting creates a new device node. Check its permissions again.
+
+The main **Debug** button and ordinary **Run** use the local simulator.
+The separate **Build → Pico 2 USB monitor** window still provides VM
+instruction stepping, registers and flash management. The integrated
+debugger steps CVM guest code. Debugging the native firmware itself
+requires a separate tool such as an SWD probe.
+
+### Run Blink from a terminal
+
+Close the Studio monitor and use these commands in the
 repository root after [building the desktop tools](build.md). Substitute
 your actual device. No command selects or probes a port automatically.
 

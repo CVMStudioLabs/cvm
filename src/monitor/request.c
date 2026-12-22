@@ -4,7 +4,7 @@
 /* Some libc headers implement strcpy and sprintf as fortified macros. */
 #ifdef CVM_PICO2
 #define EXTRA_COMMANDS "STAGE "
-#define INFO_FORMAT "CVM %s pico2 Cortex-M33 CVM1 CVM2 MON1 max_image=%lu"
+#define INFO_FORMAT "CVM %s pico2 Cortex-M33 CVM1 CVM2 MON1 DBG1 max_image=%lu"
 #else
 #define EXTRA_COMMANDS "LOAD XMODEM QUIT "
 #define INFO_FORMAT "CVM %s hosted CVM1 CVM2 MON1 sim-pico2 max_image=%lu"

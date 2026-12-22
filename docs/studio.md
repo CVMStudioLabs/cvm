@@ -103,7 +103,7 @@ debugging, recovery and moving on to a project.
 
 | Marker | What to try |
 | --- | --- |
-| 1 | Target and build type belong to the open project. Stop execution before changing either. |
+| 1 | Target and build type belong to the open project or selected standalone source. Stop execution before changing either. |
 | 2 | Run starts a fresh build. Debug pauses at entry. Gray buttons become available as the session changes. |
 | 3 | Select a source or header from Project Explorer. Find examples under File → Open examples. |
 | 4 | Source tabs show the open buffers. An asterisk marks unsaved changes. |
@@ -628,7 +628,7 @@ Use the **Target** and **Build type** selectors in the top bar.
 For standalone files each open tab remembers its own target and build
 type until closed. New files start on Desktop VM. For a standalone
 `blink.c`, select **Build → Target → Pico 2**. Ordinary Run and Debug
-use the simulator. Choose the USB monitor explicitly for hardware.
+use the simulator. Use a USB command explicitly for hardware.
 The monitor disables Stop after the program finishes or stops.
 
 Project choices save immediately to the [local settings file](#configuration-locations). The CLI reads
@@ -726,6 +726,23 @@ If publication is interrupted, rerun Build or Clean. The temporary receipt
 recognizes both old and new hashes during replacement. A partial pair may
 remain until retry. Run and Debug always compile fresh temporary images.
 Double-click a Problems row to navigate. Stop cancels the active tool.
+
+## Source debugging over USB
+
+Choose **Pico 2** and **Debug** for a standalone file or a project. Close
+the monitor window and any serial terminal. Choose **Debug → Debug Pico 2
+over USB…** and type a port such as `/dev/ttyACM0`, `/dev/cu.usbmodem…`
+or `COM4`. Studio requests the port each time. The **Physical Pico 2**
+indicator identifies the hardware session. Standard Debug stays local.
+
+The current firmware must advertise DBG1. The debugger loads a fresh
+RAM copy, checks the image fingerprint, and stops at entry. Click a gutter
+line, press Continue and inspect the highlighted line, Locals, Watches,
+Stack and Console. Restart resets the guest. Stop releases the port. Flash
+applications are unchanged. Board peripherals and elapsed time are real.
+Simulator injection, replay and virtual instruments are unavailable.
+Pause takes effect between execution batches and can wait for guest I/O
+or a delay. See the [Blink exercise](pico2.md#debug-blink-on-a-physical-pico-2).
 
 ## Pico 2 USB monitor
 
@@ -1114,12 +1131,13 @@ this session. Reset window layout restores hidden panels and divider sizes.
 | Run / Stop | Run the project or standalone source, or stop the active job. |
 | Pico 2 USB monitor | Connect to [physical hardware](#pico-2-usb-monitor) by serial port. |
 | Hosted monitor | Connect to the [hosted Pico 2 monitor](#hosted-monitor). |
-| Run current file | Run just the selected C source on Desktop VM, even when a project is active. |
+| Run current file | Run just the selected source using its file settings. The default is Desktop VM. |
 | Next diagnostic / Previous diagnostic | Visit compiler messages with recognized source locations. |
-| Build type / Target | Choose Debug or Release and, for a project, select a VM target. |
+| Build type / Target | Choose Debug or Release and select a target for the project or standalone file. |
 
 ### Debug
 
+Choose **Debug Pico 2 over USB…** to [debug a RAM image on the board](#source-debugging-over-usb).
 Use **Start debugging**, **Continue**, **Stop**, **Step over** and
 **Step into** as on the toolbar. Set gutter stops with **Toggle breakpoint**
 and remove them with **Clear all breakpoints** before starting a session.

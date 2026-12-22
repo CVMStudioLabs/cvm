@@ -17,7 +17,7 @@ static int flush_link(void *context) {
 static void agent_reset(void *context) { sim_reset(context); }
 
 int monitor_agent(const char *name) {
-  CvmLink link = {NULL, read_link, write_link, flush_link, 0};
+  CvmLink link = {NULL, read_link, write_link, flush_link, 0, NULL};
   int index = slot_number(&store, name);
   Slot *slot;
   CvmState check;

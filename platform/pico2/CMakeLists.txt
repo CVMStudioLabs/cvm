@@ -18,7 +18,7 @@ set(root "${CMAKE_CURRENT_LIST_DIR}/../..")
 set(src "${root}/src")
 set(mon "${src}/monitor")
 add_executable(cvmmon-pico2-arm main.c endpoint.c io.c board.c flash.c
-  ${src}/core.c ${mon}/monitor.c ${mon}/request.c ${mon}/directory.c
+  ${src}/debugger/agent.c ${src}/core.c ${mon}/monitor.c ${mon}/request.c ${mon}/directory.c
   ${mon}/loader.c ${mon}/session.c ${mon}/wire.c
   ${src}/hal/hal.c ${src}/hal/timer.c ${src}/hal/i2c.c
   ${src}/hal/fixed.c ${src}/hal/floating.c)

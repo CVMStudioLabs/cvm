@@ -6,7 +6,9 @@ typedef struct {
   CvmLink link;
   FILE *in, *out;
   char error[128];
-  int timeout;
+  int timeout, studio;
+  unsigned char outgoing[256];
+  size_t queued;
   unsigned char buffer[4096];
   size_t index, length;
 } Remote;

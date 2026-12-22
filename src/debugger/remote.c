@@ -108,6 +108,8 @@ static int update(Remote *r, CvmState *state, Word *steps) {
     c = receive(l);
     if (c == 'S')
       break;
+    if (c == 'D' && r->studio)
+      continue; /* USB delay heartbeat */
     if (c == 'O') {
       c = receive(l);
       if (c < 0 || !vm->output || vm->output(c, vm->context) < 0)
@@ -205,10 +207,83 @@ int remote_write(Remote *r, Cvm *vm, Word offset, Word size) {
   flush_link(l);
   return receive(l) == 'K';
 }
+/* Studio owns the serial handle on all hosts. Only the local process pipes
+   use hex lines. Guest stdout and ordinary debugger commands stay separate. */
+static int studio_read(void *ctx) {
+  Remote *r = ctx;
+  if (r->index == r->length) {
+    static const char hex[] = "0123456789abcdef";
+    char line[1027];
+    size_t i, n;
+    fputs("\036usb-read\n", stderr);
+    fflush(stderr);
+    if (!fgets(line, sizeof line, stdin))
+      return -1;
+    n = strcspn(line, "\r\n");
+    if (!n || n > 1024 || n % 2 || !line[n])
+      return -1;
+    for (i = 0; i < n; i += 2) {
+      const char *hi = strchr(hex, line[i]);
+      const char *lo = strchr(hex, line[i + 1]);
+      if (!hi || !lo)
+        return -1;
+      r->buffer[i / 2] = (unsigned char)((hi - hex) * 16 + (lo - hex));
+    }
+    r->index = 0;
+    r->length = n / 2;
+  }
+  return r->buffer[r->index++];
+}
+static int studio_write(int c, void *ctx) {
+  Remote *r = ctx;
+  if (r->queued == sizeof r->outgoing)
+    return -1;
+  r->outgoing[r->queued++] = (unsigned char)c;
+  return c;
+}
+static int studio_flush(void *ctx) {
+  Remote *r = ctx;
+  size_t i;
+  fputs("\036usb-write ", stderr);
+  for (i = 0; i < r->queued; i++)
+    fprintf(stderr, "%02x", (unsigned)r->outgoing[i]);
+  r->queued = 0;
+  fputc('\n', stderr);
+  return fflush(stderr);
+}
+
+static int handshake(Remote *r, CvmState *s, const unsigned char *image,
+                     size_t length) {
+  CvmLink *l = &r->link;
+  Word ram, regs, frames, steps = 0;
+  if (receive_word(l) != WIRE_VERSION ||
+      receive_word(l) != cvm_checksum(image, length)) {
+    fputs("remote image or protocol mismatch\n", stderr);
+    return 0;
+  }
+  ram = receive_word(l);
+  regs = receive_word(l);
+  frames = receive_word(l);
+  if (l->failed || !ram || ram > s->vm->memory_size || !regs ||
+      regs > s->vm->register_count || frames > s->vm->frame_count ||
+      s->sp > ram)
+    return 0;
+  s->vm->memory_size = ram;
+  s->vm->register_count = regs;
+  s->vm->frame_count = frames;
+  return remote_run(r, s, &steps, NULL, 0);
+}
 int remote_open(Remote *r, const char *tx, const char *rx, CvmState *s,
                 const unsigned char *image, size_t length) {
   CvmLink *l = &r->link;
-  Word ram, regs, frames, steps = 0;
+  if (r->studio) {
+    r->in = stdin;
+    l->context = r;
+    l->read = studio_read;
+    l->write = studio_write;
+    l->flush = studio_flush;
+    return handshake(r, s, image, length);
+  }
 #ifdef HAS_POLL
   if (!r->timeout)
     r->timeout = 5000;
@@ -237,24 +312,11 @@ int remote_open(Remote *r, const char *tx, const char *rx, CvmState *s,
   l->read = read_port;
   l->write = write_port;
   l->flush = flush_port;
-  if (receive_word(l) != WIRE_VERSION ||
-      receive_word(l) != cvm_checksum(image, length)) {
-    fputs("remote image or protocol mismatch\n", stderr);
-    return 0;
-  }
-  ram = receive_word(l);
-  regs = receive_word(l);
-  frames = receive_word(l);
-  if (l->failed || !ram || ram > s->vm->memory_size || !regs ||
-      regs > s->vm->register_count || frames > s->vm->frame_count ||
-      s->sp > ram)
-    return 0;
-  s->vm->memory_size = ram;
-  s->vm->register_count = regs;
-  s->vm->frame_count = frames;
-  return remote_run(r, s, &steps, NULL, 0);
+  return handshake(r, s, image, length);
 }
 void remote_close(Remote *r) {
+  if (r->studio)
+    return; /* Studio also sends Q when Stop terminates this process. */
   if (r->in) {
     send_byte(&r->link, 'Q');
     flush_link(&r->link);

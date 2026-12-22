@@ -40,6 +40,11 @@ int io_read(Word addr, unsigned char *p, Word n) {
   return 2;
 }
 
+int debug_read(void *context) { (void)context; return getchar(); }
+int debug_write(int c, void *context) { (void)context; return putchar(c); }
+int debug_flush(void *context) { (void)context; return fflush(stdout); }
+int debug_wait(void *context) { (void)context; return 0; }
+
 int main(int argc, char **argv) {
   int c;
   missing = argc > 1 && !strcmp(argv[1], "missing");
