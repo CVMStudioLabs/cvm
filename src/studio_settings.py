@@ -150,7 +150,7 @@ class Settings(tk.Toplevel):
         sim = self.page('Hardware')
         self.hardware = ttk.Label(sim, wraplength=490)
         self.hardware.pack(anchor='w', pady=5)
-        ttk.Button(sim, text='Add drivers and devices from source includes',
+        ttk.Button(sim, text='Detect devices from C includes and BASIC calls',
                    command=self.detect_devices).pack(anchor='w', pady=5)
         self.models = catalog(SDK)
         self.devices = {}
@@ -199,11 +199,15 @@ class Settings(tk.Toplevel):
         if self.target.get() == 'Desktop VM':
             messagebox.showinfo('Hardware', 'Select a board on General first.', parent=self)
             return
+        from studio_basic import required_devices
+        required = required_devices(self.session.buffers)
         headers = set()
         for buf in self.session.buffers:
+            if buf.path.suffix == '.bas':
+                continue
             headers.update(re.findall(r'^\s*#\s*include\s*[<"]([^>"]+)[>"]', buf.text, re.M))
         for key, model in self.models.items():
-            if model['header'] in headers:
+            if key in required or model['header'] in headers:
                 self.devices[key].set(True)
         if any(v.get() for v in self.devices.values()):
             self.add_library('peripherals')
@@ -431,7 +435,7 @@ class Wizard(tk.Toplevel):
         from studio_session import EXAMPLES
         choices = self.templates + (tuple(PICO_STARTERS) if pico else ())
         if self.language.get() == 'BASIC':
-            choices = self.templates + (('Blink LED',) if pico else ())
+            choices = self.templates + (('Blink LED', 'TMP102 thermometer') if pico else ())
         available = tuple(key for key in EXAMPLES if key.startswith('basic') == (self.language.get() == 'BASIC'))
         self.fields['Example'].configure(values=available)
         if available and self.example.get() not in available:
@@ -464,6 +468,7 @@ class Wizard(tk.Toplevel):
             self.hint.configure(text={
                 'Multi-file application': 'Call twice(21) in main.bas and step into twice.bas.',
                 'Single-file application': 'Print a greeting from main.bas.',
+                'TMP102 thermometer': 'Read the simulated TMP102 at 23 degrees Celsius.',
                 'Blink LED': 'Toggle the onboard LED using blink.bas.',
                 'Empty project': 'Start with a blank main.bas.',
                 'Import existing files': 'Select the primary .bas source first. C helpers are welcome.',
@@ -512,6 +517,10 @@ class Wizard(tk.Toplevel):
                 return
             if kind == 'Copy an example':
                 path = create(self.example.get(), folder)
+            elif kind == 'TMP102 thermometer' and self.language.get() == 'BASIC':
+                from studio_session import Session
+                path = create('basic-temperature', folder)
+                Session(path).configure(self.mode.get(), 'sim-pico2', usb=self.target.get() == USB_TARGET)
             elif kind in PICO_STARTERS and self.language.get() == 'C':
                 from studio_session import Session
                 path = create(PICO_STARTERS[kind], folder)

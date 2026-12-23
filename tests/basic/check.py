@@ -7,7 +7,7 @@ with tempfile.TemporaryDirectory() as tmp:
     image = Path(tmp)/'program.cvm'
     for flag in ['-g', '-O2']:
         cmd = [tools/'cvmcc', flag, src, '-lperipherals', '-lfixed', '-lm', '-lguest', '-o', image]
-        if src.stem.startswith("pico_"):
+        if src.stem.startswith("pico_") or src.stem == "real_sensor":
             cmd.insert(1, "--basic-pico2")
         result = subprocess.run(cmd, text=True, capture_output=True, timeout=10)
         if src.with_suffix('.err').exists():
@@ -15,9 +15,9 @@ with tempfile.TemporaryDirectory() as tmp:
             continue
         assert not result.returncode, result.stderr
         flags = ['--files'] if src.stem == 'file_roundtrip' else []
-        if src.stem.startswith("pico_"):
+        if src.stem.startswith("pico_") or src.stem == "real_sensor":
             flags = ['--target', 'sim-pico2', '--ram', '131072', '--registers', '2048', '--frames', '256']
-            if src.stem == 'pico_sensor':
+            if src.stem in ("pico_sensor", "real_sensor"):
                 flags += ['--tmp102', '-2', '--ssd1306=0x3d']
         run = subprocess.run([tools/'cvm', *flags, image], cwd=tmp, input='77\n', text=True, capture_output=True, timeout=5)
         if src.stem.startswith("trap_"):

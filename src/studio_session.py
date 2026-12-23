@@ -37,6 +37,8 @@ EXAMPLES = {
 if '.bas' in SOURCES and (SDK/'examples/basic/project.json').is_file():
     EXAMPLES['basic'] = ('BASIC and C functions', 'basic/project.json')
     if (SDK/'examples/basic/blink.bas').is_file():
+        if (SDK/'examples/basic/thermometer.bas').is_file():
+            EXAMPLES['basic-temperature'] = ('BASIC TMP102 thermometer', 'basic/thermometer.bas')
         EXAMPLES['basic-blink'] = ('BASIC Blink', 'basic/blink.bas')
         EXAMPLES['basic-desktop'] = ('BASIC tables', 'basic/tables.bas')
 
@@ -127,7 +129,9 @@ def create(name, folder):
         data['build'] = dict(sources=['counter.c'], headers=['counter.h'])
         for filename in ('counter.c', 'counter.h'):
             shutil.copyfile(source.parent / filename, folder / filename)
-    elif name in ('tmp102', 'emc2101', 'ssd1306'):
+    elif name in ('tmp102', 'emc2101', 'ssd1306', 'basic-temperature'):
+        if name == 'basic-temperature':
+            name = 'tmp102'
         item = catalog(SDK)[name]
         if name == 'ssd1306':
             data['oled_address'] = 0x3d
@@ -573,6 +577,11 @@ class Session(Documents):
         started = time.monotonic()
         self.build = self.plan.build_type + ' build for ' + self.plan.options[1] + '\n'
         self.build += 'Sources: ' + ', '.join(p.name for p in self.plan.sources) + '\n'
+        if not self.plan.desktop and not self.plan.usb:
+            from studio_basic import required_devices
+            for device in sorted(required_devices(self.buffers).difference(self.plan.devices)):
+                self.build += ('warning: ' + device.upper() + ' missing from simulation. '
+                               'Open Project settings → Hardware → Detect devices and save.\n')
         with tempfile.TemporaryDirectory(prefix='cvmstudio-') as folder:
             image = Path(folder) / (Path(self.plan.output).name + '.cvm')
             vm = [BIN/'cvm', *self.plan.options]

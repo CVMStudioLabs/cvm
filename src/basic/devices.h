@@ -56,17 +56,24 @@ static void device_statement(const DeviceCall *p) {
 /** Use the C drivers directly. Keep status separate from a signed sample. */
 static int peripheral(const char *name, int *a, int n) {
   int temp, status, data[4];
-  if (!strcmp(name, "tmp102_read")) {
+  int celsius = !strcmp(name, "tmp102_celsius");
+  if (!strcmp(name, "tmp102_read") || !strcmp(name, "tmp102_available") ||
+      celsius) {
     if (n)
-      fail("TMP102_READ takes no arguments");
+      fail("TMP102 functions take no arguments");
     temp = result(LOCAL, reserve(4), 0);
     emit(STORE, result(IMM, 0, 0), temp, 4, NULL, 0);
     status = call("tmp102_sample", 0, &temp, 1);
+    if (!strcmp(name, "tmp102_available"))
+      return result(EQ, status, result(IMM, CVM_I2C_OK, 0));
     data[0] = result(LOAD, temp, 4);
-    return result(ADD,
-                  result(MUL, result(EQ, status, result(IMM, 0, 0)), data[0]),
-                  result(MUL, result(NE, status, result(IMM, 0, 0)),
-                         result(IMM, 32768, 0)));
+    data[1] =
+        result(ADD, result(MUL, result(EQ, status, result(IMM, 0, 0)), data[0]),
+               result(MUL, result(NE, status, result(IMM, 0, 0)),
+                      result(IMM, celsius ? 32768 * 16 : 32768, 0)));
+    if (celsius)
+      return numeric(SDIV, convert(data[1], REAL), result(IMM, 16, 0));
+    return data[1];
   }
   if (!strcmp(name, "oled_init")) {
     if (n != 1 || types[a[0]])

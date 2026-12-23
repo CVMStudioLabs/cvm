@@ -173,7 +173,7 @@ Use the Watches panel to inspect an element such as grid(1,2), or enter
 print grid(1,2) in the debugger. BASIC source frames accept case-insensitive
 names, optional dollar suffixes, =, <>, MOD, AND, OR, XOR and NOT.
 Watch writes with watch grid(1,2). The inspector evaluates integer
-expressions only. Inspect other scalar types by name. It does not call
+expressions and decimal arithmetic. Inspect strings by name. It does not call
 guest functions. String previews are bounded and replace control bytes.
 When stepping into a C source file the C expression rules apply.
 
@@ -255,3 +255,21 @@ FIXED and DOUBLE values. These are inspection calculations, so they do
 not simulate fixed-point rounding or saturation. If a watch is unavailable,
 check that the variable is in scope, the index is valid, the operation
 supports the type and the divisor is nonzero.
+
+### Simulating a temperature sensor
+
+Create a BASIC project for Pico 2 (Simulator) and select **TMP102 thermometer**.
+Run prints `Temperature: 23.0000 C`. For an existing project open Project
+settings → Hardware → Detect devices from C includes and BASIC calls.
+Review the TMP102 and SSD1306 selections, the OLED address and the Linker
+libraries, then save. Detection reads unsaved edits and ignores BASIC
+comments and quoted strings. Missing simulated models generate Build
+warnings so you can still exercise the disconnected case.
+
+TMP102_AVAILABLE() attempts a fresh sample and returns 1 for success.
+TMP102_READ() returns signed sixteenths. TMP102_CELSIUS() returns DOUBLE
+and requires floating support. Each read is independent. Check either
+reading against TMP102_ERROR (32768) before conversion. Compare OLED
+status against CVM_I2C_OK, CVM_I2C_UNAVAILABLE, CVM_I2C_ABSENT,
+CVM_I2C_REJECTED, CVM_I2C_TIMEOUT or CVM_I2C_RANGE. On hardware the
+corresponding physical device must be connected.

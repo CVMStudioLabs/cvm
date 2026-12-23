@@ -7,6 +7,8 @@ NOT OPTION OR PRINT RETURN SELECT STEP STRING SUB THEN TO UNTIL WEND WHILE XOR
 ABS CDBL CFIX CINT COS DELAY_MS EOF EXP FILECLOSE FILEOPEN GPIO_CLEAR GPIO_GET
 GPIO_READ GPIO_SET GPIO_TOGGLE HAL_AVAILABLE HAL_VERSION I2C_READ I2C_WRITE
 INSTR LED_GREEN LEFT LEN LOG MID MILLIS OLED_INIT OLED_PAGE RAND READLINE
+TMP102_ERROR TMP102_AVAILABLE TMP102_CELSIUS CVM_I2C_OK CVM_I2C_UNAVAILABLE
+CVM_I2C_ABSENT CVM_I2C_REJECTED CVM_I2C_TIMEOUT CVM_I2C_RANGE
 RIGHT SIN SPI_TRANSFER SQRT STR TMP102_READ UART_WRITE VAL WRITELINE""".split()
 
 TOKENS = re.compile(
@@ -48,6 +50,8 @@ def indentation(line, unit, previous=''):
 
 def starters(template, sdk):
     """Return editable sources for the chosen project template."""
+    if template == 'TMP102 thermometer':
+        return [('thermometer.bas', (sdk/'examples/basic/thermometer.bas').read_bytes())]
     if template == 'Blink LED':
         return [('blink.bas', (sdk/'examples/basic/blink.bas').read_bytes())]
     if template == 'Multi-file application':
@@ -64,6 +68,7 @@ SIGNATURES = {
     'WRITELINE': 'WRITELINE(slot, text)', 'READLINE': 'READLINE$(slot)',
     'GPIO_TOGGLE': 'GPIO_TOGGLE(device)', 'GPIO_GET': 'GPIO_GET(device)',
     'OLED_PAGE': 'OLED_PAGE(page, column, bytes)', 'OLED_INIT': 'OLED_INIT(address)',
+    'TMP102_AVAILABLE': 'TMP102_AVAILABLE()', 'TMP102_CELSIUS': 'TMP102_CELSIUS()',
     'TMP102_READ': 'TMP102_READ()', 'DELAY_MS': 'DELAY_MS milliseconds',
     'I2C_READ': 'I2C_READ(address, register)', 'I2C_WRITE': 'I2C_WRITE address, register, byte',
     'HAL_AVAILABLE': 'HAL_AVAILABLE(service, device)',
@@ -82,6 +87,16 @@ def code_only(text):
     """Mask comments and quoted text without changing source coordinates."""
     return TOKENS.sub(lambda m: ' ' * len(m[0]) if m.lastgroup in ('comment', 'string')
                       else m[0], text)
+
+
+def required_devices(buffers):
+    """Inspect the editor snapshot, ignoring quoted text and comments."""
+    calls = set()
+    for buf in buffers:
+        if buf.path.suffix == '.bas':
+            calls.update(re.findall(r'\b(TMP102_(?:READ|AVAILABLE|CELSIUS)|OLED_(?:PAGE|INIT))\s*\(',
+                                    code_only(buf.text).upper()))
+    return {'ssd1306' if call.startswith('OLED') else 'tmp102' for call in calls}
 
 
 def completions(buffers, prefix):
