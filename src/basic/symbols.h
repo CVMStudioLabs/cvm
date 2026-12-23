@@ -1,4 +1,7 @@
 /** @file Private BASIC symbols routines. */
+enum { INTEGER, STRING };
+static unsigned char types[MAX_REGS];
+static int kinds[LIMIT], offsets[LIMIT];
 static int strict, constant[LIMIT];
 static int slots[LIMIT], ids[LIMIT], next_id;
 static int slot(char *name) {
@@ -16,6 +19,7 @@ static void bind_name(char *name, int reg, int parameter) {
     i = variables++;
     ids[i] = 0;
     constant[i] = 0;
+    kinds[i] = offsets[i] = 0;
     strcpy(names[i], name);
   } else if (parameter)
     fail("duplicate parameter");

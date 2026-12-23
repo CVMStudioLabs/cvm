@@ -4,6 +4,8 @@ static int atom(int depth) {
   int args[LIMIT], n = 0, col, i;
   Word value = 0, digit;
   char name[64];
+  if (take('"'))
+    return quoted();
   if (take('(')) {
     i = expression(0, depth + 1);
     need(')');
@@ -15,6 +17,8 @@ static int atom(int depth) {
   }
   if (take('-')) {
     i = expression(7, depth + 1);
+    if (types[i] == STRING)
+      fail("expected number");
     return result(SUB, result(IMM, 0, 0), i);
   }
   if (isdigit((unsigned char)*cursor)) {
@@ -28,6 +32,7 @@ static int atom(int depth) {
   }
   col = (int)(cursor - line) + 1;
   identifier(name);
+  take('$');
   if (take('(')) {
     if (!take(')')) {
       do {
@@ -45,7 +50,7 @@ static int atom(int depth) {
     return result(LOAD, global_address(global_index(name)), 4);
   if (i < 0)
     fail("undefined variable");
-  return result(LOAD, result(LOCAL, 8 + i * 4, 0), 4);
+  return typed(result(LOAD, result(LOCAL, offsets[i], 0), 4), kinds[i]);
 }
 static int expression(int precedence, int depth) {
   int a, b, op, rank, swap;
@@ -95,6 +100,21 @@ static int expression(int precedence, int depth) {
       return a;
     }
     b = expression(rank, depth + 1);
+    if (types[a] == STRING || types[b] == STRING) {
+      int args[2];
+      if (types[a] != types[b])
+        fail("mixed string and number");
+      if (op == ADD) {
+        a = join(a, b);
+        continue;
+      }
+      if (rank != 4)
+        fail("invalid string operator");
+      args[0] = a;
+      args[1] = b;
+      a = call("strcmp", 0, args, 2);
+      b = result(IMM, 0, 0);
+    }
     if (rank < 4) {
       a = result(NE, a, result(IMM, 0, 0));
       b = result(NE, b, result(IMM, 0, 0));

@@ -1,0 +1,2 @@
+PRINT "%d";
+PRINT " ok"
