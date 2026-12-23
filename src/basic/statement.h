@@ -1,0 +1,77 @@
+/** @file Private BASIC statement routines. */
+static void statement(void) {
+  char keyword[64], name[64], parameter[64];
+  int col, args[2], value;
+  Record *label;
+  spaces();
+  if (!*cursor || *cursor == '\'')
+    return;
+  identifier(keyword);
+  spaces();
+  col = (int)(cursor - line) + 1;
+  if (!strcmp(keyword, "rem"))
+    return;
+  if (!entry) {
+    if (strcmp(keyword, "function"))
+      fail("expected FUNCTION");
+    identifier(name);
+    need('(');
+    registers = variables = returned = 0;
+    if (!take(')')) {
+      do {
+        identifier(parameter);
+        bind_name(parameter, registers++, 1);
+      } while (take(','));
+      need(')');
+    }
+    if (!strcmp(name, "main") && registers)
+      fail("MAIN takes no arguments");
+    label = emit(LABEL, 0, 0, 0, name, col);
+    entry = emit(ENTER, 0, registers, 0, NULL, 0);
+    entry->function = label->label;
+    for (value = 0; value < variables; ++value)
+      expose(value, 1);
+  } else if (!strcmp(keyword, "end")) {
+    identifier(name);
+    if (strcmp(name, "function") || !returned)
+      fail("expected RETURN before END FUNCTION");
+    if (debug) {
+      char record[40];
+      for (value = 0; value < variables; ++value) {
+        sprintf(record, "E %d", ids[value]);
+        emit(DEBUG_RECORD, 0, 0, 0, record, 0);
+      }
+    }
+    entry->a = registers;
+    if (level)
+      cvm_ir_optimize(entry, registers, compact);
+    entry = NULL;
+    ++functions;
+  } else if (returned)
+    fail("expected END FUNCTION");
+  else if (!strcmp(keyword, "let")) {
+    identifier(name);
+    need('=');
+    value = expression(0, 0);
+    bind_name(name, value, 0);
+    expose(slot(name), 0);
+  } else if (!strcmp(keyword, "return")) {
+    value = expression(0, 0);
+    emit(RET, value, 0, 0, NULL, 0);
+    returned = 1;
+  } else if (!strcmp(keyword, "print")) {
+    /* CVM variadic arguments occupy consecutive words in caller memory. */
+    value = expression(0, 0);
+    uses_print = 1;
+    if (!entry->c)
+      entry->c = 4;
+    args[0] = address_of(".basic_number", 0);
+    args[1] = result(LOCAL, 4, 0);
+    emit(STORE, value, args[1], 4, NULL, 0);
+    call("printf", col, args, 2);
+  } else
+    fail("expected LET, PRINT, RETURN or END FUNCTION");
+  spaces();
+  if (*cursor && *cursor != '\'')
+    fail("unexpected text");
+}

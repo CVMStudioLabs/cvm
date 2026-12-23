@@ -1,0 +1,68 @@
+/** @file Private BASIC emit routines. */
+static Record *emit(int op, int a, Word b, Word c, const char *label, int col) {
+  Record *r = calloc(1, sizeof *r);
+  if (!r)
+    fail("out of memory");
+  *tail = r;
+  tail = &r->next;
+  r->op = op;
+  r->a = a;
+  r->b = b;
+  r->c = c;
+  r->file = path;
+  r->line = row;
+  if (col && sites) {
+    r->path = path;
+    r->row = row;
+    r->column = col;
+  }
+  r->label = "-";
+  if (label) {
+    r->label = malloc(strlen(label) + 1);
+    if (!r->label)
+      fail("out of memory");
+    strcpy(r->label, label);
+  }
+  return r;
+}
+static int result(int op, Word b, Word c) {
+  if ((unsigned)registers >= MAX_REGS)
+    fail("function too large");
+  emit(op, registers, b, c, NULL, 0);
+  return registers++;
+}
+/** Mirror BASIC bindings into stable frame slots for the source debugger. */
+static void expose(int index, int parameter) {
+  char record[128];
+  int offset, address;
+  if (!debug)
+    return;
+  offset = 8 + index * 4; /* Keep the first word for PRINT. */
+  if (!ids[index]) {
+    ids[index] = ++next_id;
+    sprintf(record, "V %d %c 1 %d %s", offset, parameter ? 'p' : 'l',
+            ids[index], names[index]);
+    emit(DEBUG_RECORD, 0, 0, 0, record, 0);
+    if (parameter) {
+      sprintf(record, "A %d %d", ids[index], index);
+      emit(DEBUG_RECORD, 0, 0, 0, record, 0);
+    }
+    entry->c = offset;
+  }
+  address = result(LOCAL, offset, 0);
+  emit(STORE, slots[index], address, 4, NULL, 0);
+}
+static int address_of(const char *name, int col) {
+  if ((unsigned)registers >= MAX_REGS)
+    fail("function too large");
+  emit(IMM, registers, 0, 0, name, col);
+  return registers++;
+}
+/** Evaluate all arguments before emitting PUSH so nested calls remain isolated.
+ */
+static int call(char *name, int col, int *args, int count) {
+  int i, address = address_of(name, col);
+  for (i = 0; i < count; ++i)
+    emit(PUSH, args[i], 0, 0, NULL, 0);
+  return result(CALL, address, 0);
+}
