@@ -82,4 +82,26 @@ assert indentation('  NEXT i', '  ', '  FOR i=1 TO 2\n') == ('  NEXT i', '  ')
 assert indentation('CASE 3', '  ', 'SELECT CASE x\n') == ('  CASE 3', '    ')
 run('1\n2\n3')
 app.close_project()
+project('Navigate', template='Multi-file application')
+edit('PRINT TWICE(21)  \' twice\nPRINT "twice"\n')
+t = app.editors[0].text
+t.mark_set('insert', '1.8')
+app.code.references()
+assert len(app.code.matches) == 2, app.code.matches
+app.code.signature()
+assert app.status.get() == 'FUNCTION twice(n)'
+app.code.definition()
+root.update()
+assert app.session.active == 1
+from studio_basic import completions
+assert 'twice' in completions(app.session.buffers, 'TW')
+app.tabs.select(0)
+root.update()
+edit('PRINT MID$(')
+t.mark_set('insert', '1.end')
+app.code.signature()
+assert app.status.get().startswith('MID$(')
+edit('PRINT TWICE(21)')
+run('42')
+app.close_project()
 root.destroy()

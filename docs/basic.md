@@ -213,3 +213,11 @@ Edit → Toggle comment adds or removes an apostrophe on each selected
 nonblank line. Return aligns closing statements to their opening block.
 CASE aligns one level inside SELECT CASE. C files retain C comment and
 brace handling in mixed projects.
+
+### Finding names
+
+F12 on TWICE navigates to FUNCTION twice(n), even before the next
+background check. Find references ignores comments and quoted text.
+Press Ctrl+Space to complete project names and keywords. Choose Show
+signature on a routine name or just after the opening parenthesis
+of an intrinsic such as MID$( to see its parameters.
