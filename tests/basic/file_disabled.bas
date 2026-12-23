@@ -1,0 +1,1 @@
+PRINT FILEOPEN(1,"x","w")

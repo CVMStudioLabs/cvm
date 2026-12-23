@@ -1,0 +1,3 @@
+DIM f AS DOUBLE
+INPUT f
+PRINT (f-32)*5/9
