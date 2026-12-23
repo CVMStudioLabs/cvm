@@ -95,6 +95,23 @@ static int atom(int depth) {
     return call(name, col, args, n);
   }
   i = slot(name);
+  if (i < 0) {
+    static const struct {
+      const char *name;
+      int value;
+    } constants[] = {{"tmp102_error", 32768},
+                     {"cvm_i2c_ok", CVM_I2C_OK},
+                     {"cvm_i2c_unavailable", CVM_I2C_UNAVAILABLE},
+                     {"cvm_i2c_absent", CVM_I2C_ABSENT},
+                     {"cvm_i2c_rejected", CVM_I2C_REJECTED},
+                     {"cvm_i2c_timeout", CVM_I2C_TIMEOUT},
+                     {"cvm_i2c_range", CVM_I2C_RANGE},
+                     {NULL, 0}};
+    int j;
+    for (j = 0; constants[j].name; j++)
+      if (!strcmp(name, constants[j].name))
+        return result(IMM, constants[j].value, 0);
+  }
   if (i < 0 && (!strcmp(name, "led_green") || !strcmp(name, "led_user")))
     return result(IMM, CVM_LED_GREEN, 0);
   if (i < 0 && !strcmp(name, "button_user"))

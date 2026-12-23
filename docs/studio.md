@@ -1108,11 +1108,11 @@ No board, debugger probe or external SDK is required.
 
 ![Hardware settings with Pico 2 pins, driver detection, selected devices and scenario file.](images/studio-pico-hardware.png)
 
-### Configure hardware from C sources
+### Configure hardware from source
 
 In **Project settings → Hardware**, check the device names or choose
-**Add drivers and devices from source includes**. Studio scans literal
-include lines in project members, including headers. It adds matching
+**Detect devices from C includes and BASIC calls**. Studio scans literal
+include lines in C sources and headers and sensor and display calls in BASIC. It adds matching
 catalog devices and the peripherals library, and recognizes `fixed.h`
 for programs such as the thermometer. It does not evaluate conditional
 compilation. Review the devices, OLED address and Linker list before saving.
