@@ -1,5 +1,5 @@
 """Project preferences for CVM Studio. All changes stay local until Save."""
-from cvmproject import SOURCE_FILTER
+from cvmproject import SOURCE_FILTER, CAPABILITIES
 import json
 import re
 import tkinter as tk
@@ -374,6 +374,8 @@ class Wizard(tk.Toplevel):
         self.target = tk.StringVar(value=next((key for key, board in TARGETS.items()
                                               if board == options.get('board')), 'Desktop VM'))
         self.mode = tk.StringVar(value=options.get('build_type', 'Debug'))
+        self.language = tk.StringVar(value='C')
+        languages = ('C', 'BASIC') if CAPABILITIES.get('structured_basic') and 'basic' in EXAMPLES else ('C',)
         self.template = tk.StringVar(value='Single-file application')
         self.example = tk.StringVar(value='parts')
         body = ttk.Frame(self, padding=18)
@@ -385,6 +387,7 @@ class Wizard(tk.Toplevel):
                 ('Project name', self.name, None), ('Location', self.location, None),
                 ('Target', self.target, tuple(WORKSPACE_TARGETS)),
                 ('Build type', self.mode, ('Debug', 'Release')),
+                ('Language', self.language, languages),
                 ('Template', self.template, ('Single-file application', 'Multi-file application',
                                              'Empty project', 'Import existing files', 'Copy an example')),
                 ('Example', self.example, tuple(EXAMPLES))]):
@@ -396,12 +399,13 @@ class Wizard(tk.Toplevel):
             self.fields[label] = field
         ttk.Button(body, text='Browse…', command=self.browse).grid(row=1, column=2, padx=6)
         self.hint = ttk.Label(body, wraplength=436)
-        self.hint.grid(row=6, column=0, columnspan=3, sticky='w', pady=12)
+        self.hint.grid(row=7, column=0, columnspan=3, sticky='w', pady=12)
         actions = ttk.Frame(body)
-        actions.grid(row=7, column=0, columnspan=3, sticky='e')
+        actions.grid(row=8, column=0, columnspan=3, sticky='e')
         ttk.Button(actions, text='Cancel', command=self.destroy).pack(side='left', padx=6)
         ttk.Button(actions, text='Create', command=self.choose).pack(side='left')
         self.templates = tuple(self.fields['Template']['values'])
+        self.language.trace_add('write', self.adjust)
         self.template.trace_add('write', self.adjust)
         self.target.trace_add('write', self.adjust)
         self.example.trace_add('write', self.adjust)
@@ -416,6 +420,8 @@ class Wizard(tk.Toplevel):
         example = kind == 'Copy an example'
         pico = self.target.get() in (PICO_SIM_TARGET, USB_TARGET)
         choices = self.templates + (tuple(PICO_STARTERS) if pico else ())
+        if self.language.get() == 'BASIC':
+            choices = self.templates[:3] + (('Blink LED',) if pico else ())
         self.fields['Template'].configure(values=choices)
         if kind not in choices:
             self.template.set('Single-file application')
@@ -440,6 +446,9 @@ class Wizard(tk.Toplevel):
                for label in PICO_STARTERS}
         }.get(kind, 'Create a new directory containing a runnable greeting.'))
 
+        self.fields['Language'].configure(state='disabled' if example or kind == 'Import existing files' else 'readonly')
+        if self.language.get() == 'BASIC':
+            self.hint.configure(text='Create editable BASIC sources for the selected target.')
         if not example and self.target.get() == USB_TARGET:
             self.hint.configure(text="Build offline. Run and Debug use USB and the resident monitor. "
                                      "Blink LED needs only the Pico 2. Connect any other required devices first.")
@@ -460,7 +469,10 @@ class Wizard(tk.Toplevel):
             folder = project_directory(self.location.get())/name
             require(not folder.exists(), 'Choose a new project directory')
             sources = None
-            if kind == 'Import existing files':
+            if self.language.get() == 'BASIC':
+                from studio_basic import starters
+                sources = starters(kind, SDK)
+            elif kind == 'Import existing files':
                 paths = filedialog.askopenfilenames(parent=self, title='Copy sources and headers',
                                                     filetypes=[('Source files', SOURCE_FILTER)])
                 if not paths:
@@ -477,7 +489,7 @@ class Wizard(tk.Toplevel):
                 return
             if kind == 'Copy an example':
                 path = create(self.example.get(), folder)
-            elif kind in PICO_STARTERS:
+            elif kind in PICO_STARTERS and self.language.get() == 'C':
                 from studio_session import Session
                 path = create(PICO_STARTERS[kind], folder)
                 Session(path).configure(self.mode.get(), 'sim-pico2', usb=self.target.get() == USB_TARGET)

@@ -1,6 +1,7 @@
 """C source buffer view with highlighting and breakpoint gutter."""
 from bisect import bisect_right
 
+import studio_basic
 import studio_editing as editing
 import re
 import tkinter as tk
@@ -102,7 +103,13 @@ class Editor:
                 self.text.delete('sel.first', 'sel.last')
             line = self.text.get('insert linestart', 'insert')
             spaces = re.match(r'[ \t]*', line).group()
-            self.text.insert('insert', '\n' + spaces + (self.unit if line.rstrip().endswith('{') else ''))
+            if self.buf.path.suffix == '.bas':
+                replacement, spaces = studio_basic.indentation(line, self.unit)
+                if replacement != line:
+                    self.text.replace('insert linestart', 'insert', replacement)
+            elif line.rstrip().endswith('{'):
+                spaces += self.unit
+            self.text.insert('insert', '\n' + spaces)
             self.text.see('insert')
         return 'break'
 
@@ -224,7 +231,8 @@ class Editor:
             row = bisect_right(starts, offset)
             return '%d.%d' % (row, offset - starts[row-1])
 
-        for match in TOKENS.finditer(self.buf.text):
+        tokens = studio_basic.TOKENS if self.buf.path.suffix == '.bas' else TOKENS
+        for match in tokens.finditer(self.buf.text):
             spans[match.lastgroup].extend((index(match.start()), index(match.end())))
         for tag, ranges in spans.items():
             for start in range(0, len(ranges), 512):

@@ -1662,5 +1662,18 @@ With a BASIC-capable SDK choose **File → Open examples → Desktop VM → basi
 Run the example to print 42. In Debug, step into shift.c and then back
 into the BASIC function. **File → New BASIC file** starts a program
 outside a project or creates a module inside one. The file extension
-selects the compiler. See [the integer BASIC guide](front-ends.md) for
+selects the compiler. See [the BASIC guide](basic.md) for
 the supported statements and limits.
+
+### Create a BASIC project
+
+Choose New project, select the target and set Language to BASIC.
+Single-file application creates a greeting. Multi-file application
+calls a function in a second .bas file. For either Pico 2 target choose
+Blink LED to use only the onboard LED. Debug is the recommended first build.
+Use F5 to run or F6 to debug. Ctrl+Space completes BASIC keywords and
+device names. Return after a block opener indents the next line. Return
+after NEXT, END IF or LOOP aligns the terminator.
+
+An older SDK may offer only the legacy mixed-language example. Select an
+SDK advertising structured_basic to use the new templates.

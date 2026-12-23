@@ -162,7 +162,11 @@ class FileCommands:
         buf.untitled = True
         try:
             if suffix == '.bas' and not blank:
+                from cvmproject import CAPABILITIES
+                from studio_basic import HELLO
                 text, cursor = 'FUNCTION main()\n    PRINT 6 * 7\n    RETURN 0\nEND FUNCTION\n', '2.10'
+                if CAPABILITIES.get('structured_basic'):
+                    text, cursor = HELLO, '1.7'
             else:
                 text, cursor = ('', '1.0') if blank or suffix == '.h' else self.starter()
         except (OSError, UnicodeError) as error:
