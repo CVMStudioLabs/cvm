@@ -112,7 +112,7 @@ static int loop(char *key) {
     b->start = label_id();
     b->again = label_id();
     mark(b->start);
-    n = result(LOAD, result(LOCAL, 8 + b->index * 4, 0), 4);
+    n = result(LOAD, result(LOCAL, offsets[b->index], 0), 4);
     neg = result(SLT, b->step, result(IMM, 0, 0));
     v = result(AND, neg, result(SLT, n, b->value));
     branch(JNZ, v, b->done);
@@ -129,7 +129,7 @@ static int loop(char *key) {
     }
     mark(b->again);
     n = b->index;
-    v = result(LOAD, result(LOCAL, 8 + n * 4, 0), 4);
+    v = result(LOAD, result(LOCAL, offsets[n], 0), 4);
     slots[n] = result(ADD, v, b->step);
     expose(n, 0);
     branch(JNZ,

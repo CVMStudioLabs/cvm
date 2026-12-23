@@ -41,3 +41,11 @@ Alternatively use FUNCTION main() with a final RETURN expression and END
 FUNCTION. SUB display(n) ends with END SUB and is invoked by CALL display(7).
 Pass words by value. Same-file calls must agree on argument count.
 GLOBAL total before executable code creates a zeroed file-wide integer.
+
+## Text
+
+PRINT "Hello, world!" is a complete program. Double quotes inside a
+literal are doubled. Use DIM name AS STRING or name$ for text.
+Strings hold 255 bytes plus a zero terminator. Concatenation with + truncates
+to that capacity. PRINT separates items with semicolons (adjacent) or
+commas (tabs). A trailing separator suppresses the newline. Link -lguest.

@@ -28,14 +28,23 @@ static Record *emit(int op, int a, Word b, Word c, const char *label, int col) {
 static int result(int op, Word b, Word c) {
   if ((unsigned)registers >= MAX_REGS)
     fail("function too large");
+  types[registers] = INTEGER;
   emit(op, registers, b, c, NULL, 0);
   return registers++;
+}
+static int reserve(int size) {
+  if (entry->c < 8)
+    entry->c = 8;
+  entry->c += size;
+  return (int)entry->c;
 }
 /** Mirror BASIC bindings into stable frame slots for the source debugger. */
 static void expose(int index, int parameter) {
   char record[128];
   int offset, address;
-  offset = 8 + index * 4; /* Keep the first word for PRINT. */
+  if (!offsets[index])
+    offsets[index] = reserve(4);
+  offset = offsets[index];
   if (debug && !ids[index]) {
     ids[index] = ++next_id;
     sprintf(record, "V %d %c 1 %d %s", offset, parameter ? 'p' : 'l',
@@ -54,6 +63,7 @@ static void expose(int index, int parameter) {
 static int address_of(const char *name, int col) {
   if ((unsigned)registers >= MAX_REGS)
     fail("function too large");
+  types[registers] = INTEGER;
   emit(IMM, registers, 0, 0, name, col);
   return registers++;
 }

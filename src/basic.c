@@ -13,13 +13,15 @@
 static char line[4096], *cursor, *path;
 static int row, debug, compact = 1, level = -1, sites = 1;
 static Record *first, **tail = &first, *entry;
-static int registers, variables, returned, functions, uses_print;
+static int registers, variables, returned, functions;
 static char names[LIMIT][64];
 #include "basic/scanner.h"
 
 #include "basic/symbols.h"
 
 #include "basic/emit.h"
+
+#include "basic/data.h"
 
 #include "basic/expression.h"
 
@@ -88,7 +90,6 @@ int main(int argc, char **argv) {
     puts("G T 1 i 4 0 0");
   for (i = 0; i < globals; i++)
     printf("D .shared%d 4\n", i);
-  if (uses_print)
-    puts("D .basic_number 4\nB 0 37\nB 1 100\nB 2 10");
+  write_text();
   return cvm_ir_write(stdout, first, debug);
 }

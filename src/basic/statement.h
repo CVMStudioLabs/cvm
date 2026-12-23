@@ -102,21 +102,42 @@ static void statement(void) {
     signature(name, n, 0);
     call(name, col, argv, n);
   } else if (!strcmp(keyword, "print")) {
-    /* CVM variadic arguments occupy consecutive words in caller memory. */
-    value = expression(0, 0);
-    uses_print = 1;
-    if (!entry->c)
-      entry->c = 4;
-    args[0] = address_of(".basic_number", 0);
-    args[1] = result(LOCAL, 4, 0);
-    emit(STORE, value, args[1], 4, NULL, 0);
-    call("printf", col, args, 2);
+    int newline = 1;
+    for (;;) {
+      spaces();
+      if (!*cursor || *cursor == 39)
+        break;
+      value = expression(0, 0);
+      if (entry->c < 8)
+        entry->c = 8;
+      args[0] = literal(types[value] == STRING ? "%s" : "%d");
+      args[1] = result(LOCAL, 4, 0);
+      emit(STORE, value, args[1], 4, NULL, 0);
+      call("printf", col, args, 2);
+      newline = 0;
+      if (take(';'))
+        continue;
+      if (take(',')) {
+        args[0] = result(IMM, 9, 0);
+        result(OUT, args[0], 0);
+        continue;
+      }
+      newline = 1;
+      break;
+    }
+    if (newline) {
+      args[0] = result(IMM, 10, 0);
+      result(OUT, args[0], 0);
+    }
   } else {
     int dim = !strcmp(keyword, "dim"), fixed = !strcmp(keyword, "const"), i;
+    int type = -1;
     if (dim || fixed || !strcmp(keyword, "let"))
       identifier(name);
     else
       strcpy(name, keyword);
+    if (take('$'))
+      type = STRING;
     i = slot(name);
     if (i < 0 && !dim && !fixed && global_index(name) >= 0) {
       need('=');
@@ -129,17 +150,32 @@ static void statement(void) {
         fail("cannot assign constant");
       if (i < 0 && strict && !dim && !fixed)
         fail("declare variable with DIM");
-      if (dim && word("as") && !word("integer"))
-        fail("expected INTEGER");
+      if (dim && word("as")) {
+        if (word("string"))
+          type = STRING;
+        else if (word("integer"))
+          type = INTEGER;
+        else
+          fail("unknown type");
+      }
       if (dim && !take('='))
-        value = result(IMM, 0, 0);
+        value = type == STRING ? literal("") : result(IMM, 0, 0);
       else {
         if (!dim)
           need('=');
         value = expression(0, 0);
       }
+      if (i >= 0)
+        type = kinds[i];
+      if (type < 0)
+        type = types[value];
+      if (type != types[value])
+        fail("incompatible assignment");
+      if (type == STRING)
+        value = join(value, literal(""));
       bind_name(name, value, 0);
       i = slot(name);
+      kinds[i] = type;
       constant[i] = fixed;
       expose(i, 0);
     }
