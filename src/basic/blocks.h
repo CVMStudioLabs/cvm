@@ -18,7 +18,7 @@ static void unless(int value, int id) {
   branch(JNZ, result(EQ, value, result(IMM, 0, 0)), id);
 }
 static Block *begin_block(int kind) {
-  Block *b;
+  Block *b = NULL;
   if (depth == 64)
     fail("block nesting exceeds 64");
   b = &blocks[depth++];
@@ -34,7 +34,7 @@ static Block *require_block(int kind) {
 }
 /** Return zero when a statement belongs to the ordinary parser. */
 static int decision(char *key) {
-  Block *b;
+  Block *b = NULL;
   if (!strcmp(key, "if") || !strcmp(key, "elseif") || !strcmp(key, "else")) {
     if (!strcmp(key, "if"))
       b = begin_block(IF_BLOCK);
@@ -88,7 +88,7 @@ static int decision(char *key) {
 }
 /** Emit counted loops, pretests and posttests with shared exit handling. */
 static int loop(char *key) {
-  Block *b;
+  Block *b = NULL;
   char name[64];
   int n, v, neg;
   if (!strcmp(key, "for")) {

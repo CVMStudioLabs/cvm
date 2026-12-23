@@ -13,6 +13,8 @@ with tempfile.TemporaryDirectory() as tmp:
             continue
         assert not result.returncode, result.stderr
         flags = ['--files'] if src.stem == 'file_roundtrip' else []
+        if src.stem.startswith("pico_"):
+            flags = ["--target", "sim-pico2"]
         run = subprocess.run([tools/'cvm', *flags, image], cwd=tmp, input='77\n', text=True, capture_output=True, timeout=5)
         if src.stem.startswith("trap_"):
             assert run.returncode and "index out of bounds" in run.stdout, run

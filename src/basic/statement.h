@@ -103,6 +103,8 @@ static void statement(void) {
     }
     signature(name, n, 0);
     call(name, col, argv, n);
+  } else if (device_call(keyword)) {
+    device_statement(device_call(keyword));
   } else if (!strcmp(keyword, "input")) {
     input_line();
   } else if (!strcmp(keyword, "print")) {
@@ -112,6 +114,12 @@ static void statement(void) {
       if (!*cursor || *cursor == 39)
         break;
       value = expression(0, 0);
+      spaces();
+      if (types[value] == STRING && (!*cursor || *cursor == 39)) {
+        result(PUTS, value, 0);
+        newline = 0;
+        break;
+      }
       if (entry->c < 8)
         entry->c = 8;
       if (types[value] == REAL)
