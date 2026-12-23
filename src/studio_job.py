@@ -21,6 +21,7 @@ class Job:
         self.child = None
         self.arguments = ''
         self.interactive = False
+        self.realtime = False
         self.files = False
         self.port = None
         self.port_failed = False
@@ -47,6 +48,9 @@ class Job:
                 if self.cancelled.is_set():
                     raise InterruptedError()
                 return subprocess.CompletedProcess(command, child.returncode, out, err)
+        if self.realtime:
+            snapshot = Path(command[command.index('--snapshot') + 1])
+            command = [command[0], '--real-time', *command[1:]]
         if self.files:
             command = [command[0], '--files', *command[1:]]
         with subprocess.Popen(command, cwd=self.session.path.parent if self.files else None,
@@ -64,11 +68,28 @@ class Job:
                 reader.start()
             writer = threading.Thread(target=self.feed, args=(child,))
             writer.start()
+            if self.realtime:
+                self.watch_board(child, snapshot)
             child.wait()
             writer.join()
             for reader in readers:
                 reader.join()
             return subprocess.CompletedProcess(command, child.returncode, *buffers)
+
+    def watch_board(self, child, snapshot):
+        """Sample complete frames at most 30 times a second, off the Tk thread."""
+        previous = None
+        while not self.cancelled.wait(.034) and child.poll() is None:
+            try:
+                data = snapshot.read_bytes()
+            except OSError:
+                continue  # First delay has not been reached yet.
+            if data == previous or not data.endswith(b'\n') or b'\x1eboard ' not in data:
+                continue
+            previous = data
+            for record in data.split(b'\x1e')[1:]:
+                key, value = record.decode('ascii').strip().split(' ', 1)
+                self.messages.put((key, value))
 
     def feed(self, child):
         try:

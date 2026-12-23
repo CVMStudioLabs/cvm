@@ -11,6 +11,20 @@ trap cleanup EXIT
 img=$d/a.cvm
 trace=examples/simulation/weather.trace
 case "$1" in
+realtime-options)
+    bin/cvmcc examples/basic/blink.bas -o "$img"
+    reject_pacing() {
+        if bin/cvm --real-time "$@" "$img" 2>"$d/error"; then exit 1; fi
+        grep -q 'requires a simulator run' "$d/error"
+    }
+    reject_pacing
+    reject_pacing --target sim --verify
+    reject_pacing --target sim --resources
+    reject_pacing --target sim --profile
+    bin/cvm --target sim-pico2 --snapshot "$d/fast" "$img" >"$d/out"
+    bin/cvm --target sim-pico2 --real-time --snapshot "$d/paced" "$img" >"$d/live"
+    cmp "$d/fast" "$d/paced"
+    cmp "$d/out" "$d/live";;
 tmp102-samples)
     bin/cvmcc examples/peripherals/tmp102.c -lperipherals -o "$img"
     sample() {

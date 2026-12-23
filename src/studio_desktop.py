@@ -1,5 +1,5 @@
 """CVM Studio desktop editor for desktop VM and simulator projects."""
-from cvmproject import SOURCE_FILTER
+from cvmproject import CAPABILITIES, SOURCE_FILTER
 from pathlib import Path
 import gc
 import queue
@@ -483,6 +483,8 @@ class Desktop(FileCommands):
         self.led.place(relx=1.0, y=0, anchor='ne')
         self.devices = ttk.Label(panel, foreground=self.theme['accent'])
         self.devices.pack(anchor='w', pady=5)
+        self.realtime = tk.BooleanVar(value=False)
+        self.pace = ttk.Checkbutton(panel, text='Real-time delays (Run)', variable=self.realtime)
         self.hardware = ttk.Frame(panel)
         self.board_summary = tk.StringVar()
         ttk.Label(self.hardware, textvariable=self.board_summary, wraplength=230).pack(anchor='w')
@@ -575,6 +577,7 @@ class Desktop(FileCommands):
             elif name == 'Stop':
                 enabled = not idle
             button.configure(state='normal' if enabled else 'disabled')
+        self.pace.configure(state='normal' if idle else 'disabled')
         can_install = idle and self.session and self.session.plan and self.session.plan.usb
         self.install_button.configure(state='normal' if can_install else 'disabled')
         self.manage_button.configure(state='normal' if idle else 'disabled')
@@ -876,6 +879,7 @@ class Desktop(FileCommands):
 
     def target_panel(self, plan, port=None):
         self.host.pack_forget()
+        self.pace.pack_forget()
         self.sim.pack_forget()
         self.hardware.pack_forget()
         if plan.usb or port:
@@ -889,6 +893,8 @@ class Desktop(FileCommands):
             self.sim.pack(fill='x')
             return
         self.board_heading.configure(text='SIMULATOR')
+        if not plan.desktop and CAPABILITIES.get('realtime_sim'):
+            self.pace.pack(after=self.devices, anchor='w', pady=3)
         self.led.place(relx=1.0, y=0, anchor='ne')
         if 'tmp102' in plan.devices:
             self.spin.configure(from_=-40, to=125, increment=0.0625, format='%.4f')
@@ -1268,6 +1274,8 @@ class Desktop(FileCommands):
             self.instruments.begin(context.path)
         self.job = Job(context, action, self.messages, data)
         self.job.port = port
+        self.job.realtime = bool(action == 'run' and not port and not context.plan.desktop
+                                 and CAPABILITIES.get('realtime_sim') and self.realtime.get())
         if port:
             self.target_panel(context.plan, port)
         if context.plan.desktop:

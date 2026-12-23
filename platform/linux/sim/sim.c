@@ -58,6 +58,8 @@ static int delay_ms(void *ctx, Word duration, Word *result) {
   Sim *s = ctx;
   if (s->capture && !sim_frame(s, s->capture))
     return -1;
+  if (duration && s->before_delay && s->before_delay(s, duration))
+    return -1;
   sim_advance(s, duration);
   *result = s->millis;
   return 0;
@@ -220,6 +222,8 @@ const CvmHost *hosted_init(Sim *s, Cvm *vm, const HostOptions *options,
       cvm_sim_tmp102_attach(&s->bus, &s->tmp102, options->tmp_celsius * 16))
     return NULL;
   s->capture = NULL;
+  s->before_delay = NULL;
+  s->live_snapshot = NULL;
   s->changes = 0;
   s->oled_address = options->oled_address ? options->oled_address : 0x3c;
   if (options->with_oled && cvm_sim_oled_attach_at(&s->bus, &s->display, s->oled_address))
