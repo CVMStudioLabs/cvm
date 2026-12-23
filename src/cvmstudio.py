@@ -111,15 +111,20 @@ def main():
                 if CAPABILITIES.get('structured_basic'):
                     if not any(page.name == 'basic.md' for page in manuals()):
                         parser.error('Missing BASIC manual')
-                    checks.extend([('basic-desktop', 'Sum of squares = 55'),
+                    guide = next(p for p in manuals() if p.name == 'basic.md')
+                    for image in ('studio-basic-desktop.png', 'studio-basic-blink.png'):
+                        tk.PhotoImage(master=root, file=str(guide.parent/'images'/image))
+                    checks.extend([('basic-input', '120 seconds'), ('basic-files', 'Check host file access'),
+                                   ('basic-temperature', '23.0000 C'), ('basic-desktop', 'Sum of squares = 55'),
                                    ('basic-blink', 'LED on'), ('basic', '42')])
                 for name, expected in checks:
                     session = Session(create(name, Path(folder)/name))
-                    if (session.execute('run') != 'Guest exit 0' or expected not in session.console
+                    answers = b'2\n' if name == 'basic-input' else b''
+                    if (session.execute('run', input_data=answers) != 'Guest exit 0' or expected not in session.console
                             or not manuals()):
                         parser.error(session.build + session.runtime + ' SDK self-test failed')
-                    if name in ('thermometer', 'basic-desktop', 'basic-blink'):
-                        if session.execute('debug', debug) != 'Debugger exit 0' or expected not in session.console:
+                    if name in ('thermometer', 'basic-desktop', 'basic-blink', 'basic-temperature', 'basic-input'):
+                        if session.execute('debug', debug, input_data=answers) != 'Debugger exit 0' or expected not in session.console:
                             parser.error(name + ' debugger self-test failed')
         finally:
             root.destroy()

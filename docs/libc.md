@@ -140,7 +140,7 @@ and EINVAL. strerror describes these portable codes.
    and choose Debug. Copy [words.c](../examples/libc/words.c) into main.c.
    Installed examples live under `share/cvm/examples/libc`.
 2. In Program input, enter `one two`, one newline and `three` without a final
-   newline. Leave Interactive Run and file access off. Run the program.
+   newline. Leave Interactive input and file access off. Run the program.
    The expected output is `lines=1 words=3 bytes=13`.
 3. Set a breakpoint on the line incrementing the word count. Debug, continue
    to the breakpoint, inspect c and in_word, then step over the increment.

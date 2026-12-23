@@ -122,7 +122,7 @@ project('Input')
 edit('INPUT "Number? ";n\nPRINT n+1\n')
 assert app.live_mode.get()
 for mode, value, expected in [('run', '0', '1'), ('debug', '76', '77'),
-                              ('debug', 'bad', 'expected a number'), ('run', None, 'end of input')]:
+                              ('debug', 'bad', 'expected a number'), ('debug', None, 'end of input'), ('run', None, 'end of input')]:
     app.start(mode)
     if mode == 'debug':
         wait(lambda: app.ready)
@@ -135,6 +135,15 @@ for mode, value, expected in [('run', '0', '1'), ('debug', '76', '77'),
         app.command(None)
     wait(lambda: not app.job or app.ready)
     wait(lambda: expected in app.views['Console'].get('1.0', 'end'))
+    if mode == 'debug' and value is None:
+        app.send('restart')
+        wait(lambda: app.ready)
+        app.send('continue')
+        wait(lambda: app.live)
+        app.entry.insert(0, '87')
+        app.command(None)
+        wait(lambda: app.ready)
+        assert '88' in app.views['Console'].get('1.0', 'end')
     if app.job:
         app.stop()
         wait(lambda: not app.job)
@@ -207,4 +216,19 @@ app.close_project()
 project('Sensor', 'Pico 2 (Simulator)', 'TMP102 thermometer')
 run('Temperature: 23.0000 C')
 app.close_project()
+from studio_session import create
+app.load(create('basic-files', Path(home.name)/'Read example'))
+run('Cannot read project.json. Check host file access.')
+app.allow_files.set(True)
+run('First line: {')
+app.close_project()
+app.load(create('basic-input', Path(home.name)/'Console example'))
+app.stdin.insert('1.0', '2')
+run('Minutes? 120 seconds')
+app.close_project()
+from studio_help import manual
+book = manual(app, 'basic', 'alphabetical-built-in-function-reference')
+root.update()
+assert book.winfo_viewable()
+book.destroy()
 root.destroy()

@@ -37,6 +37,9 @@ EXAMPLES = {
 if '.bas' in SOURCES and (SDK/'examples/basic/project.json').is_file():
     EXAMPLES['basic'] = ('BASIC and C functions', 'basic/project.json')
     if (SDK/'examples/basic/blink.bas').is_file():
+        for key, description in [('input', 'Interactive minutes to seconds'), ('files', 'Read a project file')]:
+            if (SDK/'examples/basic'/(key + '.bas')).is_file():
+                EXAMPLES['basic-' + key] = (description, 'basic/' + key + '.bas')
         if (SDK/'examples/basic/thermometer.bas').is_file():
             EXAMPLES['basic-temperature'] = ('BASIC TMP102 thermometer', 'basic/thermometer.bas')
         EXAMPLES['basic-blink'] = ('BASIC Blink', 'basic/blink.bas')
@@ -123,7 +126,7 @@ def create(name, folder):
     if name in ('weather', 'thermometer'):
         data = json.loads(source.with_suffix('.json').read_text(encoding='utf-8'))
         shutil.copyfile(source.with_suffix('.trace'), folder/(name + '.trace'))
-    elif name in ('desktop', 'basic-desktop'):
+    elif name in ('desktop', 'basic-desktop', 'basic-input', 'basic-files'):
         data.update(board='vm', build_type='Debug', build=dict(flags=['-Wall']))
     elif name == 'counter':
         data['build'] = dict(sources=['counter.c'], headers=['counter.h'])
