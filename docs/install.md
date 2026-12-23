@@ -38,7 +38,7 @@ For changes since the latest release, development packages are available from
 [successful master builds](https://github.com/CVMStudioLabs/cvm/actions/workflows/cvm.yml?query=branch%3Amaster+is%3Asuccess).
 Sign in to GitHub, open a successful **CVM** run on **master** and scroll to
 **Artifacts**. Choose **Studio-windows-latest**, **Studio-ubuntu-24.04**
-or **Studio-macos-15**. These names identify the build machines.
+or **Studio-macos-26**. These names identify the build machines.
 Extract the outer ZIP first. It contains both choices for your platform.
 These temporary downloads expire. If an artifact has expired, choose a newer run.
 
