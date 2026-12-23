@@ -191,6 +191,8 @@ def connect(app):
     def blink():
         win.destroy()
         wizard = Wizard(app)
+        if getattr(app.session, 'language', None) == 'basic':
+            wizard.language.set('BASIC')
         wizard.target.set(USB_TARGET)
         wizard.mode.set("Debug")
         wizard.template.set("Blink LED")

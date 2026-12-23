@@ -138,6 +138,8 @@ def create(name, folder):
                             'timer': ['CVM_MILLIS', 'CVM_DELAY_MS'],
                             'events': ['CVM_EVENT_POLL'],
                             'led': ['CVM_GPIO_TOGGLE']}.get(name, [])
+    if source.suffix == '.bas':
+        data['language'] = 'basic'
     board_defaults(data)
     save_json(path, data)
     return path
@@ -314,6 +316,7 @@ class Session(Documents):
         self.local = local_settings(self.path)
         self.original_settings = self.settings_bytes()
         self.data = project_data(self.path)
+        self.language = self.data.get('language', 'basic' if self.data['source'].endswith('.bas') else 'c')
         self.plan = validate_project(self.path.parent, self.data, catalog(SDK))
         self.manifest = Buffer(self.path)
         super().__init__([Buffer(p) for p in self.plan.sources + self.plan.headers])
@@ -355,7 +358,7 @@ class Session(Documents):
     def update(self, data):
         self.check_settings()
         plan = validate_project(self.path.parent, data, catalog(SDK))
-        settings = {k: v for k, v in data.items() if k not in ('source', 'schema', 'build')}
+        settings = {k: v for k, v in data.items() if k not in ('source', 'schema', 'build', 'language')}
         build = {k: v for k, v in data.get('build', {}).items() if k not in ('sources', 'headers')}
         # Explicit defaults must override any library list in the shared manifest.
         if 'libraries' in json.loads(self.manifest.saved).get('build', {}) and 'libraries' not in build:
@@ -716,6 +719,7 @@ def import_project(folder, sources):
         data = dict(schema=1, board='vm', source=files['sources'][0], devices={},
                     requires=[], pins=[], trace=None, build_type='Debug',
                     build=dict(sources=files['sources'][1:], headers=files['.h']))
+        data['language'] = 'basic' if data['source'].endswith('.bas') else 'c'
         save_json(root/'project.json', data)
         Session(root/'project.json')
         root.rename(folder)

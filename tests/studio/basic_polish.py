@@ -141,4 +141,26 @@ for mode, value, expected in [('run', '0', '1'), ('debug', '76', '77'),
 app.stdin.insert('1.0', '77')
 run('Number? 78')
 app.close_project()
+project('Language')
+path = app.session.path
+assert '"basic"' in path.read_text()
+app.close_project()
+app.load(path)
+dialog = app.request_file()
+assert dialog.kind.get() == 'BASIC source'
+assert not dialog.options[1].winfo_manager()
+dialog.kind.set('C header')
+assert dialog.options[2].winfo_manager()
+dialog.kind.set('BASIC source')
+dialog.name.set('compute.bas')
+dialog.create()
+assert (path.parent/'compute.bas').exists()
+app.close_project()
+with patch('studio_settings.filedialog.askopenfilenames', return_value=[str(path.parent/'main.bas')]):
+    project('Imported', template='Import existing files')
+assert app.session.language == 'basic'
+app.close_project()
+project('Copied', template='Copy an example')
+assert app.session.language == 'basic'
+app.close_project()
 root.destroy()

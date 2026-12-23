@@ -7,7 +7,7 @@ from cvmproject import user_directory, require, SOURCES
 
 def module_files(name, kind, comments, guards):
     """Render all files before writing either member of a pair."""
-    stem = re.sub(r'\.[ch]$', '', name.strip())
+    stem = re.sub(r'\.bas$' if kind == 'BASIC source' else r'\.[ch]$', '', name.strip())
     require(re.fullmatch(r'[A-Za-z][A-Za-z0-9_-]*', stem), 'Start with a letter and use letters, digits, - or _.')
     guard = stem.upper().replace('-', '_') + '_H'
     if kind == 'BASIC source':
@@ -79,7 +79,12 @@ class NewModule(tk.Toplevel):
         text = self.kind.get() == 'Text file'
         self.member.set(not text)
         for index, box in enumerate(self.options):
-            disabled = text or (index > 0 and self.kind.get() == 'BASIC source') or (index == 2 and self.kind.get() == 'C source')
+            if index and self.kind.get() == 'BASIC source':
+                box.pack_forget()
+                continue
+            if not box.winfo_manager():
+                box.pack(anchor='w', pady=4, after=self.options[index-1])
+            disabled = text or (index == 2 and self.kind.get() == 'C source')
             box.configure(state='disabled' if disabled else 'normal')
 
     def create(self):

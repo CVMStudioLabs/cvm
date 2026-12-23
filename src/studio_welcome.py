@@ -6,7 +6,7 @@ import studio_monitor
 from studio_settings import Wizard, scroll_body, TARGETS, target_name
 from studio_workspace import Preferences
 from studio_session import defaults, save_json
-from cvmproject import VERSION, user_directory
+from cvmproject import SOURCES, VERSION, user_directory
 from tkinter import messagebox
 
 
@@ -28,14 +28,16 @@ class Welcome(ttk.Frame):
         start = ttk.Frame(columns)
         start.pack(side='left', anchor='n', fill='y')
         ttk.Label(start, text='Start coding', font=('TkDefaultFont', 18, 'bold')).pack(anchor='w')
-        ttk.Label(start, text='New file → Run to try desktop C.', wraplength=330,
+        ttk.Label(start, text='Choose a file and press Run.', wraplength=330,
                   foreground=app.theme['muted']).pack(anchor='w', pady=(6, 16))
         for title, fn in [('New file', app.new_file), ('Open file…', app.open),
                           ('New project…', lambda: Wizard(app)), ('Open project…', app.open_project)]:
             button = ttk.Button(start, text=title, command=fn,
                                 style='Run.TButton' if title == 'New file' else 'TButton')
             button.pack(fill='x', pady=2)
-        ttk.Separator(start).pack(fill='x', pady=12)
+        if '.bas' in SOURCES:
+            ttk.Button(start, text='New BASIC file', command=lambda: app.new_file('.bas')).pack(fill='x', pady=2)
+        ttk.Separator(start).pack(fill='x', pady=8)
         browse = ttk.Button(start, text='Browse examples')
         browse.configure(command=lambda: examples.tk_popup(
             browse.winfo_rootx(), browse.winfo_rooty()+browse.winfo_height()))

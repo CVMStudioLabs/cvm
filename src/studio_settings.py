@@ -428,9 +428,14 @@ class Wizard(tk.Toplevel):
         kind = self.template.get()
         example = kind == 'Copy an example'
         pico = self.target.get() in (PICO_SIM_TARGET, USB_TARGET)
+        from studio_session import EXAMPLES
         choices = self.templates + (tuple(PICO_STARTERS) if pico else ())
         if self.language.get() == 'BASIC':
-            choices = self.templates[:3] + (('Blink LED',) if pico else ())
+            choices = self.templates + (('Blink LED',) if pico else ())
+        available = tuple(key for key in EXAMPLES if key.startswith('basic') == (self.language.get() == 'BASIC'))
+        self.fields['Example'].configure(values=available)
+        if available and self.example.get() not in available:
+            self.example.set(available[0])
         self.fields['Template'].configure(values=choices)
         if kind not in choices:
             self.template.set('Single-file application')
@@ -455,9 +460,15 @@ class Wizard(tk.Toplevel):
                for label in PICO_STARTERS}
         }.get(kind, 'Create a new directory containing a runnable greeting.'))
 
-        self.fields['Language'].configure(state='disabled' if example or kind == 'Import existing files' else 'readonly')
         if self.language.get() == 'BASIC':
-            self.hint.configure(text='Create editable BASIC sources for the selected target.')
+            self.hint.configure(text={
+                'Multi-file application': 'Call twice(21) in main.bas and step into twice.bas.',
+                'Single-file application': 'Print a greeting from main.bas.',
+                'Blink LED': 'Toggle the onboard LED using blink.bas.',
+                'Empty project': 'Start with a blank main.bas.',
+                'Import existing files': 'Select the primary .bas source first. C helpers are welcome.',
+                'Copy an example': 'Copy BASIC sources with their example target and settings.'
+            }[kind])
         if not example and self.target.get() == USB_TARGET:
             self.hint.configure(text="Build offline. Run and Debug use USB and the resident monitor. "
                                      "Blink LED needs only the Pico 2. Connect any other required devices first.")
@@ -478,7 +489,7 @@ class Wizard(tk.Toplevel):
             folder = project_directory(self.location.get())/name
             require(not folder.exists(), 'Choose a new project directory')
             sources = None
-            if self.language.get() == 'BASIC':
+            if self.language.get() == 'BASIC' and kind not in ('Copy an example', 'Import existing files'):
                 from studio_basic import starters
                 sources = starters(kind, SDK)
             elif kind == 'Import existing files':
@@ -487,6 +498,9 @@ class Wizard(tk.Toplevel):
                 if not paths:
                     return
                 sources = [(Path(p).name, Path(p).read_bytes()) for p in paths]
+                if self.language.get() == 'BASIC':
+                    require(any(p.endswith('.bas') for p, _ in sources), 'Include a BASIC source.')
+                    sources.sort(key=lambda item: not item[0].endswith('.bas'))
             elif kind == 'Empty project':
                 sources = [('main.c', b'')]
             elif kind == 'Multi-file application':

@@ -143,7 +143,9 @@ class FileCommands:
                     'printf("Hello, world!\\n");\n' + unit + 'return 0;\n}\n'), '5.end'
         return 'int main(void)\n{\n' + unit + '\n' + unit + 'return 0;\n}\n', '3.end'
 
-    def request_file(self, suffix='.c'):
+    def request_file(self, suffix=None):
+        if suffix is None:
+            suffix = '.bas' if getattr(self.session, 'language', None) == 'basic' else '.c'
         if self.job:
             return
         if self.session and self.session.project:
