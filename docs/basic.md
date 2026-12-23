@@ -231,3 +231,14 @@ names can suggest a nearby declaration. BASIC calls across files are
 checked at link time, including Release builds. Double-click a Problems
 row to return to the call. Rebuild old objects with the current SDK for
 these checks. C and legacy definitions retain their existing ABI checks.
+
+### Interactive desktop input
+
+Desktop BASIC starts with **Interactive input (Run and Debug)** enabled. Leave
+the preloaded input empty, Run or continue from a breakpoint, then type in
+the Console entry and press Enter. During debugging, the entry switches from
+commands to program input when requested. Use at most 255 bytes per debug
+line. Send EOF to end the stream. For repeatable tests put one answer per
+line in the desktop input panel. This takes priority over interactive input.
+A numeric INPUT rejects malformed answers. Exhausting input reports an error
+so a missing answer can be distinguished from a genuine zero.

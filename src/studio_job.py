@@ -156,6 +156,8 @@ class Job:
     def debug(self, command):
         flags = ['--files'] if self.files else []
         if not self.port:
+            if self.interactive and not self.input_data and self.session.plan.desktop:
+                flags.append('--studio-input')
             return self.debug_process([command[0], '--studio', *flags, *command[2:]])
         self.messages.put(('stage', 'Uploading to Pico 2 RAM on ' + self.port))
         with self.usb_client() as client:
@@ -193,6 +195,19 @@ class Job:
                             child.kill()
                             reader.join()
                             raise
+                    elif key == 'guest-input' and '--studio-input' in command:
+                        self.messages.put(('running', True))
+                        while not self.cancelled.is_set() and child.poll() is None:
+                            try:
+                                response = self.lines.get(timeout=.1)
+                            except queue.Empty:
+                                continue
+                            try:
+                                child.stdin.write(b':' + (response or b'').hex().encode() + b'\n')
+                                child.stdin.flush()
+                            except OSError:
+                                pass
+                            break
                     elif key == 'site':
                         pc, unit, row, path = value.split(' ', 3)
                         units = self.sites.setdefault((Path(path), int(row)), {})
