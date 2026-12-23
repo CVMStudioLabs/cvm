@@ -12,8 +12,9 @@ To work with several files, open New project, choose Desktop VM, Debug,
 BASIC and Multi-file application. Open twice.bas and click in the gutter
 beside RETURN. Press F6 and Continue. The parameter n should be 21.
 Choose Step over (F10) once to return to main.bas. Select Console and
-choose Step over again to print 42. In 0.1.2 the toolbar calls this Next. Use Help → CVM BASIC to
-return to this reference offline.
+choose Step over again to print 42. After a successful exit, Project →
+New project closes the completed session for you. Use Help → CVM BASIC
+to return to this reference offline.
 
 ![The desktop debugger stops inside twice.bas with n equal to 21](images/studio-basic-desktop.png)
 
@@ -28,8 +29,13 @@ PRINT "Celsius = "; (temperature - 32) * 5 / 9
 
 ## First embedded program
 
-Choose Pico 2 (Simulator), BASIC, Debug and Blink LED. Press F5.
-Expect two pairs of LED on and LED off. Set a breakpoint on DELAY_MS,
+Choose Pico 2 (Simulator), Debug, BASIC and Blink LED. Click Create.
+For visible flashes, check **Real-time delays (Run)** in the simulator
+panel before pressing F5. With the default fast clock the LED may already
+be off when you look. In either mode, Console shows two pairs of LED on
+and LED off. The delay setting only affects Run.
+
+Set a breakpoint on DELAY_MS,
 start debugging and continue. The first two stops show edge equal to 1
 and 2. Stop before switching to Pico 2 (Hardware). Use Help → Connect
 your Pico 2 to test the resident monitor first. F5 runs in RAM.
