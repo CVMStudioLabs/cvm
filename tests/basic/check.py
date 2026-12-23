@@ -6,7 +6,7 @@ tools = src.parents[2]/'bin'
 with tempfile.TemporaryDirectory() as tmp:
     image = Path(tmp)/'program.cvm'
     for flag in ['-g', '-O2']:
-        cmd = [tools/'cvmcc', flag, src, '-lfixed', '-lm', '-lguest', '-o', image]
+        cmd = [tools/'cvmcc', flag, src, '-lperipherals', '-lfixed', '-lm', '-lguest', '-o', image]
         result = subprocess.run(cmd, text=True, capture_output=True, timeout=10)
         if src.with_suffix('.err').exists():
             assert result.returncode and src.with_suffix('.err').read_text().strip() in result.stderr, result
@@ -14,7 +14,9 @@ with tempfile.TemporaryDirectory() as tmp:
         assert not result.returncode, result.stderr
         flags = ['--files'] if src.stem == 'file_roundtrip' else []
         if src.stem.startswith("pico_"):
-            flags = ["--target", "sim-pico2"]
+            flags = ['--target', 'sim-pico2']
+            if src.stem == 'pico_sensor':
+                flags += ['--tmp102', '-2', '--ssd1306=0x3d']
         run = subprocess.run([tools/'cvm', *flags, image], cwd=tmp, input='77\n', text=True, capture_output=True, timeout=5)
         if src.stem.startswith("trap_"):
             assert run.returncode and "index out of bounds" in run.stdout, run

@@ -8,6 +8,10 @@ static const DeviceCall devices[] = {{"gpio_toggle", CVM_GPIO_TOGGLE, 1},
                                      {"gpio_set", CVM_GPIO_SET, 1},
                                      {"gpio_clear", CVM_GPIO_CLEAR, 1},
                                      {"gpio_read", CVM_GPIO_READ, 0},
+                                     {"i2c_read", CVM_I2C_READ, 2},
+                                     {"i2c_write", CVM_I2C_WRITE, 3},
+                                     {"spi_transfer", CVM_SPI_TRANSFER, 1},
+                                     {"uart_write", CVM_UART_WRITE, 1},
                                      {"millis", CVM_MILLIS, 0},
                                      {"delay_ms", CVM_DELAY_MS, 1},
                                      {"hal_version", CVM_HAL_VERSION, 0},
@@ -48,4 +52,35 @@ static void device_statement(const DeviceCall *p) {
   if (parens)
     need(')');
   invoke_device(p, args, n);
+}
+/** Use the C drivers directly. Keep status separate from a signed sample. */
+static int peripheral(const char *name, int *a, int n) {
+  int temp, status, data[4];
+  if (!strcmp(name, "tmp102_read")) {
+    if (n)
+      fail("TMP102_READ takes no arguments");
+    temp = result(LOCAL, reserve(4), 0);
+    emit(STORE, result(IMM, 0, 0), temp, 4, NULL, 0);
+    status = call("tmp102_sample", 0, &temp, 1);
+    data[0] = result(LOAD, temp, 4);
+    return result(ADD,
+                  result(MUL, result(EQ, status, result(IMM, 0, 0)), data[0]),
+                  result(MUL, result(NE, status, result(IMM, 0, 0)),
+                         result(IMM, 32768, 0)));
+  }
+  if (!strcmp(name, "oled_init")) {
+    if (n != 1 || types[a[0]])
+      fail("expected OLED address");
+    return call("oled_begin", 0, a, 1);
+  }
+  if (!strcmp(name, "oled_page")) {
+    if (n != 3 || types[a[0]] || types[a[1]] || types[a[2]] != STRING)
+      fail("expected page, column and pixel bytes");
+    data[0] = a[0];
+    data[1] = a[1];
+    data[2] = a[2];
+    data[3] = call("strlen", 0, a + 2, 1);
+    return call("oled_page", 0, data, 4);
+  }
+  return -1;
 }
