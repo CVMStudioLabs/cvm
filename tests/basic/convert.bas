@@ -1,0 +1,1 @@
+PRINT VAL(STR$(-32))+1

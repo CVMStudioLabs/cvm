@@ -67,3 +67,10 @@ between fixed and double requires an explicit integer intermediate, losing
 fractional bits. Fixed output has four decimal places. Use explicit
 comparisons for floating conditions. Keep routine parameters and returns
 integer words. A double temporary belongs to its current function.
+
+## String functions
+
+LEN(s) counts bytes. LEFT$(s,n) and RIGHT$(s,n) take up to n bytes.
+MID$(s,start,n) starts at position one and defaults to the remaining text
+when n is omitted. INSTR(s,part) returns a one-based position or zero.
+STR$(integer) produces decimal text and VAL(text) parses a signed integer.
