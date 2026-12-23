@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Read all ref updates before launching tools that might consume stdin.
+set -euo pipefail
+commits=()
+while read -r local_ref local_sha remote_ref remote_sha; do
+    [[ $local_sha =~ ^0+$ ]] && continue
+    case "$remote_ref" in
+        refs/heads/*|refs/tags/v*) commits+=("$(git rev-parse --verify "$local_sha^{commit}")") ;;
+    esac
+done
+for sha in "${commits[@]}"; do
+    scripts/preflight "$sha" </dev/null >&2
+done

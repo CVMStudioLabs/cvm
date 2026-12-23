@@ -389,6 +389,10 @@ if(TARGET cvmcc AND NOT WIN32 AND NOT CMAKE_CROSSCOMPILING)
   set_tests_properties(sdk.guest_versions PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
 endif()
 if(NOT CMAKE_CROSSCOMPILING)
+  foreach(case paths events gate workflow)
+    cvm_optional_test(python ci.${case} 15 "ci"
+      "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/ci_policy.py" ${case})
+  endforeach()
   foreach(case updates firmware metadata dmg icons baseline header tag packages stable prerelease)
     cvm_optional_test(python release.${case} 0 ""
       "${Python3_EXECUTABLE}" -B

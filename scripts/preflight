@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Verify exactly what Git will send without touching the developer's build.
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+sha=$(git rev-parse --verify "${1:-HEAD}^{commit}")
+stage=$(mktemp -d "${TMPDIR:-/tmp}/cvm-test.XXXXXXXX")
+trap 'rm -rf "$stage"' EXIT
+echo "CVM local preflight $sha"
+git archive "$sha" | tar -x -C "$stage"
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX
+cd "$stage"
+cmake -S . -B build -DBUILD_TESTING=ON -DCVM_STRICT_DEPS=ON -DCMAKE_BUILD_TYPE=Release
+cmake --build build --target test-binaries --parallel "${CVM_JOBS:-4}"
+ctest --test-dir build --parallel "${CVM_JOBS:-4}" --output-on-failure --no-tests=error

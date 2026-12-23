@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Authorize one reviewed PR revision, never whatever happens to be latest.
+set -euo pipefail
+[[ $# == 2 && $1 =~ ^[0-9]+$ && $2 =~ ^[0-9a-f]{40}$ ]] || {
+    echo 'Usage: scripts/merge-verified PR_NUMBER EXPECTED_HEAD_SHA' >&2
+    exit 2
+}
+repo=CVMStudioLabs/cvm
+pr=$1
+sha=$2
+while :; do
+    state=$(gh api "repos/$repo/pulls/$pr" --jq '[.state,.draft,.base.ref,.head.sha]|@tsv')
+    [[ "$state" == "$(printf 'open\tfalse\tmaster\t%s' "$sha")" ]] || {
+        echo 'PR closed, draft, wrong base or changed revision' >&2
+        exit 1
+    }
+    result=$(gh api "repos/$repo/commits/$sha/check-runs?check_name=CVM%20merge%20gate&filter=latest" \
+        --jq '[.check_runs[]|select(.app.slug=="github-actions")]|sort_by(.id)|last|.conclusion // "pending"')
+    case "$result" in
+        success) break ;;
+        pending) sleep 20 ;;
+        *) echo "CVM merge gate: $result" >&2; exit 1 ;;
+    esac
+done
+gh pr merge "$pr" --repo "$repo" --merge --match-head-commit "$sha"
