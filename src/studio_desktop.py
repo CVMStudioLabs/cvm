@@ -772,7 +772,7 @@ class Desktop(FileCommands):
         self.stdin.delete('1.0', 'end')
         self.arguments.delete(0, "end")
         self.allow_files.set(False)
-        self.live_mode.set(session.plan.sources[0].suffix == '.bas')
+        self.live_mode.set(session.language == 'basic')
         self.paths = [session.path] + [p for p in self.paths if p != session.path][:9]
         self.recent_menu()
         self.project.set(session.path.parent.name)

@@ -155,9 +155,10 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     assert not app.sim.winfo_viewable() and not app.logs.winfo_viewable()
     from tkinter import ttk
     start_panel = app.welcome.history.master.winfo_children()[0]
+    from cvmproject import SOURCES
     actions = [b for b in start_panel.winfo_children() if isinstance(b, ttk.Button)]
     assert all(b.winfo_ismapped() and b.winfo_y()+b.winfo_height() <= start_panel.winfo_height()
-               for b in actions) and len(actions) == 7
+               for b in actions) and len(actions) == 7 + int(".bas" in SOURCES)
     assert app.welcome.demo.winfo_ismapped()
     canvas = start_panel.master.master.master
     assert isinstance(canvas, tk.Canvas)

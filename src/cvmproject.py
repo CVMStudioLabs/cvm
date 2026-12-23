@@ -147,7 +147,8 @@ def merge_settings(config, settings):
 
 
 def project_data(path):
-    data = read(path, 'schema board source devices requires pins trace', ('build', 'build_type', 'execution', 'oled_address'))
+    data = read(path, 'schema board source devices requires pins trace', ('build', 'build_type', 'execution', 'oled_address', 'language'))
+    require(data.get('language', 'c') in ('basic', 'c'), 'Expected language basic or c')
     local = local_settings(path)
     if local.exists():
         data = merge_settings(data, read_settings(local))

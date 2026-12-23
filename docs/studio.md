@@ -1688,3 +1688,14 @@ line. Send EOF to end the stream. For repeatable tests put one answer per
 line in the desktop input panel. This takes priority over interactive input.
 A numeric INPUT rejects malformed answers. Exhausting input reports an error
 so a missing answer can be distinguished from a genuine zero.
+
+### Choosing BASIC for a project
+
+Use **New BASIC file** on Welcome for a quick desktop experiment. For a
+project, choose BASIC in New project and select a template, import source
+files or copy a BASIC example. Imports keep the first BASIC file as the
+entry source. Example copies retain their own target. The shared project.json
+can specify `"language": "basic"` or `"language": "c"`. Older projects infer
+the default from the entry file. New file opens a matching module template.
+Switch the file type to add a C helper or header to a BASIC project. The
+compiler for each file still follows its extension.
