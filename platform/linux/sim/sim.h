@@ -53,6 +53,9 @@ typedef struct {
   SimChange trace[SIM_CHANGES];
   unsigned changes, next_change;
   FILE *capture;
+  /* Optional host pacing, never part of the guest clock. */
+  int (*before_delay)(void *, Word);
+  const char *live_snapshot;
   Word input, output, writes, millis;
   unsigned char i2c[256];
 } Sim;

@@ -7,5 +7,6 @@
   "debug_map": "CVMD1",
   "remote": "DBG1",
   "structured_basic": 1,
+  "realtime_sim": 1,
   "languages": ["c", "basic"]
 }

@@ -1122,6 +1122,14 @@ Use **Save shared project configuration** to distribute the setup.
 
 ## Simulator instruments
 
+To watch a program like Blink, check **Real-time delays (Run)** in the
+simulator panel before pressing F5. Studio displays the LED, pins, clock and
+attached display during delays. Stop interrupts a long delay. This session
+setting applies to simulated boards using an SDK that supports pacing.
+Uncheck it to run at full speed again. Debug, USB and desktop runs keep
+their usual behavior. Short pulses can fall between screen updates.
+
+
 Run shows the final board state. Debug refreshes these same instruments at
 each pause. Read the virtual clock, queued events, LED and active output
 pins in the simulator panel. Configuring an OLED or temperature sensor

@@ -183,3 +183,16 @@ file. Studio reads the same ASCII records as the debugger, each prefixed
 with byte 0x1e and terminated by LF. They contain device inputs, LED state,
 clock in milliseconds, pending event count, output mask and optional OLED
 pixels. Use `--capture` for a sequence of PBM frames.
+
+## Real-time delays
+
+The default clock advances without sleeping. For a demonstration, run
+`bin/cvm --target sim-pico2 --real-time --snapshot build/board.state build/blink.cvm`
+after [building BASIC Blink](basic.md). At each positive guest delay the
+runner writes the current board state if a snapshot was requested, waits
+for the requested milliseconds, then advances the virtual clock as usual.
+Successful completion still writes the final snapshot. Studio samples the
+temporary file about 30 times a second. A guest with no delays runs at
+normal VM speed. Scheduling and I/O add overhead, so use virtual time for
+tests and benchmarks. This flag applies to simulated Run only. It cannot
+be used for verification, resource inspection, profiling or desktop execution.

@@ -1,3 +1,8 @@
+#ifndef _WIN32
+#ifndef _POSIX_C_SOURCE
+#define _POSIX_C_SOURCE 200809L
+#endif
+#endif
 #include "tool_version.h"
 #include "bundle.h"
 #include "checksum.h"
@@ -7,6 +12,11 @@
 #include "profile.h"
 #include "sim.h"
 #include <errno.h>
+#ifdef _WIN32
+#include <windows.h>
+#else
+#include <time.h>
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -74,10 +84,48 @@ static const char *resources(Cvm *vm, const unsigned char *image, size_t length,
   return NULL;
 }
 
+/** Write one bounded frame. Studio samples this file between delays. */
+static const char *write_snapshot(Sim *s, const char *path) {
+  FILE *out = fopen(path, "wb");
+  int failed;
+  if (!out)
+    return "cannot open board snapshot";
+  sim_snapshot(s, out);
+  failed = ferror(out);
+  if (fclose(out) || failed)
+    return "cannot write board snapshot";
+  return NULL;
+}
+
+/** Pace explicit simulated delays, leaving instruction execution unrestricted. */
+static int pace_delay(void *context, Word duration) {
+  Sim *s = context;
+  if (s->live_snapshot && write_snapshot(s, s->live_snapshot))
+    return -1;
+  /* Keep even the maximum guest word distinct from Windows INFINITE. */
+  while (duration) {
+    Word ms = duration > 60000 ? 60000 : duration;
+#ifdef _WIN32
+    Sleep((DWORD)ms);
+#else
+    struct timespec request, remaining;
+    request.tv_sec = ms / 1000;
+    request.tv_nsec = (long)(ms % 1000) * 1000000L;
+    while (nanosleep(&request, &remaining)) {
+      if (errno != EINTR)
+        return -1;
+      request = remaining;
+    }
+#endif
+    duration -= ms;
+  }
+  return 0;
+}
+
 int main(int argc, char **argv) {
   Word budget = 0, expected = 0;
   int require_hash = 0;
-  int verify = 0;
+  int verify = 0, realtime = 0;
   int bundled = argc == 1, pack = argc == 3 && !strcmp(argv[1], "--pack");
   int inspect = 0, profiling = 0, detail = 0, i;
   const char *capture = NULL, *snapshot = NULL;
@@ -91,7 +139,7 @@ int main(int argc, char **argv) {
       "[--console stdio|uart] "
       "[--ram BYTES] [--registers WORDS] [--frames COUNT] "
       "[--expect HEX] [--budget COUNT] [--verify] "
-      "[--snapshot FILE] [--capture FILE] [--resources|--profile|--profile-pc] file.cvm\n";
+      "[--real-time] [--snapshot FILE] [--capture FILE] [--resources|--profile|--profile-pc] file.cvm\n";
   CvmProfile profile = {0};
   FILE *f;
   long n;
@@ -115,6 +163,10 @@ int main(int argc, char **argv) {
     return 0;
   }
   for (i = pack ? 2 : 1; i < argc - 1; i++) {
+    if (!strcmp(argv[i], "--real-time")) {
+      realtime = 1;
+      continue;
+    }
     if (!strcmp(argv[i], "--snapshot")) {
       if (snapshot || ++i >= argc - 1)
         return 2;
@@ -164,6 +216,10 @@ int main(int argc, char **argv) {
       fputs(usage, stderr);
       return 2;
     }
+  }
+  if (realtime && (!options.profile || verify || inspect || profiling)) {
+    fputs("--real-time requires a simulator run\n", stderr);
+    return 2;
   }
   if (snapshot && (!options.profile || verify || inspect ||
                    !strcmp(snapshot, argv[argc - 1]) ||
@@ -236,6 +292,10 @@ int main(int argc, char **argv) {
     free(image);
     return 125;
   }
+  if (realtime) {
+    sim.before_delay = pace_delay;
+    sim.live_snapshot = snapshot;
+  }
   if (verify || budget) {
     CvmState session;
     cvm_start_host(&session, &vm, image, (size_t)n, host);
@@ -283,17 +343,8 @@ int main(int argc, char **argv) {
     free(profile.pc_counts);
   } else
     err = cvm_run_host(&vm, image, (size_t)n, host);
-  if (snapshot && !err) {
-    FILE *out = fopen(snapshot, "wb");
-    if (out) {
-      int failed;
-      sim_snapshot(&sim, out);
-      failed = ferror(out);
-      if (fclose(out) || failed)
-        err = "cannot write board snapshot";
-    } else
-      err = "cannot open board snapshot";
-  }
+  if (snapshot && !err)
+    err = write_snapshot(&sim, snapshot);
   hosted_close(&sim);
   if (capture) {
     int ok = !err && sim_frame(&sim, sim.capture);
