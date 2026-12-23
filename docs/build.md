@@ -203,3 +203,8 @@ Use `ctest --test-dir build -N` to inspect the registered test list.
   Its Linux qualification script fetches seven pinned revisions automatically.
   Use it to verify component compatibility. For edits in this checkout,
   use the build above. See [component ownership](components.md).
+
+## Before submitting a change
+
+Follow the [local preflight and protected PR guide](ci.md). The local hook
+tests the exact commit, including when the editor has unsaved changes.

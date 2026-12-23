@@ -2,7 +2,7 @@
 
 ## Local checks
 
-Use a Linux checkout with the [full test dependencies](../README.md),
+Use a Linux checkout with the [full test dependencies](build.md#debian-or-ubuntu),
 including GCC, Clang, CMake, Python with Tk, Xvfb and xauth. From the
 repository root check for an existing hook manager with
 `git config --get core.hooksPath` and an executable .git/hooks/pre-push.
@@ -47,6 +47,32 @@ number. It waits for the Actions gate, stops on failure or a changed head and
 requests a merge commit pinned to that SHA. GitHub enforces protection at
 merge time. A stale branch must be updated and checked again. Never
 automatically approve arbitrary external contributions.
+
+## Diagnosing a blocked merge
+
+Open the PR Checks tab. Start with plan and the failed job rather than
+the final aggregate message. The job summary distinguishes a test
+assertion, a compiler warning promoted to an error and a runner that
+never started. Use the job log to copy the failing CTest name.
+
+After building locally, rerun a single case from the repository root.
+Replace the expression with the failing test name and escape literal
+dots. Remove the expression to run all cases again.
+
+```sh
+ctest --test-dir build --output-on-failure -R '^ci[.]gate$'
+```
+
+A local passing rerun is useful for diagnosis. The pre-push check still
+tests the whole committed tree. Fixes sitting in the editor cannot make a
+failing commit pass. If missing dependencies stop the check, install them
+and retry the push.
+
+If GitHub reports that no hosted runner acquired a job, leave a queued
+run alone. Once it finishes, retry failed jobs on the same SHA after
+capacity returns. Recheck that the head has not changed. Never retry a
+publisher blindly. Inspect the release page first. Use the manual **CVM**
+workflow on a branch for an independent full packaging rehearsal.
 
 ## Releases
 
