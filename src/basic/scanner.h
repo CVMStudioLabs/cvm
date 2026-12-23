@@ -1,7 +1,12 @@
 /** @file Private BASIC scanner routines. */
+#include <setjmp.h>
+static jmp_buf recovery;
+static int recovering, errors;
 static void fail(const char *message) {
   fprintf(stderr, "%s:%d:%d: error: %s\n", path, row, (int)(cursor - line) + 1,
           message);
+  if (recovering && ++errors < 20)
+    longjmp(recovery, 1);
   exit(1);
 }
 static void spaces(void) {

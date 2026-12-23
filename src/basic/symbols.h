@@ -12,6 +12,26 @@ static int slot(char *name) {
       return i;
   return -1;
 }
+/** Suggest one missing, extra or mistyped character. */
+static int near_name(const char *a, const char *b) {
+  while (*a && *a == *b) {
+    ++a;
+    ++b;
+  }
+  return (*a && !strcmp(a + 1, b)) || (*b && !strcmp(a, b + 1)) ||
+         (*a && *b && !strcmp(a + 1, b + 1));
+}
+static void undefined_name(const char *name) {
+  char message[192];
+  int i;
+  sprintf(message, "undefined variable '%s'", name);
+  for (i = 0; i < variables; i++)
+    if (near_name(name, names[i])) {
+      sprintf(message + strlen(message), ". Did you mean '%s'?", names[i]);
+      break;
+    }
+  fail(message);
+}
 static void bind_name(char *name, int reg, int parameter) {
   int i = slot(name);
   if (i < 0) {
