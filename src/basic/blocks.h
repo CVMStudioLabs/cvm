@@ -98,9 +98,11 @@ static int loop(char *key) {
     n = slot(name);
     if (n < 0 && strict)
       fail("declare loop variable");
-    if (n >= 0 && constant[n])
+    if (n >= 0 && (constant[n] || dimensions[n] || kinds[n]))
       fail("constant loop counter");
     v = expression(0, 0);
+    if (types[v])
+      fail("expected integer");
     bind_name(name, v, 0);
     b->index = slot(name);
     expose(b->index, 0);
