@@ -97,3 +97,13 @@ button where present. Printing a single string line needs no guest archive.
 
     bin/cvmcc -g examples/basic/blink.bas -o build/blink.cvm
     bin/cvm --target sim-pico2 build/blink.cvm
+
+## Devices
+
+I2C_READ(address,register), I2C_WRITE address,register,byte,
+UART_WRITE byte and SPI_TRANSFER(byte) require the corresponding HAL
+services. Availability varies by board. Link -lperipherals -lguest for
+TMP102_READ() (signed sixteenths of a degree Celsius, 32768 on failure),
+OLED_INIT(61) and OLED_PAGE(page,column,bytes). OLED operations return zero
+on success. The panel accepts up to 128 nonzero pixel bytes per page.
+This is raw pixel data. No text rendering is implied.

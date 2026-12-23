@@ -79,6 +79,9 @@ static int atom(int depth) {
                               : name[1] == 'd' ? REAL
                                                : FIXED);
     }
+    i = peripheral(name, args, n);
+    if (i >= 0)
+      return i;
     if (device_call(name))
       return invoke_device(device_call(name), args, n);
     i = library_call(name, args, n);
