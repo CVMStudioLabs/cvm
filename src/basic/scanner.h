@@ -1,0 +1,36 @@
+/** @file Private BASIC scanner routines. */
+static void fail(const char *message) {
+  fprintf(stderr, "%s:%d:%d: error: %s\n", path, row, (int)(cursor - line) + 1,
+          message);
+  exit(1);
+}
+static void spaces(void) {
+  while (isspace((unsigned char)*cursor))
+    ++cursor;
+}
+static int take(char c) {
+  spaces();
+  if (*cursor != c)
+    return 0;
+  ++cursor;
+  return 1;
+}
+static void need(char c) {
+  if (!take(c)) {
+    char msg[] = "expected X";
+    msg[9] = c;
+    fail(msg);
+  }
+}
+static void identifier(char *name) {
+  int n = 0;
+  spaces();
+  if (!isalpha((unsigned char)*cursor) && *cursor != '_')
+    fail("expected identifier");
+  while (isalnum((unsigned char)*cursor) || *cursor == '_') {
+    if (n == 63)
+      fail("identifier exceeds 63 characters");
+    name[n++] = (char)tolower((unsigned char)*cursor++);
+  }
+  name[n] = 0;
+}

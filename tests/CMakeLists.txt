@@ -426,6 +426,12 @@ if(UNIX AND NOT CMAKE_CROSSCOMPILING)
       "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/benchmarks/compare_numeric.py" --workload ${work} --trials 1)
   endforeach()
 
+  file(GLOB basic_cases CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/basic/*.bas")
+  foreach(source IN LISTS basic_cases)
+    get_filename_component(case "${source}" NAME_WE)
+    cvm_optional_test(python basic.program.${case} 40 "vm;basic"
+      "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/basic/check.py" "${source}")
+  endforeach()
   foreach(case debug release optimized step legacy compact location name overflow nesting trailing missing)
     cvm_optional_test(python basic.${case} 30 "vm;basic"
       "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/basic.py" ${case})

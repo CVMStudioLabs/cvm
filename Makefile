@@ -176,3 +176,4 @@ benchmark-fixed: all bin/cvmbench
 .PHONY: benchmark-numeric
 benchmark-numeric: all bin/cvmbench
 	python3 benchmarks/compare_numeric.py
+build/make/basic.o: $(wildcard src/basic/*.h)
