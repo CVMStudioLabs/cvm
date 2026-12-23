@@ -1,7 +1,7 @@
 /** @file Structured blocks lower to ordinary CVM1 branches. */
-enum Kind { IF_BLOCK, SELECT_BLOCK };
+enum Kind { IF_BLOCK, SELECT_BLOCK, FOR_BLOCK, WHILE_BLOCK, DO_BLOCK };
 typedef struct {
-  int kind, done, other, value, seen;
+  int start, again, index, step, kind, done, other, value, seen;
 } Block;
 static Block blocks[64];
 static int depth, serial;
@@ -82,6 +82,93 @@ static int decision(char *key) {
       mark(b->other);
     mark(b->done);
     --depth;
+  } else
+    return 0;
+  return 1;
+}
+/** Emit counted loops, pretests and posttests with shared exit handling. */
+static int loop(char *key) {
+  Block *b;
+  char name[64];
+  int n, v, neg;
+  if (!strcmp(key, "for")) {
+    b = begin_block(FOR_BLOCK);
+    identifier(name);
+    need('=');
+    n = slot(name);
+    if (n < 0 && strict)
+      fail("declare loop variable");
+    if (n >= 0 && constant[n])
+      fail("constant loop counter");
+    v = expression(0, 0);
+    bind_name(name, v, 0);
+    b->index = slot(name);
+    expose(b->index, 0);
+    if (!word("to"))
+      fail("expected TO");
+    b->value = expression(0, 0);
+    b->step = word("step") ? expression(0, 0) : result(IMM, 1, 0);
+    unless(b->step, b->done);
+    b->start = label_id();
+    b->again = label_id();
+    mark(b->start);
+    n = result(LOAD, result(LOCAL, 8 + b->index * 4, 0), 4);
+    neg = result(SLT, b->step, result(IMM, 0, 0));
+    v = result(AND, neg, result(SLT, n, b->value));
+    branch(JNZ, v, b->done);
+    v = result(AND, result(EQ, neg, result(IMM, 0, 0)),
+               result(SLT, b->value, n));
+    branch(JNZ, v, b->done);
+  } else if (!strcmp(key, "next")) {
+    b = require_block(FOR_BLOCK);
+    spaces();
+    if (isalpha((unsigned char)*cursor) || *cursor == '_') {
+      identifier(name);
+      if (slot(name) != b->index)
+        fail("wrong NEXT counter");
+    }
+    mark(b->again);
+    n = b->index;
+    v = result(LOAD, result(LOCAL, 8 + n * 4, 0), 4);
+    slots[n] = result(ADD, v, b->step);
+    expose(n, 0);
+    branch(JNZ,
+           result(XOR, result(SLT, slots[n], v),
+                  result(SLT, b->step, result(IMM, 0, 0))),
+           b->done);
+    jump(b->start);
+    mark(b->done);
+    --depth;
+  } else if (!strcmp(key, "while") || !strcmp(key, "do")) {
+    b = begin_block(key[0] == 'w' ? WHILE_BLOCK : DO_BLOCK);
+    b->start = label_id();
+    b->again = label_id();
+    mark(b->start);
+    if (b->kind == WHILE_BLOCK || word("while"))
+      unless(expression(0, 0), b->done);
+    else if (word("until"))
+      branch(JNZ, expression(0, 0), b->done);
+  } else if (!strcmp(key, "wend") || !strcmp(key, "loop") ||
+             (!strcmp(key, "end") && word("while"))) {
+    b = require_block(key[0] == 'l' ? DO_BLOCK : WHILE_BLOCK);
+    mark(b->again);
+    if (b->kind == DO_BLOCK && word("while"))
+      branch(JNZ, expression(0, 0), b->start);
+    else if (b->kind == DO_BLOCK && word("until"))
+      unless(expression(0, 0), b->start);
+    else
+      jump(b->start);
+    mark(b->done);
+    --depth;
+  } else if (!strcmp(key, "exit") || !strcmp(key, "continue")) {
+    n = depth;
+    while (n && blocks[n - 1].kind < FOR_BLOCK)
+      --n;
+    if (!n)
+      fail("outside loop");
+    b = &blocks[n - 1];
+    word(b->kind == FOR_BLOCK ? "for" : b->kind == DO_BLOCK ? "do" : "while");
+    jump(key[0] == 'e' ? b->done : b->again);
   } else
     return 0;
   return 1;

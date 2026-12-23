@@ -1,0 +1,8 @@
+FUNCTION main()
+x=0
+DO
+x=x+1
+LOOP UNTIL x=3
+PRINT x
+RETURN 0
+END FUNCTION
