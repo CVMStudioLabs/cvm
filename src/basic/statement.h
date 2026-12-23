@@ -91,6 +91,8 @@ static void statement(void) {
     fail("expected END FUNCTION");
   else if (!strcmp(keyword, "return")) {
     value = sub ? result(IMM, 0, 0) : expression(0, 0);
+    if (types[value] != INTEGER)
+      fail("routine must return an integer");
     emit(RET, value, 0, 0, NULL, 0);
     returned = !depth;
   } else if (!strcmp(keyword, "call")) {
@@ -177,6 +179,8 @@ static void statement(void) {
     } else if (i < 0 && !dim && !fixed && global_index(name) >= 0) {
       need('=');
       value = expression(0, 0);
+      if (types[value] != INTEGER)
+        fail("global must be an integer");
       emit(STORE, value, global_address(global_index(name)), 4, NULL, 0);
     } else {
       if (i >= 0 && (dim || fixed))

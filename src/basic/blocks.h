@@ -49,7 +49,7 @@ static int decision(char *key) {
         return 1;
     }
     b->other = label_id();
-    unless(expression(0, 0), b->other);
+    unless(condition(expression(0, 0)), b->other);
     if (!word("then"))
       fail("expected THEN");
   } else if (!strcmp(key, "select")) {
@@ -69,7 +69,7 @@ static int decision(char *key) {
     b->other = 0;
     if (!word("else")) {
       b->other = label_id();
-      unless(result(EQ, b->value, expression(0, 0)), b->other);
+      unless(equal_value(b->value, expression(0, 0)), b->other);
     }
   } else if (!strcmp(key, "end") && depth) {
     if (word("if"))
@@ -110,6 +110,8 @@ static int loop(char *key) {
       fail("expected TO");
     b->value = expression(0, 0);
     b->step = word("step") ? expression(0, 0) : result(IMM, 1, 0);
+    if (types[b->step] || types[b->value])
+      fail("expected integer loop bounds");
     unless(b->step, b->done);
     b->start = label_id();
     b->again = label_id();
@@ -147,17 +149,17 @@ static int loop(char *key) {
     b->again = label_id();
     mark(b->start);
     if (b->kind == WHILE_BLOCK || word("while"))
-      unless(expression(0, 0), b->done);
+      unless(condition(expression(0, 0)), b->done);
     else if (word("until"))
-      branch(JNZ, expression(0, 0), b->done);
+      branch(JNZ, condition(expression(0, 0)), b->done);
   } else if (!strcmp(key, "wend") || !strcmp(key, "loop") ||
              (!strcmp(key, "end") && word("while"))) {
     b = require_block(key[0] == 'l' ? DO_BLOCK : WHILE_BLOCK);
     mark(b->again);
     if (b->kind == DO_BLOCK && word("while"))
-      branch(JNZ, expression(0, 0), b->start);
+      branch(JNZ, condition(expression(0, 0)), b->start);
     else if (b->kind == DO_BLOCK && word("until"))
-      unless(expression(0, 0), b->start);
+      unless(condition(expression(0, 0)), b->start);
     else
       jump(b->start);
     mark(b->done);

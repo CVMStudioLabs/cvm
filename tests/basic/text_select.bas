@@ -1,0 +1,4 @@
+SELECT CASE "a"+"b"
+CASE "ab"
+PRINT 1
+END SELECT

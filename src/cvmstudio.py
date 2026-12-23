@@ -106,15 +106,21 @@ def main():
         root.update()
         try:
             with tempfile.TemporaryDirectory(prefix='Studio SDK test ') as folder:
-                for name, expected in [('desktop', 'Hello'), ('thermometer', '-5.0625 C'),
-                                       ('weather', 'sensor unavailable')]:
+                checks = [('desktop', 'Hello'), ('thermometer', '-5.0625 C'),
+                          ('weather', 'sensor unavailable')]
+                if CAPABILITIES.get('structured_basic'):
+                    if not any(page.name == 'basic.md' for page in manuals()):
+                        parser.error('Missing BASIC manual')
+                    checks.extend([('basic-desktop', 'Sum of squares = 55'),
+                                   ('basic-blink', 'LED on'), ('basic', '42')])
+                for name, expected in checks:
                     session = Session(create(name, Path(folder)/name))
                     if (session.execute('run') != 'Guest exit 0' or expected not in session.console
                             or not manuals()):
                         parser.error(session.build + session.runtime + ' SDK self-test failed')
-                    if name == 'thermometer':
+                    if name in ('thermometer', 'basic-desktop', 'basic-blink'):
                         if session.execute('debug', debug) != 'Debugger exit 0' or expected not in session.console:
-                            parser.error('Thermometer debugger self-test failed')
+                            parser.error(name + ' debugger self-test failed')
         finally:
             root.destroy()
         return

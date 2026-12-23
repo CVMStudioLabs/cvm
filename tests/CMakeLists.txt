@@ -426,6 +426,12 @@ if(UNIX AND NOT CMAKE_CROSSCOMPILING)
       "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/benchmarks/compare_numeric.py" --workload ${work} --trials 1)
   endforeach()
 
+  foreach(op add sub mul div mod lt le gt ge eq ne and or xor)
+    foreach(pair RANGE 0 17)
+      cvm_optional_test(python basic.word.${op}.${pair} 40 "vm;basic"
+        "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/basic/operators.py" ${op} ${pair})
+    endforeach()
+  endforeach()
   file(GLOB basic_cases CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/basic/*.bas")
   foreach(source IN LISTS basic_cases)
     get_filename_component(case "${source}" NAME_WE)

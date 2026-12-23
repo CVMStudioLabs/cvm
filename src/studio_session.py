@@ -36,6 +36,9 @@ EXAMPLES = {
 
 if '.bas' in SOURCES and (SDK/'examples/basic/project.json').is_file():
     EXAMPLES['basic'] = ('BASIC and C functions', 'basic/project.json')
+    if (SDK/'examples/basic/blink.bas').is_file():
+        EXAMPLES['basic-blink'] = ('BASIC Blink', 'basic/blink.bas')
+        EXAMPLES['basic-desktop'] = ('BASIC tables', 'basic/tables.bas')
 
 
 def save_json(path, data):
@@ -118,7 +121,7 @@ def create(name, folder):
     if name in ('weather', 'thermometer'):
         data = json.loads(source.with_suffix('.json').read_text(encoding='utf-8'))
         shutil.copyfile(source.with_suffix('.trace'), folder/(name + '.trace'))
-    elif name == 'desktop':
+    elif name in ('desktop', 'basic-desktop'):
         data.update(board='vm', build_type='Debug', build=dict(flags=['-Wall']))
     elif name == 'counter':
         data['build'] = dict(sources=['counter.c'], headers=['counter.h'])
@@ -130,7 +133,8 @@ def create(name, folder):
             data['oled_address'] = 0x3d
         data.update(devices={name: item['version']}, requires=item['requires'])
     else:
-        data['requires'] = {'blink': ['CVM_GPIO_TOGGLE', 'CVM_DELAY_MS'],
+        data['requires'] = {'basic-blink': ['CVM_GPIO_TOGGLE', 'CVM_DELAY_MS'],
+                            'blink': ['CVM_GPIO_TOGGLE', 'CVM_DELAY_MS'],
                             'timer': ['CVM_MILLIS', 'CVM_DELAY_MS'],
                             'events': ['CVM_EVENT_POLL'],
                             'led': ['CVM_GPIO_TOGGLE']}.get(name, [])

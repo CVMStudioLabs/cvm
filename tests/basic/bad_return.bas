@@ -1,0 +1,3 @@
+FUNCTION f()
+RETURN "dangling"
+END FUNCTION

@@ -2,7 +2,7 @@
 
 **Download only [CVMStudioLabs/cvm](https://github.com/CVMStudioLabs/cvm).**
 The default branch contains matching sources for Studio, the C compiler,
-experimental integer BASIC compiler, linker, VM, debugger, simulator,
+structured BASIC compiler, linker, VM, debugger, simulator,
 guest libraries, starter projects and offline manuals. The desktop build needs no submodules,
 board, external SDK or separate component checkouts. For the separate
 firmware build see [Pico 2 dependencies](pico2.md#cross-build).
