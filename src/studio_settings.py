@@ -382,8 +382,11 @@ class Wizard(tk.Toplevel):
             options = defaults()
         except (ValueError, OSError):
             options = {}
-        self.name = tk.StringVar(value='MyProject')
+        self.name = tk.StringVar()
         self.location = tk.StringVar(value=str(project_directory(app.prefs['project_directory'])))
+        self.suggested = ''
+        self.suggest_name()
+        self.location.trace_add('write', self.suggest_name)
         self.target = tk.StringVar(value=next((key for key, board in TARGETS.items()
                                               if board == options.get('board')), 'Desktop VM'))
         self.mode = tk.StringVar(value=options.get('build_type', 'Debug'))
@@ -478,6 +481,23 @@ class Wizard(tk.Toplevel):
             self.hint.configure(text="Build offline. Run and Debug use USB and the resident monitor. "
                                      "Blink LED needs only the Pico 2. Connect any other required devices first.")
 
+    def suggest_name(self, *args):
+        """Change only the untouched default when the parent folder changes."""
+        from studio_workspace import project_directory
+        if self.name.get() != self.suggested:
+            return
+        try:
+            parent = project_directory(self.location.get())
+            candidate = 'MyProject'
+            suffix = 2
+            while (parent / candidate).exists() or (parent / candidate).is_symlink():
+                candidate = 'MyProject%d' % suffix
+                suffix += 1
+        except (OSError, ValueError):
+            return  # The user may be midway through entering a path.
+        self.suggested = candidate
+        self.name.set(candidate)
+
     def browse(self):
         path = filedialog.askdirectory(parent=self, initialdir=self.location.get())
         if path:
@@ -492,7 +512,8 @@ class Wizard(tk.Toplevel):
             require(name and name not in ('.', '..') and '/' not in name and '\\' not in name
                     and Path(name).name == name, 'Enter a project name without directories.')
             folder = project_directory(self.location.get())/name
-            require(not folder.exists(), 'Choose a new project directory')
+            require(not folder.exists() and not folder.is_symlink(),
+                    '%s already exists. Change Project name or Location.' % folder)
             sources = None
             if self.language.get() == 'BASIC' and kind not in ('Copy an example', 'Import existing files'):
                 from studio_basic import starters

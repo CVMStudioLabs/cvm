@@ -40,6 +40,8 @@ class Desktop(FileCommands):
         self.root = root
         self.last_source = None
         self.session = self.job = None
+        self.after_debug = None
+        self.completed_debug = False
         self.usb_port = self.usb_serial = None
         self.editors = []
         self.messages = queue.Queue(maxsize=256)
@@ -280,10 +282,10 @@ class Desktop(FileCommands):
         command(source, 'Search and replace…', self.replace_dialog, primary+'H')
         command(source, 'Go to line…', self.goto, primary+'G')
         source.add_separator()
-        command(project, 'New project…', lambda: Wizard(self) if not self.job else None)
+        command(project, 'New project…', lambda: self.change_project(lambda: Wizard(self)))
         command(project, 'Open project…', self.open_project, primary+'Shift+O')
         self.recent_projects = submenu(project, 'Open recent project')
-        command(project, 'Close project', self.close_project)
+        command(project, 'Close project', lambda: self.change_project(self.close_project))
         project.add_separator()
         command(build, 'Check buffers', lambda: self.code.request())
         build.add_separator()
@@ -729,7 +731,20 @@ class Desktop(FileCommands):
                 t.focus_set()
         return 'break'
 
+    def change_project(self, action):
+        """Wait for the debugger worker to release the old project before switching."""
+        if not self.job:
+            action()
+        elif self.completed_debug and self.ready and not self.closing:
+            self.after_debug = action
+            self.stop()
+        else:
+            self.status.set('Stop the active session first')
+
     def open_project(self):
+        self.change_project(self.choose_project)
+
+    def choose_project(self):
         folder = workspace.project_directory(self.prefs['project_directory'])
         name = filedialog.askopenfilename(initialdir=folder if folder.is_dir() else Path.home(),
                                           filetypes=[('CVM project', '*.json')])
@@ -820,8 +835,8 @@ class Desktop(FileCommands):
             forget.add_separator()
         for item in self.paths:
             label = str(item) + ('' if item.is_file() else ' (missing)')
-            self.recent_projects.add_command(label=label, command=lambda p=item: self.open_recent(p))
-            self.recent.add_command(label=label, command=lambda p=item: self.open_recent(p))
+            self.recent_projects.add_command(label=label, command=lambda p=item: self.change_project(lambda: self.open_recent(p)))
+            self.recent.add_command(label=label, command=lambda p=item: self.change_project(lambda: self.open_recent(p)))
             forget.add_command(label=str(item), command=lambda p=item: self.forget_recent(p))
         if self.paths or self.file_paths:
             self.recent.add_separator()
@@ -1367,6 +1382,9 @@ class Desktop(FileCommands):
                 break
             if key == 'done':
                 self.finish(value)
+                action, self.after_debug = self.after_debug, None
+                if action and not self.closing:
+                    action()
                 if self.closing:
                     self.closing = False
                     if self.confirm() and self.instruments.confirm_exit():
@@ -1441,6 +1459,7 @@ class Desktop(FileCommands):
             elif key == 'ready' and not self.job.cancelled.is_set():
                 self.ready = True
                 self.paused = value == 'paused'
+                self.completed_debug = value == 'halted' and self.exit_status == 0
                 if value == 'halted':
                     self.clear_marks()
                 if self.inspector.running and self.inspector.expired and value == 'paused':
@@ -1500,6 +1519,7 @@ class Desktop(FileCommands):
             self.status.set('Saved breakpoints inactive this session: ' + ', '.join(rejected))
 
     def finish(self, status):
+        self.completed_debug = False
         self.explorer.inventory()
         self.inspector.pause()
         self.live = False
