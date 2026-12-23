@@ -1,0 +1,69 @@
+"""Exercise the BASIC workflows through the Tk controls in a clean home."""
+import os
+from pathlib import Path
+import sys
+import tempfile
+import time
+import tkinter as tk
+from unittest.mock import patch
+
+sys.path.insert(0, sys.argv[1])
+home = tempfile.TemporaryDirectory()
+os.environ.update(HOME=home.name, XDG_CONFIG_HOME=home.name)
+from studio_desktop import Desktop
+from studio_settings import Wizard, Settings
+
+root = tk.Tk()
+app = Desktop(root)
+root.update()
+
+
+def wait(predicate):
+    deadline = time.monotonic() + 10
+    while not predicate():
+        root.update()
+        time.sleep(.01)
+        assert time.monotonic() < deadline, app.status.get()
+    root.update()
+
+
+def project(name, target='Desktop VM', template='Single-file application'):
+    wizard = Wizard(app)
+    wizard.name.set(name)
+    wizard.language.set('BASIC')
+    wizard.target.set(target)
+    wizard.template.set(template)
+    wizard.choose()
+    root.update()
+
+
+def edit(source):
+    app.editors[0].text.replace('1.0', 'end-1c', source)
+    root.update()
+
+
+def run(expected):
+    app.start('run')
+    wait(lambda: not app.job)
+    assert app.session.console.strip() == expected, (app.session.build, app.session.runtime)
+
+
+for target, source, expected in [('Desktop VM', 'PRINT SQRT(9)', '3'),
+                                 ('Pico 2 (Simulator)', 'PRINT 42', '42')]:
+    if target == 'Desktop VM':
+        import subprocess
+        if subprocess.check_output([Path(sys.argv[1])/'cvm', '--float-support']).strip() != b'enabled':
+            source, expected = 'PRINT 3', '3'
+    project(target, target)
+    edit(source)
+    run(expected)
+    settings = Settings(app)
+    original = app.session.plan.libraries
+    assert settings.entries('libraries') == original
+    settings.add_fixed()
+    settings.apply()
+    assert app.session.plan.libraries == original
+    run(expected)
+    app.close_project()
+
+root.destroy()
