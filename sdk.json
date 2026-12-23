@@ -6,5 +6,6 @@
   "images": ["CVM1", "CVM2"],
   "debug_map": "CVMD1",
   "remote": "DBG1",
+  "structured_basic": 1,
   "languages": ["c", "basic"]
 }

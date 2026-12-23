@@ -266,7 +266,7 @@ def build_plan(base, config, options):
             if key != 'budget':
                 options.extend(['--' + key, str(n)])
     libraries = build.get('libraries', ['guest'] if config['board'] == 'vm' else ['peripherals'])
-    if any(path.suffix == ".bas" for path in sources):
+    if CAPABILITIES.get("structured_basic") and any(path.suffix == ".bas" for path in sources):
         if config["board"] == "sim-pico2":
             flags.append("--basic-pico2")
         if "libraries" not in build:

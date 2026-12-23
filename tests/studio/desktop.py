@@ -376,6 +376,20 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     assert app.editors[0].buf.text == '/* recovered */' and app.editors[0].buf.dirty
     with patch('studio_desktop.messagebox.askyesnocancel', return_value=False):
         app.close_files()
+    for target, kind, expected in [('Desktop VM', 'Multi-file application', '42'),
+                                   ('Pico 2 (Simulator)', 'Blink LED', 'LED on')]:
+        wizard = Wizard(app)
+        wizard.name.set('Basic ' + kind)
+        wizard.target.set(target)
+        wizard.language.set('BASIC')
+        wizard.template.set(kind)
+        wizard.choose()
+        root.update()
+        assert app.editors[0].buf.path.suffix == '.bas'
+        assert app.editors[0].text.tag_ranges('keyword')
+        run('run')
+        assert expected in app.session.console, app.session.build
+        app.close_files()
     wizard = Wizard(app)
     root.update()
     assert Path(wizard.location.get()) == projects

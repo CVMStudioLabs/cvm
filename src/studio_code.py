@@ -196,6 +196,10 @@ class Code:
             prefix = re.search(r'\w*$', text.get('insert linestart', 'insert'))[0]
             names = {name for b in self.app.session.buffers or self.app.session.documents for name in IDENT.findall(b.text)
                      if name.startswith(prefix) and name != prefix}
+            if self.app.editors[self.app.session.active].buf.path.suffix == '.bas':
+                from studio_basic import KEYWORDS
+                names.update(word for word in KEYWORDS if word.startswith(prefix.upper())
+                             and word != prefix.upper())
             popup = tk.Menu(text, tearoff=False)
             for name in sorted(names)[:30]:
                 popup.add_command(label=name, command=lambda n=name: text.insert('insert', n[len(prefix):]))
