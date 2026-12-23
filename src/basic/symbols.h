@@ -1,4 +1,5 @@
 /** @file Private BASIC symbols routines. */
+static int strict, constant[LIMIT];
 static int slots[LIMIT], ids[LIMIT], next_id;
 static int slot(char *name) {
   int i;
@@ -14,6 +15,7 @@ static void bind_name(char *name, int reg, int parameter) {
       fail("too many variables");
     i = variables++;
     ids[i] = 0;
+    constant[i] = 0;
     strcpy(names[i], name);
   } else if (parameter)
     fail("duplicate parameter");

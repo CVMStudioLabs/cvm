@@ -9,8 +9,12 @@ static int atom(int depth) {
     need(')');
     return i;
   }
-  if (take('-')) {
+  if (word("not")) {
     i = expression(3, depth + 1);
+    return result(EQ, i, result(IMM, 0, 0));
+  }
+  if (take('-')) {
+    i = expression(7, depth + 1);
     return result(SUB, result(IMM, 0, 0), i);
   }
   if (isdigit((unsigned char)*cursor)) {
@@ -38,39 +42,60 @@ static int atom(int depth) {
   i = slot(name);
   if (i < 0)
     fail("undefined variable");
-  return slots[i];
+  return result(LOAD, result(LOCAL, 8 + i * 4, 0), 4);
 }
 static int expression(int precedence, int depth) {
-  int a, b, op, rank;
+  int a, b, op, rank, swap;
+  char *save;
   if (depth > 64)
     fail("expression too deep");
   a = atom(depth);
   for (;;) {
-    spaces();
-    switch (*cursor) {
-    case '+':
+    save = cursor;
+    swap = 0;
+    rank = 4;
+    if (word("or")) {
+      op = OR;
+      rank = 1;
+    } else if (word("xor")) {
+      op = XOR;
+      rank = 2;
+    } else if (word("and")) {
+      op = AND;
+      rank = 3;
+    } else if (take('='))
+      op = EQ;
+    else if (take('<'))
+      op = take('>') ? NE : take('=') ? SLE : SLT;
+    else if (take('>')) {
+      swap = 1;
+      op = take('=') ? SLE : SLT;
+    } else if (take('+')) {
       op = ADD;
-      rank = 1;
-      break;
-    case '-':
+      rank = 5;
+    } else if (take('-')) {
       op = SUB;
-      rank = 1;
-      break;
-    case '*':
+      rank = 5;
+    } else if (take('*')) {
       op = MUL;
-      rank = 2;
-      break;
-    case '/':
+      rank = 6;
+    } else if (take('/')) {
       op = SDIV;
-      rank = 2;
-      break;
-    default:
+      rank = 6;
+    } else if (word("mod")) {
+      op = SREM;
+      rank = 6;
+    } else
+      return a;
+    if (rank <= precedence) {
+      cursor = save;
       return a;
     }
-    if (rank <= precedence)
-      return a;
-    ++cursor;
     b = expression(rank, depth + 1);
-    a = result(op, a, b);
+    if (rank < 4) {
+      a = result(NE, a, result(IMM, 0, 0));
+      b = result(NE, b, result(IMM, 0, 0));
+    }
+    a = swap ? result(op, b, a) : result(op, a, b);
   }
 }

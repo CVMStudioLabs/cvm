@@ -1,0 +1,5 @@
+FUNCTION main()
+CONST pi=3
+pi=4
+RETURN 0
+END FUNCTION

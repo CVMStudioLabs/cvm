@@ -35,10 +35,8 @@ static int result(int op, Word b, Word c) {
 static void expose(int index, int parameter) {
   char record[128];
   int offset, address;
-  if (!debug)
-    return;
   offset = 8 + index * 4; /* Keep the first word for PRINT. */
-  if (!ids[index]) {
+  if (debug && !ids[index]) {
     ids[index] = ++next_id;
     sprintf(record, "V %d %c 1 %d %s", offset, parameter ? 'p' : 'l',
             ids[index], names[index]);
@@ -47,8 +45,9 @@ static void expose(int index, int parameter) {
       sprintf(record, "A %d %d", ids[index], index);
       emit(DEBUG_RECORD, 0, 0, 0, record, 0);
     }
-    entry->c = offset;
   }
+  if (entry->c < (Word)offset)
+    entry->c = offset;
   address = result(LOCAL, offset, 0);
   emit(STORE, slots[index], address, 4, NULL, 0);
 }
