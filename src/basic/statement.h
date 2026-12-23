@@ -11,7 +11,9 @@ static void statement(void) {
   col = (int)(cursor - line) + 1;
   if (!strcmp(keyword, "rem"))
     return;
-  if (!entry) {
+  if (!entry && !strcmp(keyword, "option") && word("explicit"))
+    strict = 1;
+  else if (!entry) {
     if (strcmp(keyword, "function"))
       fail("expected FUNCTION");
     identifier(name);
@@ -49,13 +51,7 @@ static void statement(void) {
     ++functions;
   } else if (returned)
     fail("expected END FUNCTION");
-  else if (!strcmp(keyword, "let")) {
-    identifier(name);
-    need('=');
-    value = expression(0, 0);
-    bind_name(name, value, 0);
-    expose(slot(name), 0);
-  } else if (!strcmp(keyword, "return")) {
+  else if (!strcmp(keyword, "return")) {
     value = expression(0, 0);
     emit(RET, value, 0, 0, NULL, 0);
     returned = 1;
@@ -69,8 +65,33 @@ static void statement(void) {
     args[1] = result(LOCAL, 4, 0);
     emit(STORE, value, args[1], 4, NULL, 0);
     call("printf", col, args, 2);
-  } else
-    fail("expected LET, PRINT, RETURN or END FUNCTION");
+  } else {
+    int dim = !strcmp(keyword, "dim"), fixed = !strcmp(keyword, "const"), i;
+    if (dim || fixed || !strcmp(keyword, "let"))
+      identifier(name);
+    else
+      strcpy(name, keyword);
+    i = slot(name);
+    if (i >= 0 && (dim || fixed))
+      fail("duplicate declaration");
+    if (i >= 0 && constant[i])
+      fail("cannot assign constant");
+    if (i < 0 && strict && !dim && !fixed)
+      fail("declare variable with DIM");
+    if (dim && word("as") && !word("integer"))
+      fail("expected INTEGER");
+    if (dim && !take('='))
+      value = result(IMM, 0, 0);
+    else {
+      if (!dim)
+        need('=');
+      value = expression(0, 0);
+    }
+    bind_name(name, value, 0);
+    i = slot(name);
+    constant[i] = fixed;
+    expose(i, 0);
+  }
   spaces();
   if (*cursor && *cursor != '\'')
     fail("unexpected text");

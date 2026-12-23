@@ -34,3 +34,16 @@ static void identifier(char *name) {
   }
   name[n] = 0;
 }
+/** Consume a whole keyword, preserving the cursor on mismatch. */
+static int word(const char *text) {
+  char *p;
+  spaces();
+  p = cursor;
+  while (*text)
+    if (tolower((unsigned char)*p++) != *text++)
+      return 0;
+  if (isalnum((unsigned char)*p) || *p == '_')
+    return 0;
+  cursor = p;
+  return 1;
+}
