@@ -107,3 +107,17 @@ TMP102_READ() (signed sixteenths of a degree Celsius, 32768 on failure),
 OLED_INIT(61) and OLED_PAGE(page,column,bytes). OLED operations return zero
 on success. The panel accepts up to 128 nonzero pixel bytes per page.
 This is raw pixel data. No text rendering is implied.
+
+## Pico 2 checks
+
+Studio applies --basic-pico2 on Pico 2 BASIC projects. This rejects
+a single function exceeding 2048 registers or consuming the entire
+131072-byte guest RAM. It cannot predict recursion, total data or combined
+call depth. Exercise the image with realistic limits before deployment.
+
+    bin/cvm --target sim-pico2 --ram 131072 --registers 2048 --frames 256 build/blink.cvm
+    bin/cvmctl --port /dev/ttyACM1 try build/blink.cvm
+
+Replace the example port with your board's port. The try command runs
+in RAM and leaves installed applications alone. Expect LED on, LED off,
+LED on, LED off and result zero.

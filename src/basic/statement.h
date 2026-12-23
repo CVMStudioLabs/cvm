@@ -15,9 +15,13 @@ static void finish(void) {
       emit(DEBUG_RECORD, 0, 0, 0, record, 0);
     }
   }
+  if (pico_limit && entry->c >= 131072u)
+    fail("BASIC frame exceeds Pico 2 RAM");
   entry->a = registers;
   if (level)
     cvm_ir_optimize(entry, registers, compact);
+  if (pico_limit && entry->a > 2048u)
+    fail("BASIC function exceeds Pico 2 register budget");
   entry = NULL;
   ++functions;
 

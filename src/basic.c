@@ -12,7 +12,7 @@
 
 #define LIMIT 128
 static char line[4096], *cursor, *path;
-static int row, debug, compact = 1, level = -1, sites = 1;
+static int pico_limit, row, debug, compact = 1, level = -1, sites = 1;
 static Record *first, **tail = &first, *entry;
 static int registers, variables, returned, functions;
 static char names[LIMIT][64];
@@ -39,7 +39,9 @@ int main(int argc, char **argv) {
   if (version_requested(argc, argv))
     return 0;
   for (i = 1; i < argc - 1; ++i) {
-    if (!strcmp(argv[i], "-g"))
+    if (!strcmp(argv[i], "--basic-pico2"))
+      pico_limit = 1;
+    else if (!strcmp(argv[i], "-g"))
       debug = 1;
     else if (!strcmp(argv[i], "-fno-link-locations"))
       sites = 0;
@@ -52,7 +54,8 @@ int main(int argc, char **argv) {
       break;
   }
   if (i != argc - 1 || (debug && level > 1)) {
-    fputs("usage: cvmbasic [-g] [-O0|-O1|-O2] [-mcvm1|-mcvm2] file.bas\n",
+    fputs("usage: cvmbasic [--basic-pico2] [-g] [-O0|-O1|-O2] [-mcvm1|-mcvm2] "
+          "file.bas\n",
           stderr);
     return 1;
   }

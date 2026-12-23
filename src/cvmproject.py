@@ -266,6 +266,11 @@ def build_plan(base, config, options):
             if key != 'budget':
                 options.extend(['--' + key, str(n)])
     libraries = build.get('libraries', ['guest'] if config['board'] == 'vm' else ['peripherals'])
+    if any(path.suffix == ".bas" for path in sources):
+        if config["board"] == "sim-pico2":
+            flags.append("--basic-pico2")
+        if "libraries" not in build:
+            libraries = (["peripherals"] if config["board"] != "vm" else []) + ["fixed", "m", "guest"]
     require(all(re.fullmatch('[A-Za-z0-9_]+', lib) for lib in libraries),
             'invalid library name')
     return Project(sources, headers, flags, libraries, options, list(config['devices']), build_type,
