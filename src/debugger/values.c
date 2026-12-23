@@ -1,6 +1,6 @@
 #include "values.h"
-#include "source.h"
 #include "../fp_bits.h"
+#include "source.h"
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -197,7 +197,13 @@ static void print_type(DType *t, int depth) {
       fprintf(stderr, "[%lu]",
               (unsigned long)(t->base && t->base->size ? t->size / t->base->size
                                                        : 0));
-  } else if (t->kind == 's')
+  } else if (t->kind == 't')
+    fputs("STRING", stderr);
+  else if (t->kind == 'q')
+    fputs("FIXED", stderr);
+  else if (t->kind == 'r')
+    fputs("DOUBLE", stderr);
+  else if (t->kind == 's')
     fputs("record", stderr);
   else if (t->kind == 'd')
     fputs(t->size == 4 ? "float" : "double", stderr);
@@ -244,11 +250,15 @@ int value_set_real(View *v, DValue *x, const char *text) {
   char *end;
   double d;
   float f;
-  if (!fp_supported() || !value_read(v, x)) return 0;
+  if (!fp_supported() || !value_read(v, x))
+    return 0;
   d = strtod(text, &end);
-  if (end == text || d > DBL_MAX || d < -DBL_MAX || d != d) return 0;
-  while (isspace((unsigned char)*end)) end++;
-  if (*end) return 0;
+  if (end == text || d > DBL_MAX || d < -DBL_MAX || d != d)
+    return 0;
+  while (isspace((unsigned char)*end))
+    end++;
+  if (*end)
+    return 0;
   if (x->type->size == 4 && d <= FLT_MAX && d >= -FLT_MAX) {
     f = (float)d;
     fp_bytes(v->state->vm->memory + x->address, &f, 4);
@@ -257,6 +267,34 @@ int value_set_real(View *v, DValue *x, const char *text) {
   else
     return 0;
   return value_read(v, x);
+}
+
+/** Resolve BASIC scalar values without following addresses outside guest RAM.
+ */
+static void basic_text(View *v, DValue x, char *out) {
+  Word addr = x.value, size = v->state->vm->memory_size;
+  int n = 0;
+  if (x.type->kind == 'q') {
+    double number = addr >> 31 ? -(double)(0u - addr) : (double)addr;
+    sprintf(out, "%.10g", number / 65536.0);
+  } else if (x.type->kind == 'r') {
+    DType real = {'d', 8, 0, 0, 0, NULL, NULL, NULL};
+    x.type = &real;
+    x.address = addr;
+    real_text(v, x, out);
+  } else if (!addr || addr >= size)
+    strcpy(out, "<unavailable>");
+  else {
+    out[n++] = '"';
+    while (n < 60 && addr < size) {
+      int ch = v->state->vm->memory[addr++];
+      if (!ch)
+        break;
+      out[n++] = (char)(isprint(ch) ? ch : '?');
+    }
+    out[n++] = '"';
+    out[n] = 0;
+  }
 }
 
 static void show(View *v, DValue x, int depth, int *budget) {
@@ -290,6 +328,10 @@ static void show(View *v, DValue x, int depth, int *budget) {
         fputs(*budget > 0 ? ", " : ", ...", stderr);
     }
     fputc('}', stderr);
+  } else if (strchr("tqr", t->kind)) {
+    char text[64];
+    basic_text(v, x, text);
+    fputs(text, stderr);
   } else if (t->kind == 'd') {
     char text[64];
     real_text(v, x, text);
@@ -337,6 +379,8 @@ void values_preview(View *v, void (*row)(void *, const char *), void *context) {
       strcpy(text, "<unavailable>");
     else if (strchr("sa", x.type->kind))
       sprintf(text, "@0x%08lx", (unsigned long)x.address);
+    else if (strchr("tqr", x.type->kind))
+      basic_text(v, x, text);
     else if (x.type->kind == 'd')
       real_text(v, x, text);
     else if (x.type->kind == 'p')

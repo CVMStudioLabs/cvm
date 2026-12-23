@@ -46,8 +46,16 @@ static void expose(int index, int parameter) {
     offsets[index] = reserve(4);
   offset = offsets[index];
   if (debug && !ids[index]) {
+    static int next_type = 4;
+    int j, type = kinds[index] + 1, size = 4;
+    for (j = dimensions[index] - 1; j >= 0; j--) {
+      size *= extent[index][j];
+      sprintf(record, "T %d a %d 0 %d", ++next_type, size, type);
+      type = next_type;
+      emit(DEBUG_RECORD, 0, 0, 0, record, 0);
+    }
     ids[index] = ++next_id;
-    sprintf(record, "V %d %c 1 %d %s", offset, parameter ? 'p' : 'l',
+    sprintf(record, "V %d %c %d %d %s", offset, parameter ? 'p' : 'l', type,
             ids[index], names[index]);
     emit(DEBUG_RECORD, 0, 0, 0, record, 0);
     if (parameter) {
@@ -57,6 +65,8 @@ static void expose(int index, int parameter) {
   }
   if (entry->c < (Word)offset)
     entry->c = offset;
+  if (dimensions[index])
+    return;
   address = result(LOCAL, offset, 0);
   emit(STORE, slots[index], address, 4, NULL, 0);
 }

@@ -24,3 +24,12 @@ with tempfile.TemporaryDirectory() as tmp:
             assert run.returncode and "index out of bounds" in run.stdout, run
             continue
         assert not run.returncode and run.stdout == src.with_suffix('.txt').read_text(), run
+        if src.stem == 'inspect' and flag == '-g':
+            commands = ('break inspect.bas:5\nc\nlocals\np ARR(1,0)\np msg$\n'
+                        'p N MOD 3 = 1 AND n <> 0\np arr(3,0)\n'
+                        'watch ARR(1,0)\ninfo watches\nq\n')
+            debug = subprocess.run([tools/'cvmdbg', image], cwd=tmp, input=commands,
+                                   text=True, capture_output=True, check=True, timeout=5)
+            for item in ['arr = {{0, 0}, {42, 0}', 'msg = "Hello"', '> 42', '> "Hello"',
+                         '> 1', 'invalid expression', '#1 w address']:
+                assert item in debug.stderr, debug

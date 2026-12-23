@@ -59,7 +59,7 @@ build/make/replay.o: $(SIM_DIR)/replay.c $(SIM_DIR)/sim.h $(SIM_HEADERS) $(HAL_H
 build/make/sim.o: $(SIM_DIR)/sim.c $(SIM_DIR)/streams.h $(SIM_DIR)/sim.h $(SIM_HEADERS) $(HAL_HEADERS) | build/make
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Isrc -std=c89 -pedantic-errors -c $< -o $@
 
-build/make/expr.o: src/debugger/expr.c src/debugger/expr.h src/debugger/values.h src/alu.h src/promote.h | build/make
+build/make/expr.o: src/debugger/expr.c src/debugger/expr.h src/debugger/source.h src/debugger/values.h src/alu.h src/promote.h | build/make
 	$(CC) $(CPPFLAGS) $(CFLAGS) -std=c89 -pedantic-errors -c $< -o $@
 build/make/screen.o: src/debugger/screen.c src/debugger/screen.h src/debugger/values.h src/debugger/source.h | build/make
 	$(CC) $(CPPFLAGS) $(CFLAGS) -std=c89 -pedantic-errors -c $< -o $@

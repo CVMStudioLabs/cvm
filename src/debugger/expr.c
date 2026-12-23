@@ -1,6 +1,7 @@
 #include "expr.h"
 #include "../alu.h"
 #include "../promote.h"
+#include "source.h"
 #include <ctype.h>
 #include <errno.h>
 #include <stdlib.h>
@@ -10,7 +11,7 @@
 typedef struct {
   const char *p;
   View *v;
-  int used, skip;
+  int used, skip, basic, assign;
 } Parser;
 static DType temp[128];
 static DType integer = {'i', 4, 0, 0, 0, NULL, NULL, NULL};
@@ -36,8 +37,11 @@ static int ident(Parser *p, char *name) {
   while (isalnum((unsigned char)*p->p) || *p->p == '_') {
     if (i >= 255)
       return 0;
-    name[i++] = *p->p++;
+    name[i++] = p->basic ? (char)tolower((unsigned char)*p->p) : *p->p;
+    ++p->p;
   }
+  if (p->basic && *p->p == '$')
+    ++p->p;
   name[i] = 0;
   return 1;
 }
@@ -65,6 +69,13 @@ static int load(Parser *p, DValue *x, Word address, DType *type) {
   }
   return value_read(p->v, x);
 }
+/** Match a whole BASIC operator with case-insensitive spelling. */
+static int basic_word(const char *s, const char *word) {
+  while (*word)
+    if (tolower((unsigned char)*s++) != *word++)
+      return 0;
+  return !isalnum((unsigned char)*s) && *s != '_';
+}
 static int atom(Parser *p, DValue *x) {
   char name[256], op;
   DType *t;
@@ -72,6 +83,15 @@ static int atom(Parser *p, DValue *x) {
   op = *p->p;
   x->address = 0;
   x->type = &integer;
+  if (p->basic && basic_word(p->p, "not")) {
+    p->p += 3;
+    if (!parse(p, 6, x) || !scalar(x))
+      return 0;
+    x->address = 0;
+    x->value = !x->value;
+    x->type = &integer;
+    return 1;
+  }
   if (take(p, "(")) {
     const char *save = p->p;
     int uns = take(p, "unsigned");
@@ -122,7 +142,7 @@ static int atom(Parser *p, DValue *x) {
     char *end;
     unsigned long n;
     errno = 0;
-    n = strtoul(p->p, &end, 0);
+    n = strtoul(p->p, &end, p->basic ? 10 : 0);
     if (errno || n > 4294967295UL)
       return 0;
     p->p = end;
@@ -133,7 +153,21 @@ static int atom(Parser *p, DValue *x) {
     return 0;
   for (;;) {
     t = x->type;
-    if (take(p, "[")) {
+    if (p->basic && t->kind == 'a' && take(p, "(")) {
+      do {
+        DValue idx;
+        Word addr = x->address;
+        t = x->type;
+        if (t->kind != 'a' || !t->base || !t->base->size ||
+            !parse(p, 1, &idx) || !scalar(&idx) ||
+            idx.value >= t->size / t->base->size ||
+            idx.value > ((Word)-1 - addr) / t->base->size ||
+            !load(p, x, addr + idx.value * t->base->size, t->base))
+          return 0;
+      } while (take(p, ","));
+      if (!take(p, ")"))
+        return 0;
+    } else if (take(p, "[")) {
       DValue idx;
       Word addr = t->kind == 'a' ? x->address : x->value;
       if ((t->kind != 'p' && t->kind != 'a') || !t->base || !t->base->size ||
@@ -175,6 +209,9 @@ static const Operator ops[] = {
     {"<", 7, SLT},   {">", 7, SLT},   {"|", 3, OR},   {"^", 4, XOR},
     {"&", 5, AND},   {"+", 9, ADD},   {"-", 9, SUB},  {"*", 10, MUL},
     {"/", 10, SDIV}, {"%", 10, SREM}, {NULL, 0, 0}};
+static const Operator basic_ops[] = {
+    {"and", 5, AND}, {"or", 3, OR}, {"xor", 4, XOR}, {"mod", 10, SREM},
+    {"<>", 6, NE},   {"=", 6, EQ},  {NULL, 0, 0}};
 static int parse(Parser *p, int min, DValue *x) {
   if (!atom(p, x))
     return 0;
@@ -187,6 +224,19 @@ static int parse(Parser *p, int min, DValue *x) {
     for (o = ops; o->token; o++)
       if (!strncmp(p->p, o->token, strlen(o->token)))
         break;
+    if (p->basic) {
+      const Operator *b;
+      for (b = basic_ops; b->token; b++) {
+        if (b->op == EQ && (p->assign || !*p->p || p->p[1] == '='))
+          continue;
+        if (basic_word(p->p, b->token) ||
+            (!isalpha((unsigned char)b->token[0]) &&
+             !strncmp(p->p, b->token, strlen(b->token)))) {
+          o = b;
+          break;
+        }
+      }
+    }
     if (o->prec < min)
       return 1;
     if (!scalar(x))
@@ -202,6 +252,10 @@ static int parse(Parser *p, int min, DValue *x) {
     p->skip = skip;
     b = y.value;
     x->address = 0;
+    if (p->basic && (op == AND || op == OR || op == XOR)) {
+      a = !!a;
+      b = !!b;
+    }
     if (o->prec <= 2) {
       x->value = o->prec == 1 ? (a || b) : (a && b);
       x->type = &integer;
@@ -255,6 +309,11 @@ int evaluate(View *v, const char *text, int assign, DValue *out) {
   Parser p;
   DValue rhs;
   Word i;
+  const char *file =
+      locations && v->pc < v->state->size ? locations[v->pc].file : NULL;
+  const char *suffix = file ? strrchr(file, '.') : NULL;
+  p.basic = suffix && !strcmp(suffix, ".bas");
+  p.assign = assign;
   p.p = text;
   p.used = p.skip = 0;
   p.v = v;
@@ -266,8 +325,7 @@ int evaluate(View *v, const char *text, int assign, DValue *out) {
     return 0;
   if (out->type->kind == 'd')
     return value_set_real(v, out, p.p);
-  if (!scalar(out) || !parse(&p, 1, &rhs) ||
-      !scalar(&rhs) || *p.p)
+  if (!scalar(out) || !parse(&p, 1, &rhs) || !scalar(&rhs) || *p.p)
     return 0;
   for (i = 0; i < out->type->size; i++)
     v->state->vm->memory[out->address + i] =

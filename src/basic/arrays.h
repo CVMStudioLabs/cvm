@@ -25,6 +25,7 @@ static void array_declaration(char *name) {
     fail("expected INTEGER");
   dimensions[i] = n;
   offsets[i] = reserve(size * 4);
+  expose(i, 0);
   base = result(LOCAL, offsets[i], 0);
   emit(FILL, base, result(IMM, 0, 0), result(IMM, size * 4, 0), NULL, 0);
 }
