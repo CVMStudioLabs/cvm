@@ -200,3 +200,9 @@ Build the full suite with testing enabled. Run
 `ctest --test-dir build -L basic --output-on-failure` and
 `bin/cvmstudio --self-test` on a graphical desktop. The latter builds
 temporary copies of the desktop, mixed-language and Blink examples.
+
+### Project linker settings
+
+Project Settings → Linker shows the effective archive list even with defaults
+enabled. Adding a library starts from that list. Use HAL fixed point replaces
+fixed in place. Enable defaults to return to automatic selection.

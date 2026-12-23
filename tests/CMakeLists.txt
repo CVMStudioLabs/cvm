@@ -354,6 +354,8 @@ endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT CMAKE_CROSSCOMPILING)
   cvm_optional_test(gui studio.pico_walkthrough 60 "simulation;studio"
     "${XVFB_RUN}" -a "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/studio/pico.py" "${bin_dir}")
+  cvm_optional_test(gui studio.basic_polish 60 "basic;studio"
+    "${XVFB_RUN}" -a "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/studio/basic_polish.py" "${bin_dir}")
   cvm_optional_test(gui studio.desktop 90 "simulation;studio"
     "${XVFB_RUN}" -a "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/studio/desktop.py" "${bin_dir}")
   cvm_optional_test(gui studio.stress 90 "studio;qualification"

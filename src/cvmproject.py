@@ -219,6 +219,13 @@ def validate_project(base, config, entries):
     return build_plan(base, config, options)
 
 
+def default_libraries(board, sources):
+    """Use one ordered list for both implicit links and editable settings."""
+    if CAPABILITIES.get('structured_basic') and any(p.suffix == '.bas' for p in sources):
+        return ([] if board == 'vm' else ['peripherals']) + ['fixed', 'm', 'guest']
+    return ['guest'] if board == 'vm' else ['peripherals']
+
+
 def build_plan(base, config, options):
     build_type = config.get('build_type', 'Debug')
     require(build_type in ('Debug', 'Release'), 'unknown build type')
@@ -265,12 +272,10 @@ def build_plan(base, config, options):
             require(type(n) is int and 0 < n <= 4294967295, 'Invalid ' + key + ' limit')
             if key != 'budget':
                 options.extend(['--' + key, str(n)])
-    libraries = build.get('libraries', ['guest'] if config['board'] == 'vm' else ['peripherals'])
-    if CAPABILITIES.get("structured_basic") and any(path.suffix == ".bas" for path in sources):
-        if config["board"] == "sim-pico2":
-            flags.append("--basic-pico2")
-        if "libraries" not in build:
-            libraries = (["peripherals"] if config["board"] != "vm" else []) + ["fixed", "m", "guest"]
+    libraries = build.get('libraries', default_libraries(config['board'], sources))
+    if (config['board'] == 'sim-pico2' and CAPABILITIES.get('structured_basic')
+            and any(p.suffix == '.bas' for p in sources)):
+        flags.append('--basic-pico2')
     require(all(re.fullmatch('[A-Za-z0-9_]+', lib) for lib in libraries),
             'invalid library name')
     return Project(sources, headers, flags, libraries, options, list(config['devices']), build_type,

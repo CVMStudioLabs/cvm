@@ -1,5 +1,5 @@
 """Project preferences for CVM Studio. All changes stay local until Save."""
-from cvmproject import SOURCE_FILTER, CAPABILITIES
+from cvmproject import SOURCE_FILTER, CAPABILITIES, default_libraries
 import json
 import re
 import tkinter as tk
@@ -136,7 +136,7 @@ class Settings(tk.Toplevel):
         self.check(linker, '--gc-sections', 'Discard unused sections', flags)
         self.lines(linker, 'library_paths', 'Library search paths', build, 'directory')
         self.defaults = tk.BooleanVar(self, 'libraries' not in build)
-        ttk.Checkbutton(linker, text='Use target defaults (guest on desktop, peripherals on boards)',
+        ttk.Checkbutton(linker, text='Use target and language defaults',
                         variable=self.defaults, command=self.library_state).pack(anchor='w')
         ttk.Button(linker, text='Add math library', command=lambda: self.add_library('m')).pack(anchor='w')
         fixed = ttk.Frame(linker)
@@ -145,6 +145,7 @@ class Settings(tk.Toplevel):
         ttk.Button(fixed, text='Use HAL fixed point',
                    command=lambda: self.add_library('fixed_hal')).pack(side='left')
         self.lines(linker, 'libraries', 'Library names in link order', build)
+        self.target.trace_add('write', self.library_state)
         self.library_state()
         sim = self.page('Hardware')
         self.hardware = ttk.Label(sim, wraplength=490)
@@ -248,7 +249,7 @@ class Settings(tk.Toplevel):
 
     def add_library(self, name):
         if self.defaults.get():
-            names = ['guest' if WORKSPACE_TARGETS[self.target.get()] == 'vm' else 'peripherals']
+            names = self.default_names()
         else:
             names = self.entries('libraries')
         # These archives export the same symbols. Keep their link position.
@@ -265,7 +266,15 @@ class Settings(tk.Toplevel):
         box.delete('1.0', 'end')
         box.insert('1.0', '\n'.join(names))
 
-    def library_state(self):
+    def default_names(self):
+        return default_libraries(WORKSPACE_TARGETS[self.target.get()], self.session.plan.sources)
+
+    def library_state(self, *args):
+        if self.defaults.get():
+            box = self.inputs['libraries']
+            box.configure(state='normal')
+            box.delete('1.0', 'end')
+            box.insert('1.0', '\n'.join(self.default_names()))
         self.inputs['libraries'].configure(state='disabled' if self.defaults.get() else 'normal')
 
     def relative(self, name):
