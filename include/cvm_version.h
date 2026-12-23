@@ -3,5 +3,5 @@
  */
 #ifndef CVM_VERSION_H
 #define CVM_VERSION_H
-#define CVM_VERSION "0.1.0"
+#define CVM_VERSION "0.1.1"
 #endif

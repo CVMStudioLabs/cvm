@@ -26,11 +26,14 @@ jobs:
           cmake -S platform/pico2 -B build/pico2 -DPICO_SDK_PATH="$PWD/build/sdk" -DCMAKE_BUILD_TYPE=Release
           cmake --build build/pico2 --parallel 4
           arm-none-eabi-size build/pico2/cvmmon-pico2-arm.elf
+          cat build/sdk/LICENSE.TXT build/sdk/lib/tinyusb/LICENSE /usr/share/doc/libnewlib-arm-none-eabi/copyright > bin/pico2-notices.txt
+          PYTHONPATH=src python3 -c "from studio_firmware import monitor_image; from studio_version import read_version; monitor_image('bin', read_version('.'))"
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: pico2-arm-monitor
           path: |
             bin/cvmmon-pico2-arm.uf2
+            bin/pico2-notices.txt
             build/pico2/cvmmon-pico2-arm.elf
             build/pico2/cvmmon-pico2-arm.elf.map
   test:
@@ -63,6 +66,7 @@ jobs:
           path: build/coverage
 
   desktop:
+    needs: pico2
     runs-on: ${{ matrix.os }}
     # Keep the Linux userspace baseline independent of the runner image.
     container: ${{ matrix.os == 'ubuntu-24.04' && 'ubuntu:22.04' || '' }}
@@ -84,6 +88,10 @@ jobs:
         if: runner.os != 'Linux'
         with:
           python-version: '3.12'
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: pico2-arm-monitor
+          path: build/firmware
       - name: Configure desktop SDK
         run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
         env:
@@ -209,5 +217,6 @@ jobs:
           image=$(jq -er '.recommended["linux-x86_64"]' manifest.json)
           test -f "$image"
           gh release create "$GITHUB_REF_NAME" ./* --verify-tag --generate-notes \
-            --notes "[Download CVM Studio for Linux x86-64 (AppImage)]($GITHUB_SERVER_URL/$GH_REPO/releases/download/$GITHUB_REF_NAME/$image)" \
+            --notes "[Download CVM Studio for Linux x86-64 (AppImage)]($GITHUB_SERVER_URL/$GH_REPO/releases/download/$GITHUB_REF_NAME/$image)
+          All six Studio packages include the non-wireless Pico 2 Cortex-M33 resident monitor. Open **Help → Connect your Pico 2… → Save monitor UF2…** to save a copy. [Follow the Blink walkthrough]($GITHUB_SERVER_URL/$GH_REPO/blob/$GITHUB_REF_NAME/docs/studio.md#blink-on-a-physical-pico-2)." \
             --title "CVM $GITHUB_REF_NAME" "${flags[@]}"

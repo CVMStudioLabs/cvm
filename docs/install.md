@@ -24,6 +24,14 @@ On a Mac check **About This Mac → Chip**. On Windows see **Settings →
 System → About → System type**. For release checksums see
 [verify downloads](releases.md).
 
+### Physical Pico 2
+
+Studio 0.1.1 and later include the non-wireless Pico 2 resident monitor
+in every download above. In **Help → Connect your Pico 2…** choose
+**Save monitor UF2…**. Follow the [one-time BOOTSEL installation](pico2.md#install-the-monitor-once)
+before starting [Blink](studio.md#blink-on-a-physical-pico-2). Installing
+Studio never flashes a board. Desktop and simulator users can skip this step.
+
 ### Development builds
 
 For changes since the latest release, development packages are available from
@@ -34,7 +42,7 @@ or **Studio-macos-15**. These names identify the build machines.
 Extract the outer ZIP first. It contains both choices for your platform.
 These temporary downloads expire. If an artifact has expired, choose a newer run.
 
-Version 0.1.0 and development packages lack publisher signing and Apple notarization. If your
+Release and development packages lack publisher signing and Apple notarization. If your
 system blocks a package, check the origin and follow your organization's
 policy. Do not disable system protection. Wait for a trusted release if needed.
 
