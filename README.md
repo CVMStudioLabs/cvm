@@ -11,13 +11,17 @@ under the [MIT License](LICENSE).
 **[Install Studio](docs/install.md)** · **[First launch](docs/studio.md#first-launch)**
 
 Use a release for everyday work. Development builds preview upcoming changes.
-Version 0.1.0 and development builds lack publisher signatures and Apple notarization.
+Release and development builds lack publisher signatures and Apple notarization.
 
 | Platform | Start here | Portable alternative |
 | --- | --- | --- |
 | Windows x64 | [Per-user installer](docs/install.md#windows) | ZIP |
 | Linux x86-64 | [Run the AppImage](docs/install.md#linux) | tar.gz archive |
 | macOS Apple silicon | [Drag from DMG](docs/install.md#macos) | ZIP |
+
+**[Run Blink on a physical Pico 2](docs/studio.md#blink-on-a-physical-pico-2)**.
+Studio 0.1.1 includes the monitor in every desktop package. Choose
+**Help → Connect your Pico 2… → Save monitor UF2…**.
 
 ![Debugging the simulated thermometer in Studio](docs/images/studio-pico-debug.png)
 

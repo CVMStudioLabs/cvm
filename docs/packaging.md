@@ -23,6 +23,12 @@ with `--self-test` from a graphical session to create Tk, check manuals and
 build and run temporary desktop, thermometer and weather examples. A successful test
 exits with status zero. No guest hardware or network is needed at runtime.
 
+The firmware job produces one Cortex-M33 UF2 for the non-wireless Pico 2.
+All desktop jobs download that run’s artifact before packaging. Studio
+exports the embedded image via **Help → Connect your Pico 2… → Save monitor UF2…**
+or `--save-pico2 FILE` (a new file). Delivery tests compare exported bytes
+with the build artifact. Windows setup checks the installed file twice.
+
 ## Desktop compatibility
 
 Target Windows 10/11 x64, Apple silicon macOS 12 or later and Linux x86-64
@@ -34,6 +40,15 @@ checks native deployment commands and declares the minimum in Info.plist.
 The version gates do not replace testing on the oldest supported OS.
 
 ## Building packages
+
+Before packaging, extract the matching **pico2-arm-monitor** CI artifact
+into `build/firmware`. The packager expects `bin/cvmmon-pico2-arm.uf2` and
+`bin/pico2-notices.txt` inside that directory. Alternatively pass
+`--firmware DIR` pointing directly to both files from your own build.
+Combine the Pico SDK, TinyUSB and newlib notices as in the firmware job.
+Only the UF2 and notices are distributed. Packaging fails for missing,
+malformed, wrong-target or mismatched firmware. Ordinary desktop builds
+and CMake SDK installs still work without an Arm toolchain.
 
 From the repository root, use a Python environment with Tk. Install
 PyInstaller 6.22.3 in the build environment. For Windows USB support also install pyserial 3.5. Start from a clean CMake install

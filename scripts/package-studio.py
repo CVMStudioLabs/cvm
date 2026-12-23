@@ -14,6 +14,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'src'))
 from studio_version import read_version
+from studio_firmware import NAME, monitor_image
 
 
 def run(*args):
@@ -37,7 +38,7 @@ def linux(app, output, runtime, name):
     run(image, '--appimage-extract-and-run', '--self-test')
 
 
-def package(sdk, output, runtime):
+def package(sdk, output, runtime, firmware):
     mac = sys.platform == 'darwin'
     win = sys.platform == 'win32'
     if not (sdk/'bin/cvmstudio').is_file():
@@ -45,6 +46,10 @@ def package(sdk, output, runtime):
     if not (mac or win or runtime):
         raise SystemExit('Pass --runtime with the verified x86_64 AppImage runtime')
     version = read_version(ROOT)
+    image = monitor_image(firmware, version)
+    notices = (firmware/'pico2-notices.txt').read_text(encoding='utf-8', errors='replace')
+    if not notices.strip():
+        raise SystemExit('Missing Pico 2 notices')
     if version != read_version(sdk/'share/cvm'):
         raise SystemExit('Installed headers do not match the checkout')
     for tool in ('cvm', 'cvmpp', 'cvmscan', 'cvmparse', 'cvmgen', 'cvmbasic', 'cvmld', 'cvmdbg', 'cvmagent', 'cvmmon'):
@@ -76,6 +81,9 @@ def package(sdk, output, runtime):
         app = work/'dist'/('CVMStudio.app' if mac else 'CVMStudio')
         dest = app/'Contents/Resources' if mac else app
         shutil.copytree(sdk, dest/'sdk', ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
+        (dest/'sdk/bin'/NAME).write_bytes(image)
+        with (dest/'sdk/share/doc/cvm/notices.md').open('a', encoding='utf-8') as doc:
+            doc.write('\n## Pico 2 firmware\n\n' + notices + '\n')
         describe(app, dest/'sdk', version, system, arch)
         if mac:
             plist = app/'Contents/Info.plist'
@@ -118,5 +126,6 @@ if __name__ == '__main__':
     parser.add_argument('sdk', type=Path)
     parser.add_argument('--runtime', type=Path)
     parser.add_argument('--output', type=Path, default=Path('build/packages'))
+    parser.add_argument('--firmware', type=Path, default=Path('build/firmware/bin'))
     args = parser.parse_args()
-    package(args.sdk.resolve(), args.output.resolve(), args.runtime)
+    package(args.sdk.resolve(), args.output.resolve(), args.runtime, args.firmware)

@@ -749,7 +749,7 @@ debugging traffic. No external probe, Pico SDK or cross-compiler is needed.
 
 1. From Welcome or Help choose **Connect your Pico 2…**. If this board
    already runs the CVM monitor, connect normally and go to step 3.
-2. Open **Installation guide** to get the matching monitor UF2. Back up
+2. Choose **Save monitor UF2…** to copy the included monitor to Downloads. Back up
    anything you need on the board. Hold BOOTSEL while connecting USB,
    release it, then copy the UF2 to the RP2350 drive. This replaces the
    firmware. Wait for the drive to disappear and a serial port to appear.
@@ -852,6 +852,7 @@ or a delay. See the [Blink exercise](pico2.md#debug-blink-on-a-physical-pico-2).
 ## Connect your Pico 2
 
 Choose **Connect your Pico 2…** on the welcome screen or in Help.
+**Save monitor UF2…** exports the bundled firmware to a local file.
 **Installation guide** opens the offline BOOTSEL steps. **Test connection**
 asks for a port and checks firmware, source debugging support and board
 capabilities. It releases the connection after the check and leaves flash

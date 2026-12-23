@@ -18,6 +18,10 @@ foreach ($pass in 1,2) {
     Invoke-StudioTestProcess $setup "$flags /DIR=""$folder"" /TASKS=desktopicon,openwith"
     if (!(Test-Path $shortcut) -or !(Test-Path $verb)) { throw 'Missing Explorer integration' }
     Invoke-StudioTestProcess (Join-Path $folder 'CVMStudio.exe') '--self-test'
+    $uf2 = 'cvmmon-pico2-arm.uf2'
+    if ((Get-FileHash "$folder/sdk/bin/$uf2").Hash -ne (Get-FileHash "build/firmware/bin/$uf2").Hash) {
+        throw 'Installed Pico 2 firmware differs from the release build'
+    }
 }
 Invoke-StudioTestProcess (Join-Path $folder 'unins000.exe') $flags
 if ((Test-Path $verb) -or (Test-Path $shortcut) -or (Test-Path "$folder\CVMStudio.exe")) {

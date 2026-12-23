@@ -50,6 +50,28 @@ class Release(unittest.TestCase):
             self.assertRaises(ValueError, lookup, '1.0.0')
             factory.return_value.close.assert_called()
 
+    def test_firmware(self):
+        import struct
+        from studio_firmware import NAME, monitor_image
+        path = self.root/NAME
+        self.assertRaises(FileNotFoundError, monitor_image, self.root, '1.2.3')
+        block = bytearray(512)
+        struct.pack_into('<8I', block, 0, 0x0a324655, 0x9e5d5157, 0x2000,
+                         0x10000000, 256, 0, 1, 0xe48bff59)
+        struct.pack_into('<I', block, 508, 0x0ab16f30)
+        payload = b'1.2.3\0CVM %s pico2 Cortex-M33\0CHECKSUM'
+        block[32:32 + len(payload)] = payload
+        path.write_bytes(block)
+        self.assertEqual(monitor_image(self.root, '1.2.3'), block)
+        self.assertRaises(ValueError, monitor_image, self.root, '1.2.4')
+        for offset in (0, 8, 12, 16, 20, 24, 28, 32, 508):
+            invalid = block.copy()
+            invalid[offset] ^= 1
+            path.write_bytes(invalid)
+            self.assertRaises(ValueError, monitor_image, self.root, '1.2.3')
+        path.write_bytes(block[:-1])
+        self.assertRaises(ValueError, monitor_image, self.root, '1.2.3')
+
     def test_metadata(self):
         from unittest.mock import patch
         from studio_metadata import describe

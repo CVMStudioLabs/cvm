@@ -38,6 +38,14 @@ def find(parent, cls, label=None):
 
 def walkthrough(base):
     guide = connect(app)
+    save = find(guide, ttk.Button, "Save monitor UF2…")
+    exported = base/"monitor test.uf2"
+    with patch("studio_firmware.monitor_image", return_value=b"sample UF2"), \
+         patch("studio_monitor.filedialog.asksaveasfilename", side_effect=["", str(exported)]):
+        save.invoke()
+        assert not exported.exists()
+        save.invoke()
+        assert exported.read_bytes() == b"sample UF2"
     test = find(guide, ttk.Button, "Test connection")
     test.invoke()
     wait(lambda: test.instate(["!disabled"]))

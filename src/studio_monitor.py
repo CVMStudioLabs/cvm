@@ -4,7 +4,7 @@ import queue
 import re
 import threading
 import tkinter as tk
-from tkinter import messagebox, simpledialog, ttk
+from tkinter import filedialog, messagebox, simpledialog, ttk
 from tkinter.scrolledtext import ScrolledText
 
 from cvmproject import BIN, user_directory
@@ -156,7 +156,7 @@ def connect(app):
     for title, text in (
             ("1   Prepare a non-wireless Raspberry Pi Pico 2",
              "Already running the CVM monitor? Skip to step 2. Otherwise back up board data. "
-             "Hold BOOTSEL while connecting a Micro-USB data cable. Release it and copy "
+             "Choose Save monitor UF2… and save it on your computer. Hold BOOTSEL while connecting a Micro-USB data cable. Release it and copy "
              "cvmmon-pico2-arm.uf2 to RP2350. This replaces existing firmware."),
             ("2   Test USB",
              "Wait for the drive to disappear. Close serial terminals and device monitors. "
@@ -170,6 +170,23 @@ def connect(app):
     ttk.Label(body, textvariable=result, wraplength=500).pack(anchor="w", pady=12)
     actions = ttk.Frame(body)
     actions.pack(anchor="w")
+
+    def save_monitor():
+        from cvmproject import VERSION
+        from studio_firmware import NAME, monitor_image
+        try:
+            data = monitor_image(BIN, VERSION)
+            path = filedialog.asksaveasfilename(parent=win, title="Save monitor to your computer",
+                                              initialfile=NAME, defaultextension=".uf2",
+                                              filetypes=[("Pico 2 firmware", "*.uf2")])
+            if path:
+                with open(path, "wb") as output:
+                    output.write(data)
+                result.set("Saved " + path + ". Follow step 1 to copy it to the RP2350 drive.")
+        except FileNotFoundError:
+            result.set("Monitor unavailable. Use the packaged Studio release or build the pico2 target.")
+        except (OSError, ValueError) as exc:
+            result.set(str(exc))
 
     def blink():
         win.destroy()
@@ -220,6 +237,7 @@ def connect(app):
         threading.Thread(target=probe, daemon=True).start()
         finish()
 
+    ttk.Button(body, text="Save monitor UF2…", command=save_monitor).pack(anchor="w", before=actions, pady=5)
     ttk.Button(actions, text="Installation guide", command=lambda: manual(
         app, "pico2", section="install-the-monitor-once")).pack(side="left")
     ttk.Button(actions, text="Test connection", command=test).pack(side="left", padx=6)

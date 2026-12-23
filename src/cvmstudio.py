@@ -29,12 +29,23 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, parents=[select], allow_abbrev=False)
     parser.add_argument('--capabilities', action='store_true', help='print selected SDK interfaces as JSON')
     parser.add_argument('--version', action='version', version='CVM ' + VERSION)
+    parser.add_argument('--save-pico2', type=Path, metavar='FILE', help='save the bundled monitor to a new UF2 file')
     parser.add_argument('--self-test', action='store_true', help='check bundled Tk, SDK and VM')
     parser.add_argument('project', nargs='?', type=Path, metavar='PATH',
                         help='source file, project JSON or destination directory with --new')
     parser.add_argument('--theme', type=Path, help='JSON appearance overrides')
     parser.add_argument('--new', choices=[*EXAMPLES, 'project'], help='create a project and exit')
     args = parser.parse_args()
+    if args.save_pico2:
+        from cvmproject import BIN
+        from studio_firmware import monitor_image
+        try:
+            data = monitor_image(BIN, VERSION)
+            with args.save_pico2.open('xb') as dest:
+                dest.write(data)
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
+        return
     if args.capabilities:
         print(json.dumps(CAPABILITIES, sort_keys=True))
         return
@@ -74,7 +85,9 @@ def main():
         from studio_session import Session
         root.withdraw()
         if getattr(sys, 'frozen', False):
-            from cvmproject import SDK
+            from cvmproject import BIN, SDK
+            from studio_firmware import monitor_image
+            monitor_image(BIN, VERSION)
             pages = {p.name: p for p in manuals()}
             notices = pages.get('notices.md')
             if 'LICENSE' not in pages or not pages['LICENSE'].read_text(encoding='utf-8').startswith('MIT License'):

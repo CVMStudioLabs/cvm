@@ -57,8 +57,8 @@ It contains the VM, monitor, CVM hardware drivers and the compiled parts
 of the Raspberry Pi Pico SDK and TinyUSB they use. You only need the full SDK to build
 firmware, for example to add support for a new Raspberry Pi board.
 
-The current development builds provide the UF2 as a **separate download**
-alongside the desktop packages. Once installed, the monitor stays on the
+Starting with Studio 0.1.1, all six desktop downloads include the matching
+Cortex-M33 monitor. No separate download or GitHub sign-in is needed. Once installed, the monitor stays on the
 board while Studio sends new applications over USB. Reflash the UF2 only
 to install, update or recover the monitor.
 
@@ -70,12 +70,12 @@ exercises need no SWD probe or temperature sensor.
 
 ## Install the monitor once
 
-1. Use a current [Studio development build](install.md#development-builds).
-   Sign in to GitHub, open [CVM Actions](https://github.com/CVMStudioLabs/cvm/actions/workflows/cvm.yml?query=branch%3Amaster)
-   and choose a successful `master` run. Under **Artifacts**, download
-   **pico2-arm-monitor** from the same run as Studio. Extract the ZIP and
-   locate `bin/cvmmon-pico2-arm.uf2`. The ELF and map are for firmware
-   developers. Save anything you need from existing board flash first.
+1. [Install Studio](install.md) for your computer. Choose **Help → Connect
+   your Pico 2… → Save monitor UF2…**. Save `cvmmon-pico2-arm.uf2` to
+   Downloads. This works offline, including inside the Linux AppImage.
+   The bundled file is under `sdk/bin` (under `Contents/Resources` on
+   macOS). From a source checkout, [build the UF2](#cross-build) first.
+   Back up anything you need from existing board flash first.
    The monitor replaces the installed firmware and reserves the last
    392 KiB for its own data.
 2. Leave peripherals disconnected. Hold BOOTSEL while connecting a
