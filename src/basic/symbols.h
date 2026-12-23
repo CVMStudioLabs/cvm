@@ -1,5 +1,5 @@
 /** @file Private BASIC symbols routines. */
-enum { INTEGER, STRING };
+enum { INTEGER, STRING, FIXED, REAL };
 static int dimensions[LIMIT], extent[LIMIT][4];
 static unsigned char types[MAX_REGS];
 static int kinds[LIMIT], offsets[LIMIT];

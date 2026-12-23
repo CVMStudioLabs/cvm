@@ -6,7 +6,7 @@ tools = src.parents[2]/'bin'
 with tempfile.TemporaryDirectory() as tmp:
     image = Path(tmp)/'program.cvm'
     for flag in ['-g', '-O2']:
-        cmd = [tools/'cvmcc', flag, src, '-lguest', '-o', image]
+        cmd = [tools/'cvmcc', flag, src, '-lfixed', '-lguest', '-o', image]
         result = subprocess.run(cmd, text=True, capture_output=True, timeout=10)
         if src.with_suffix('.err').exists():
             assert result.returncode and src.with_suffix('.err').read_text().strip() in result.stderr, result

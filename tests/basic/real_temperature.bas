@@ -1,0 +1,2 @@
+DIM f AS DOUBLE = 77
+PRINT (f-32)*5/9

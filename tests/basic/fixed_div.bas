@@ -1,0 +1,1 @@
+PRINT CINT(CFIX(9)/2)
