@@ -86,3 +86,14 @@ return 1 on success, 0 on failure. Read with mode "r", READLINE$(1)
 and EOF(1). Slots are numbered 1 through 13. Lines retain up to 255 bytes.
 File access defaults off. Use --files or Studio's Allow host file access
 only for trusted programs. This grants the user's file permissions.
+
+## Board functions
+
+Use CVM2 and select the board in Studio or the simulator on the CLI.
+GPIO_TOGGLE(LED_GREEN), GPIO_GET(LED_USER), GPIO_SET mask, GPIO_CLEAR mask,
+GPIO_READ(), MILLIS(), DELAY_MS 250, HAL_VERSION() and HAL_AVAILABLE(service,
+device) use the same capabilities as C. BUTTON_USER identifies the user
+button where present. Printing a single string line needs no guest archive.
+
+    bin/cvmcc -g examples/basic/blink.bas -o build/blink.cvm
+    bin/cvm --target sim-pico2 build/blink.cvm

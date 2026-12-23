@@ -4,6 +4,7 @@
  * A function owns a fresh set of register bindings. LET rebinds a name
  * after its right side has been evaluated. No C syntax tree is involved.
  */
+#include "cvm_devices.h"
 #include "cvm_ir.h"
 #include "tool_version.h"
 #include <ctype.h>

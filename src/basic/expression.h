@@ -3,6 +3,8 @@ static int expression(int precedence, int depth);
 #include "arrays.h"
 
 #include "intrinsics.h"
+
+#include "devices.h"
 static int atom(int depth) {
   int args[LIMIT], n = 0, col, i;
   Word value = 0, digit;
@@ -77,6 +79,8 @@ static int atom(int depth) {
                               : name[1] == 'd' ? REAL
                                                : FIXED);
     }
+    if (device_call(name))
+      return invoke_device(device_call(name), args, n);
     i = library_call(name, args, n);
     if (i >= 0)
       return i;
@@ -87,6 +91,10 @@ static int atom(int depth) {
     return call(name, col, args, n);
   }
   i = slot(name);
+  if (i < 0 && (!strcmp(name, "led_green") || !strcmp(name, "led_user")))
+    return result(IMM, CVM_LED_GREEN, 0);
+  if (i < 0 && !strcmp(name, "button_user"))
+    return result(IMM, CVM_BUTTON_USER, 0);
   if (i < 0 && global_index(name) >= 0)
     return result(LOAD, global_address(global_index(name)), 4);
   if (i < 0)
