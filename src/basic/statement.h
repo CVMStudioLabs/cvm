@@ -33,6 +33,7 @@ static void statement(void) {
     entry->function = label->label;
     for (value = 0; value < variables; ++value)
       expose(value, 1);
+  } else if (decision(keyword)) { /* Complete decision. */
   } else if (!strcmp(keyword, "end")) {
     identifier(name);
     if (strcmp(name, "function") || !returned)
@@ -54,7 +55,7 @@ static void statement(void) {
   else if (!strcmp(keyword, "return")) {
     value = expression(0, 0);
     emit(RET, value, 0, 0, NULL, 0);
-    returned = 1;
+    returned = !depth;
   } else if (!strcmp(keyword, "print")) {
     /* CVM variadic arguments occupy consecutive words in caller memory. */
     value = expression(0, 0);
