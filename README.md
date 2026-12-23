@@ -1,6 +1,7 @@
 # CVM Studio
 
-Write and debug C programs on your desktop or simulate a Raspberry Pi Pico 2.
+Write and debug C and [BASIC](docs/basic.md) programs on your desktop, in the
+simulator or on a Raspberry Pi Pico 2.
 Try a temperature sensor and OLED without buying hardware. The desktop
 packages include the toolchain, examples and offline help. CVM is released
 under the [MIT License](LICENSE).
@@ -20,7 +21,7 @@ Release and development builds lack publisher signatures and Apple notarization.
 | macOS Apple silicon | [Drag from DMG](docs/install.md#macos) | ZIP |
 
 **[Run Blink on a physical Pico 2](docs/studio.md#blink-on-a-physical-pico-2)**.
-Studio 0.1.1 includes the monitor in every desktop package. Choose
+Studio 0.1.1 and later include the monitor in every desktop package. Choose
 **Help → Connect your Pico 2… → Save monitor UF2…**.
 
 ![Debugging the simulated thermometer in Studio](docs/images/studio-pico-debug.png)
