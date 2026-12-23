@@ -20,15 +20,34 @@ static int atom(int depth) {
     i = expression(7, depth + 1);
     if (types[i] == STRING)
       fail("expected number");
+    if (types[i])
+      return numeric(SUB, result(IMM, 0, 0), i);
     return result(SUB, result(IMM, 0, 0), i);
   }
   if (isdigit((unsigned char)*cursor)) {
+    char *start = cursor;
     do {
       digit = *cursor++ - '0';
       if (value > ((Word)-1 - digit) / 10)
         fail("integer out of range");
       value = value * 10 + digit;
     } while (isdigit((unsigned char)*cursor));
+    if (*cursor == '.') {
+      char decimal[256];
+      int length, r;
+      ++cursor;
+      while (isdigit((unsigned char)*cursor))
+        ++cursor;
+      length = (int)(cursor - start);
+      if (length > 255)
+        fail("decimal too long");
+      memcpy(decimal, start, length);
+      decimal[length] = 0;
+      r = literal(decimal);
+      if (take('!'))
+        return typed(call("fx_from_string", 0, &r, 1), FIXED);
+      return real_value(result(IMM, 0, 0), r);
+    }
     return result(IMM, value, 0);
   }
   col = (int)(cursor - line) + 1;
@@ -47,6 +66,14 @@ static int atom(int depth) {
         args[n++] = expression(0, depth + 1);
       } while (take(','));
       need(')');
+    }
+    if (!strcmp(name, "cint") || !strcmp(name, "cdbl") ||
+        !strcmp(name, "cfix")) {
+      if (n != 1)
+        fail("expected one argument");
+      return convert(args[0], name[1] == 'i'   ? INTEGER
+                              : name[1] == 'd' ? REAL
+                                               : FIXED);
     }
     signature(name, n, 0);
     return call(name, col, args, n);
@@ -120,6 +147,12 @@ static int expression(int precedence, int depth) {
       args[1] = b;
       a = call("strcmp", 0, args, 2);
       b = result(IMM, 0, 0);
+    }
+    if (types[a] || types[b]) {
+      if (rank < 4)
+        fail("logical operators require integers");
+      a = swap ? numeric(op, b, a) : numeric(op, a, b);
+      continue;
     }
     if (rank < 4) {
       a = result(NE, a, result(IMM, 0, 0));

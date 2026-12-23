@@ -112,10 +112,18 @@ static void statement(void) {
       value = expression(0, 0);
       if (entry->c < 8)
         entry->c = 8;
-      args[0] = literal(types[value] == STRING ? "%s" : "%d");
-      args[1] = result(LOCAL, 4, 0);
-      emit(STORE, value, args[1], 4, NULL, 0);
-      call("printf", col, args, 2);
+      if (types[value] == REAL)
+        call("cvm_b_print", col, &value, 1);
+      else if (types[value] == FIXED) {
+        args[0] = value;
+        args[1] = result(IMM, 4, 0);
+        call("fx_print", col, args, 2);
+      } else {
+        args[0] = literal(types[value] == STRING ? "%s" : "%d");
+        args[1] = result(LOCAL, 4, 0);
+        emit(STORE, value, args[1], 4, NULL, 0);
+        call("printf", col, args, 2);
+      }
       newline = 0;
       if (take(';'))
         continue;
@@ -166,6 +174,10 @@ static void statement(void) {
       if (dim && word("as")) {
         if (word("string"))
           type = STRING;
+        else if (word("double"))
+          type = REAL;
+        else if (word("fixed"))
+          type = FIXED;
         else if (word("integer"))
           type = INTEGER;
         else
@@ -183,7 +195,7 @@ static void statement(void) {
       if (type < 0)
         type = types[value];
       if (type != types[value])
-        fail("incompatible assignment");
+        value = convert(value, type);
       if (type == STRING)
         value = join(value, literal(""));
       bind_name(name, value, 0);

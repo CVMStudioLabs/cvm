@@ -1,0 +1,2 @@
+DIM f AS FIXED = 3
+PRINT f * 1.5!

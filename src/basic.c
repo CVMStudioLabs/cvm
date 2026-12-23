@@ -23,6 +23,8 @@ static char names[LIMIT][64];
 
 #include "basic/data.h"
 
+#include "basic/numbers.h"
+
 #include "basic/expression.h"
 
 #include "basic/blocks.h"

@@ -56,3 +56,14 @@ DIM a(2,3) AS INTEGER allocates three rows of four zeroed words in
 the current frame. The upper bound is inclusive. Use a(1,2) = 42 and
 PRINT a(1,2). Up to four dimensions and 32768 elements are accepted.
 Each access checks all indices. A violation stops the guest.
+
+## Numbers
+
+Use AS DOUBLE and literals like 1.5 for binary64 on a floating-enabled
+SDK. Use AS FIXED and 1.5! for Q16.16 on integer targets. Link -lfixed
+for fixed operations. Integer operands promote to the other numeric type.
+CINT, CFIX and CDBL convert integers and each numeric family. Converting
+between fixed and double requires an explicit integer intermediate, losing
+fractional bits. Fixed output has four decimal places. Use explicit
+comparisons for floating conditions. Keep routine parameters and returns
+integer words. A double temporary belongs to its current function.
