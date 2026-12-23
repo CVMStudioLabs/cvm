@@ -54,3 +54,44 @@ def starters(template, sdk):
         return [('main.bas', b'PRINT twice(21)\n'),
                 ('twice.bas', b'FUNCTION twice(n)\n    RETURN 2 * n\nEND FUNCTION\n')]
     return [('main.bas', b'' if template == 'Empty project' else HELLO.encode())]
+
+
+ROUTINE = re.compile(r'^[ \t]*(?:FUNCTION|SUB)[ \t]+(\w+)[ \t]*\(([^)\n]*)\)', re.I | re.M)
+SIGNATURES = {
+    'MID': 'MID$(text, start [, length])', 'LEFT': 'LEFT$(text, length)',
+    'RIGHT': 'RIGHT$(text, length)', 'LEN': 'LEN(text)', 'INSTR': 'INSTR(text, part)',
+    'VAL': 'VAL(text)', 'STR': 'STR$(integer)', 'FILEOPEN': 'FILEOPEN(slot, path, mode)',
+    'WRITELINE': 'WRITELINE(slot, text)', 'READLINE': 'READLINE$(slot)',
+    'GPIO_TOGGLE': 'GPIO_TOGGLE(device)', 'GPIO_GET': 'GPIO_GET(device)',
+    'OLED_PAGE': 'OLED_PAGE(page, column, bytes)', 'OLED_INIT': 'OLED_INIT(address)',
+    'TMP102_READ': 'TMP102_READ()', 'DELAY_MS': 'DELAY_MS milliseconds',
+    'I2C_READ': 'I2C_READ(address, register)', 'I2C_WRITE': 'I2C_WRITE address, register, byte',
+    'HAL_AVAILABLE': 'HAL_AVAILABLE(service, device)',
+}
+for name in 'ABS CDBL CFIX CINT COS EXP LOG SIN SQRT'.split():
+    SIGNATURES[name] = name + '(number)'
+for name in 'EOF FILECLOSE'.split():
+    SIGNATURES[name] = name + '(slot)'
+for name in 'MILLIS RAND GPIO_READ HAL_VERSION'.split():
+    SIGNATURES[name] = name + '()'
+for name in 'SPI_TRANSFER UART_WRITE GPIO_SET GPIO_CLEAR'.split():
+    SIGNATURES[name] = name + '(value)'
+
+
+def code_only(text):
+    """Mask comments and quoted text without changing source coordinates."""
+    return TOKENS.sub(lambda m: ' ' * len(m[0]) if m.lastgroup in ('comment', 'string')
+                      else m[0], text)
+
+
+def completions(buffers, prefix):
+    """Prefer project spellings and compare identifiers without regard to case."""
+    words = {w.lower(): w for w in KEYWORDS}
+    for buf in buffers:
+        if buf.path.suffix == '.bas':
+            for word in re.findall(r'\b[A-Za-z_]\w*', code_only(buf.text)):
+                words.setdefault(word.lower(), word)
+            for match in ROUTINE.finditer(code_only(buf.text)):
+                words[match[1].lower()] = match[1]
+    return {word for key, word in words.items() if key.startswith(prefix.lower())
+            and key != prefix.lower()}

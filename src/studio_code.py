@@ -5,6 +5,7 @@ import subprocess
 import tempfile
 import threading
 import tkinter as tk
+import studio_basic as basic
 
 from cvmproject import BIN, SDK
 from studio_session import diagnostics, local_includes, include_dirs
@@ -142,12 +143,26 @@ class Code:
 
     def word(self):
         editor = self.app.editors[self.app.session.active]
-        return editor.text.get('insert wordstart', 'insert wordend')
+        index = 'insert'
+        if editor.buf.path.suffix == '.bas':
+            before = editor.text.get('insert linestart', 'insert')
+            match = re.search(r'(\w+)\$?\(?$', before)
+            if match:
+                index = 'insert-%dc' % len(match[0])
+        return editor.text.get(index + ' wordstart', index + ' wordend')
+
+    def is_basic(self):
+        return self.app.editors[self.app.session.active].buf.path.suffix == '.bas'
 
     def declarations(self, word):
         if not IDENT.fullmatch(word):
             return
         for buf in self.app.session.buffers or self.app.session.documents:
+            if buf.path.suffix == '.bas':
+                for m in basic.ROUTINE.finditer(basic.code_only(buf.text)):
+                    if m[1].lower() == word.lower():
+                        yield buf, m
+                continue
             for m in FUNCTION.finditer(buf.text):
                 if m[1] == word:
                     yield buf, m
@@ -155,6 +170,8 @@ class Code:
     def definition(self, event=None):
         if self.app.editors:
             word = self.word()
+            if self.is_basic():
+                word = word.lower()
             if word in self.symbols:
                 self.app.locate(*self.symbols[word])
             else:
@@ -165,7 +182,13 @@ class Code:
 
     def signature(self):
         if self.app.editors:
+            if self.is_basic() and self.word().upper() in basic.SIGNATURES:
+                self.app.status.set(basic.SIGNATURES[self.word().upper()])
+                return
             for buf, match in self.declarations(self.word()):
+                if buf.path.suffix == '.bas':
+                    self.app.status.set(match[0].strip())
+                    return
                 before = buf.text[:match.start()].rstrip()
                 doc = before.rsplit('/**', 1)[-1][:-2] if '/**' in before and before.endswith('*/') else ''
                 self.app.status.set(' '.join((match[0][:-1] + '  ' + doc).split())[:150])
@@ -179,8 +202,12 @@ class Code:
         self.results.delete(0, 'end')
         if IDENT.fullmatch(word):
             for buf in self.app.session.buffers or self.app.session.documents:
-                for row, line in enumerate(buf.text.splitlines(), 1):
-                    for m in re.finditer(r'\b' + word + r'\b', line):
+                is_basic = buf.path.suffix == '.bas'
+                content = basic.code_only(buf.text) if is_basic else buf.text
+                lines = buf.text.splitlines()
+                for row, code in enumerate(content.splitlines(), 1):
+                    line = lines[row-1]
+                    for m in re.finditer(r'\b' + word + r'\b', code, re.I if is_basic else 0):
                         self.matches.append((buf.path, row, m.start()+1))
                         self.results.insert('end', '%s:%d  %s' % (buf.path.name, row, line.strip()))
             self.app.show_output(self.results)
@@ -196,10 +223,8 @@ class Code:
             prefix = re.search(r'\w*$', text.get('insert linestart', 'insert'))[0]
             names = {name for b in self.app.session.buffers or self.app.session.documents for name in IDENT.findall(b.text)
                      if name.startswith(prefix) and name != prefix}
-            if self.app.editors[self.app.session.active].buf.path.suffix == '.bas':
-                from studio_basic import KEYWORDS
-                names.update(word for word in KEYWORDS if word.startswith(prefix.upper())
-                             and word != prefix.upper())
+            if self.is_basic():
+                names = basic.completions(self.app.session.buffers or self.app.session.documents, prefix)
             popup = tk.Menu(text, tearoff=False)
             for name in sorted(names)[:30]:
                 popup.add_command(label=name, command=lambda n=name: text.insert('insert', n[len(prefix):]))
