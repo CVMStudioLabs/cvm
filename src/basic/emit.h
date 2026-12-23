@@ -1,4 +1,5 @@
 /** @file Private BASIC emit routines. */
+static int last_line;
 static Record *emit(int op, int a, Word b, Word c, const char *label, int col) {
   Record *r = calloc(1, sizeof *r);
   if (!r)
@@ -11,6 +12,8 @@ static Record *emit(int op, int a, Word b, Word c, const char *label, int col) {
   r->c = c;
   r->file = path;
   r->line = row;
+  if (op != LABEL && op != DEBUG_RECORD)
+    last_line = row;
   if (col && sites) {
     r->path = path;
     r->row = row;

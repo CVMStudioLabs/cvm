@@ -15,6 +15,7 @@ typedef struct {
 } Parser;
 static DType temp[128];
 static DType integer = {'i', 4, 0, 0, 0, NULL, NULL, NULL};
+static DType computed = {'R', 8, 0, 0, 0, NULL, NULL, NULL};
 static DType positive = {'i', 4, 1, 0, 0, NULL, NULL, NULL};
 static int parse(Parser *p, int min, DValue *x);
 static void spaces(Parser *p) {
@@ -119,6 +120,15 @@ static int atom(Parser *p, DValue *x) {
       x->address = 0;
       return x->type != NULL;
     }
+    if (p->basic && (op == '-' || op == '+') && !scalar(x)) {
+      if (!value_number(p->v, *x, &x->number))
+        return 0;
+      if (op == '-')
+        x->number = -x->number;
+      x->type = &computed;
+      x->address = x->value = 0;
+      return 1;
+    }
     if (!scalar(x))
       return 0;
     if (op == '*')
@@ -143,6 +153,14 @@ static int atom(Parser *p, DValue *x) {
     unsigned long n;
     errno = 0;
     n = strtoul(p->p, &end, p->basic ? 10 : 0);
+    if (p->basic &&
+        (*end == '.' || *end == 'e' || *end == 'E' || *end == '!')) {
+      x->number = strtod(p->p, &end);
+      p->p = end + (*end == '!');
+      x->type = &computed;
+      x->value = 0;
+      return !errno;
+    }
     if (errno || n > 4294967295UL)
       return 0;
     p->p = end;
@@ -212,6 +230,43 @@ static const Operator ops[] = {
 static const Operator basic_ops[] = {
     {"and", 5, AND}, {"or", 3, OR}, {"xor", 4, XOR}, {"mod", 10, SREM},
     {"<>", 6, NE},   {"=", 6, EQ},  {NULL, 0, 0}};
+/** Evaluate watch arithmetic locally without running any guest calls. */
+static int decimal(Parser *p, const Operator *o, DValue *x, DValue y) {
+  double a, b;
+  if (!value_number(p->v, *x, &a) || !value_number(p->v, y, &b))
+    return 0;
+  x->address = x->value = 0;
+  x->type = &computed;
+  switch (o->op) {
+  case ADD:
+    x->number = a + b;
+    break;
+  case SUB:
+    x->number = a - b;
+    break;
+  case MUL:
+    x->number = a * b;
+    break;
+  case SDIV:
+    if (!b)
+      return 0;
+    x->number = a / b;
+    break;
+  case EQ:
+  case NE:
+  case SLT:
+  case SLE:
+    x->type = &integer;
+    x->value = o->op == EQ    ? a == b
+               : o->op == NE  ? a != b
+               : o->op == SLT ? (o->token[0] == '>' ? a > b : a < b)
+                              : (o->token[0] == '>' ? a >= b : a <= b);
+    break;
+  default:
+    return 0;
+  }
+  return 1;
+}
 static int parse(Parser *p, int min, DValue *x) {
   if (!atom(p, x))
     return 0;
@@ -239,7 +294,7 @@ static int parse(Parser *p, int min, DValue *x) {
     }
     if (o->prec < min)
       return 1;
-    if (!scalar(x))
+    if (!p->basic && !scalar(x))
       return 0;
     p->p += strlen(o->token);
     a = x->value;
@@ -247,9 +302,14 @@ static int parse(Parser *p, int min, DValue *x) {
     skip = p->skip;
     if ((o->prec == 1 && a) || (o->prec == 2 && !a))
       p->skip = 1;
-    if (!parse(p, o->prec + 1, &y) || !scalar(&y))
+    if (!parse(p, o->prec + 1, &y))
       return 0;
     p->skip = skip;
+    if (!scalar(x) || !scalar(&y)) {
+      if (!p->basic || !decimal(p, o, x, y))
+        return 0;
+      continue;
+    }
     b = y.value;
     x->address = 0;
     if (p->basic && (op == AND || op == OR || op == XOR)) {

@@ -634,7 +634,7 @@ static void studio_snapshot(void) {
     else if (ok && probe_bits[x] < 0)
       value_show(&v, result);
     else
-      fputs("<unavailable>", stderr);
+      fputs("<unavailable> (check scope, type, index or divisor)", stderr);
     fputc('\n', stderr);
   }
   sim_snapshot(&sim, stderr);
@@ -802,6 +802,19 @@ int main(int argc, char **argv) {
   }
   if (studio && locations) {
     Word pc;
+    /* Prefer the repeated loop test over one-time FOR initialization. */
+    for (pc = 1; pc < state.size; pc++) {
+      CvmInstruction ins;
+      Location *site;
+      const char *ext;
+      if (cvm_decode(&state, pc, &ins) || ins.op != JMP || ins.a >= pc)
+        continue;
+      site = locations + ins.a;
+      ext = site->file ? strrchr(site->file, '.') : NULL;
+      if (ext && !strcmp(ext, ".bas"))
+        fprintf(stderr, "\036site %lu %lu %lu %s\n", U(ins.a), U(site->unit),
+                U(site->line), site->file);
+    }
     for (pc = 1; pc < state.size; pc++) {
       Location *site = locations + pc;
       if (site->file)

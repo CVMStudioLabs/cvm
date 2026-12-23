@@ -4,8 +4,13 @@ static void finish(void) {
   int value;
   if (depth)
     unclosed();
-  if (!returned)
+  if (!returned) {
+    int saved = row;
+    if (automatic)
+      row = last_line;
     emit(RET, result(IMM, 0, 0), 0, 0, NULL, 0);
+    row = saved;
+  }
   if (debug) {
     char record[40];
     for (value = 0; value < variables; ++value) {

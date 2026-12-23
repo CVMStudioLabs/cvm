@@ -271,6 +271,28 @@ int value_set_real(View *v, DValue *x, const char *text) {
 
 /** Resolve BASIC scalar values without following addresses outside guest RAM.
  */
+int value_number(View *v, DValue x, double *out) {
+  DType real = {'d', 8, 0, 0, 0, NULL, NULL, NULL};
+  if (x.type->kind == 'R') {
+    *out = x.number;
+    return 1;
+  }
+  if (x.type->kind == 'r') {
+    x.type = &real;
+    x.address = x.value;
+    if (!fp_supported() || !value_read(v, &x))
+      return 0;
+    fp_bytes(out, v->state->vm->memory + x.address, 8);
+    return 1;
+  }
+  if (x.type->kind != 'q' && x.type->kind != 'i')
+    return 0;
+  *out = !x.type->uns && (x.value >> 31) ? -(double)(0u - x.value)
+                                         : (double)x.value;
+  if (x.type->kind == 'q')
+    *out /= 65536.0;
+  return 1;
+}
 static void basic_text(View *v, DValue x, char *out) {
   Word addr = x.value, size = v->state->vm->memory_size;
   int n = 0;
@@ -286,11 +308,15 @@ static void basic_text(View *v, DValue x, char *out) {
     strcpy(out, "<unavailable>");
   else {
     out[n++] = '"';
-    while (n < 60 && addr < size) {
+    while (n < 58 && addr < size) {
       int ch = v->state->vm->memory[addr++];
       if (!ch)
         break;
       out[n++] = (char)(isprint(ch) ? ch : '?');
+    }
+    if (n == 58 && addr < size && v->state->vm->memory[addr]) {
+      memcpy(out + n, "...", 3);
+      n += 3;
     }
     out[n++] = '"';
     out[n] = 0;
@@ -328,7 +354,9 @@ static void show(View *v, DValue x, int depth, int *budget) {
         fputs(*budget > 0 ? ", " : ", ...", stderr);
     }
     fputc('}', stderr);
-  } else if (strchr("tqr", t->kind)) {
+  } else if (t->kind == 'R')
+    fprintf(stderr, "%.12g", x.number);
+  else if (strchr("tqr", t->kind)) {
     char text[64];
     basic_text(v, x, text);
     fputs(text, stderr);
@@ -377,7 +405,16 @@ void values_preview(View *v, void (*row)(void *, const char *), void *context) {
       strcpy(text, "<at declaration>");
     else if (!resolve(v, s, &x))
       strcpy(text, "<unavailable>");
-    else if (strchr("sa", x.type->kind))
+    else if (x.type->kind == 'a' && x.type->base && x.type->base->size) {
+      DType *t = x.type;
+      int i = 0;
+      strcpy(text, "array");
+      while (i++ < 4 && t->kind == 'a' && t->base && t->base->size) {
+        sprintf(text + strlen(text), "[%lu]",
+                (unsigned long)(t->size / t->base->size));
+        t = t->base;
+      }
+    } else if (strchr("sa", x.type->kind))
       sprintf(text, "@0x%08lx", (unsigned long)x.address);
     else if (strchr("tqr", x.type->kind))
       basic_text(v, x, text);
