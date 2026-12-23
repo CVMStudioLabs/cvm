@@ -33,7 +33,7 @@ static void statement(void) {
     entry->function = label->label;
     for (value = 0; value < variables; ++value)
       expose(value, 1);
-  } else if (decision(keyword)) { /* Complete decision. */
+  } else if (loop(keyword) || decision(keyword)) { /* Complete decision. */
   } else if (!strcmp(keyword, "end")) {
     identifier(name);
     if (strcmp(name, "function") || !returned)

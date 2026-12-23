@@ -1,0 +1,8 @@
+FUNCTION main()
+x=2
+WHILE x
+PRINT x
+x=x-1
+WEND
+RETURN 0
+END FUNCTION

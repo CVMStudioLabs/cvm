@@ -25,3 +25,11 @@ Write IF condition THEN, zero or more ELSEIF condition THEN clauses,
 an optional ELSE and END IF on separate lines. SELECT CASE expression
 evaluates once. Each CASE expression tests equality. CASE ELSE is the
 optional default before END SELECT. No case falls through.
+
+## Loops
+
+FOR i = 1 TO 4 STEP 1 includes both endpoints. NEXT i increments the
+counter. A negative STEP counts down. A zero step skips the body.
+WHILE condition ends with WEND or END WHILE. DO and LOOP accept WHILE
+or UNTIL tests at either end. EXIT leaves the nearest loop and CONTINUE
+advances to its increment or next test.
