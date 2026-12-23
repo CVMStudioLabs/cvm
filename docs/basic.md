@@ -221,3 +221,13 @@ background check. Find references ignores comments and quoted text.
 Press Ctrl+Space to complete project names and keywords. Choose Show
 signature on a routine name or just after the opening parenthesis
 of an intrinsic such as MID$( to see its parameters.
+
+### Problems and corrections
+
+The compiler resumes at the next statement after a syntax error, reports
+up to 20 errors and never emits a partial object. Fix the earliest problem
+first. Missing block terminators name the opening line. Misspelled local
+names can suggest a nearby declaration. BASIC calls across files are
+checked at link time, including Release builds. Double-click a Problems
+row to return to the call. Rebuild old objects with the current SDK for
+these checks. C and legacy definitions retain their existing ABI checks.

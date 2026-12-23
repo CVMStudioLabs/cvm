@@ -104,4 +104,18 @@ assert app.status.get().startswith('MID$(')
 edit('PRINT TWICE(21)')
 run('42')
 app.close_project()
+project('Diagnostics', template='Multi-file application')
+edit('PRINT twice(1,2)')
+app.start('run')
+wait(lambda: not app.job)
+assert 'expects 1 argument' in app.session.issues[0].message, app.session.build
+assert app.session.issues[0].col == 7
+edit('DIM temperature\nPRINT temprature\nPRINT unknown\n')
+app.start('build')
+wait(lambda: not app.job)
+assert [d.row for d in app.session.issues] == [2, 3], app.session.build
+assert "Did you mean 'temperature'" in app.session.build
+edit('PRINT twice(21)')
+run('42')
+app.close_project()
 root.destroy()

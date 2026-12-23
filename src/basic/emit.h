@@ -85,6 +85,13 @@ static int call(char *name, int col, int *args, int count) {
     emit(PUSH, args[i], 0, 0, NULL, 0);
   return result(CALL, address, 0);
 }
+/** Keep BASIC signatures out of the guest image and debug map. */
+static void arity_record(const char *name, int count, int col) {
+  char info[4160];
+  sprintf(info, "K %c %s %d %d %d %s", col ? 'C' : 'D', name, count, row, col,
+          sites ? path : "-");
+  emit(DEBUG_RECORD, 0, 0, 0, info, 0);
+}
 static int global_address(int i) {
   char buf[32];
   sprintf(buf, ".shared%d", i);

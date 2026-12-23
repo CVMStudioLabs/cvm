@@ -34,6 +34,24 @@ static char names[LIMIT][64];
 
 #include "basic/statement.h"
 /** Compile one BASIC translation unit into a relocatable CVM object. */
+static void parse_line(void) {
+  int saved_depth = depth;
+  int saved_variables = variables;
+  Record *saved_entry = entry;
+  recovering = 1;
+  if (setjmp(recovery) == 0)
+    statement();
+  else {
+    /* A failed statement cannot open a block or introduce a binding.
+       No object will be optimized or published after an error. */
+    if (entry == saved_entry) {
+      depth = saved_depth;
+      variables = saved_variables;
+    } else
+      depth = 0;
+  }
+  recovering = 0;
+}
 int main(int argc, char **argv) {
   int i, c, n = 0;
   FILE *input;
@@ -80,7 +98,7 @@ int main(int argc, char **argv) {
       continue;
     }
     line[n] = 0;
-    statement();
+    parse_line();
     cursor = line;
     ++row;
     n = 0;
@@ -89,7 +107,11 @@ int main(int argc, char **argv) {
     fail("read error");
   fclose(input);
   line[n] = 0;
-  statement();
+  parse_line();
+  if (errors)
+    return 1;
+  if (depth)
+    unclosed();
   if (automatic)
     finish();
   if (entry || !functions)

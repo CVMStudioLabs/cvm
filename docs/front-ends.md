@@ -82,3 +82,9 @@ JMP relocates A. Other branches, direct calls and IMM relocate B.
 Keep paths free of line breaks. Use `-fno-link-locations` when shipping
 path-independent archives. Debug maps still carry source paths with `-g`.
 See the [debug transport](debug-protocol.md) for remote access.
+
+The BASIC compiler emits linker-only G K records for routine definitions
+(D) and calls (C), with name, argument count, line, column and path.
+The linker consumes these records before emitting the image and excludes
+them from the debug map. The -fno-link-locations option substitutes a dash
+for the path. Dead sections do not contribute calls.

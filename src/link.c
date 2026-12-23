@@ -1,11 +1,11 @@
 /** @file
  * @brief Resolve object symbols and write a linked guest image.
  */
-#include "tool_version.h"
 #include "common.h"
 #include "cvm.h"
 #include "isa.h"
 #include "objects.h"
+#include "tool_version.h"
 #ifdef _WIN32
 #include <fcntl.h>
 #include <io.h>
@@ -14,7 +14,7 @@ typedef struct Symbol Symbol;
 struct Symbol {
   char *name;
   Site *definition;
-  int unit, code;
+  int unit, code, basic_arity;
   Word addr;
   Symbol *next;
 };
@@ -141,6 +141,34 @@ static void process(Input *obj, int pass) {
     ++line_no;
     if (collect && line->section && !line->section->live)
       continue;
+    /* Zero means a C or legacy definition with no BASIC signature. */
+    if (!strncmp(buf, "G K ", 4)) {
+      char kind;
+      int count, pos = 0;
+      Site site;
+      if (sscanf(buf + 4, "%c %63s %d %d %d %n", &kind, name, &count, &site.row,
+                 &site.column, &pos) != 5 ||
+          !pos || count < 0 || count > 128 || !strchr("DC", kind))
+        error("invalid BASIC signature");
+      if (!pass && kind == 'D')
+        find(name, 0, 0, line->site)->basic_arity = count + 1;
+      if (pass == 1 && kind == 'C') {
+        char file[4096], msg[190];
+        Site *where = NULL;
+        if (sscanf(buf + 4 + pos, "%4095[^\n]", file) == 1 &&
+            strcmp(file, "-")) {
+          site.file = file;
+          where = &site;
+        }
+        sym = find(name, 0, 0, where);
+        if (sym->basic_arity && sym->basic_arity != count + 1) {
+          sprintf(msg, "%.63s expects %d argument(s), received %d", name,
+                  sym->basic_arity - 1, count);
+          located_error(where, msg);
+        }
+      }
+      continue;
+    }
     if (!strncmp(buf, "G P ", 4))
       continue;
     if (!strncmp(buf, "G ", 2)) {
@@ -151,7 +179,8 @@ static void process(Input *obj, int pass) {
         if (sscanf(buf + 4, "%511s %n", name, &pos) != 1)
           error("invalid debug object");
         fprintf(map, "%lu %d V %lu %s", (unsigned long)pc, unit,
-                (unsigned long)find(name, 0, 0, line->site)->addr, buf + 4 + pos);
+                (unsigned long)find(name, 0, 0, line->site)->addr,
+                buf + 4 + pos);
       } else if (pass == 2 && map)
         fprintf(map, "%lu %d %s", (unsigned long)pc, unit, buf + 2);
     } else if (*buf == 'L' && sscanf(buf, "L %511s %c", name, &extra) == 1) {

@@ -3,7 +3,7 @@
 static void finish(void) {
   int value;
   if (depth)
-    fail("unclosed block");
+    unclosed();
   if (!returned)
     emit(RET, result(IMM, 0, 0), 0, 0, NULL, 0);
   if (debug) {
@@ -18,7 +18,7 @@ static void finish(void) {
   if (pico_limit && entry->c >= 131072u)
     fail("BASIC frame exceeds Pico 2 RAM");
   entry->a = registers;
-  if (level)
+  if (level && !errors)
     cvm_ir_optimize(entry, registers, compact);
   if (pico_limit && entry->a > 2048u)
     fail("BASIC function exceeds Pico 2 register budget");
@@ -77,12 +77,16 @@ static void statement(void) {
       fail("MAIN takes no arguments");
     signature(name, registers, 1);
     label = emit(LABEL, 0, 0, 0, name, col);
+    arity_record(name, registers, 0);
     entry = emit(ENTER, 0, registers, 0, NULL, 0);
     entry->function = label->label;
     for (value = 0; value < variables; ++value)
       expose(value, 1);
   } else if (loop(keyword) || decision(keyword)) { /* Complete decision. */
   } else if (!strcmp(keyword, "end")) {
+    if (!*cursor || *cursor == 39)
+      fail(
+          "expected END FUNCTION or END SUB (omit END in a top-level program)");
     identifier(name);
     if (strcmp(name, sub ? "sub" : "function") || (!sub && !returned))
       fail("expected RETURN before END FUNCTION");
@@ -108,6 +112,7 @@ static void statement(void) {
       need(')');
     }
     signature(name, n, 0);
+    arity_record(name, n, col);
     call(name, col, argv, n);
   } else if (device_call(keyword)) {
     device_statement(device_call(keyword));

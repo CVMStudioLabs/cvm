@@ -91,6 +91,7 @@ static int atom(int depth) {
     if (i >= 0)
       return i;
     signature(name, n, 0);
+    arity_record(name, n, col);
     return call(name, col, args, n);
   }
   i = slot(name);
@@ -100,8 +101,10 @@ static int atom(int depth) {
     return result(IMM, CVM_BUTTON_USER, 0);
   if (i < 0 && global_index(name) >= 0)
     return result(LOAD, global_address(global_index(name)), 4);
-  if (i < 0)
-    fail("undefined variable");
+  if (i < 0) {
+    cursor = line + col - 1;
+    undefined_name(name);
+  }
   return typed(result(LOAD, result(LOCAL, offsets[i], 0), 4), kinds[i]);
 }
 static int expression(int precedence, int depth) {
