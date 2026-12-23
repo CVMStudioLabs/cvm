@@ -38,7 +38,7 @@ own compatibility identifiers. An SDK version change leaves these intact.
    signing and notarization before distribution. The current builds have
    no publisher signature or notarization.
 2. Review the [CVM workflow](../.github/workflows/cvm.yml) results and
-   [test the packages](packaging.md). Pull requests, master pushes and manual
+   [test the packages](packaging.md). Selected pull requests and manual
    runs exercise assembly without publishing. The three desktop jobs check
    the installed tools and start each bundled application. The assembly job
    requires all compiler tests and desktop jobs to pass.

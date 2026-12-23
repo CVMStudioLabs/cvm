@@ -104,3 +104,5 @@ In the `scripts/setup` shell, `build` builds the tools and libraries.
 Use `build check` to build and run the [test suite](tests/README.md).
 `build test` is equivalent to `build check` in that shell. See the
 [installation and HTML guide](docs/user-guide.md#install-and-build-the-html-documentation).
+
+See [CI and protected merges](docs/ci.md) for local preflight, pull requests and release checks.

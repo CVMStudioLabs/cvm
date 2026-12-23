@@ -7,3 +7,5 @@ Helper scripts for this checkout. The root `README.md` is the build, test, and i
 - `install [prefix]` builds the programs and installs them. With no argument the prefix is the one selected at configuration. A fresh configuration uses `$HOME/opt/cvm`. A prefix argument, or `--prefix` and a prefix, installs to that absolute path for this run. A relative prefix is rejected. `clean` does not remove installed programs.
 - `clean` removes `bin/`, `build/`, `lib/`, `doc/out/`, and `share/`.
 - `showdocs` builds the `docs` target and opens `doc/out/html/index.html` on desktops with xdg-open. Run it inside the project shell. Doxygen is optional.
+
+- `preflight [commit]` and `merge-verified PR SHA` implement the [contribution workflow](../docs/ci.md).
