@@ -82,13 +82,18 @@ def install(app, primary, mod):
                 if item in ('Next file', 'Previous file'):
                     enabled = len(app.editors) > 1
             elif name == 'Project':
-                if item == 'Project tree…':
+                switch = idle or (app.ready and app.completed_debug)
+                if item in ('New project…', 'Open project…'):
+                    enabled = switch
+                elif item == 'Close project':
+                    enabled = switch and project
+                elif item == 'Project tree…':
                     enabled = project
                 elif item == 'Create project from file…':
                     enabled = idle and source
                 elif item == 'Open recent project':
-                    enabled = idle and bool(app.paths)
-                elif item not in ('New project…', 'Open project…'):
+                    enabled = switch and bool(app.paths)
+                else:
                     enabled = idle and project
                     if item in ('Rename current file…', 'Remove from project…'):
                         enabled = enabled and member

@@ -66,6 +66,26 @@ for target, source, expected in [('Desktop VM', 'PRINT SQRT(9)', '3'),
     run(expected)
     app.close_project()
 
+# A halted debugger can restart until a project change is requested.
+project('MyProject')
+wizard = Wizard(app)
+assert wizard.name.get() == 'MyProject2'
+wizard.name.set('MyChoice')
+wizard.location.set(home.name)
+assert wizard.name.get() == 'MyChoice'
+wizard.destroy()
+app.start('debug')
+wait(lambda: app.ready)
+menu = app.menus['Project']
+assert menu.entrycget('New project…', 'state') == 'disabled'
+app.send('continue')
+wait(lambda: app.ready and app.completed_debug)
+for item in ('New project…', 'Open project…', 'Close project', 'Open recent project'):
+    assert menu.entrycget(item, 'state') == 'normal', item
+menu.invoke('Close project')
+wait(lambda: not app.job and not app.session.project)
+assert not app.completed_debug and app.after_debug is None
+
 project('Editing')
 edit('  PRINT 1\n\n  PRINT 2\nPRINT 3\n')
 t = app.editors[0].text

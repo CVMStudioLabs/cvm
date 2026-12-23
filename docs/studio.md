@@ -1700,3 +1700,14 @@ can specify `"language": "basic"` or `"language": "c"`. Older projects infer
 the default from the entry file. New file opens a matching module template.
 Switch the file type to add a C helper or header to a BASIC project. The
 compiler for each file still follows its extension.
+
+### Starting another project
+
+New project suggests MyProject, MyProject2 and so on, skipping existing
+folders. Choosing a different location keeps any name you typed. Studio
+never reuses an existing directory for a new project.
+
+After a successful debug run, you can still inspect the result or Restart.
+Choosing New project, Open project, Open recent project or Close project
+ends the completed session first. Stop a running, paused or failed session
+explicitly before switching. In 0.1.2 use Stop even after a successful run.
