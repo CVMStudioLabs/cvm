@@ -81,7 +81,8 @@ class Editor:
         if primary == 'Control':
             t.bind('<Control-y>', lambda e: self.edit_command('Redo'))
         t.bind('<Return>', self.newline)
-        t.bind('<braceright>', self.close_brace)
+        if buf.path.suffix != '.bas':
+            t.bind('<braceright>', self.close_brace)
         self.gutter.bind('<Button-1>', self.toggle)
         app.tabs.add(self.frame, text=buf.path.name)
 
@@ -104,7 +105,8 @@ class Editor:
             line = self.text.get('insert linestart', 'insert')
             spaces = re.match(r'[ \t]*', line).group()
             if self.buf.path.suffix == '.bas':
-                replacement, spaces = studio_basic.indentation(line, self.unit)
+                replacement, spaces = studio_basic.indentation(
+                    line, self.unit, self.text.get('1.0', 'insert linestart'))
                 if replacement != line:
                     self.text.replace('insert linestart', 'insert', replacement)
             elif line.rstrip().endswith('{'):

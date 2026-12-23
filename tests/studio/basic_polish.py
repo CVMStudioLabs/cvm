@@ -66,4 +66,20 @@ for target, source, expected in [('Desktop VM', 'PRINT SQRT(9)', '3'),
     run(expected)
     app.close_project()
 
+project('Editing')
+edit('  PRINT 1\n\n  PRINT 2\nPRINT 3\n')
+t = app.editors[0].text
+t.tag_add('sel', '1.0', '4.0')
+app.menus['Edit'].invoke('Toggle comment')
+root.update()
+assert t.get('1.0', '2.0') == "  ' PRINT 1\n"
+app.menus['Edit'].invoke('Toggle comment')
+root.update()
+assert t.get('1.0', '4.0') == '  PRINT 1\n\n  PRINT 2\n'
+from studio_basic import indentation
+assert indentation('    END IF', '  ', '  IF x THEN\n') == ('  END IF', '  ')
+assert indentation('  NEXT i', '  ', '  FOR i=1 TO 2\n') == ('  NEXT i', '  ')
+assert indentation('CASE 3', '  ', 'SELECT CASE x\n') == ('  CASE 3', '    ')
+run('1\n2\n3')
+app.close_project()
 root.destroy()
