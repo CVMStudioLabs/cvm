@@ -194,7 +194,7 @@ def manual(app, topic='studio', section=''):
         except (OSError, UnicodeError) as error:
             data = str(error)
         fenced = False
-        for line in manual_lines(data, page.stem in ('studio', 'install')):
+        for line in manual_lines(data, page.stem in ('studio', 'install', 'basic')):
             if line.startswith('```'):
                 fenced = not fenced
                 continue
@@ -209,7 +209,7 @@ def manual(app, topic='studio', section=''):
                 text.insert('end', title + '\n', 'h%d' % len(heading[1]))
             elif picture:
                 illustration(page, picture[2], picture[1])
-            elif page.stem not in ('studio', 'install'):
+            elif page.stem not in ('studio', 'install', 'basic'):
                 text.insert('end', line + '\n', 'code' if line.startswith('|') else '')
             elif line.startswith('|'):
                 if not re.fullmatch(r'[| -]+', line):

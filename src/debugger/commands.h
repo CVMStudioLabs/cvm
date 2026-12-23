@@ -353,6 +353,7 @@ static int command(char *line, char *request) {
     panel(0);
   else if (EQ(cmd, "restart") || EQ(cmd, "run")) {
     expire_watches(1);
+    memset(&answers, 0, sizeof answers);
     selected = 0;
     memset(memory, 0, sizeof memory);
     if (sim.profile)

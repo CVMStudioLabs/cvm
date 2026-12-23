@@ -276,7 +276,7 @@ int rounded_minutes(int value)
 Choose **File → Open examples → Desktop VM → resistor**, **parts** or **maze**. Each opens a working
 copy in your [project folder](#default-project-folder) under the example name
 with Desktop VM and Debug selected. Leave **Program input** empty
-and **Interactive Run** off for the first F5 run. No board, host
+and **Interactive input** off for the first F5 run. No board, host
 file access or extra libraries are needed. To experiment with another copy,
 choose **Project → New project → Copy an example** and give it a new name.
 
@@ -410,7 +410,7 @@ count as errors even without a source location.
 
 Standalone files use the Desktop VM, with the default build type, flags and
 definitions. Each standalone tab keeps its own Debug or Release choice,
-program arguments, standard input and Interactive Run switch. Restoring
+program arguments, standard input and Interactive input switch. Restoring
 the workspace restores build type and interactive mode for unchanged files.
 Arguments and input stay in memory. Switching standalone documents turns
 off host file access. While a project is open,
@@ -968,10 +968,11 @@ Run streams output to Console and diagnostics to Stderr. The **View → Console*
 can load a UTF-8 input fixture and copy, save or clear the retained text.
 The display keeps up to 128 Ki characters and about 2,000 lines. Build reports elapsed guest process time.
 
-By default the input box supplies all stdin, then EOF. Enable Interactive Run
-to keep stdin open. Type lines below the output and press Enter, or use
-View → Console → Send EOF. Stop terminates a blocked guest. Debug uses fixed stdin
-because the command channel belongs to the debugger.
+Preloaded answers supply stdin through EOF. With an empty box, enable
+**Interactive input (Run and Debug)** to type lines below the output.
+Desktop BASIC enables this by default. Press Enter to submit an answer
+or use View → Console → Send EOF. While debugging, wait for the input
+prompt before typing an answer. Stop terminates a blocked guest.
 
 For Run and Debug the arguments field accepts shell-style quoting without
 shell expansion. Studio generates a temporary `<cvm_args.h>` with
@@ -982,11 +983,11 @@ temporary bytecode. Build always uses zero arguments.
 
 ### Try interactive input
 
-Choose **File → Open examples → Desktop VM → resistor**. Leave **Interactive Run** unchecked.
+Choose **File → Open examples → Desktop VM → resistor**. Leave **Interactive input** unchecked.
 Enter `4700` and `101` on separate lines in **Program input / stdin**.
 Run once to see the color code and a validation message. Debug reuses
 the same input from the beginning. To enter values one by one, clear
-the input box, enable **Interactive Run**, press F5 and enter each value
+the input box, enable **Interactive input**, press F5 and enter each value
 in the field **below** the output. Choose **View → Console → Send EOF** to finish.
 
 ### Host file access
@@ -1225,7 +1226,7 @@ checks leave the cursor alone. Explicit checks show Problems for source errors.
 Double-click a row or select it and press Enter to jump to the source.
 
 Choose **View → Output** to reach any tab. The entry below the tabs
-accepts program input during Interactive Run and debugger commands while
+accepts program input during Interactive input and debugger commands while
 paused. The status strip shows the session state, one-based cursor position,
 selection length, UTF-8 encoding and line ending.
 
@@ -1356,7 +1357,7 @@ The watch commands below are grouped in **Debug → Watches**.
 | Command | Use |
 | --- | --- |
 | Load stdin | Load a UTF-8 text file into Program input before starting. |
-| Send EOF | Close the input stream of an Interactive Run. |
+| Send EOF | Close the input stream of an interactive program. |
 | Clear / Copy / Save as | Clear, copy or save the retained Stderr text when that tab is selected. Otherwise these commands act on Console. |
 
 ### File → Open recent
@@ -1444,7 +1445,7 @@ to the editor history.
 | Debug is unavailable | Select a C file or project, stop the active task and switch Build type to Debug. |
 | A breakpoint is inactive | Choose an executable statement, check Breakpoints, and try Debug optimization -O0. A line shared by multiple translation units can be ambiguous. |
 | A command appears to do nothing | Check the status strip and Debugger transcript. Pause first for inspection commands. Send one line of at most 253 UTF-8 bytes. |
-| No input reaches the program | For fixed input, fill Program input before Run or Debug. For live input, enable Interactive Run and type below the output. |
+| No input reaches the program | For fixed input, fill Program input before Run or Debug. For live input, enable Interactive input and type below the output. |
 | A run never finishes | Send EOF if it is waiting for input, or press Stop. Check the loop before raising the instruction budget. |
 | The linker cannot find a symbol | Check the source list, target library defaults, library order and project-relative paths. Read Build for the unresolved name. |
 | Clean refuses a modified output | Move the unrecognized file aside. Retry Clean or Build. Keep the adjacent receipt with any outputs Studio manages. |
@@ -1658,7 +1659,7 @@ for one session, start `cvmstudio --sdk "/path/to/SDK"`. The path points
 to the directory containing bin and lib. Add `--capabilities` to inspect
 available languages without opening a window.
 
-With a BASIC-capable SDK choose **File → Open examples → Desktop VM → basic**.
+With a BASIC-capable SDK choose **File → Open examples → BASIC → basic**.
 Run the example to print 42. In Debug, step into shift.c and then back
 into the BASIC function. **File → New BASIC file** starts a program
 outside a project or creates a module inside one. The file extension

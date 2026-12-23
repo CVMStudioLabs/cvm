@@ -235,11 +235,14 @@ class Desktop(FileCommands):
         command(file, 'Open file…', self.open, primary+'O')
         self.recent = submenu(file, 'Open recent')
         examples = submenu(file, 'Open examples')
-        for category, names in [('Desktop VM', ('desktop', 'resistor', 'parts', 'maze', 'basic', 'basic-desktop')),
+        for category, names in [('Desktop VM', ('desktop', 'resistor', 'parts', 'maze')),
+                                ('BASIC', tuple(k for k in EXAMPLES if k.startswith('basic'))),
                                 ('Getting started', ('hello', 'counter')),
                                 ('Displays', ('ssd1306', 'thermometer')),
                                 ('Sensors', ('tmp102', 'weather', 'emc2101')),
-                                ('GPIO and timing', ('led', 'blink', 'basic-blink', 'timer', 'events'))]:
+                                ('GPIO and timing', ('led', 'blink', 'timer', 'events'))]:
+            if not names:
+                continue
             group = submenu(examples, category)
             for name in names:
                 if name not in EXAMPLES:

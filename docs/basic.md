@@ -14,7 +14,10 @@ beside RETURN. Press F6 and Continue. The parameter n should be 21.
 Next returns to main.bas. Continue prints 42. Use Help → CVM BASIC to
 return to this reference offline.
 
-For console input, enter 77 in Studio's desktop input panel before Run.
+![The desktop debugger stops inside twice.bas with n equal to 21](images/studio-basic-desktop.png)
+
+To test console input, Run the next example and enter 77 when prompted.
+Expect 25 degrees Celsius. You can also preload 77 in Program input.
 
 ```basic
 DIM temperature AS DOUBLE
@@ -43,11 +46,21 @@ FOR edge = 1 TO 4
 NEXT edge
 ```
 
+![The simulator shows the LED on at the first DELAY_MS stop](images/studio-basic-blink.png)
+
+On the board, connect a USB data cable and choose the monitor port when
+prompted. Keep the same breakpoint and press F6, then Continue twice.
+Verify edge changes from 1 to 2 in Locals. If the port is busy, close
+the device monitor or any serial terminal. Stop releases the port.
+If the board lacks the resident monitor, see [Pico 2 setup](pico2.md).
+
 Compile a .bas file with cvmcc and link the guest library for console output.
 Run the resulting image with cvm or step through it with cvmdbg.
 
-    bin/cvmcc -g examples/basic/main.bas examples/basic/shift.c -lguest -o build/mixed.cvm
-    bin/cvm build/mixed.cvm
+```sh
+bin/cvmcc -g examples/basic/main.bas examples/basic/shift.c -lguest -o build/mixed.cvm
+bin/cvm build/mixed.cvm
+```
 
 The mixed example prints 42. Names fold to lowercase. Use one statement per
 line and an apostrophe or REM for a comment. Diagnostics give the path,
@@ -138,8 +151,10 @@ GPIO_READ(), MILLIS(), DELAY_MS 250, HAL_VERSION() and HAL_AVAILABLE(service,
 device) use the same capabilities as C. BUTTON_USER identifies the user
 button where present. Printing a single string line needs no guest archive.
 
-    bin/cvmcc -g examples/basic/blink.bas -o build/blink.cvm
-    bin/cvm --target sim-pico2 build/blink.cvm
+```sh
+bin/cvmcc -g examples/basic/blink.bas -o build/blink.cvm
+bin/cvm --target sim-pico2 build/blink.cvm
+```
 
 ## Devices
 
@@ -158,8 +173,10 @@ a single function exceeding 2048 registers or consuming the entire
 131072-byte guest RAM. It cannot predict recursion, total data or combined
 call depth. Exercise the image with realistic limits before deployment.
 
-    bin/cvm --target sim-pico2 --ram 131072 --registers 2048 --frames 256 build/blink.cvm
-    bin/cvmctl --port /dev/ttyACM1 try build/blink.cvm
+```sh
+bin/cvm --target sim-pico2 --ram 131072 --registers 2048 --frames 256 build/blink.cvm
+bin/cvmctl --port /dev/ttyACM1 try build/blink.cvm
+```
 
 Replace the example port with your board's port. The try command runs
 in RAM and leaves installed applications alone. Expect LED on, LED off,
@@ -273,3 +290,87 @@ reading against TMP102_ERROR (32768) before conversion. Compare OLED
 status against CVM_I2C_OK, CVM_I2C_UNAVAILABLE, CVM_I2C_ABSENT,
 CVM_I2C_REJECTED, CVM_I2C_TIMEOUT or CVM_I2C_RANGE. On hardware the
 corresponding physical device must be connected.
+
+## Working through the examples
+
+Choose **File → Open examples → BASIC** and pick a working directory.
+Edits belong to your copy. Stop debugging before switching examples.
+
+- **basic-input** converts minutes to seconds. Run, enter 2 and check
+  for 120 seconds. In Debug place a breakpoint on PRINT, Continue,
+  enter 2 in Console and inspect minutes. Change the preloaded answer
+  to 3 and rerun to get 180.
+- **basic-files** tries to read the first line of the project manifest.
+  First Run reports denied access. Review the source, enable **Allow host
+  file access** for this trusted copy, confirm and rerun. Expect an
+  opening brace. The permission covers files accessible to your account.
+  Turn it off again after the test.
+- **basic-desktop** computes the sum of five squares. Step through the
+  loop and compare the running sum with the final result of 55.
+- **basic** calls C from BASIC and BASIC from C. In main.bas, Step into
+  shift(19). The C declaration for twice accepts and returns int.
+  Step into twice(1), then return to shift.c. The C result is 21 and
+  the outer twice returns 42. Use lowercase external names, matching
+  argument counts and 32-bit integers. Include both files in the project
+  and define main exactly once.
+- **basic-blink** and **basic-temperature** run on Pico 2 (Simulator).
+  Blink only needs the onboard LED for hardware use. The thermometer
+  needs a TMP102 at address 0x48 if you switch to hardware.
+
+### Finding and fixing a mistake
+
+In the multi-file template, place the cursor on twice and press F12.
+Use Find references to see the call. Change the call to twice(21, 2)
+and Build. Open the argument-count diagnostic to return to the call,
+remove the extra argument and rebuild. Fix errors from the top down.
+Recovery continues on later lines and an earlier error can produce
+secondary messages. A failed build cannot run a stale image.
+
+## Alphabetical built-in function reference
+
+Parentheses show arguments. A dollar suffix denotes a string result.
+Use INPUT and PRINT as statements. Device commands also accept statement
+syntax. Optional parameters are enclosed in square brackets.
+
+| Call | Result or effect |
+| --- | --- |
+| ABS(n) | Integer magnitude |
+| CDBL(n) | Convert to DOUBLE |
+| CFIX(n) | Convert to Q16.16 |
+| CINT(n) | Convert to INTEGER |
+| COS(x) | Cosine in radians |
+| DELAY_MS(ms) | Advance board time or wait |
+| EOF(slot) | True at end, error or invalid slot |
+| EXP(x) | Exponential |
+| FILECLOSE(slot) | Close a stream, 1 on success |
+| FILEOPEN(slot,path,mode) | Open a stream, 1 on success |
+| GPIO_CLEAR(mask) | Clear output bits |
+| GPIO_GET(mask) | Query selected GPIO bits |
+| GPIO_READ() | Read board GPIO |
+| GPIO_SET(mask) | Set output bits |
+| GPIO_TOGGLE(mask) | Toggle output bits |
+| HAL_AVAILABLE(service,device) | Query a HAL capability |
+| HAL_VERSION() | Board interface version |
+| I2C_READ(address,reg) | Read a register |
+| I2C_WRITE(address,reg,byte) | Write a register |
+| INSTR(text,part) | One-based position or zero |
+| LEFT$(text,n) | First n bytes |
+| LEN(text) | Byte count |
+| LOG(x) | Natural logarithm |
+| MID$(text,start[,n]) | Slice from one-based start |
+| MILLIS() | Board clock in milliseconds |
+| OLED_INIT(address) | Initialize display and return status |
+| OLED_PAGE(page,column,bytes) | Send raw pixels and return status |
+| RAND() | Pseudorandom integer |
+| READLINE$(slot) | Read a bounded line |
+| RIGHT$(text,n) | Last n bytes |
+| SIN(x) | Sine in radians |
+| SPI_TRANSFER(byte) | Exchange a byte |
+| SQRT(x) | Square root |
+| STR$(n) | Integer as decimal text |
+| TMP102_AVAILABLE() | Probe with a sample |
+| TMP102_CELSIUS() | DOUBLE degrees or TMP102_ERROR |
+| TMP102_READ() | Signed sixteenths or TMP102_ERROR |
+| UART_WRITE(byte) | Send a byte |
+| VAL(text) | Parse a signed decimal integer |
+| WRITELINE(slot,text) | Write a line, 1 on success |

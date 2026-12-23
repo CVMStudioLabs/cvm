@@ -523,6 +523,12 @@ static int number(const char *s, Word *x) {
   return 1;
 }
 
+/** Reset queued bytes and EOF on each new debugger run. */
+static struct {
+  unsigned char bytes[256];
+  unsigned int at, length;
+  int ended;
+} answers;
 #include "debugger/commands.h"
 
 static void usage(void) {
@@ -648,21 +654,18 @@ static void studio_snapshot(void) {
 /** Receive only explicitly requested, hex-framed guest input. Commands
  * remain on the ordinary debugger stream while the guest is paused. */
 static int studio_input(void *context) {
-  static unsigned char bytes[256];
-  static unsigned int at, length;
-  static int ended;
   char reply[520];
   unsigned int i, value;
   size_t n;
   (void)context;
-  if (ended)
+  if (answers.ended)
     return EOF;
-  if (at < length)
-    return bytes[at++];
+  if (answers.at < answers.length)
+    return answers.bytes[answers.at++];
   fflush(stdout);
   fputs("\036guest-input line\n", stderr);
   fflush(stderr);
-  ended = 1;
+  answers.ended = 1;
   if (!fgets(reply, sizeof reply, stdin) || reply[0] != ':')
     return EOF;
   n = strcspn(reply + 1, "\r\n");
@@ -671,12 +674,12 @@ static int studio_input(void *context) {
   for (i = 0; i < n / 2; ++i) {
     if (sscanf(reply + 1 + 2 * i, "%2x", &value) != 1)
       return EOF;
-    bytes[i] = (unsigned char)value;
+    answers.bytes[i] = (unsigned char)value;
   }
-  ended = 0;
-  length = (unsigned int)n / 2;
-  at = 1;
-  return bytes[0];
+  answers.ended = 0;
+  answers.length = (unsigned int)n / 2;
+  answers.at = 1;
+  return answers.bytes[0];
 }
 
 int main(int argc, char **argv) {
