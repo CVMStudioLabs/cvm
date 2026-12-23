@@ -103,6 +103,8 @@ static void statement(void) {
     }
     signature(name, n, 0);
     call(name, col, argv, n);
+  } else if (!strcmp(keyword, "input")) {
+    input_line();
   } else if (!strcmp(keyword, "print")) {
     int newline = 1;
     for (;;) {

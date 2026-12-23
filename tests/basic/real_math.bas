@@ -1,0 +1,1 @@
+PRINT SQRT(9);SIN(0)

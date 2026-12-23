@@ -77,6 +77,9 @@ static int atom(int depth) {
                               : name[1] == 'd' ? REAL
                                                : FIXED);
     }
+    i = library_call(name, args, n);
+    if (i >= 0)
+      return i;
     i = text_call(name, args, n);
     if (i >= 0)
       return i;

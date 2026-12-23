@@ -29,6 +29,8 @@ static char names[LIMIT][64];
 
 #include "basic/blocks.h"
 
+#include "basic/input.h"
+
 #include "basic/statement.h"
 int main(int argc, char **argv) {
   int i, c, n = 0;

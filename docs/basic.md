@@ -74,3 +74,15 @@ LEN(s) counts bytes. LEFT$(s,n) and RIGHT$(s,n) take up to n bytes.
 MID$(s,start,n) starts at position one and defaults to the remaining text
 when n is omitted. INSTR(s,part) returns a one-based position or zero.
 STR$(integer) produces decimal text and VAL(text) parses a signed integer.
+
+## Desktop runtime
+
+INPUT "Number? "; n reads one line. Declare the destination first for
+DOUBLE, FIXED or STRING. ABS and RAND work on integers. SQRT, SIN, COS,
+LOG and EXP require -lm and floating support.
+
+FILEOPEN(1,"notes.txt","w"), WRITELINE(1,"hello") and FILECLOSE(1)
+return 1 on success, 0 on failure. Read with mode "r", READLINE$(1)
+and EOF(1). Slots are numbered 1 through 13. Lines retain up to 255 bytes.
+File access defaults off. Use --files or Studio's Allow host file access
+only for trusted programs. This grants the user's file permissions.
