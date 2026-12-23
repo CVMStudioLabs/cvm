@@ -20,7 +20,7 @@ def stage(name, args, data=b''):
 
 def compile_unit(source, flags, folder, debug, sites=True):
     if source.suffix == ".bas":
-        options = [s for s in flags if s in ("-O0", "-O1", "-O2", "-mcvm1", "-mcvm2")]
+        options = [s for s in flags if s in ("-O0", "-O1", "-O2", "-mcvm1", "-mcvm2", "--basic-pico2")]
         return stage("cvmbasic", (["-g"] if debug else []) + options + [source.as_posix()])
     # Forward slashes keep the same include and source-map paths on every host.
     locations = (folder/'locations').as_posix()

@@ -22,6 +22,7 @@ Usage: cvmcc [options] input.c [more.c module.bas file.cvo ...]
   -Werror             fail on enabled warnings
   -fno-link-locations  omit source paths for linker diagnostics in objects
   -nostdinc           omit CVM's built-in header directory
+  --basic-pico2       check BASIC functions against Pico 2 resource limits
   -mcvm1, -mcvm2      legacy or compact VM image (default -mcvm2)
   -O0, -O1, -O2       baseline, optimize temporaries, promote locals (default -O2)
   -std=c89            select the supported C dialect
@@ -45,7 +46,7 @@ fi
 tmp=$(mktemp -d "$scratch/cvmcc.XXXXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 link_sites=--link-locations
-listing= collect= standalone= deps= depfile= shadow= fatal=
+basic_limits= listing= collect= standalone= deps= depfile= shadow= fatal=
 : > "$tmp/dirs"
 : > "$tmp/libs"
 mode=link target=-mcvm2 debug= opt= output= pending= verbose=no options=yes n=0
@@ -68,6 +69,7 @@ parse() {
         -E|-S|-c|-fsyntax-only)
             [ "$mode" = link ] || fail 'choose one stop option'
             mode=$arg;;
+        --basic-pico2) basic_limits=$arg;;
         -mcvm1|-mcvm2) target=$arg;;
         -g) debug=-g;;
         -fno-link-locations) link_sites=;;
@@ -138,7 +140,7 @@ while IFS= read -r input; do
         case "$mode" in -S|-E) fail 'this stage requires C';; esac
         omit=
         [ "$link_sites" ] || omit=-fno-link-locations
-        stage "$bin/cvmbasic" $debug $omit "$opt" "$target" "$input" > "$tmp/$i.cvo";;
+        stage "$bin/cvmbasic" $basic_limits $debug $omit "$opt" "$target" "$input" > "$tmp/$i.cvo";;
     *.c)
         stage "$bin/cvmpp" "$input" "$headers" "$tmp/locations" "$@" > "$tmp/pre"
         [ "$mode" != -E ] || continue
