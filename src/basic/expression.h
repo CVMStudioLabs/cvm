@@ -1,6 +1,8 @@
 /** @file Private BASIC expression routines. */
 static int expression(int precedence, int depth);
 #include "arrays.h"
+
+#include "intrinsics.h"
 static int atom(int depth) {
   int args[LIMIT], n = 0, col, i;
   Word value = 0, digit;
@@ -75,6 +77,9 @@ static int atom(int depth) {
                               : name[1] == 'd' ? REAL
                                                : FIXED);
     }
+    i = text_call(name, args, n);
+    if (i >= 0)
+      return i;
     signature(name, n, 0);
     return call(name, col, args, n);
   }
