@@ -9,6 +9,8 @@ static void finish(void) {
   if (debug) {
     char record[40];
     for (value = 0; value < variables; ++value) {
+      if (!ids[value])
+        continue;
       sprintf(record, "E %d", ids[value]);
       emit(DEBUG_RECORD, 0, 0, 0, record, 0);
     }
@@ -139,7 +141,18 @@ static void statement(void) {
     if (take('$'))
       type = STRING;
     i = slot(name);
-    if (i < 0 && !dim && !fixed && global_index(name) >= 0) {
+    if (dim && take('('))
+      array_declaration(name);
+    else if (i >= 0 && dimensions[i]) {
+      int addr;
+      need('(');
+      addr = element(i, 0);
+      need('=');
+      value = expression(0, 0);
+      if (types[value] != INTEGER)
+        fail("expected integer");
+      emit(STORE, value, addr, 4, NULL, 0);
+    } else if (i < 0 && !dim && !fixed && global_index(name) >= 0) {
       need('=');
       value = expression(0, 0);
       emit(STORE, value, global_address(global_index(name)), 4, NULL, 0);

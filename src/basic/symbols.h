@@ -1,5 +1,6 @@
 /** @file Private BASIC symbols routines. */
 enum { INTEGER, STRING };
+static int dimensions[LIMIT], extent[LIMIT][4];
 static unsigned char types[MAX_REGS];
 static int kinds[LIMIT], offsets[LIMIT];
 static int strict, constant[LIMIT];
@@ -19,6 +20,7 @@ static void bind_name(char *name, int reg, int parameter) {
     i = variables++;
     ids[i] = 0;
     constant[i] = 0;
+    dimensions[i] = 0;
     kinds[i] = offsets[i] = 0;
     strcpy(names[i], name);
   } else if (parameter)

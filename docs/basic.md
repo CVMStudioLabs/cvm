@@ -49,3 +49,10 @@ literal are doubled. Use DIM name AS STRING or name$ for text.
 Strings hold 255 bytes plus a zero terminator. Concatenation with + truncates
 to that capacity. PRINT separates items with semicolons (adjacent) or
 commas (tabs). A trailing separator suppresses the newline. Link -lguest.
+
+## Arrays
+
+DIM a(2,3) AS INTEGER allocates three rows of four zeroed words in
+the current frame. The upper bound is inclusive. Use a(1,2) = 42 and
+PRINT a(1,2). Up to four dimensions and 32768 elements are accepted.
+Each access checks all indices. A violation stops the guest.

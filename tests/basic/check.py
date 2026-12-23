@@ -13,4 +13,7 @@ with tempfile.TemporaryDirectory() as tmp:
             continue
         assert not result.returncode, result.stderr
         run = subprocess.run([tools/'cvm', image], cwd=tmp, text=True, capture_output=True, timeout=5)
+        if src.stem.startswith("trap_"):
+            assert run.returncode and "index out of bounds" in run.stdout, run
+            continue
         assert not run.returncode and run.stdout == src.with_suffix('.txt').read_text(), run

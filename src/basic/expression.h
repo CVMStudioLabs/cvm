@@ -1,5 +1,6 @@
 /** @file Private BASIC expression routines. */
 static int expression(int precedence, int depth);
+#include "arrays.h"
 static int atom(int depth) {
   int args[LIMIT], n = 0, col, i;
   Word value = 0, digit;
@@ -32,6 +33,11 @@ static int atom(int depth) {
   }
   col = (int)(cursor - line) + 1;
   identifier(name);
+  i = slot(name);
+  if (i >= 0 && dimensions[i]) {
+    need('(');
+    return result(LOAD, element(i, depth), 4);
+  }
   take('$');
   if (take('(')) {
     if (!take(')')) {
