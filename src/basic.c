@@ -95,7 +95,7 @@ int main(int argc, char **argv) {
     fail("expected complete function");
   puts(compact ? "CVO2" : "CVO1");
   if (debug)
-    puts("G T 1 i 4 0 0");
+    puts("G T 1 i 4 0 0\nG T 2 t 4 0 0\nG T 3 q 4 0 0\nG T 4 r 4 0 0");
   for (i = 0; i < globals; i++)
     printf("D .shared%d 4\n", i);
   write_text();

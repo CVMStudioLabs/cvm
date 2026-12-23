@@ -121,3 +121,15 @@ call depth. Exercise the image with realistic limits before deployment.
 Replace the example port with your board's port. The try command runs
 in RAM and leaves installed applications alone. Expect LED on, LED off,
 LED on, LED off and result zero.
+
+## Debugging
+
+Build with -g. In Studio set a breakpoint after an assignment, press F6,
+then Continue. Locals shows strings, fixed-point values, doubles and arrays.
+Use the Watches panel to inspect an element such as grid(1,2), or enter
+print grid(1,2) in the debugger. BASIC source frames accept case-insensitive
+names, optional dollar suffixes, =, <>, MOD, AND, OR, XOR and NOT.
+Watch writes with watch grid(1,2). The inspector evaluates integer
+expressions only. Inspect other scalar types by name. It does not call
+guest functions. String previews are bounded and replace control bytes.
+When stepping into a C source file the C expression rules apply.
