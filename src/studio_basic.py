@@ -18,14 +18,30 @@ TOKENS = re.compile(
 HELLO = 'PRINT "Hello, world!"\n'
 
 
-def indentation(line, unit):
-    """Return the replacement line and the indentation for the next one."""
+def indentation(line, unit, previous=''):
+    """Match closers to their opener, including manually aligned lines."""
     spaces = re.match(r'[ \t]*', line)[0]
     code = line.strip().upper()
-    if re.match(r'(END|NEXT|LOOP|WEND|ELSEIF|ELSE)\b', code) and spaces.endswith(unit):
-        spaces = spaces[:-len(unit)]
-        line = spaces + line.lstrip()
-    if re.match(r'(IF|ELSEIF|ELSE|FOR|WHILE|DO|SELECT|SUB|FUNCTION)\b', code):
+    closer = re.match(r'(END IF|END SELECT|END FUNCTION|END SUB|END WHILE|NEXT|LOOP|WEND|ELSEIF|ELSE|CASE)\b', code)
+    if closer:
+        word = closer[1]
+        opener = {'NEXT': 'FOR', 'LOOP': 'DO', 'WEND': 'WHILE',
+                  'ELSEIF': 'IF', 'ELSE': 'IF', 'CASE': 'SELECT'}.get(word, word[4:])
+        level = 0
+        for row in reversed(previous.splitlines()):
+            first = row.strip().upper().split()
+            if not first:
+                continue
+            if first[0] == opener:
+                if not level:
+                    spaces = re.match(r'[ \t]*', row)[0] + (unit if word == 'CASE' else '')
+                    line = spaces + line.lstrip()
+                    break
+                level -= 1
+            elif (first[:2] == ['END', opener] or
+                  first[0] == {'DO': 'LOOP', 'FOR': 'NEXT', 'WHILE': 'WEND'}.get(opener)):
+                level += 1
+    if re.match(r'(IF|ELSEIF|ELSE|FOR|WHILE|DO|SELECT|CASE|SUB|FUNCTION)\b', code):
         spaces += unit
     return line, spaces
 

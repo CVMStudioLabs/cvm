@@ -206,3 +206,10 @@ temporary copies of the desktop, mixed-language and Blink examples.
 Project Settings → Linker shows the effective archive list even with defaults
 enabled. Adding a library starts from that list. Use HAL fixed point replaces
 fixed in place. Enable defaults to return to automatic selection.
+
+### Editing
+
+Edit → Toggle comment adds or removes an apostrophe on each selected
+nonblank line. Return aligns closing statements to their opening block.
+CASE aligns one level inside SELECT CASE. C files retain C comment and
+brace handling in mixed projects.

@@ -35,7 +35,13 @@ def transform(app, mode):
     if mode == 'trim':
         start, end = '1.0', 'end-1c'
     lines = t.get(start, end).split('\n')
-    if mode == 'comment':
+    if mode == 'comment' and e.buf.path.suffix == '.bas':
+        remove = all(not line.strip() or line.lstrip().startswith("'") for line in lines)
+        pattern = r"^([ \t]*)' ?" if remove else r"^([ \t]*)"
+        replacement = r"\1" if remove else r"\1' "
+        lines = [re.sub(pattern, replacement, line, count=1) if line.strip() else line
+                 for line in lines]
+    elif mode == 'comment':
         remove = all(not s.strip() or s.strip().startswith('/* ') and s.strip().endswith(' */')
                      for s in lines)
         if not remove and any('*/' in s for s in lines):
