@@ -18,3 +18,10 @@ LET is optional. OPTION EXPLICIT before functions requires declarations.
 Signed 32-bit integer arithmetic includes MOD and truncating division.
 Comparisons =, <>, <, <=, >, >= return 0 or 1. NOT, AND, XOR and OR
 use zero for false and evaluate both operands.
+
+## Decisions
+
+Write IF condition THEN, zero or more ELSEIF condition THEN clauses,
+an optional ELSE and END IF on separate lines. SELECT CASE expression
+evaluates once. Each CASE expression tests equality. CASE ELSE is the
+optional default before END SELECT. No case falls through.
