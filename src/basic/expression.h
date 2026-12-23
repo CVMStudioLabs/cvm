@@ -37,9 +37,12 @@ static int atom(int depth) {
       } while (take(','));
       need(')');
     }
+    signature(name, n, 0);
     return call(name, col, args, n);
   }
   i = slot(name);
+  if (i < 0 && global_index(name) >= 0)
+    return result(LOAD, global_address(global_index(name)), 4);
   if (i < 0)
     fail("undefined variable");
   return result(LOAD, result(LOCAL, 8 + i * 4, 0), 4);

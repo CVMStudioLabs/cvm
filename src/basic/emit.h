@@ -65,3 +65,8 @@ static int call(char *name, int col, int *args, int count) {
     emit(PUSH, args[i], 0, 0, NULL, 0);
   return result(CALL, address, 0);
 }
+static int global_address(int i) {
+  char buf[32];
+  sprintf(buf, ".shared%d", i);
+  return address_of(buf, 0);
+}

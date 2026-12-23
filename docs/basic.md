@@ -33,3 +33,11 @@ counter. A negative STEP counts down. A zero step skips the body.
 WHILE condition ends with WEND or END WHILE. DO and LOOP accept WHILE
 or UNTIL tests at either end. EXIT leaves the nearest loop and CONTINUE
 advances to its increment or next test.
+
+## Programs and routines
+
+Statements before the first routine form an implicit main returning zero.
+Alternatively use FUNCTION main() with a final RETURN expression and END
+FUNCTION. SUB display(n) ends with END SUB and is invoked by CALL display(7).
+Pass words by value. Same-file calls must agree on argument count.
+GLOBAL total before executable code creates a zeroed file-wide integer.

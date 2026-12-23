@@ -79,11 +79,15 @@ int main(int argc, char **argv) {
   fclose(input);
   line[n] = 0;
   statement();
+  if (automatic)
+    finish();
   if (entry || !functions)
     fail("expected complete function");
   puts(compact ? "CVO2" : "CVO1");
   if (debug)
     puts("G T 1 i 4 0 0");
+  for (i = 0; i < globals; i++)
+    printf("D .shared%d 4\n", i);
   if (uses_print)
     puts("D .basic_number 4\nB 0 37\nB 1 100\nB 2 10");
   return cvm_ir_write(stdout, first, debug);
