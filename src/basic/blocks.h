@@ -14,6 +14,13 @@ static void branch(int op, int r, int id) {
 }
 static void mark(int id) { branch(LABEL, 0, id); }
 static void jump(int id) { branch(JMP, 0, id); }
+/** Attribute a synthetic jump over an unselected arm to its predecessor. */
+static void skip_arm(int id) {
+  int saved = row;
+  row = last_line;
+  jump(id);
+  row = saved;
+}
 static void unless(int value, int id) {
   branch(JNZ, result(EQ, value, result(IMM, 0, 0)), id);
 }
@@ -53,7 +60,7 @@ static int decision(char *key) {
       b = require_block(IF_BLOCK);
       if (!b->other)
         fail("duplicate ELSE");
-      jump(b->done);
+      skip_arm(b->done);
       mark(b->other);
       b->other = 0;
       if (!strcmp(key, "else"))
@@ -73,7 +80,7 @@ static int decision(char *key) {
     if (b->seen) {
       if (!b->other)
         fail("CASE after ELSE");
-      jump(b->done);
+      skip_arm(b->done);
       mark(b->other);
     }
     b->seen = 1;

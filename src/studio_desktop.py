@@ -1438,6 +1438,8 @@ class Desktop(FileCommands):
             elif key == 'ready' and not self.job.cancelled.is_set():
                 self.ready = True
                 self.paused = value == 'paused'
+                if value == 'halted':
+                    self.clear_marks()
                 if self.inspector.running and self.inspector.expired and value == 'paused':
                     self.inspector.resume()
                     continue

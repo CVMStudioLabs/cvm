@@ -163,4 +163,35 @@ app.close_project()
 project('Copied', template='Copy an example')
 assert app.session.language == 'basic'
 app.close_project()
+project('Inspection')
+floating = subprocess.check_output([Path(sys.argv[1])/'cvm', '--float-support']).strip() == b'enabled'
+edit('DIM temp AS ' + ('DOUBLE' if floating else 'FIXED') + ' = 20\nDIM samples(2)\n'
+     'FOR i=1 TO 2\nIF i=1 THEN\nsamples(i)=1\nELSE\nsamples(i)=2\nEND IF\nNEXT\nPRINT i\n')
+editor = app.editors[0].text
+editor.mark_set('insert', '3.0')
+app.breakpoints()
+app.start('debug')
+wait(lambda: app.ready and app.active_points)
+
+
+def command(text):
+    app.send(text)
+    wait(lambda: app.ready)
+
+
+command('continue')
+assert any('samples = array[3]' in s for s in app.locals), app.locals
+command('observe temp * 1.8 + 32')
+assert app.inspector.boxes['probe'].get(0).endswith('68'), app.inspector.boxes['probe'].get(0)
+command('observe temp / 0')
+assert 'divisor' in app.inspector.boxes['probe'].get(1)
+for line in (4, 5, 9, 3):
+    command('next')
+    assert str(editor.tag_ranges('current')[0]).split('.')[0] == str(line), editor.tag_ranges('current')
+command('continue')
+command('continue')
+assert not editor.tag_ranges('current')
+app.stop()
+wait(lambda: not app.job)
+app.close_project()
 root.destroy()

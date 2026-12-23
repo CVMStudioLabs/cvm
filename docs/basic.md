@@ -242,3 +242,16 @@ line. Send EOF to end the stream. For repeatable tests put one answer per
 line in the desktop input panel. This takes priority over interactive input.
 A numeric INPUT rejects malformed answers. Exhausting input reports an error
 so a missing answer can be distinguished from a genuine zero.
+
+### Inspecting a running program
+
+With Debug selected, set a breakpoint on FOR and Continue. The breakpoint
+uses the repeated loop test, including the final test for termination.
+Next skips the unused ELSE arm. At completion the execution marker clears.
+Locals list array extents (element counts), and long strings show an
+ellipsis. Watch an element with `samples(1)`. Decimal watch arithmetic
+such as `temp * 1.8 + 32` and comparisons use host double precision for
+FIXED and DOUBLE values. These are inspection calculations, so they do
+not simulate fixed-point rounding or saturation. If a watch is unavailable,
+check that the variable is in scope, the index is valid, the operation
+supports the type and the divisor is nonzero.
