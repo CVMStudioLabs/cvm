@@ -121,7 +121,8 @@ class Desktop(FileCommands):
                                ('Step', lambda: self.send('step'))]:
             if name in ('Build', 'Continue'):
                 ttk.Separator(tools, orient='vertical').pack(side='left', fill='y', padx=5)
-            button = ttk.Button(tools, text=name, width=len(name)+2, command=callback,
+            label = workspace.ACTION_LABELS.get(name, name)
+            button = ttk.Button(tools, text=label, width=len(label)+2, command=callback,
                                 style='Run.TButton' if name == 'Run' else 'TButton')
             button.pack(side='left', padx=2)
             self.buttons[name] = button
@@ -131,7 +132,7 @@ class Desktop(FileCommands):
         def fit_toolbar(event):
             compact = event.width < preferred
             for label, button in self.buttons.items():
-                button.configure(width=0 if compact else len(label)+2,
+                button.configure(width=0 if compact else len(button.cget("text"))+2,
                                  padding=(4 if compact else 9, 6))
 
         tools.bind('<Configure>', fit_toolbar)
@@ -1480,7 +1481,7 @@ class Desktop(FileCommands):
                 self.controls()
                 self.sync_points()
                 if value == 'halted' and self.exit_status is not None:
-                    self.status.set('Program finished · exit code %d · Restart or Stop' % self.exit_status)
+                    self.status.set('Program finished · exit code %d · Output in Console · Restart or Stop' % self.exit_status)
                 if self.pending:
                     self.send(self.pending.pop(0))
                 elif self.step_focus and self.editors:

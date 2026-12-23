@@ -284,7 +284,7 @@ def install(app, menu):
     help_menu.add_command(label='MIT License', command=lambda: manual(app, 'LICENSE'))
     help_menu.add_command(label='Component notices', command=lambda: manual(app, 'notices'))
     help_menu.add_command(label='About', command=lambda: messagebox.showinfo(
-        'CVM Studio', 'CVM Studio %s\n%s\nANSI C compiler and VM\nPython %s · Tk %s' %
+        'CVM Studio', 'CVM Studio %s\n%s\nC and BASIC compilers and VM\nPython %s · Tk %s' %
         (VERSION, build_label(), sys.version.split()[0], app.root.tk.call('info', 'patchlevel'))))
     used = app.prefs['keys'].values()
     if 'F1' not in used:

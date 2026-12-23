@@ -12,6 +12,8 @@ from studio_settings import load_theme
 
 KEYS = {'Run': 'F5', 'Debug': 'F6', 'Build': 'F7', 'Next error': 'F8',
         'Next': 'F10', 'Step': 'F11', 'Stop': 'Escape'}
+# Keep saved preference keys stable across toolbar label changes.
+ACTION_LABELS = {'Next': 'Step over', 'Step': 'Step into'}
 TEMPLATES = ('Minimal main', 'Empty file', 'Hello World', 'Custom')
 DEFAULTS = dict(template='Hello World', family='', size=0, palette='Personal', indent=2, tabs=False,
                 startup='Welcome', keys=KEYS, project_directory='~/CVM')
@@ -311,7 +313,7 @@ class Preferences(tk.Toplevel):
                                           ('indent', 'Indent width', list(range(1,9))),
                                           ('template', 'New C files', TEMPLATES),
                                           ('startup', 'On startup', ['Welcome', 'Empty document', 'Restore workspace'])]),
-                              ('Shortcuts', [(k,k, ['Escape', *['F%d'%i for i in range(2,12)]]) for k in KEYS])]:
+                              ('Shortcuts', [(k, ACTION_LABELS.get(k, k), ['Escape', *['F%d'%i for i in range(2,12)]]) for k in KEYS])]:
             page = ttk.Frame(pages, padding=15)
             pages.add(page, text=title)
             for i, (name, label, options) in enumerate(fields):

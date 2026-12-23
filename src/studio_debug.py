@@ -22,6 +22,7 @@ class Inspector:
         debug = tk.Menu(menu, tearoff=False)
         menu.add_cascade(label='Debug', menu=debug)
         app.menus['Debug'] = debug
+        from studio_workspace import ACTION_LABELS
         keys = app.prefs['keys']
 
         def action(label, fn, key=''):
@@ -34,8 +35,8 @@ class Inspector:
         action('Restart', lambda: app.send('restart'), 'Ctrl+Shift+F5')
         action('Stop', app.stop, keys['Stop'])
         debug.add_separator()
-        action('Step over', app.buttons['Next'].invoke, keys['Next'])
-        action('Step into', app.buttons['Step'].invoke, keys['Step'])
+        action(ACTION_LABELS['Next'], app.buttons['Next'].invoke, keys['Next'])
+        action(ACTION_LABELS['Step'], app.buttons['Step'].invoke, keys['Step'])
         action('Step out', lambda: app.send('finish'), 'Shift+F11')
         action('Step instruction', lambda: app.send('si'))
         action('Run to cursor', lambda: self.location('until'), 'Ctrl+F10')
