@@ -162,7 +162,7 @@ class Buffer:
 
     @cached_property
     def execution(self):
-        return RunSettings()
+        return RunSettings(interactive=self.path.suffix == '.bas')
 
     @property
     def dirty(self):

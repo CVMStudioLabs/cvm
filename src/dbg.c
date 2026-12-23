@@ -645,12 +645,46 @@ static void studio_snapshot(void) {
   fflush(stderr);
 }
 
+/** Receive only explicitly requested, hex-framed guest input. Commands
+ * remain on the ordinary debugger stream while the guest is paused. */
+static int studio_input(void *context) {
+  static unsigned char bytes[256];
+  static unsigned int at, length;
+  static int ended;
+  char reply[520];
+  unsigned int i, value;
+  size_t n;
+  (void)context;
+  if (ended)
+    return EOF;
+  if (at < length)
+    return bytes[at++];
+  fflush(stdout);
+  fputs("\036guest-input line\n", stderr);
+  fflush(stderr);
+  ended = 1;
+  if (!fgets(reply, sizeof reply, stdin) || reply[0] != ':')
+    return EOF;
+  n = strcspn(reply + 1, "\r\n");
+  if (!n || n > 512 || n % 2)
+    return EOF;
+  for (i = 0; i < n / 2; ++i) {
+    if (sscanf(reply + 1 + 2 * i, "%2x", &value) != 1)
+      return EOF;
+    bytes[i] = (unsigned char)value;
+  }
+  ended = 0;
+  length = (unsigned int)n / 2;
+  at = 1;
+  return bytes[0];
+}
+
 int main(int argc, char **argv) {
   char line[256];
   HostOptions options = {0};
   FILE *commands = stdin, *guest = NULL;
   const char *script = NULL, *data = NULL, *tx = NULL, *rx = NULL;
-  int i, rc = 0, tui = 0, studio = 0, active = 0;
+  int i, rc = 0, tui = 0, studio = 0, live_input = 0, active = 0;
   if (version_requested(argc, argv))
     return 0;
   if (argc == 2 && EQ(argv[1], "--help")) {
@@ -673,6 +707,8 @@ int main(int argc, char **argv) {
       tui = 1;
     else if (EQ(argv[i], "--studio-usb"))
       remote.studio = 1;
+    else if (EQ(argv[i], "--studio-input"))
+      live_input = 1;
     else if (EQ(argv[i], "--studio"))
       studio = 1;
     else if (EQ(argv[i], "-x"))
@@ -694,7 +730,8 @@ int main(int argc, char **argv) {
       return 2;
     }
   }
-  if ((remote.studio && (!studio || options.profile || options.files || data)) ||
+  if ((live_input && (!studio || remote.studio || data || options.profile)) ||
+      (remote.studio && (!studio || options.profile || options.files || data)) ||
       (options.files && (options.profile || tx)) || (studio && (tui || script || tx)) || (!tx && remote.timeout) || (tx && options.profile) || i != argc - 1 ||
       argv[i][0] == '-' ||
       ((options.uart_console || options.with_sensor || options.with_tmp102 ||
@@ -716,6 +753,8 @@ int main(int argc, char **argv) {
                      guest    ? guest
                      : script ? stdin
                               : NULL);
+  if (live_input)
+    vm.input = studio_input;
   if (options.profile && !host) {
     fputs("invalid simulator board mapping\n", stderr);
     rc = 125;

@@ -118,4 +118,27 @@ assert "Did you mean 'temperature'" in app.session.build
 edit('PRINT twice(21)')
 run('42')
 app.close_project()
+project('Input')
+edit('INPUT "Number? ";n\nPRINT n+1\n')
+assert app.live_mode.get()
+for mode, value, expected in [('run', '0', '1'), ('debug', '76', '77'),
+                              ('debug', 'bad', 'expected a number'), ('run', None, 'end of input')]:
+    app.start(mode)
+    if mode == 'debug':
+        wait(lambda: app.ready)
+        app.send('continue')
+    wait(lambda: app.live)
+    if value is None:
+        app.console_action('eof')
+    else:
+        app.entry.insert(0, value)
+        app.command(None)
+    wait(lambda: not app.job or app.ready)
+    wait(lambda: expected in app.views['Console'].get('1.0', 'end'))
+    if app.job:
+        app.stop()
+        wait(lambda: not app.job)
+app.stdin.insert('1.0', '77')
+run('Number? 78')
+app.close_project()
 root.destroy()

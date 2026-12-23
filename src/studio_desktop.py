@@ -162,13 +162,13 @@ class Desktop(FileCommands):
         self.stdin = tk.Text(self.host, width=26, height=8, font=self.mono, bg=self.theme['panel'],
                              fg=self.theme['text'], insertbackground=self.theme['text'], relief='flat', padx=6, pady=5)
         self.stdin.pack(fill='x', pady=6)
-        ttk.Label(self.host, text='Used on Run and Debug.\nEmpty input sends EOF.',
+        ttk.Label(self.host, text='Used on Run and Debug.\nPreloaded input takes priority.',
                   foreground=self.theme['muted']).pack(anchor='w', pady=5)
         self.allow_files = tk.BooleanVar()
         ttk.Checkbutton(self.host, text='Allow host file access', variable=self.allow_files,
                         command=self.confirm_files).pack(anchor='w')
         self.live_mode = tk.BooleanVar()
-        ttk.Checkbutton(self.host, text='Interactive Run', variable=self.live_mode).pack(anchor='w')
+        ttk.Checkbutton(self.host, text='Interactive input (Run and Debug)', variable=self.live_mode).pack(anchor='w')
         ttk.Label(self.host, text='Program arguments').pack(anchor='w')
         self.arguments = ttk.Entry(self.host)
         self.arguments.pack(fill='x')
@@ -772,7 +772,7 @@ class Desktop(FileCommands):
         self.stdin.delete('1.0', 'end')
         self.arguments.delete(0, "end")
         self.allow_files.set(False)
-        self.live_mode.set(False)
+        self.live_mode.set(session.plan.sources[0].suffix == '.bas')
         self.paths = [session.path] + [p for p in self.paths if p != session.path][:9]
         self.recent_menu()
         self.project.set(session.path.parent.name)
@@ -1253,7 +1253,7 @@ class Desktop(FileCommands):
             self.target_panel(context.plan, port)
         if context.plan.desktop:
             self.job.files = self.allow_files.get() and not (current and self.session.project)
-            self.job.interactive = self.live_mode.get()
+            self.job.interactive = self.live_mode.get() and not data
             self.job.arguments = self.arguments.get()
         self.controls()
         # Collect cycles from closed dialogs on Tk's owner thread.
@@ -1316,8 +1316,16 @@ class Desktop(FileCommands):
     def command(self, event):
         if self.live:
             try:
-                self.job.lines.put_nowait((self.entry.get() + '\n').encode())
+                line = (self.entry.get() + '\n').encode()
+                if self.job.action == 'debug' and len(line) > 256:
+                    self.status.set('Enter at most 255 bytes of program input')
+                    return
+                self.job.lines.put_nowait(line)
+                if self.job.action == 'debug':
+                    self.live = False
+                    self.status.set('Running')
                 self.entry.delete(0, 'end')
+                self.controls()
             except queue.Full:
                 self.status.set('Input busy. Try again.')
             return
@@ -1376,7 +1384,8 @@ class Desktop(FileCommands):
                 self.live = value
                 if self.job.port:
                     self.clock.set('Running · RAM only')
-                self.status.set('Running · enter input below' if value else 'Running')
+                prompt = 'Waiting for program input · type below and press Enter' if self.job.action == 'debug' else 'Running · enter input below'
+                self.status.set(prompt if value else 'Running')
                 self.logs.select(self.views['Console'])
                 self.controls()
                 if value:

@@ -21,7 +21,8 @@ static void input_line(void) {
     type = kinds[i];
   }
   args[0] = result(LOCAL, reserve(256), 0);
-  v = call("cvm_b_input", 0, args, 1);
+  args[1] = result(IMM, type, 0);
+  v = call("cvm_b_input", 0, args, 2);
   if (type == REAL)
     v = real_value(result(IMM, 0, 0), v);
   else if (type != STRING)
