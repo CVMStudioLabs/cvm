@@ -1,4 +1,26 @@
 /** @file Private BASIC statement routines. */
+/** Close scopes before optimizing one complete function. */
+static void finish(void) {
+  int value;
+  if (depth)
+    fail("unclosed block");
+  if (!returned)
+    emit(RET, result(IMM, 0, 0), 0, 0, NULL, 0);
+  if (debug) {
+    char record[40];
+    for (value = 0; value < variables; ++value) {
+      sprintf(record, "E %d", ids[value]);
+      emit(DEBUG_RECORD, 0, 0, 0, record, 0);
+    }
+  }
+  entry->a = registers;
+  if (level)
+    cvm_ir_optimize(entry, registers, compact);
+  entry = NULL;
+  ++functions;
+
+  automatic = sub = 0;
+}
 static void statement(void) {
   char keyword[64], name[64], parameter[64];
   int col, args[2], value;
@@ -11,10 +33,29 @@ static void statement(void) {
   col = (int)(cursor - line) + 1;
   if (!strcmp(keyword, "rem"))
     return;
-  if (!entry && !strcmp(keyword, "option") && word("explicit"))
+  if (automatic && (!strcmp(keyword, "function") || !strcmp(keyword, "sub")))
+    finish();
+  if (!entry && strcmp(keyword, "function") && strcmp(keyword, "sub") &&
+      strcmp(keyword, "option") && strcmp(keyword, "global")) {
+    automatic = 1;
+    registers = variables = returned = 0;
+    signature("main", 0, 1);
+    emit(LABEL, 0, 0, 0, "main", 1);
+    entry = emit(ENTER, 0, 0, 0, NULL, 0);
+    entry->function = "main";
+  }
+  if (!entry && !strcmp(keyword, "global")) {
+    identifier(name);
+    if (globals == LIMIT || global_index(name) >= 0)
+      fail("invalid global");
+    strcpy(global_names[globals++], name);
+    if (word("as") && !word("integer"))
+      fail("expected INTEGER");
+  } else if (!entry && !strcmp(keyword, "option") && word("explicit"))
     strict = 1;
   else if (!entry) {
-    if (strcmp(keyword, "function"))
+    sub = !strcmp(keyword, "sub");
+    if (!sub && strcmp(keyword, "function"))
       fail("expected FUNCTION");
     identifier(name);
     need('(');
@@ -28,6 +69,7 @@ static void statement(void) {
     }
     if (!strcmp(name, "main") && registers)
       fail("MAIN takes no arguments");
+    signature(name, registers, 1);
     label = emit(LABEL, 0, 0, 0, name, col);
     entry = emit(ENTER, 0, registers, 0, NULL, 0);
     entry->function = label->label;
@@ -36,26 +78,29 @@ static void statement(void) {
   } else if (loop(keyword) || decision(keyword)) { /* Complete decision. */
   } else if (!strcmp(keyword, "end")) {
     identifier(name);
-    if (strcmp(name, "function") || !returned)
+    if (strcmp(name, sub ? "sub" : "function") || (!sub && !returned))
       fail("expected RETURN before END FUNCTION");
-    if (debug) {
-      char record[40];
-      for (value = 0; value < variables; ++value) {
-        sprintf(record, "E %d", ids[value]);
-        emit(DEBUG_RECORD, 0, 0, 0, record, 0);
-      }
-    }
-    entry->a = registers;
-    if (level)
-      cvm_ir_optimize(entry, registers, compact);
-    entry = NULL;
-    ++functions;
+    finish();
   } else if (returned)
     fail("expected END FUNCTION");
   else if (!strcmp(keyword, "return")) {
-    value = expression(0, 0);
+    value = sub ? result(IMM, 0, 0) : expression(0, 0);
     emit(RET, value, 0, 0, NULL, 0);
     returned = !depth;
+  } else if (!strcmp(keyword, "call")) {
+    int argv[LIMIT], n = 0;
+    identifier(name);
+    need('(');
+    if (!take(')')) {
+      do {
+        if (n == LIMIT)
+          fail("too many arguments");
+        argv[n++] = expression(0, 0);
+      } while (take(','));
+      need(')');
+    }
+    signature(name, n, 0);
+    call(name, col, argv, n);
   } else if (!strcmp(keyword, "print")) {
     /* CVM variadic arguments occupy consecutive words in caller memory. */
     value = expression(0, 0);
@@ -73,25 +118,31 @@ static void statement(void) {
     else
       strcpy(name, keyword);
     i = slot(name);
-    if (i >= 0 && (dim || fixed))
-      fail("duplicate declaration");
-    if (i >= 0 && constant[i])
-      fail("cannot assign constant");
-    if (i < 0 && strict && !dim && !fixed)
-      fail("declare variable with DIM");
-    if (dim && word("as") && !word("integer"))
-      fail("expected INTEGER");
-    if (dim && !take('='))
-      value = result(IMM, 0, 0);
-    else {
-      if (!dim)
-        need('=');
+    if (i < 0 && !dim && !fixed && global_index(name) >= 0) {
+      need('=');
       value = expression(0, 0);
+      emit(STORE, value, global_address(global_index(name)), 4, NULL, 0);
+    } else {
+      if (i >= 0 && (dim || fixed))
+        fail("duplicate declaration");
+      if (i >= 0 && constant[i])
+        fail("cannot assign constant");
+      if (i < 0 && strict && !dim && !fixed)
+        fail("declare variable with DIM");
+      if (dim && word("as") && !word("integer"))
+        fail("expected INTEGER");
+      if (dim && !take('='))
+        value = result(IMM, 0, 0);
+      else {
+        if (!dim)
+          need('=');
+        value = expression(0, 0);
+      }
+      bind_name(name, value, 0);
+      i = slot(name);
+      constant[i] = fixed;
+      expose(i, 0);
     }
-    bind_name(name, value, 0);
-    i = slot(name);
-    constant[i] = fixed;
-    expose(i, 0);
   }
   spaces();
   if (*cursor && *cursor != '\'')
