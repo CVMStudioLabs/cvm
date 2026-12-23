@@ -77,9 +77,15 @@ wizard.destroy()
 app.start('debug')
 wait(lambda: app.ready)
 menu = app.menus['Project']
+for key, label in [('Next', 'Step over'), ('Step', 'Step into')]:
+    assert app.buttons[key].cget('text') == label
+    assert app.menus['Debug'].entrycget(label, 'accelerator') == app.prefs['keys'][key]
+app.logs.select(app.views['Console'])
 assert menu.entrycget('New project…', 'state') == 'disabled'
 app.send('continue')
 wait(lambda: app.ready and app.completed_debug)
+assert 'Output in Console' in app.status.get()
+assert app.logs.select() == str(app.views['Console'])
 for item in ('New project…', 'Open project…', 'Close project', 'Open recent project'):
     assert menu.entrycget(item, 'state') == 'normal', item
 menu.invoke('Close project')

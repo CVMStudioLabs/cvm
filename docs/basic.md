@@ -11,7 +11,8 @@ PRINT "Hello, world!"
 To work with several files, open New project, choose Desktop VM, Debug,
 BASIC and Multi-file application. Open twice.bas and click in the gutter
 beside RETURN. Press F6 and Continue. The parameter n should be 21.
-Next returns to main.bas. Continue prints 42. Use Help → CVM BASIC to
+Choose Step over (F10) once to return to main.bas. Select Console and
+choose Step over again to print 42. In 0.1.2 the toolbar calls this Next. Use Help → CVM BASIC to
 return to this reference offline.
 
 ![The desktop debugger stops inside twice.bas with n equal to 21](images/studio-basic-desktop.png)
@@ -264,7 +265,7 @@ so a missing answer can be distinguished from a genuine zero.
 
 With Debug selected, set a breakpoint on FOR and Continue. The breakpoint
 uses the repeated loop test, including the final test for termination.
-Next skips the unused ELSE arm. At completion the execution marker clears.
+Step over skips the unused ELSE arm. At completion the execution marker clears.
 Locals list array extents (element counts), and long strings show an
 ellipsis. Watch an element with `samples(1)`. Decimal watch arithmetic
 such as `temp * 1.8 + 32` and comparisons use host double precision for

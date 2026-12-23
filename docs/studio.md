@@ -773,7 +773,7 @@ FirstBlink, choose a writable project folder and click **Create**.
 2. Click the gutter beside the delay_ms call. Press **F6** and then
    **Continue**. Look for the highlighted line, **Paused · RAM only**
    in the right pane and **edge = 0** under Locals.
-3. Click **Next** to step over the delay. Continue to the next breakpoint.
+3. Click **Step over** to step over the delay. Continue to the next breakpoint.
    The LED should now be off and edge should be 1. Click **Stop**.
 
 ![First delay breakpoint on the physical board with the loop counter visible.](images/studio-usb-debug.png)
@@ -1021,7 +1021,7 @@ Keep Desktop VM and Debug selected.
 
 ![Parts paused before adding the first purchase. Locals show cost 450 and total 0. Watches shows their sum.](images/studio-debugger.png)
 
-4. Use **Next** (1) to execute the highlighted statement (2).
+4. Use **Step over** (1) to execute the highlighted statement (2).
    **Locals** (3) now shows `total = 450`. The expression (4) becomes
    900 because it adds the same cost to the updated total. An expression
    is evaluated again at each stop.
@@ -1081,7 +1081,7 @@ still follows execution across files.
 
 Continue runs in 250,000-instruction intervals. Debug → Pause stops after
 the current interval. Explicit commands such as `c 500` retain their own
-limits. Step enters calls, Next steps over, Step out returns to the caller,
+limits. Step into enters calls, Step over executes a call as a unit, Step out returns to the caller,
 and Run to cursor advances within the current call or a shallower frame.
 Double-click a Stack row to inspect that frame. Double-click a local to set
 a value. The debugger validates the assignment against the selected frame.
@@ -1143,7 +1143,7 @@ Use a breakpoint in the loop to inspect intermediate states.
    Press F6, then **Continue**. The temperature controls become available
    while paused. Set **TMP102 °C** to `31.25` and click **Apply**. The
    TMP102 accepts increments of 0.0625 °C. Check **Inputs** for 31.25 °C.
-   Click **Next** once to execute the sensor read (1). Compare your
+   Click **Step over** once to execute the sensor read (1). Compare your
    applied temperature (2) with **Inputs** (3) and the local variable
    `value` (4). The TMP102 reports sixteenths of a degree, so 31.25 × 16
    gives 500. The OLED stays blank until the program draws the first sample.
@@ -1152,7 +1152,7 @@ Use a breakpoint in the loop to inspect intermediate states.
 
 4. Click **Continue** to reach the second sample at 1000 ms. In **Inputs**,
    double-click **TMP102 0x48 Connected** to change Yes to No. Click
-   **Next**. Check that `status` is nonzero. A failed read makes the
+   **Step over**. Check that `status` is nonzero. A failed read makes the
    previous temperature unreliable.
 5. Click the original gutter mark to remove it. Click **Continue** and
    open Console. Expect `31.25 C`, two unavailable readings and then
@@ -1208,8 +1208,8 @@ the same timestamp may differ. See [trace format](simulation.md#trace-files).
 | Run | Build a temporary image and run it immediately. |
 | Debug | Build with source information and stop at entry. Requires the Debug build type. |
 | Continue | Resume until a stop, pause request or program exit. |
-| Step | Advance by source line, entering a called function. |
-| Next | Advance by source line, stepping over calls. |
+| Step into | Advance by source line, entering a called function. |
+| Step over | Advance by source line, stepping over calls. |
 | Stop | Cancel a build, terminate a running program or close a debugger session. |
 
 ### Output tabs
@@ -1424,11 +1424,11 @@ below use Control. Some keyboards require Fn for function keys.
 | Ctrl+X / Ctrl+C / Ctrl+V / Ctrl+A | Cut, copy, paste or select all. |
 | Ctrl+plus / Ctrl+minus / Ctrl+0 | Zoom in, zoom out or reset zoom. |
 | Ctrl+Q | Quit. |
-| F10 / F11 | Next / Step. |
+| F10 / F11 | Step over / Step into. |
 | F12 | Go to definition. |
 
 Use **File → Preferences → Shortcuts** to remap Run, Debug, Build, Next
-error, Next, Step and Stop. Choose a different key for each action from
+error, Step over, Step into and Stop. Choose a different key for each action from
 F2 through F11 or Escape. Save and restart. F1 and F12 are reserved. Remapping F3 or F9 takes precedence over its default use.
 Use **Edit → Undo** and **Edit → Redo** for platform-independent access
 to the editor history.
@@ -1700,6 +1700,13 @@ can specify `"language": "basic"` or `"language": "c"`. Older projects infer
 the default from the entry file. New file opens a matching module template.
 Switch the file type to add a C helper or header to a BASIC project. The
 compiler for each file still follows its extension.
+
+### Finding program output
+
+The Console tab shows program output. The Debugger tab shows commands and
+stops. Select Console after starting the debugger to keep watching output
+as you step or continue. F10 is Step over and F11 is Step into by default.
+Earlier screenshots show Next and Step respectively. Saved shortcuts still work.
 
 ### Starting another project
 
