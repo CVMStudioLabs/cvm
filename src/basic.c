@@ -1,7 +1,7 @@
 /** @file
- * @brief Integer BASIC front end for the shared CVM register IR.
+ * @brief Structured BASIC front end for the shared CVM register IR.
  *
- * A function owns a fresh set of register bindings. LET rebinds a name
+ * A function owns a frame with stable local offsets. LET stores a value
  * after its right side has been evaluated. No C syntax tree is involved.
  */
 #include "cvm_devices.h"
@@ -33,6 +33,7 @@ static char names[LIMIT][64];
 #include "basic/input.h"
 
 #include "basic/statement.h"
+/** Compile one BASIC translation unit into a relocatable CVM object. */
 int main(int argc, char **argv) {
   int i, c, n = 0;
   FILE *input;

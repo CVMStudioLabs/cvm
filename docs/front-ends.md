@@ -18,21 +18,12 @@ bin/cvmdbg build/mixed.cvm
 The example prints 42. Step with `s` twice to enter C, then step into
 the BASIC function it calls. Restart and use `s`, `n`, `locals` to inspect
 the computed value. Both source files contribute to the same CVMD1 map.
-The expression inspector uses the debugger's C expression grammar.
+The debugger selects expression rules by source file.
 
-The experimental integer BASIC dialect accepts one statement per line.
-A file contains one or more `FUNCTION name(parameters)` blocks. Each
-ends with `RETURN expression` followed by `END FUNCTION`. Parameters
-and `LET name = expression` introduce local integers. Reassignment is
-allowed. Parentheses, function calls, decimal word literals, unary minus,
-addition, subtraction, multiplication and signed division are supported.
-Use an apostrophe or REM for comments. Symbols fold to lowercase, so use
-lowercase C names. The linker resolves names and the VM checks arity.
-Use `PRINT expression` with the default compact SDK and `-lguest`.
-The distributed guest archive needs CVM2. Both targets support pure
-integer functions. Strings, loops, conditionals and implicit declarations
-are outside this initial dialect. Limits include 63-character identifiers,
-128 bindings per function, 128 call arguments and expression depth 64.
+See [CVM BASIC](basic.md) for structured control flow, numeric types,
+arrays, bounded strings, desktop I/O, board services and language limits.
+BASIC and C share a 32-bit word calling convention. Use lowercase C symbols
+and integer arguments and results across the language boundary.
 
 ## Register IR version 1
 

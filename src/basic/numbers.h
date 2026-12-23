@@ -51,3 +51,25 @@ static int numeric(int op, int a, int b) {
   args[3] = result(IMM, op == ADD ? 0 : op == SUB ? 1 : op == MUL ? 2 : 3, 0);
   return typed(call("cvm_b_arith", 0, args, 4), REAL);
 }
+/** Compare contents rather than temporary addresses in SELECT CASE. */
+static int equal_value(int a, int b) {
+  int args[2];
+  if (types[a] == STRING || types[b] == STRING) {
+    if (types[a] != types[b])
+      fail("mixed CASE types");
+    args[0] = a;
+    args[1] = b;
+    return result(EQ, call("strcmp", 0, args, 2), result(IMM, 0, 0));
+  }
+  if (types[a] || types[b])
+    return numeric(EQ, a, b);
+  return result(EQ, a, b);
+}
+/** Convert numeric conditions to VM words before testing zero. */
+static int condition(int v) {
+  if (types[v] == STRING)
+    fail("expected numeric condition");
+  if (types[v] == REAL)
+    return numeric(NE, v, result(IMM, 0, 0));
+  return v;
+}

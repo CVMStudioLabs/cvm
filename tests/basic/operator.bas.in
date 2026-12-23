@@ -1,0 +1,3 @@
+DIM leftOperand AS INTEGER = @x@
+DIM rightOperand AS INTEGER = @y@
+PRINT leftOperand @op@ rightOperand

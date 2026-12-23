@@ -18,7 +18,7 @@ static int atom(int depth) {
   }
   if (word("not")) {
     i = expression(3, depth + 1);
-    return result(EQ, i, result(IMM, 0, 0));
+    return result(EQ, condition(i), result(IMM, 0, 0));
   }
   if (take('-')) {
     i = expression(7, depth + 1);

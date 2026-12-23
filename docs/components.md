@@ -21,7 +21,7 @@ Use git@github.com:CVMStudioLabs/cvm.git for SSH.
 | Repository | Scope |
 | --- | --- |
 | [cvm-c](https://github.com/CVMStudioLabs/cvm-c) | C preprocessor, scanner, parser, C lowering |
-| [cvm-basic](https://github.com/CVMStudioLabs/cvm-basic) | Experimental integer BASIC front end |
+| [cvm-basic](https://github.com/CVMStudioLabs/cvm-basic) | Structured BASIC front end |
 | [cvm-studio](https://github.com/CVMStudioLabs/cvm-studio) | Tk desktop client and project handling |
 | [cvm-examples](https://github.com/CVMStudioLabs/cvm-examples) | Standalone projects checked against an installed SDK |
 | [cvm-boards](https://github.com/CVMStudioLabs/cvm-boards) | Board starter projects and simulator profiles |

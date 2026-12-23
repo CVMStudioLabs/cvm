@@ -261,6 +261,8 @@ def install(app, menu):
     help_menu.add_command(label='Pico 2 tutorial',
                           command=lambda: manual(app, section='build-a-pico-2-thermometer'))
     help_menu.add_separator()
+    if any(page.name == 'basic.md' for page in manuals()):
+        help_menu.add_command(label='CVM BASIC', command=lambda: manual(app, 'basic'))
     for label, topic in [('Debugger', 'debugger'), ('Simulator', 'simulation'), ('Compiler', 'compiler')]:
         help_menu.add_command(label=label, command=lambda t=topic: manual(app, t))
     library = tk.Menu(help_menu, tearoff=False)

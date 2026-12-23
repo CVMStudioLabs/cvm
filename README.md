@@ -52,7 +52,7 @@ python3 "build/Studio SDK/bin/cvmstudio"
 
 ## Compiler and virtual machine
 
-See [front ends and the guest ABI](docs/front-ends.md) for the shared register IR and experimental BASIC example.
+See [front ends and the guest ABI](docs/front-ends.md) for the shared register IR and the [CVM BASIC guide](docs/basic.md) for desktop and Pico 2 examples.
 
 CVM compiles a subset of ANSI C for a portable 32-bit register machine.
 The default tools and interpreter are written in C89. The VM core runs from

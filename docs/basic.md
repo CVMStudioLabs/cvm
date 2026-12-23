@@ -1,5 +1,48 @@
 # CVM BASIC
 
+## First desktop program
+
+Choose **File → New BASIC file**, enter the following and press F5.
+
+```basic
+PRINT "Hello, world!"
+```
+
+To work with several files, open New project, choose Desktop VM, Debug,
+BASIC and Multi-file application. Open twice.bas and click in the gutter
+beside RETURN. Press F6 and Continue. The parameter n should be 21.
+Next returns to main.bas. Continue prints 42. Use Help → CVM BASIC to
+return to this reference offline.
+
+For console input, enter 77 in Studio's desktop input panel before Run.
+
+```basic
+DIM temperature AS DOUBLE
+INPUT "Fahrenheit? "; temperature
+PRINT "Celsius = "; (temperature - 32) * 5 / 9
+```
+
+## First embedded program
+
+Choose Pico 2 (Simulator), BASIC, Debug and Blink LED. Press F5.
+Expect two pairs of LED on and LED off. Set a breakpoint on DELAY_MS,
+start debugging and continue. The first two stops show edge equal to 1
+and 2. Stop before switching to Pico 2 (Hardware). Use Help → Connect
+your Pico 2 to test the resident monitor first. F5 runs in RAM.
+Build → Install application writes flash after confirmation. Review the
+application name, free slots and automatic startup before accepting.
+
+```basic
+FOR edge = 1 TO 4
+    IF GPIO_TOGGLE(LED_GREEN) THEN
+        PRINT "LED on"
+    ELSE
+        PRINT "LED off"
+    END IF
+    DELAY_MS 250
+NEXT edge
+```
+
 Compile a .bas file with cvmcc and link the guest library for console output.
 Run the resulting image with cvm or step through it with cvmdbg.
 
@@ -133,3 +176,27 @@ Watch writes with watch grid(1,2). The inspector evaluates integer
 expressions only. Inspect other scalar types by name. It does not call
 guest functions. String previews are bounded and replace control bytes.
 When stepping into a C source file the C expression rules apply.
+
+## Limits and compatibility
+
+Use one statement per line, up to 4095 bytes and 63 characters per
+identifier. Each routine has up to 128 bindings and calls accept up to
+128 arguments. Expressions and blocks nest up to 64 levels. Each file
+supports up to 256 routine names and 512 emitted text literals including
+format strings. Use integer arguments and results at routine boundaries.
+Declare variables before branches that might skip their first assignment.
+Arrays and GLOBAL declarations hold integers. Use an explicit type for
+noninteger INPUT. This dialect has no line numbers, GOTO, heap strings,
+dynamic arrays, objects or garbage collector.
+
+Studio chooses standard archives when the project leaves libraries at
+their defaults. If overriding the list, include peripherals for the board
+drivers, fixed for Q16.16, m for math functions and guest for runtime
+helpers. Use the matching SDK for the compiler, runtime and debugger.
+
+## Verification from source
+
+Build the full suite with testing enabled. Run
+`ctest --test-dir build -L basic --output-on-failure` and
+`bin/cvmstudio --self-test` on a graphical desktop. The latter builds
+temporary copies of the desktop, mixed-language and Blink examples.
