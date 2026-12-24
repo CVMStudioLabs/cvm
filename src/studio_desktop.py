@@ -208,11 +208,18 @@ class Desktop(FileCommands):
         self.problems.bind('<Return>', self.problem)
         self.logs.add(self.problems, text='Problems')
         keys = self.prefs['keys']
+        def dispatch(action):
+            # Tk's global F10 binding otherwise grabs the mouse for the menu.
+            def invoke(event):
+                action()
+                return 'break'
+            return invoke
+
         for name, key in keys.items():
             action = self.next_error if name == 'Next error' else self.buttons[name].invoke
             if name == 'Run':
                 action = lambda: self.buttons['Continue' if self.ready else 'Run'].invoke()
-            root.bind('<%s>' % key, lambda e, action=action: action())
+            root.bind('<%s>' % key, dispatch(action))
         mod = 'Command' if sys.platform == 'darwin' else 'Control'
         self.search = ''
         self.findbar = editing.FindBar(self)

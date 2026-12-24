@@ -92,6 +92,21 @@ menu.invoke('Close project')
 wait(lambda: not app.job and not app.session.project)
 assert not app.completed_debug and app.after_debug is None
 
+# Exercise the actual key binding, including Tk's following 'all' bindtag.
+project('Keys', template='Multi-file application')
+app.start('debug')
+wait(lambda: app.ready)
+editor = app.editors[0].text
+editor.focus_force()
+root.update()
+editor.event_generate('<F10>')
+wait(lambda: app.ready)
+assert root.tk.call('grab', 'current') == '', 'F10 activated the menu'
+assert app.completed_debug or 'next' in app.views['Debugger'].get('1.0', 'end')
+app.stop()
+wait(lambda: not app.job)
+app.close_project()
+
 project('Editing')
 edit('  PRINT 1\n\n  PRINT 2\nPRINT 3\n')
 t = app.editors[0].text

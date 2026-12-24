@@ -1714,6 +1714,8 @@ compiler for each file still follows its extension.
 The Console tab shows program output. The Debugger tab shows commands and
 stops. Select Console after starting the debugger to keep watching output
 as you step or continue. F10 is Step over and F11 is Step into by default.
+Studio consumes assigned shortcuts. On Linux, use the mouse to open menus
+when F10 is assigned to Step over.
 Earlier screenshots show Next and Step respectively. Saved shortcuts still work.
 
 ### Starting another project
