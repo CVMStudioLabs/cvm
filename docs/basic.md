@@ -8,8 +8,11 @@ Choose **File → New BASIC file**, enter the following and press F5.
 PRINT "Hello, world!"
 ```
 
-To work with several files, open New project, choose Desktop VM, Debug,
-BASIC and Multi-file application. Open twice.bas and click in the gutter
+### Debug a desktop function
+
+Choose Project → New project. Pick an unused name, Desktop VM, Debug,
+BASIC and Multi-file application. Click Create and press F5. Expect 42
+in Console. Open twice.bas and click in the gutter
 beside RETURN. Press F6 and Continue. The parameter n should be 21.
 Choose Step over (F10) once to return to main.bas. Select Console and
 choose Step over again to print 42. After a successful exit, Project →
@@ -17,6 +20,12 @@ New project closes the completed session for you. Use Help → CVM BASIC
 to return to this reference offline.
 
 ![The desktop debugger stops inside twice.bas with n equal to 21](images/studio-basic-desktop.png)
+
+Choose Edit after completion. Change 21 to 7 in main.bas, save and run
+again to print 14. If the breakpoint is skipped, use Debug instead of Run
+and check that the marker is beside RETURN in twice.bas.
+
+### Read input
 
 To test console input, Run the next example and enter 77 when prompted.
 Expect 25 degrees Celsius. You can also preload 77 in Program input.
@@ -29,7 +38,9 @@ PRINT "Celsius = "; (temperature - 32) * 5 / 9
 
 ## First embedded program
 
-Choose Pico 2 (Simulator), Debug, BASIC and Blink LED. Click Create.
+Choose Project → New project and enter an unused name. Select Pico 2
+(Simulator), Debug, BASIC and Blink LED. Click Create. This exercise
+requires no board. If asked for a port, check the target.
 For visible flashes, check **Real-time delays (Run)** in the simulator
 panel before pressing F5. With the default fast clock the LED may already
 be off when you look. In either mode, Console shows two pairs of LED on
@@ -37,10 +48,9 @@ and LED off. The delay setting only affects Run.
 
 Set a breakpoint on DELAY_MS,
 start debugging and continue. The first two stops show edge equal to 1
-and 2. Stop before switching to Pico 2 (Hardware). Use Help → Connect
-your Pico 2 to test the resident monitor first. F5 runs in RAM.
-Build → Install application writes flash after confirmation. Review the
-application name, free slots and automatic startup before accepting.
+and 2. Continue to see 3 (on), 4 (off) and then exit. Choose Edit.
+In blink.bas change DELAY_MS 250 to DELAY_MS 500. Save and run with
+real-time delays enabled. The same two flashes now take about two seconds.
 
 ```basic
 FOR edge = 1 TO 4
@@ -54,6 +64,13 @@ NEXT edge
 ```
 
 ![The simulator shows the LED on at the first DELAY_MS stop](images/studio-basic-blink.png)
+
+### Optional hardware
+
+Stop before switching to Pico 2 (Hardware). Use Help → Connect
+your Pico 2 to test the resident monitor first. F5 runs in RAM.
+Build → Install application writes flash after confirmation. Review the
+application name, free slots and automatic startup before accepting.
 
 On the board, connect a USB data cable and choose the monitor port when
 prompted. Keep the same breakpoint and press F6, then Continue twice.

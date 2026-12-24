@@ -18,6 +18,32 @@ app = Desktop(root)
 root.update()
 
 
+def check_tutorials():
+    from tkinter import ttk
+    bar = root.nametowidget(root['menu'])
+    help_menu = root.nametowidget(bar.entrycget('Help', 'menu'))
+    start = app.welcome.history.master.winfo_children()[0]
+    button = next(b for b in start.winfo_children() if isinstance(b, ttk.Menubutton))
+    assert button.winfo_viewable() and button['text'] == 'Tutorials'
+    for path in (button['menu'], help_menu.entrycget('Tutorials', 'menu')):
+        menu = root.nametowidget(str(path))
+        assert menu.index('end') == 3
+        for i, title in enumerate(('Run a desktop C greeting', 'Debug a desktop function',
+                                   'First embedded program', 'Blink on a physical Pico 2')):
+            menu.invoke(i)
+            root.update()
+            win = next(w for w in root.winfo_children() if isinstance(w, tk.Toplevel)
+                       and w.title().endswith('Offline manuals'))
+            text = next(t for t in win.winfo_children() if isinstance(t, tk.Text))
+            assert text.get('insert', 'insert lineend') == title, title
+            assert text.bbox('insert'), title
+            win.destroy()
+    assert app.welcome.winfo_viewable()
+
+
+check_tutorials()
+
+
 def wait(predicate):
     deadline = time.monotonic() + 10
     while not predicate():
