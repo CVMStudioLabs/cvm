@@ -101,6 +101,8 @@ def install(app, primary, mod):
                         enabled = enabled and has and not member
             elif name == 'Build':
                 enabled = idle and buildable
+                if item == 'Run' and app.ready:
+                    enabled = app.can_rerun()
                 if item == 'Stop':
                     enabled = not idle
                 if item in ('Install application…', 'Install and run…'):
@@ -117,6 +119,8 @@ def install(app, primary, mod):
                     enabled = idle and buildable and app.session.plan.debuggable
                 elif item == 'Stop':
                     enabled = not idle
+                elif item in ('Step into', 'Step over', 'Step instruction', 'Step out', 'Continue', 'Run to cursor'):
+                    enabled = app.ready and not app.halted_debug
                 elif item == 'Pause':
                     enabled = app.inspector.running
                 elif item in ('Toggle breakpoint', 'Clear all breakpoints'):
