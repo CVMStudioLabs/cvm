@@ -70,10 +70,23 @@ for target, source, expected in [('Desktop VM', 'PRINT SQRT(9)', '3'),
 project('MyProject')
 wizard = Wizard(app)
 assert wizard.name.get() == 'MyProject2'
+assert wizard.language.get() == 'BASIC'
+wizard.language.set('C')
 wizard.name.set('MyChoice')
 wizard.location.set(home.name)
 assert wizard.name.get() == 'MyChoice'
 wizard.destroy()
+from studio_workspace import Preferences, read_state, user_directory
+assert app.history['project_language'] == 'BASIC'
+assert read_state(user_directory()/'windows.json')['project_language'] == 'BASIC'
+for preference, expected in [('C', 'C'), ('BASIC', 'BASIC'), ('Last used', 'BASIC')]:
+    preferences = Preferences(app)
+    preferences.values['project_language'].set(preference)
+    preferences.save()
+    wizard = Wizard(app)
+    assert wizard.language.get() == expected
+    assert wizard.target.get() != 'Pico 2 (Hardware)'
+    wizard.destroy()
 app.start('debug')
 wait(lambda: app.ready)
 menu = app.menus['Project']

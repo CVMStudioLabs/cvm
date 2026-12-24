@@ -394,6 +394,8 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     wizard = Wizard(app)
     root.update()
     assert Path(wizard.location.get()) == projects
+    assert wizard.language.get() == 'BASIC'
+    wizard.language.set('C')
     wizard.target.set('Pico 2 (Simulator)')
     for kind in ('Empty project', 'Import existing files', 'Multi-file application'):
         wizard.template.set(kind)
