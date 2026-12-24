@@ -246,11 +246,28 @@ def manual(app, topic='studio', section=''):
     return win
 
 
+def tutorials(app, parent):
+    """Share the same offline destinations between Welcome and Help."""
+    from cvmproject import SOURCES
+    available = {page.stem for page in manuals()}
+    menu = tk.Menu(parent, tearoff=False)
+    for label, topic, section in (
+            ('Desktop C · Greeting', 'studio', 'run-a-desktop-c-greeting'),
+            ('Desktop BASIC · Debug a function', 'basic', 'debug-a-desktop-function'),
+            ('Pico 2 simulator · BASIC Blink', 'basic', 'first-embedded-program'),
+            ('Pico 2 hardware · C Blink', 'studio', 'blink-on-a-physical-pico-2')):
+        if topic == 'basic' and ('.bas' not in SOURCES or topic not in available):
+            continue
+        menu.add_command(label=label, command=lambda t=topic, s=section: manual(app, t, s))
+    return menu
+
+
 def install(app, menu):
     import studio_monitor
     help_menu = tk.Menu(menu, tearoff=False)
     menu.add_cascade(label='Help', menu=help_menu)
     help_menu.add_command(label='Studio manual', accelerator='F1', command=lambda: manual(app))
+    help_menu.add_cascade(label='Tutorials', menu=tutorials(app, help_menu))
     help_menu.add_command(label='Installation guide', command=lambda: manual(app, 'install'))
     help_menu.add_command(label='Getting started', command=lambda: manual(app, section='working-with-individual-files'))
     help_menu.add_command(label='Multi-file tutorial',

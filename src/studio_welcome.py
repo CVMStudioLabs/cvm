@@ -38,6 +38,9 @@ class Welcome(ttk.Frame):
         if '.bas' in SOURCES:
             ttk.Button(start, text='New BASIC file', command=lambda: app.new_file('.bas')).pack(fill='x', pady=2)
         ttk.Separator(start).pack(fill='x', pady=8)
+        guides = ttk.Menubutton(start, text='Tutorials')
+        guides.configure(menu=studio_help.tutorials(app, guides))
+        guides.pack(fill='x', pady=2)
         browse = ttk.Button(start, text='Browse examples')
         browse.configure(command=lambda: examples.tk_popup(
             browse.winfo_rootx(), browse.winfo_rooty()+browse.winfo_height()))

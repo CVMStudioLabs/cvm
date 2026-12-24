@@ -1,6 +1,6 @@
 # CVM Studio user manual
 
-Write ANSI C, run it on the Desktop VM, or try a board with simulated
+Write ANSI C or BASIC, run it on the Desktop VM, or try a board with simulated
 peripherals. The [physical Blink tutorial](#blink-on-a-physical-pico-2) uses
 a Raspberry Pi Pico 2. The simulated thermometer requires no board.
 The screenshots show Studio on Linux. The numbered labels are annotations.
@@ -30,6 +30,27 @@ choose a [startup mode](#startup-and-layout).
 18. [Index](#subject-index)
 
 ## Desktop quick start
+
+Choose **Tutorials** on Welcome or **Help → Tutorials** while working.
+The guides open locally and leave your workspace unchanged. Start with
+[Desktop C](#run-a-desktop-c-greeting), [Desktop BASIC](basic.md#debug-a-desktop-function)
+or [BASIC Blink in the simulator](basic.md#first-embedded-program) without
+a board. Only [C Blink over USB](#blink-on-a-physical-pico-2) needs hardware.
+
+### Run a desktop C greeting
+
+1. Choose **File → New file** and save the greeting as hello.c in a
+   writable folder. Choose Desktop VM and Debug.
+2. Run with F5. Look for Hello, world! in Console.
+3. Click in the margin beside printf. Debug with F6. If paused earlier,
+   choose Continue until printf is highlighted. Select Console and use
+   Step over (F10) to print the message.
+4. Stop if paused or choose Edit after completion. Change the greeting
+   inside the quotes, save and run again. If no text appears, check
+   Build for errors and make sure the output statement ran.
+
+Next, [create a project](#desktop-vm-projects) to keep settings with your files.
+
 
 ### Desktop setup
 
@@ -762,7 +783,7 @@ debugging traffic. No external probe, Pico SDK or cross-compiler is needed.
 
 Click **New Blink project…**. Alternatively choose **Project → New project…**
 and select the target, build type and template shown below. Name it
-FirstBlink, choose a writable project folder and click **Create**.
+FirstBlink, select C, choose a writable project folder and click **Create**.
 
 ![New hardware project with Debug and Blink LED selected.](images/studio-usb-wizard.png)
 
