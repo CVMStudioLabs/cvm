@@ -390,8 +390,11 @@ class Wizard(tk.Toplevel):
         self.target = tk.StringVar(value=next((key for key, board in TARGETS.items()
                                               if board == options.get('board')), 'Desktop VM'))
         self.mode = tk.StringVar(value=options.get('build_type', 'Debug'))
-        self.language = tk.StringVar(value='C')
         languages = ('C', 'BASIC') if CAPABILITIES.get('structured_basic') and 'basic' in EXAMPLES else ('C',)
+        preferred = app.prefs.get('project_language', 'Last used')
+        if preferred == 'Last used':
+            preferred = app.history.get('project_language', 'C')
+        self.language = tk.StringVar(value=preferred if preferred in languages else 'C')
         self.template = tk.StringVar(value='Single-file application')
         self.example = tk.StringVar(value='parts')
         body = ttk.Frame(self, padding=18)
@@ -554,6 +557,7 @@ class Wizard(tk.Toplevel):
         except (OSError, ValueError, TypeError, KeyError) as error:
             messagebox.showerror('New project', str(error), parent=self)
             return
+        self.app.history['project_language'] = self.language.get()
         self.destroy()
         self.app.load(path, confirmed=True)
 

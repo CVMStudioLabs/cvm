@@ -1738,3 +1738,12 @@ close the session and return to the source. **Run** (F5) ends the session
 and runs the program without breakpoints. If you explicitly debugged over
 USB from a simulator project, choose Edit and select the intended target
 before running. A successful exit also allows direct project switching.
+
+### Choosing a language for new projects
+
+Under **File → Preferences → Projects**, choose **Last used**, **C** or
+**BASIC**. Save to apply the choice to the next wizard. Last used starts
+with C and remembers the language of the last project you created on this
+computer. Cancelling the wizard or opening an existing project leaves it
+unchanged. You can override the selection in any new project. Older SDKs
+without BASIC support offer C only. Hardware still requires explicit selection.

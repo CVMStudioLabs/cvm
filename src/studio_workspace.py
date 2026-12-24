@@ -15,7 +15,8 @@ KEYS = {'Run': 'F5', 'Debug': 'F6', 'Build': 'F7', 'Next error': 'F8',
 # Keep saved preference keys stable across toolbar label changes.
 ACTION_LABELS = {'Next': 'Step over', 'Step': 'Step into'}
 TEMPLATES = ('Minimal main', 'Empty file', 'Hello World', 'Custom')
-DEFAULTS = dict(template='Hello World', family='', size=0, palette='Personal', indent=2, tabs=False,
+PROJECT_LANGUAGES = ('Last used', 'C', 'BASIC')
+DEFAULTS = dict(project_language='Last used', template='Hello World', family='', size=0, palette='Personal', indent=2, tabs=False,
                 startup='Welcome', keys=KEYS, project_directory='~/CVM')
 
 
@@ -71,6 +72,7 @@ def valid_preferences(data):
             not isinstance(data['family'], str) or data['palette'] not in ('Personal', 'Light', 'Dark')
             or type(data['size']) is not int or data['size'] not in (0, *range(8, 25))
             or type(data['indent']) is not int or not 1 <= data['indent'] <= 8
+            or data['project_language'] not in PROJECT_LANGUAGES
             or type(data['tabs']) is not bool or data['template'] not in TEMPLATES or data['startup'] not in ('Welcome', 'Empty document', 'Restore workspace')):
         return False
     return True
@@ -106,6 +108,7 @@ def remember(app):
     try:
         state = dict(app.window.snapshot(), panes=app.panes.choices, paths=list(map(str, app.paths)),
                      recent_files=list(map(str, app.file_paths)))
+        state['project_language'] = app.history.get('project_language', 'C')
         if app.session:
             app.store_inputs()
             if app.session.project:
@@ -338,8 +341,12 @@ class Preferences(tk.Toplevel):
         ttk.Entry(row, textvariable=folder).pack(side='left', fill='x', expand=True)
         ttk.Label(projects, text='New projects start here. Examples use a subfolder per example.\n'
                   'Changing this folder leaves existing projects in place.').pack(anchor='w')
+        self.values['project_language'] = tk.StringVar(self)
+        ttk.Label(projects, text='Language for new projects').pack(anchor='w', pady=(10, 2))
+        ttk.Combobox(projects, textvariable=self.values['project_language'],
+                     values=PROJECT_LANGUAGES, state='readonly').pack(anchor='w')
         self.fill(preferences())
-        ttk.Label(self, text='Folder and template apply on Save. Restart for other changes.').pack()
+        ttk.Label(self, text='Folder, language and template apply on Save. Restart for other changes.').pack()
         buttons = ttk.Frame(self, padding=10)
         buttons.pack(fill='x')
         for name, action in [('Import…', self.import_file), ('Export…', self.export_file),
@@ -368,6 +375,7 @@ class Preferences(tk.Toplevel):
             if 'reopen' in data:
                 data['startup'] = 'Restore workspace' if data.pop('reopen') else 'Welcome'
             data.setdefault('template', TEMPLATES[0])
+            data.setdefault('project_language', 'Last used')
             # Portable preference files omit the local project path.
             data['project_directory'] = self.values['project_directory'].get()
             if valid_preferences(data):
@@ -419,4 +427,5 @@ class Preferences(tk.Toplevel):
             return messagebox.showerror('Preferences', str(error), parent=self)
         self.app.prefs['project_directory'] = data['project_directory']
         self.app.prefs['template'] = data['template']
+        self.app.prefs['project_language'] = data['project_language']
         self.destroy()
