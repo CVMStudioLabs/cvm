@@ -88,6 +88,17 @@ assert 'Output in Console' in app.status.get()
 assert app.logs.select() == str(app.views['Console'])
 for item in ('New project…', 'Open project…', 'Close project', 'Open recent project'):
     assert menu.entrycget(item, 'state') == 'normal', item
+for action in ('Next', 'Step', 'Continue'):
+    assert app.buttons[action].instate(['disabled'])
+for item in ('Continue', 'Step over', 'Step into', 'Step out', 'Step instruction', 'Run to cursor'):
+    assert app.menus['Debug'].entrycget(item, 'state') == 'disabled'
+assert app.buttons['Stop'].cget('text') == 'Edit'
+assert app.buttons['Debug'].cget('text') == 'Restart'
+app.buttons['Debug'].invoke()
+wait(lambda: app.ready and app.paused)
+assert app.buttons['Continue'].instate(['!disabled'])
+app.send('continue')
+wait(lambda: app.ready and app.completed_debug)
 menu.invoke('Close project')
 wait(lambda: not app.job and not app.session.project)
 assert not app.completed_debug and app.after_debug is None
@@ -102,8 +113,19 @@ root.update()
 editor.event_generate('<F10>')
 wait(lambda: app.ready)
 assert root.tk.call('grab', 'current') == '', 'F10 activated the menu'
-assert app.completed_debug or 'next' in app.views['Debugger'].get('1.0', 'end')
-app.stop()
+assert 'next' in app.views['Debugger'].get('1.0', 'end')
+if not app.completed_debug:
+    app.send('continue')
+    wait(lambda: app.completed_debug and app.ready)
+app.buttons['Run'].invoke()
+wait(lambda: app.job is None)
+assert app.session.console.strip() == '42'
+assert 'finished successfully' in app.status.get()
+app.start('debug')
+wait(lambda: app.ready)
+app.send('continue')
+wait(lambda: app.ready and app.completed_debug)
+app.buttons['Stop'].invoke()
 wait(lambda: not app.job)
 app.close_project()
 

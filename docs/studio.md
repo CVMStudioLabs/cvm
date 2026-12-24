@@ -1728,3 +1728,13 @@ After a successful debug run, you can still inspect the result or Restart.
 Choosing New project, Open project, Open recent project or Close project
 ends the completed session first. Stop a running, paused or failed session
 explicitly before switching. In 0.1.2 use Stop even after a successful run.
+
+### Returning to the editor after debugging
+
+When the guest halts, Continue and the step commands are disabled. You can
+inspect the last state and select Console to read program output. Use
+**Restart** (F6 by default) to debug from entry or **Edit** (Escape) to
+close the session and return to the source. **Run** (F5) ends the session
+and runs the program without breakpoints. If you explicitly debugged over
+USB from a simulator project, choose Edit and select the intended target
+before running. A successful exit also allows direct project switching.

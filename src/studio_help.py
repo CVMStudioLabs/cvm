@@ -318,7 +318,10 @@ def toolbar_help(app):
         hide(event)
         button = event.widget
         key = app.prefs['keys'].get(name)
-        label.configure(text=descriptions[name] + ('  ·  ' + key if key else ''))
+        description = descriptions[name]
+        if app.ready and app.halted_debug:
+            description = {'Stop': 'Return to editing', 'Debug': 'Restart the debugger'}.get(name, description)
+        label.configure(text=description + ('  ·  ' + key if key else ''))
 
         def show():
             if button.winfo_exists() and button.winfo_viewable():

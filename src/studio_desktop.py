@@ -41,7 +41,7 @@ class Desktop(FileCommands):
         self.last_source = None
         self.session = self.job = None
         self.after_debug = None
-        self.completed_debug = False
+        self.completed_debug = self.halted_debug = False
         self.usb_port = self.usb_serial = None
         self.editors = []
         self.messages = queue.Queue(maxsize=256)
@@ -218,7 +218,7 @@ class Desktop(FileCommands):
         for name, key in keys.items():
             action = self.next_error if name == 'Next error' else self.buttons[name].invoke
             if name == 'Run':
-                action = lambda: self.buttons['Continue' if self.ready else 'Run'].invoke()
+                action = lambda: self.buttons['Continue' if self.ready and not self.halted_debug else 'Run'].invoke()
             root.bind('<%s>' % key, dispatch(action))
         mod = 'Command' if sys.platform == 'darwin' else 'Control'
         self.search = ''
@@ -571,6 +571,12 @@ class Desktop(FileCommands):
             enabled = idle and self.session and bool(self.session.plan or self.session.project)
             box.configure(state='readonly' if enabled else 'disabled')
         self.stdin.configure(state='normal' if idle else 'disabled')
+        ended = self.ready and self.halted_debug
+        for name, label in [('Debug', 'Restart'), ('Stop', 'Edit')]:
+            caption = label if ended else name
+            button = self.buttons[name]
+            if button.cget('text') != caption:
+                button.configure(text=caption, width=len(caption)+2)
         for name, button in self.buttons.items():
             enabled = idle and bool(self.session and self.session.plan)
             if name in ('Open', 'New'):
@@ -578,9 +584,11 @@ class Desktop(FileCommands):
             elif name == 'Save':
                 enabled = idle and bool(self.editors)
             if name == 'Debug':
-                enabled = enabled and self.session.plan.debuggable
+                enabled = ended or (enabled and self.session.plan.debuggable)
+            if name == 'Run' and ended:
+                enabled = self.can_rerun()
             if name in ('Continue', 'Next', 'Step'):
-                enabled = self.ready
+                enabled = self.ready and not ended
             elif name == 'Stop':
                 enabled = not idle
             button.configure(state='normal' if enabled else 'disabled')
@@ -590,7 +598,7 @@ class Desktop(FileCommands):
         self.manage_button.configure(state='normal' if idle else 'disabled')
         if self.job and self.job.port:
             if self.ready or self.live:
-                state = 'Paused' if self.ready and self.paused else 'Running'
+                state = 'Finished' if ended else ('Paused' if self.ready and self.paused else 'Running')
                 self.clock.set(state + ' · RAM only')
         self.menu_states(idle)
         self.list_points()
@@ -1240,7 +1248,28 @@ class Desktop(FileCommands):
                 default='no', parent=self.root):
             self.allow_files.set(False)
 
+    def can_rerun(self):
+        # Do not change targets after a one-off USB debug command.
+        return (self.ready and self.halted_debug and self.job is not None
+                and bool(self.job.port) == bool(self.job.session.plan.usb))
+
+    def rerun(self):
+        context = self.job.session
+
+        def run_again():
+            if not context.project:
+                self.show_document(context.buffers[0])
+            self.start('run')
+
+        self.after_debug = run_again
+        self.stop()
+
     def start(self, action, current=False, usb=False):
+        if self.ready and self.halted_debug and not current and not usb:
+            if action == 'debug':
+                return self.send('restart')
+            if action == 'run' and self.can_rerun():
+                return self.rerun()
         if self.job or not self.session:
             return
         context = self.session
@@ -1372,6 +1401,9 @@ class Desktop(FileCommands):
         if not self.ready:
             return
         verb = (command.split() or [''])[0]
+        if self.halted_debug and verb in ('c', 'continue', 'next', 'n', 's', 'step', 'si', 'finish', 'until'):
+            self.status.set('Program finished · Restart to debug again or Edit to change the source')
+            return
         if verb in ('control', 'temperature', 'gpio', 'event', 'advance') and not self.can_inject():
             self.status.set('Restart and pause before changing simulator inputs')
             return
@@ -1475,7 +1507,8 @@ class Desktop(FileCommands):
             elif key == 'ready' and not self.job.cancelled.is_set():
                 self.ready = True
                 self.paused = value == 'paused'
-                self.completed_debug = value == 'halted' and self.exit_status == 0
+                self.halted_debug = value == 'halted'
+                self.completed_debug = self.halted_debug and self.exit_status == 0
                 if value == 'halted':
                     self.clear_marks()
                 if self.inspector.running and self.inspector.expired and value == 'paused':
@@ -1496,7 +1529,7 @@ class Desktop(FileCommands):
                 self.controls()
                 self.sync_points()
                 if value == 'halted' and self.exit_status is not None:
-                    self.status.set('Program finished · exit code %d · Output in Console · Restart or Stop' % self.exit_status)
+                    self.status.set('Program finished · exit code %d · Output in Console · Restart or Edit' % self.exit_status)
                 if self.pending:
                     self.send(self.pending.pop(0))
                 elif self.step_focus and self.editors:
@@ -1535,7 +1568,7 @@ class Desktop(FileCommands):
             self.status.set('Saved breakpoints inactive this session: ' + ', '.join(rejected))
 
     def finish(self, status):
-        self.completed_debug = False
+        self.completed_debug = self.halted_debug = False
         self.explorer.inventory()
         self.inspector.pause()
         self.live = False
