@@ -1157,6 +1157,12 @@ Use **Save shared project configuration** to distribute the setup.
 
 ## Simulator instruments
 
+The board, real-time delay option and configured devices appear first.
+Select **Advanced simulator controls** for virtual time, event counts,
+high pins, input recording and Save. Collapse it again to reclaim space.
+The choice lasts for the Studio session. Hiding controls does not stop
+recording or discard inputs. Physical USB connection status remains visible.
+
 To watch a program like Blink, check **Real-time delays (Run)** in the
 simulator panel before pressing F5. Studio displays the LED, pins, clock and
 attached display during delays. Stop interrupts a long delay. This session
@@ -1223,7 +1229,7 @@ by the application. View → Simulator → GPIO input mask takes a word such as 
 Inject event takes three numbers (kind, source, value). Advance milliseconds
 moves virtual time. Devices, Events and History use the debugger transcript.
 
-**Record inputs** starts enabled. Toggle it to pause and resume recording.
+Expand **Advanced simulator controls**. **Record inputs** starts enabled. Toggle it to pause and resume recording.
 The Save count tracks interactive changes. An asterisk indicates unsaved
 inputs. Build, Run and project settings preserve them. Restart, another
 board debug session or switching projects moves unsaved inputs to **View →

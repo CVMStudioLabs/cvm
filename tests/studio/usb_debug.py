@@ -73,6 +73,7 @@ def check(port, project):
     wait(lambda: app.ready and app.active_points)
     assert app.job.port == port and not app.can_inject()
     assert app.board_heading.cget('text') == 'PHYSICAL PICO 2'
+    assert app.clock_label.winfo_manager() and not app.advanced_toggle.winfo_manager()
     assert 'Cortex-M33' in app.board_summary.get() and 'Paused' in app.clock.get()
     assert 'No applications' in app.board_summary.get()
     invoke('Continue')
