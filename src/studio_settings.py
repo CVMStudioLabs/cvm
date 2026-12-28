@@ -417,16 +417,20 @@ class Wizard(tk.Toplevel):
             field.grid(row=row, column=1, pady=5, sticky='ew')
             self.fields[label] = field
         ttk.Button(body, text='Browse…', command=self.browse).grid(row=1, column=2, padx=6)
+        self.preview = ttk.Label(body, wraplength=460, justify='left')
+        self.preview.grid(row=7, column=0, columnspan=3, sticky='w', pady=(8, 0))
         self.hint = ttk.Label(body, wraplength=436)
-        self.hint.grid(row=7, column=0, columnspan=3, sticky='w', pady=12)
+        self.hint.grid(row=8, column=0, columnspan=3, sticky='w', pady=12)
         actions = ttk.Frame(body)
-        actions.grid(row=8, column=0, columnspan=3, sticky='e')
+        actions.grid(row=9, column=0, columnspan=3, sticky='e')
         ttk.Button(actions, text='Cancel', command=self.destroy).pack(side='left', padx=6)
         ttk.Button(actions, text='Create', command=self.choose).pack(side='left')
         self.help_button = ttk.Button(body, text='Help', command=self.explain)
-        self.help_button.grid(row=8, column=0, sticky='w', padx=6)
+        self.help_button.grid(row=9, column=0, sticky='w', padx=6)
         self.bind('<F1>', self.explain)
         self.templates = tuple(self.fields['Template']['values'])
+        self.name.trace_add('write', self.update_preview)
+        self.mode.trace_add('write', self.update_preview)
         self.language.trace_add('write', self.adjust)
         self.template.trace_add('write', self.adjust)
         self.target.trace_add('write', self.adjust)
@@ -459,6 +463,12 @@ class Wizard(tk.Toplevel):
                     widget.grid_remove()
                 else:
                     widget.grid()
+        for widget in (self.labels['Example'], self.fields['Example']):
+            if example:
+                widget.grid()
+            else:
+                widget.grid_remove()
+        self.update_preview()
         for key, enabled in [('Example', example), ('Build type', not example),
                              ('Target', not example)]:
             self.fields[key].configure(state='readonly' if enabled else 'disabled')
@@ -486,6 +496,36 @@ class Wizard(tk.Toplevel):
         if not example and self.target.get() == USB_TARGET:
             self.hint.configure(text="Build offline. Run and Debug use USB and the resident monitor. "
                                      "Blink LED needs only the Pico 2. Connect any other required devices first.")
+
+    def update_preview(self, *args):
+        """Describe the starter without creating files or opening a file picker."""
+        from studio_session import EXAMPLES
+        kind = self.template.get()
+        basic = self.language.get() == 'BASIC'
+        summary = f'{self.target.get()}  ·  {self.language.get()}  ·  {self.mode.get()}'
+        if kind == 'Import existing files':
+            files = 'files selected after Create'
+        elif kind == 'Copy an example':
+            summary = 'Target and build settings from the example'
+            files = EXAMPLES[self.example.get()][0]
+        elif kind == 'Multi-file application':
+            if basic:
+                files = 'main.bas, twice.bas'
+            elif self.target.get() == 'Desktop VM':
+                files = 'main.c, convert.c, convert.h'
+            else:
+                files = 'main.c, counter.c, counter.h'
+        elif basic:
+            files = {'Blink LED': 'blink.bas', 'TMP102 thermometer': 'thermometer.bas'}.get(kind, 'main.bas')
+        elif kind == 'Empty project':
+            files = 'main.c'
+        else:
+            key = PICO_STARTERS.get(kind, 'desktop' if self.target.get() == 'Desktop VM' else 'hello')
+            files = Path(EXAMPLES[key][1]).name
+            if key == 'thermometer':
+                files += ', thermometer.trace'
+        folder = self.name.get().strip() or '(project name)'
+        self.preview.configure(text=f'{folder}/   project.json, {files}\n{summary}')
 
     def explain(self, event=None):
         """Keep the current modal form and its unsaved choices intact."""

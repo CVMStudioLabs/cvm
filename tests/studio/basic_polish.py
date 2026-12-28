@@ -108,11 +108,22 @@ for target, source, expected in [('Desktop VM', 'PRINT SQRT(9)', '3'),
 project('MyProject')
 wizard = Wizard(app)
 assert wizard.name.get() == 'MyProject2'
+wizard.template.set('Multi-file application')
+assert 'MyProject2/   project.json, main.bas, twice.bas' in wizard.preview['text']
+assert not wizard.fields['Example'].winfo_manager()
+wizard.template.set('Copy an example')
+assert wizard.fields['Example'].winfo_manager() == 'grid'
+assert 'from the example' in wizard.preview['text']
+wizard.template.set('Single-file application')
+wizard.mode.set('Release')
+assert 'Release' in wizard.preview['text']
+wizard.mode.set('Debug')
 with patch('studio_settings.messagebox.showinfo') as info:
     wizard.help_button.invoke()
     assert 'Desktop VM' in info.call_args.args[1] and info.call_args.kwargs['parent'] is wizard
     wizard.target.set('Pico 2 (Simulator)')
     wizard.template.set('Blink LED')
+    assert 'blink.bas' in wizard.preview['text']
     wizard.focus_force()
     root.update()
     wizard.event_generate('<F1>')
@@ -126,6 +137,7 @@ wizard.language.set('C')
 wizard.name.set('MyChoice')
 wizard.location.set(home.name)
 assert wizard.name.get() == 'MyChoice'
+assert 'MyChoice/' in wizard.preview['text'] and 'blink.c' in wizard.preview['text']
 wizard.destroy()
 from studio_workspace import Preferences, read_state, user_directory
 assert app.history['project_language'] == 'BASIC'
