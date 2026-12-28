@@ -115,7 +115,9 @@ def install(app, primary, mod):
                     enabled = idle and app.session and app.session.issues
             elif name == 'Debug':
                 enabled = app.ready
-                if item == 'Start debugging':
+                if item == 'Show VM details':
+                    enabled = True
+                elif item == 'Start debugging':
                     enabled = idle and buildable
                 elif item == 'Debug Pico 2 over USB…':
                     enabled = idle and buildable and app.session.plan.debuggable

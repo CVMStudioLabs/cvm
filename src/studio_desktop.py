@@ -1127,14 +1127,14 @@ class Desktop(FileCommands):
         self.status.set('Saved all files')
         return True
 
-    def log(self, name, text, clear=False):
+    def log(self, name, text, clear=False, detail=False):
         view = self.views[name]
         if name == 'Stderr' and text:
             self.logs.add(view)
         view.configure(state='normal')
         if clear:
             view.delete('1.0', 'end')
-        view.insert('end', text)
+        view.insert('end', text, ('vm',) if detail else ())
         if view.compare('end-1c', '>', '1.0+131072c'):
             view.delete('1.0', 'end-131073c')
         if int(view.index('end').split('.')[0]) > 2000:
@@ -1331,6 +1331,7 @@ class Desktop(FileCommands):
             editor.text.configure(state='disabled')
         self.step_focus = False
         self.exit_status = None
+        self.inspector.stop_site = self.inspector.break_id = self.inspector.last_stop = None
         self.first_debug_stop = action == 'debug'
         self.active_points = {}
         data = self.stdin.get('1.0', 'end-1c').encode() if context.plan.desktop else b''
@@ -1438,11 +1439,13 @@ class Desktop(FileCommands):
         if len(command.encode()) > 253 or '\n' in command or '\r' in command:
             self.status.set('Command must be one line, at most 253 bytes')
             return
+        if verb in ('restart', 'run', 'c', 'continue', 'next', 'n', 's', 'step', 'si', 'finish', 'until'):
+            self.inspector.last_stop = None
         self.step_focus = command in ('step', 'next', 'finish', 'si') and self.root.focus_get() != self.entry
         self.entry.delete(0, 'end')
         self.ready = False
         self.controls()
-        self.log('Debugger', '> ' + command + '\n')
+        self.log('Debugger', '> ' + command + '\n', detail=True)
         self.status.set('Debugger   /   ' + command)
         try:
             self.job.child.stdin.write((command + '\n').encode())
@@ -1500,7 +1503,7 @@ class Desktop(FileCommands):
                 if value.strip() == 'instruction limit reached' and self.inspector.running:
                     self.inspector.expired = True
                 else:
-                    self.log('Debugger', value)
+                    self.inspector.transcript(value)
             elif key == 'result':
                 self.exit_status = int(value)
             elif key == 'point':
@@ -1534,7 +1537,8 @@ class Desktop(FileCommands):
                 pc, row, path = value.split(' ', 2)
                 self.pc = pc
                 self.locals = []
-                self.locate(Path(path), int(row))
+                self.inspector.stop_site = (Path(path), int(row))
+                self.locate(*self.inspector.stop_site)
             elif key == 'local':
                 self.locals.append(value)
             elif key == 'ready' and not self.job.cancelled.is_set():
@@ -1556,8 +1560,7 @@ class Desktop(FileCommands):
                 self.values.delete(0, 'end')
                 for local in self.locals:
                     self.values.insert('end', local)
-                self.status.set('%s   /   PC %s   /   Enter a debugger command below' %
-                                (value.capitalize(), self.pc))
+                self.inspector.describe(value)
                 self.log('Build', self.job.session.build, True)
                 self.controls()
                 self.sync_points()

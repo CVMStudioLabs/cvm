@@ -1781,3 +1781,13 @@ project or individual file, choose **Switch to Debug and start** to change
 the build type and start source debugging. Cancel keeps Release selected
 and starts nothing. The change uses the normal build selector. Select Release
 again before producing an optimized build.
+
+### Reading source stops
+
+When a program pauses, read the file and line in the status bar. The
+Debugger tab includes the breakpoint number when hit and the source
+statement when available. Without a source location, use the program
+counter (PC). Select **Debug → Show VM details** to reveal the original
+command and instruction history. Toggle it again to collapse those details.
+Errors and traps stay visible. Type help in the debugger entry and press
+Enter to list commands. The entry also accepts guest input when requested.

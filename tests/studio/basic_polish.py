@@ -314,6 +314,17 @@ def command(text):
 
 
 command('continue')
+pane = app.views['Debugger']
+summary = pane.get('1.0', 'end')
+assert summary.count('Paused · main.bas, line 1') <= 1
+assert 'Paused at breakpoint' in summary and 'main.bas, line 3' in summary, summary
+assert 'FOR i=1 TO 2' in summary
+assert 'PC ' not in app.status.get()
+assert pane.tag_ranges('vm') and pane.tk.getboolean(pane.tag_cget('vm', 'elide'))
+app.menus['Debug'].invoke('Show VM details')
+assert not pane.tk.getboolean(pane.tag_cget('vm', 'elide'))
+assert '-> pc' in pane.get('1.0', 'end')
+app.menus['Debug'].invoke('Show VM details')
 assert any('samples = array[3]' in s for s in app.locals), app.locals
 command('observe temp * 1.8 + 32')
 assert app.inspector.boxes['probe'].get(0).endswith('68'), app.inspector.boxes['probe'].get(0)

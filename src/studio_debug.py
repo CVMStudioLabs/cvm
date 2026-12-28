@@ -1,4 +1,5 @@
 """Views of the current cvmdbg snapshot. All evaluation stays in cvmdbg."""
+import re
 import tkinter as tk
 from tkinter import simpledialog, ttk
 
@@ -7,6 +8,9 @@ class Inspector:
     def __init__(self, app, menu):
         self.app = app
         self.running = self.expired = False
+        self.details = tk.BooleanVar(master=app.root)
+        self.break_id = None
+        self.stop_site = self.last_stop = None
         self.boxes = {}
         for key, title in [('frame', 'Stack'), ('point', 'Breakpoints'), ('probe', 'Watches')]:
             box = tk.Listbox(app.logs, font=app.mono, bg=app.theme['panel'],
@@ -59,6 +63,52 @@ class Inspector:
         action('Memory…', lambda: self.ask('mem', 'Offset and byte count', '0 32'))
         for name, command in [('Registers', 'regs'), ('Disassemble', 'disasm'), ('Globals', 'globals')]:
             action(name, lambda cmd=command: app.send(cmd))
+
+        debug.add_separator()
+        debug.add_checkbutton(label='Show VM details', variable=self.details,
+                              command=self.show_details)
+        self.show_details()
+
+    def show_details(self):
+        """Keep the original transcript available without changing the active tab."""
+        pane = self.app.views['Debugger']
+        pane.tag_configure('vm', elide=not self.details.get())
+        pane.see('end')
+
+    def transcript(self, line):
+        """Collapse the debugger's routine instruction echo, never errors or traps."""
+        hit = re.fullmatch(r'breakpoint at pc [0-9]+ [(]#([0-9]+) hit [0-9]+[)]', line.strip())
+        if hit:
+            self.break_id = hit[1]
+        detail = hit or line.startswith(('-> pc ', 'halted result ', 'breakpoint set pc ')) or re.match(
+            r'^[^ ]+ at .+:[0-9]+$', line)
+        self.app.log('Debugger', line, detail=bool(detail))
+
+    def describe(self, state):
+        """Use the structured stop record and the editor's actual source buffer."""
+        app = self.app
+        title = state.capitalize()
+        if state == 'paused' and self.break_id:
+            title += ' at breakpoint ' + self.break_id
+        self.break_id = None
+        location = 'PC ' + str(app.pc)
+        snippet = ''
+        if self.stop_site:
+            path, row = self.stop_site
+            if row and path.name:
+                location = f'{path.name}, line {row}'
+                for editor in app.editors:
+                    if editor.buf.path == path:
+                        snippet = editor.text.get(f'{row}.0', f'{row}.end').strip()[:160]
+                        break
+        summary = title + ' · ' + location
+        app.status.set(summary)
+        # Breakpoint installation and inspection also send a ready record.
+        if state == 'paused' and self.last_stop != summary:
+            self.last_stop = summary
+            app.log('Debugger', summary + ('\n    ' + snippet if snippet else '') + '\n')
+        elif state == 'halted' and app.exit_status is not None:
+            app.log('Debugger', f'Program finished · exit code {app.exit_status}\n')
 
     def usb_debug(self):
         """Explicit one-time route even when the simulator is selected."""
