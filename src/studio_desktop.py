@@ -115,7 +115,7 @@ class Desktop(FileCommands):
         for name, callback in [('New', self.request_file), ('Open', self.open), ('Save', self.save_file),
                                ('Build', lambda: self.start('build')),
                                ('Run', lambda: self.start('run')),
-                               ('Debug', lambda: self.start('debug')),
+                               ('Debug', self.request_debug),
                                ('Stop', self.stop), ('Continue', lambda: self.inspector.resume()),
                                ('Next', lambda: self.send('next')),
                                ('Step', lambda: self.send('step'))]:
@@ -584,7 +584,7 @@ class Desktop(FileCommands):
             elif name == 'Save':
                 enabled = idle and bool(self.editors)
             if name == 'Debug':
-                enabled = ended or (enabled and self.session.plan.debuggable)
+                enabled = ended or enabled
             if name == 'Run' and ended:
                 enabled = self.can_rerun()
             if name in ('Continue', 'Next', 'Step'):
@@ -1247,6 +1247,34 @@ class Desktop(FileCommands):
                 'Only allow trusted code. Relative paths start in the project or source folder.',
                 default='no', parent=self.root):
             self.allow_files.set(False)
+
+    def request_debug(self):
+        """Offer the same build selector change for the menu, toolbar and shortcut."""
+        if self.job or not self.session or not self.session.plan or self.session.plan.debuggable:
+            return self.start('debug')
+        dialog = tk.Toplevel(self.root)
+        dialog.title('Switch to Debug?')
+        dialog.transient(self.root)
+        ttk.Label(dialog, padding=16, wraplength=400,
+                  text='Release builds omit source information. Switch the current build '
+                       'type to Debug to use breakpoints and step through your code. '
+                       'You can select Release again in the toolbar.').pack()
+        actions = ttk.Frame(dialog, padding=(12, 0, 12, 12))
+        actions.pack(anchor='e')
+
+        def switch():
+            dialog.destroy()
+            self.mode.set('Debug')
+            self.configure()
+            if self.session and self.session.plan and self.session.plan.debuggable:
+                self.start('debug')
+
+        cancel = ttk.Button(actions, text='Cancel', command=dialog.destroy)
+        cancel.pack(side='left', padx=6)
+        ttk.Button(actions, text='Switch to Debug and start', command=switch).pack(side='left')
+        dialog.bind('<Escape>', lambda event: dialog.destroy())
+        dialog.grab_set()
+        cancel.focus_set()
 
     def can_rerun(self):
         # Do not change targets after a one-off USB debug command.
