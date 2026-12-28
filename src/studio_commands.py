@@ -51,6 +51,7 @@ def install(app, primary, mod):
         for widget, variable in app.visibility.items():
             variable.set(app.visible(widget))
         idle = not app.job
+        ended = app.ready and app.halted_debug
         has = bool(app.editors)
         project = bool(app.session and app.session.project)
         buildable = bool(app.session and app.session.plan)
@@ -62,6 +63,9 @@ def install(app, primary, mod):
                 continue
             item = menu.entrycget(i, 'label')
             enabled = idle
+            if name in ('Build', 'Debug') and item in ('Stop', 'Edit'):
+                item = 'Stop'  # Stable action name for enablement.
+                menu.entryconfigure(i, label='Edit' if ended else 'Stop', accelerator=keys['Stop'])
             if name == 'File':
                 if item in ('Preferences…', 'Quit'):
                     enabled = True
@@ -115,6 +119,10 @@ def install(app, primary, mod):
                     enabled = idle and app.session and app.session.issues
             elif name == 'Debug':
                 enabled = app.ready
+                if item == 'Restart':
+                    menu.entryconfigure(i, accelerator=keys['Debug'] if ended else 'Ctrl+Shift+F5')
+                if item == 'Start debugging':
+                    menu.entryconfigure(i, accelerator='' if ended else keys['Debug'])
                 if item == 'Show VM details':
                     enabled = True
                 elif item == 'Start debugging':
