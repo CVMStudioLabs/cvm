@@ -1773,3 +1773,11 @@ Restart starts a fresh Console and Stderr while retaining the debugger
 transcript, selected output tab and breakpoints. Use View → Console → Save as
 before restarting to keep the previous output. Continue and Step preserve
 output from the current run.
+
+### Debugging a Release build
+
+Choose Debug on the toolbar, Debug → Start debugging or F6. For a Release
+project or individual file, choose **Switch to Debug and start** to change
+the build type and start source debugging. Cancel keeps Release selected
+and starts nothing. The change uses the normal build selector. Select Release
+again before producing an optimized build.

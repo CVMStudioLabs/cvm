@@ -604,7 +604,7 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     wait(lambda: not app.job)
     assert app.editors[-1].text.cget('state') == 'normal'
     app.build_choices['Build type'].invoke('Release')
-    assert app.menus['Debug'].entrycget('Start debugging', 'state') == 'disabled'
+    assert app.menus['Debug'].entrycget('Start debugging', 'state') == 'normal'
     # Exercise a cross-file stop in each installed Desktop VM template.
     for name, module, statement in [
             ('resistor', 'bands.c', 'ohms /= 10;'),
@@ -902,7 +902,7 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     settings.inputs['includes'].insert('1.0', '.')
     settings.apply()
     root.update()
-    assert app.buttons['Debug'].instate(['disabled'])
+    assert app.buttons['Debug'].instate(['!disabled'])
     run('build')
     image = app.session.artifact
     assert image.name == 'sample.cvm' and '-DSAMPLE=7' in app.session.plan.flags

@@ -153,7 +153,21 @@ assert not app.completed_debug and app.after_debug is None
 
 # Exercise the actual key binding, including Tk's following 'all' bindtag.
 project('Keys', template='Multi-file application')
-app.start('debug')
+app.build_choices['Build type'].invoke('Release')
+app.menus['Debug'].invoke('Start debugging')
+root.update()
+prompt = root.grab_current()
+assert prompt.title() == 'Switch to Debug?'
+prompt.winfo_children()[-1].winfo_children()[0].invoke()
+assert app.session.plan.build_type == 'Release' and not app.job
+app.editors[0].text.focus_force()
+root.update()
+app.editors[0].text.event_generate('<F6>')
+root.update()
+accept = root.grab_current().winfo_children()[-1].winfo_children()[1]
+assert accept.cget('text') == 'Switch to Debug and start'
+accept.invoke()
+assert app.session.plan.debuggable
 wait(lambda: app.ready)
 editor = app.editors[0].text
 editor.focus_force()
