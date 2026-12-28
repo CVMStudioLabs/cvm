@@ -96,6 +96,19 @@ for target, source, expected in [('Desktop VM', 'PRINT SQRT(9)', '3'),
 project('MyProject')
 wizard = Wizard(app)
 assert wizard.name.get() == 'MyProject2'
+with patch('studio_settings.messagebox.showinfo') as info:
+    wizard.help_button.invoke()
+    assert 'Desktop VM' in info.call_args.args[1] and info.call_args.kwargs['parent'] is wizard
+    wizard.target.set('Pico 2 (Simulator)')
+    wizard.template.set('Blink LED')
+    wizard.focus_force()
+    root.update()
+    wizard.event_generate('<F1>')
+    assert 'No board is needed' in info.call_args.args[1] and 'blink.bas' in info.call_args.args[1]
+    assert wizard.name.get() == 'MyProject2' and root.grab_current() == wizard
+    wizard.target.set('Pico 2 (Hardware)')
+    wizard.help_button.invoke()
+    assert 'USB data cable' in info.call_args.args[1]
 assert wizard.language.get() == 'BASIC'
 wizard.language.set('C')
 wizard.name.set('MyChoice')
