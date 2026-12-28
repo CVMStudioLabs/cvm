@@ -133,11 +133,20 @@ for item in ('Continue', 'Step over', 'Step into', 'Step out', 'Step instruction
     assert app.menus['Debug'].entrycget(item, 'state') == 'disabled'
 assert app.buttons['Stop'].cget('text') == 'Edit'
 assert app.buttons['Debug'].cget('text') == 'Restart'
+output = app.views['Console']
+previous = output.get('1.0', 'end-1c')
+assert previous.strip()
+app.log('Stderr', 'old error')
 app.buttons['Debug'].invoke()
 wait(lambda: app.ready and app.paused)
+assert not output.get('1.0', 'end-1c')
+assert not app.views['Stderr'].get('1.0', 'end-1c')
+assert '> restart' in app.views['Debugger'].get('1.0', 'end')
+assert app.logs.select() == str(output)
 assert app.buttons['Continue'].instate(['!disabled'])
 app.send('continue')
 wait(lambda: app.ready and app.completed_debug)
+assert output.get('1.0', 'end-1c') == previous
 menu.invoke('Close project')
 wait(lambda: not app.job and not app.session.project)
 assert not app.completed_debug and app.after_debug is None
@@ -322,6 +331,12 @@ assert app.session.console.strip() == blink_output and app.session.snapshot == f
 app.start('debug')
 assert not app.job.realtime
 wait(lambda: app.ready)
+command('continue')
+assert output.get('1.0', 'end').strip() == blink_output
+command('restart')
+assert not output.get('1.0', 'end-1c')
+command('continue')
+assert output.get('1.0', 'end').strip() == blink_output
 app.stop()
 wait(lambda: not app.job)
 edit('PRINT "waiting"\nDELAY_MS 60000\n')

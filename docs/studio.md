@@ -1768,3 +1768,8 @@ with C and remembers the language of the last project you created on this
 computer. Cancelling the wizard or opening an existing project leaves it
 unchanged. You can override the selection in any new project. Older SDKs
 without BASIC support offer C only. Hardware still requires explicit selection.
+
+Restart starts a fresh Console and Stderr while retaining the debugger
+transcript, selected output tab and breakpoints. Use View → Console → Save as
+before restarting to keep the previous output. Continue and Step preserve
+output from the current run.

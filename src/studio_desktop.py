@@ -1419,6 +1419,11 @@ class Desktop(FileCommands):
         try:
             self.job.child.stdin.write((command + '\n').encode())
             self.job.child.stdin.flush()
+            # Dispatch succeeded. Clear the previous pass before polling for output.
+            if verb in ('restart', 'run'):
+                self.exit_status = None
+                for pane in ('Console', 'Stderr'):
+                    self.log(pane, '', True)
         except OSError:
             self.stop()
 
