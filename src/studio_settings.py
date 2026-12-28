@@ -423,6 +423,9 @@ class Wizard(tk.Toplevel):
         actions.grid(row=8, column=0, columnspan=3, sticky='e')
         ttk.Button(actions, text='Cancel', command=self.destroy).pack(side='left', padx=6)
         ttk.Button(actions, text='Create', command=self.choose).pack(side='left')
+        self.help_button = ttk.Button(body, text='Help', command=self.explain)
+        self.help_button.grid(row=8, column=0, sticky='w', padx=6)
+        self.bind('<F1>', self.explain)
         self.templates = tuple(self.fields['Template']['values'])
         self.language.trace_add('write', self.adjust)
         self.template.trace_add('write', self.adjust)
@@ -483,6 +486,32 @@ class Wizard(tk.Toplevel):
         if not example and self.target.get() == USB_TARGET:
             self.hint.configure(text="Build offline. Run and Debug use USB and the resident monitor. "
                                      "Blink LED needs only the Pico 2. Connect any other required devices first.")
+
+    def explain(self, event=None):
+        """Keep the current modal form and its unsaved choices intact."""
+        target = self.target.get()
+        language = self.language.get()
+        template = self.template.get()
+        if template == 'Copy an example':
+            setup = 'The example supplies the target and build settings.'
+        else:
+            destination = {
+                'Desktop VM': 'Run locally in the VM on this computer.',
+                PICO_SIM_TARGET: 'Simulate a Pico 2 on this computer. No board is needed.',
+                USB_TARGET: 'Run on a physical Pico 2 with the resident monitor and a USB data cable.'
+            }.get(target, 'Simulate this board locally without a USB connection.')
+            setup = (f'{target} — {destination}\n\nDebug includes source information for '
+                     'breakpoints and stepping. Release builds optimized code.')
+        guidance = ('For the desktop tutorial choose Multi-file application. '
+                    'For simulated Blink select Pico 2 (Simulator), then Blink LED.'
+                    if language == 'BASIC' else
+                    'Start with Single-file application for a greeting. For Blink, choose a Pico 2 target first.')
+        messagebox.showinfo('New project help',
+                            f'{setup}\n\n{language} · {template}\n{self.hint.cget("text")}\n\n'
+                            f'{guidance}\n\nChoose an unused name. Studio creates a new folder '
+                            'under Location. After creation, open Help → Tutorials for the full guides.',
+                            parent=self)
+        return 'break'
 
     def suggest_name(self, *args):
         """Change only the untouched default when the parent folder changes."""

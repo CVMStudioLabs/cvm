@@ -1807,3 +1807,11 @@ on and GP25 LOW means off. A dash means there is no reading yet. This is
 a schematic status display. Use the wiring table for pin locations. The
 Outputs high list includes the other active outputs. Enable Real-time
 delays (Run) or break on the delay to inspect a single Blink transition.
+
+### Help while creating a project
+
+In New project, choose **Help** or press F1 without closing the form.
+The explanation follows the selected target, language and template.
+Close the explanation to continue with the same name and settings. For
+a copied example the example provides its own target and build settings.
+After creating the project, choose Help → Tutorials for a walkthrough.
