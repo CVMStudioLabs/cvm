@@ -37,6 +37,11 @@ respect your language preference and let you change the form before Create.
 **New project…** uses your usual defaults. **Connect a physical Pico 2…**
 opens USB setup separately.
 
+Check the preview in **New project** before choosing Create. It shows the
+folder under Location, project.json, starter files, target, language and build
+type. Import asks for files after Create. Only **Copy an example** shows an
+Example selector and uses the example's settings. The preview writes nothing.
+
 Choose **Tutorials** on Welcome or **Help → Tutorials** while working.
 The guides open locally and leave your workspace unchanged. Start with
 [Desktop C](#run-a-desktop-c-greeting), [Desktop BASIC](basic.md#debug-a-desktop-function)
