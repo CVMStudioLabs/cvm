@@ -1097,8 +1097,11 @@ Double-click a row to open its file. **Clear all breakpoints** includes
 closed members.
 
 The gutter is the strip beside the line numbers. A hollow circle requests a stop on the next Debug. A filled circle confirms
-an active breakpoint. A slash means disabled and × means inactive, for
-example a blank line or a header compiled into multiple units. Inspect the
+an active breakpoint. A slash means disabled. During Debug a hollow circle
+means the requested stop is inactive. Hover over the circle or open
+**Breakpoints** to see why. Double-click its row to visit the source.
+For blank lines choose an executable statement. For a shared header try
+a unique location in the calling file. The status bar keeps the paused line. Inspect the
 Breakpoints tab for IDs and hit counts. Studio accepts spaces and
 repeated filenames in different directories. Check the marks after editing
 or reloading a file. Gutter changes and F9 apply while paused and persist on the next launch. Use

@@ -61,6 +61,11 @@ class Editor:
         t.edit_modified(False)
         self.pending = None
         self.states = {}
+        self.inactive = {}
+        self.tip = None
+        self.gutter.bind('<Motion>', self.point_hint)
+        self.gutter.bind('<Leave>', self.hide_hint)
+        self.gutter.bind('<Unmap>', self.hide_hint)
         self.point_marks = []
         self.anchor_points()
         self.highlight()
@@ -160,6 +165,30 @@ class Editor:
             self.text.insert('insert', self.unit)
         return 'break'
 
+    def hide_hint(self, event=None):
+        if self.tip is not None:
+            self.tip.destroy()
+            self.tip = None
+
+    def point_hint(self, event):
+        """Explain unresolved requests without replacing the current stop."""
+        row = int(self.text.index('@0,%d' % event.y).split('.')[0])
+        if event.x > 16 or row not in self.inactive:
+            self.hide_hint()
+            return
+        if self.tip is None:
+            self.tip = tk.Toplevel(self.gutter)
+            self.tip.overrideredirect(True)
+            self.tip_label = ttk.Label(self.tip, padding=6, relief='solid')
+            self.tip_label.pack()
+        self.tip_label.configure(text=self.inactive[row])
+        self.tip.geometry(f'+{event.x_root+16}+{event.y_root+12}')
+
+    def reset_points(self):
+        self.hide_hint()
+        self.states.clear()
+        self.inactive.clear()
+
     def lines(self, event=None):
         t, canvas = self.text, self.gutter
         canvas.delete('all')
@@ -175,13 +204,10 @@ class Editor:
             if n in self.points or self.states.get(n) in ('enabled', 'disabled'):
                 state = self.states.get(n, 'requested')
                 color = self.theme['breakpoint']
-                if state == 'rejected':
-                    canvas.create_text(9, y, text='×', fill=color, font=self.app.mono)
-                else:
-                    canvas.create_oval(4, y-5, 14, y+5, outline=color,
-                                       fill=color if state == 'enabled' else '')
-                    if state == 'disabled':
-                        canvas.create_line(3, y+6, 15, y-6, fill=color)
+                canvas.create_oval(4, y-5, 14, y+5, outline=color,
+                                   fill=color if state == 'enabled' else '')
+                if state == 'disabled':
+                    canvas.create_line(3, y+6, 15, y-6, fill=color)
             n += 1
 
     def toggle(self, event):

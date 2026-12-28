@@ -122,6 +122,8 @@ class Inspector:
         selection = event.widget.curselection()
         if self.app.ready and selection:
             identifier, state = event.widget.get(selection[0]).split()[:2]
+            if state not in ('enabled', 'disabled'):
+                return 'break'
             command = 'disable' if state == 'enabled' else 'enable'
             self.app.send(command + ' ' + identifier.lstrip('#'))
         return 'break'
