@@ -349,6 +349,10 @@ wait(lambda: not app.job)
 app.close_project()
 # Run pacing changes wall time and intermediate visibility only.
 project('PacedBlink', 'Pico 2 (Simulator)', 'Blink LED')
+indicator = app.pico_indicator
+assert indicator.winfo_viewable()
+assert indicator.itemcget(indicator.caption, 'text') == 'GP25  —'
+items = indicator.find_all()
 assert not app.realtime.get() and app.pace.winfo_manager()
 blink_output = 'LED on\nLED off\nLED on\nLED off'
 run(blink_output)
@@ -358,8 +362,13 @@ started = time.monotonic()
 app.start('run')
 assert app.job.realtime and app.pace.instate(['disabled'])
 wait(lambda: app.job and app.led.cget('text').endswith('LED on'))
+assert indicator.itemcget(indicator.caption, 'text') == 'GP25  HIGH'
+lit = indicator.itemcget(indicator.lamp, 'fill')
 wait(lambda: not app.job)
 assert time.monotonic() - started >= .95
+assert indicator.itemcget(indicator.caption, 'text') == 'GP25  LOW'
+assert indicator.itemcget(indicator.lamp, 'fill') != lit
+assert items == indicator.find_all()
 assert app.session.console.strip() == blink_output and app.session.snapshot == final
 app.start('debug')
 assert not app.job.realtime

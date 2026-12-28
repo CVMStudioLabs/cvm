@@ -206,3 +206,33 @@ class Instruments:
         self.refresh()
         self.app.status.set('Saved %d input changes' % len(changes))
         return True
+
+
+class PicoIndicator(tk.Canvas):
+    """Compact view of the simulated Pico 2 LED, not a wiring diagram."""
+    def __init__(self, parent, background):
+        super().__init__(parent, width=238, height=94, background=background,
+                         highlightthickness=0)
+        self.create_rectangle(12, 6, 231, 88, fill='#126354', outline='#349583', width=2)
+        for x in range(22, 222, 10):
+            for y in (10, 84):
+                self.create_oval(x-3, y-3, x+3, y+3, fill='#d6b760', outline='')
+                self.create_oval(x-1, y-1, x+1, y+1, fill='#183a34', outline='')
+        self.create_rectangle(2, 32, 32, 62, fill='#cdd7de', outline='#607577')
+        self.create_rectangle(4, 36, 10, 58, fill='#455361', outline='')
+        self.create_rectangle(92, 25, 136, 69, fill='#152631', outline='#92aba5')
+        self.create_text(114, 47, text='Pico 2', font=('TkDefaultFont', 9, 'bold'), fill='white')
+        self.create_rectangle(46, 39, 67, 55, fill='#d6d9d8', outline='')
+        self.create_oval(51, 41, 63, 53, fill='#22343c')
+        self.ring = self.create_oval(154, 17, 194, 57, outline='')
+        self.lamp = self.create_oval(160, 23, 188, 51, outline='white', width=2)
+        self.caption = self.create_text(179, 68, font=('TkDefaultFont', 9, 'bold'), fill='white')
+        self.display(None)
+
+    def display(self, state):
+        """Update in place so repeated transitions do not allocate new items."""
+        lit = state == 'on'
+        self.itemconfigure(self.ring, fill='#39aa68' if lit else '#184639')
+        self.itemconfigure(self.lamp, fill='#c2ff69' if lit else '#24373c')
+        level = {'on': 'HIGH', 'off': 'LOW'}.get(state, '—')
+        self.itemconfigure(self.caption, text='GP25  ' + level)
