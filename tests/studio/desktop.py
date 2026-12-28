@@ -1098,11 +1098,24 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
         assert editor.points == {2, 4}
     app.start('debug')
     wait(lambda: app.ready and not app.pending)
-    assert app.inspector.boxes['point'].size() == 3
+    points = app.inspector.boxes['point']
+    assert points.size() == len(app.point_locations) == 6
+    assert all('No executable code' in label for label in points.get(3, 'end'))
+    assert app.status.get().startswith('Paused'), app.status.get()
+    points.selection_set(3)
+    with patch.object(app, 'send') as send:
+        app.inspector.toggle_enabled(type('Event', (), {'widget': points})())
+        send.assert_not_called()
     assert all(e.states == {2:'enabled', 4:'rejected'} for e in app.editors[1:])
     app.tabs.select(app.editors[1].frame)
     root.update()
-    app.editors[1].text.mark_set('insert', '2.0')
+    editor = app.editors[1]
+    y = editor.text.dlineinfo('4.0')[1] + 2
+    editor.gutter.event_generate('<Motion>', x=9, y=y)
+    assert 'No executable code' in editor.tip_label['text']
+    editor.gutter.event_generate('<Leave>')
+    assert editor.tip is None
+    editor.text.mark_set('insert', '2.0')
     app.inspector.location('until')
     wait(lambda: app.ready)
     assert app.session.active == 1

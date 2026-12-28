@@ -1584,7 +1584,7 @@ class Desktop(FileCommands):
         rejected = []
         editors = {e.buf: e for e in self.editors}
         for editor in self.editors:
-            editor.states.clear()
+            editor.reset_points()
         for pc, state in self.active_points.items():
             path, line = self.pc_locations.get(pc, (None, 0))
             for editor in self.editors:
@@ -1600,14 +1600,22 @@ class Desktop(FileCommands):
                     self.pending.append('break ' + pc)
                 state = self.active_points.get(pc, 'rejected')
                 if state == 'rejected':
-                    rejected.append('%s:%d' % (buf.path.name, row))
+                    reason = ('No executable code on this line' if not sites else
+                              'Multiple code locations for this line' if len(sites) > 1 else
+                              'Breakpoint not installed in this session')
+                    rejected.append((buf, row, reason))
                 if editor:
                     editor.states[row] = state if not self.pending else 'requested'
             if editor:
                 editor.lines()
         self.first_debug_stop = False
-        if rejected and not self.pending:
-            self.status.set('Saved breakpoints inactive this session: ' + ', '.join(rejected))
+        if not self.pending:
+            for buf, row, reason in rejected:
+                label = f'Inactive   {self.session.title(buf)}:{row}   {reason}'
+                self.inspector.boxes['point'].insert('end', label)
+                self.point_locations.append((buf.path, row))
+                if buf in editors:
+                    editors[buf].inactive[row] = reason
 
     def finish(self, status):
         self.completed_debug = self.halted_debug = False
@@ -1631,7 +1639,7 @@ class Desktop(FileCommands):
         self.ready = False
         for editor in self.editors:
             editor.text.configure(state='normal')
-            editor.states.clear()
+            editor.reset_points()
             editor.lines()
         self.labels()
         self.clear_marks()
