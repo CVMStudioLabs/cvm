@@ -13,7 +13,10 @@ PRINT "Hello, world!"
 Choose Project → New project. Pick an unused name, Desktop VM, Debug,
 BASIC and Multi-file application. Click Create and press F5. Expect 42
 in Console. Open twice.bas and click in the gutter
-beside RETURN. Press F6 and Continue. The parameter n should be 21.
+beside RETURN. Press F6 to pause in main.bas. Continue runs to RETURN
+on line 2 of twice.bas. Alternatively, Step into (F11) at the call pauses
+on the FUNCTION declaration on line 1 first. Continue from there to reach
+the RETURN breakpoint. The parameter n should be 21.
 Choose Step over (F10) once to return to main.bas. Select Console and
 choose Step over again to print 42. After a successful exit, Project →
 New project closes the completed session for you. Use Help → CVM BASIC
