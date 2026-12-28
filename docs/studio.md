@@ -31,6 +31,12 @@ choose a [startup mode](#startup-and-layout).
 
 ## Desktop quick start
 
+On Welcome, **Create a desktop project…** opens a multi-file application.
+**Simulate a Pico 2…** selects Blink LED. Both shortcuts start in Debug,
+respect your language preference and let you change the form before Create.
+**New project…** uses your usual defaults. **Connect a physical Pico 2…**
+opens USB setup separately.
+
 Choose **Tutorials** on Welcome or **Help → Tutorials** while working.
 The guides open locally and leave your workspace unchanged. Start with
 [Desktop C](#run-a-desktop-c-greeting), [Desktop BASIC](basic.md#debug-a-desktop-function)
@@ -768,7 +774,7 @@ debugging traffic. No external probe, Pico SDK or cross-compiler is needed.
 
 ### Prepare and connect
 
-1. From Welcome or Help choose **Connect your Pico 2…**. If this board
+1. From Welcome choose **Connect a physical Pico 2…**. If this board
    already runs the CVM monitor, connect normally and go to step 3.
 2. Choose **Save monitor UF2…** to copy the included monitor to Downloads. Back up
    anything you need on the board. Hold BOOTSEL while connecting USB,
@@ -872,7 +878,7 @@ or a delay. See the [Blink exercise](pico2.md#debug-blink-on-a-physical-pico-2).
 
 ## Connect your Pico 2
 
-Choose **Connect your Pico 2…** on the welcome screen or in Help.
+Choose **Connect a physical Pico 2…** on Welcome or **Connect your Pico 2…** in Help.
 **Save monitor UF2…** exports the bundled firmware to a local file.
 **Installation guide** opens the offline BOOTSEL steps. **Test connection**
 asks for a port and checks firmware, source debugging support and board

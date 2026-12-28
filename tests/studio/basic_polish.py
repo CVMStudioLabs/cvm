@@ -20,6 +20,18 @@ root.update()
 
 def check_tutorials():
     from tkinter import ttk
+    choices = {w['text']: w for w in app.welcome.history.winfo_children() if isinstance(w, ttk.Button)}
+    for label, target, template in [('Create a desktop project…', 'Desktop VM', 'Multi-file application'),
+                                    ('Simulate a Pico 2…', 'Pico 2 (Simulator)', 'Blink LED')]:
+        choices[label].invoke()
+        root.update()
+        form = root.grab_current()
+        assert isinstance(form, Wizard)
+        assert (form.target.get(), form.template.get(), form.mode.get()) == (target, template, 'Debug')
+        form.destroy()
+    with patch('studio_monitor.connect') as connect:
+        choices['Connect a physical Pico 2…'].invoke()
+        connect.assert_called_once_with(app)
     bar = root.nametowidget(root['menu'])
     help_menu = root.nametowidget(bar.entrycget('Help', 'menu'))
     start = app.welcome.history.master.winfo_children()[0]

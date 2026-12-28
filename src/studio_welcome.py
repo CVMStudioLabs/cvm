@@ -3,7 +3,7 @@ from tkinter import ttk
 
 import studio_help
 import studio_monitor
-from studio_settings import Wizard, scroll_body, TARGETS, target_name
+from studio_settings import PICO_SIM_TARGET, Wizard, scroll_body, TARGETS, target_name
 from studio_workspace import Preferences
 from studio_session import defaults, save_json
 from cvmproject import SOURCES, VERSION, user_directory
@@ -28,7 +28,7 @@ class Welcome(ttk.Frame):
         start = ttk.Frame(columns)
         start.pack(side='left', anchor='n', fill='y')
         ttk.Label(start, text='Start coding', font=('TkDefaultFont', 18, 'bold')).pack(anchor='w')
-        ttk.Label(start, text='Choose a file and press Run.', wraplength=330,
+        ttk.Label(start, text='Start with a file or choose a project.', wraplength=330,
                   foreground=app.theme['muted']).pack(anchor='w', pady=(6, 16))
         for title, fn in [('New file', app.new_file), ('Open file…', app.open),
                           ('New project…', lambda: Wizard(app)), ('Open project…', app.open_project)]:
@@ -52,13 +52,24 @@ class Welcome(ttk.Frame):
         self.history = ttk.Frame(columns)
         self.history.pack(side='left', fill='both', expand=True)
 
+    def start_project(self, target):
+        """Suggest a runnable starter without changing saved defaults."""
+        wizard = Wizard(self.app)
+        wizard.target.set(target)
+        wizard.mode.set('Debug')
+        wizard.template.set('Blink LED' if target == PICO_SIM_TARGET else 'Multi-file application')
+
     def refresh(self):
         for child in self.history.winfo_children():
             child.destroy()
-        ttk.Label(self.history, text='Explore Pico 2', font=('TkDefaultFont', 12, 'bold')).pack(anchor='w')
-        ttk.Label(self.history, text='Simulate an OLED and thermometer. No board required.',
+        ttk.Label(self.history, text='Start a project', font=('TkDefaultFont', 14, 'bold')).pack(anchor='w')
+        for label, target in [('Create a desktop project…', 'Desktop VM'),
+                              ('Simulate a Pico 2…', PICO_SIM_TARGET)]:
+            ttk.Button(self.history, text=label, style='Run.TButton',
+                       command=lambda board=target: self.start_project(board)).pack(anchor='w', pady=3)
+        ttk.Label(self.history, text='Simulation needs no board. For USB setup, use the connection guide.',
                   wraplength=340).pack(anchor='w', pady=4)
-        ttk.Button(self.history, text='Connect your Pico 2…',
+        ttk.Button(self.history, text='Connect a physical Pico 2…',
                    command=lambda: studio_monitor.connect(self.app)).pack(anchor='w', pady=4)
         self.demo = ttk.Button(self.history, text='Open thermometer',
                                command=lambda: self.app.example('thermometer'))
