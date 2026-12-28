@@ -485,7 +485,10 @@ class Desktop(FileCommands):
         self.sim = panel = ttk.Frame(self.target_body)
         panel.pack(fill='x')
         self.board_heading = self.heading(panel, 'SIMULATOR')
-        ttk.Label(panel, textvariable=self.clock, wraplength=240).pack(anchor='w')
+        self.clock_label = ttk.Label(panel, textvariable=self.clock, wraplength=240)
+        self.advanced = tk.BooleanVar(value=False)
+        self.advanced_toggle = ttk.Checkbutton(panel, text='Advanced simulator controls',
+                                              variable=self.advanced, command=self.show_advanced)
         self.led = tk.Label(panel, text='●', foreground=self.theme['muted'], background=self.theme['background'])
         self.led.place(relx=1.0, y=0, anchor='ne')
         self.devices = ttk.Label(panel, foreground=self.theme['accent'])
@@ -894,13 +897,24 @@ class Desktop(FileCommands):
         self.board_summary.set('Cortex-M33 · Monitor ' + version + '\nInstalled (last check)\n' +
                                ('\n'.join(apps) if apps else '  No applications'))
 
+    def show_advanced(self):
+        """Change visibility only. Recording and virtual time continue unchanged."""
+        self.clock_label.pack_forget()
+        self.instruments.bar.pack_forget()
+        if self.advanced.get():
+            self.clock_label.pack(anchor='w')
+            self.instruments.bar.pack(fill='x', pady=3)
+
     def target_panel(self, plan, port=None):
         self.host.pack_forget()
+        self.clock_label.pack_forget()
+        self.advanced_toggle.pack_forget()
         self.pace.pack_forget()
         self.sim.pack_forget()
         self.hardware.pack_forget()
         self.pico_indicator.pack_forget()
         if plan.usb or port:
+            self.clock_label.pack(before=self.devices, anchor='w')
             self.hardware.pack(fill='x')
             self.board_heading.configure(text='PHYSICAL PICO 2')
             self.led.place_forget()
@@ -931,7 +945,9 @@ class Desktop(FileCommands):
             self.temp_row.pack(fill='x', pady=5)
         if self.session.project and not plan.desktop and 'CVM_EVENT_POLL' in self.session.data.get('requires', []):
             self.event.pack(fill='x', pady=4)
-        self.instruments.bar.pack(fill='x', pady=3)
+        if not plan.desktop:
+            self.advanced_toggle.pack(anchor='w', pady=3)
+            self.show_advanced()
         self.devices.configure(text=('Simulated: ' + ', '.join(plan.devices)
                                      if plan.devices else 'Board only'), wraplength=248)
         panel = self.host if plan.desktop else self.sim

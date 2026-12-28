@@ -399,6 +399,16 @@ assert indicator.winfo_viewable()
 assert indicator.itemcget(indicator.caption, 'text') == 'GP25  —'
 items = indicator.find_all()
 assert not app.realtime.get() and app.pace.winfo_manager()
+assert app.advanced_toggle.winfo_viewable()
+assert not app.instruments.bar.winfo_manager() and not app.clock_label.winfo_manager()
+recording = app.instruments.enabled.get()
+for expanded in (True, False):
+    app.advanced_toggle.invoke()
+    root.update()
+    assert bool(app.instruments.bar.winfo_viewable()) == expanded
+    assert bool(app.clock_label.winfo_viewable()) == expanded
+    assert indicator.winfo_viewable() and app.pace.winfo_viewable()
+    assert app.instruments.enabled.get() == recording
 blink_output = 'LED on\nLED off\nLED on\nLED off'
 run(blink_output)
 final = app.session.snapshot[:]
@@ -435,6 +445,7 @@ assert app.pace.instate(['!disabled'])
 app.close_project()
 project('UnpacedDesktop')
 assert not app.pace.winfo_ismapped()
+assert not app.advanced_toggle.winfo_ismapped()
 app.start('run')
 assert not app.job.realtime
 wait(lambda: not app.job)
