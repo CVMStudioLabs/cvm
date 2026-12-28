@@ -1791,3 +1791,11 @@ counter (PC). Select **Debug → Show VM details** to reveal the original
 command and instruction history. Toggle it again to collapse those details.
 Errors and traps stay visible. Type help in the debugger entry and press
 Enter to list commands. The entry also accepts guest input when requested.
+
+### Session shortcuts
+
+During a pause, use Continue (F5), Restart (Ctrl+Shift+F5) or Stop
+(Escape). After exit, the Debug menu shows Restart with your Debug shortcut
+(default F6). Both Build and Debug show Edit with your Stop shortcut
+(default Escape). Run (F5) starts a normal run. Ctrl+Shift+F5 and Shift+F5
+remain available for restarting and closing a session.

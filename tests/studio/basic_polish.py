@@ -131,6 +131,12 @@ for action in ('Next', 'Step', 'Continue'):
     assert app.buttons[action].instate(['disabled'])
 for item in ('Continue', 'Step over', 'Step into', 'Step out', 'Step instruction', 'Run to cursor'):
     assert app.menus['Debug'].entrycget(item, 'state') == 'disabled'
+debug_menu = app.menus['Debug']
+for name in ('Build', 'Debug'):
+    assert app.menus[name].entrycget('Edit', 'accelerator') == app.prefs['keys']['Stop']
+    assert app.menus[name].entrycget('Edit', 'state') == 'normal'
+assert debug_menu.entrycget('Restart', 'accelerator') == app.prefs['keys']['Debug']
+assert not debug_menu.entrycget('Start debugging', 'accelerator')
 assert app.buttons['Stop'].cget('text') == 'Edit'
 assert app.buttons['Debug'].cget('text') == 'Restart'
 output = app.views['Console']
@@ -139,6 +145,8 @@ assert previous.strip()
 app.log('Stderr', 'old error')
 app.buttons['Debug'].invoke()
 wait(lambda: app.ready and app.paused)
+assert debug_menu.entrycget('Restart', 'accelerator') == 'Ctrl+Shift+F5'
+assert debug_menu.entrycget('Stop', 'state') == 'normal'
 assert not output.get('1.0', 'end-1c')
 assert not app.views['Stderr'].get('1.0', 'end-1c')
 assert '> restart' in app.views['Debugger'].get('1.0', 'end')
@@ -187,7 +195,7 @@ app.start('debug')
 wait(lambda: app.ready)
 app.send('continue')
 wait(lambda: app.ready and app.completed_debug)
-app.buttons['Stop'].invoke()
+debug_menu.invoke('Edit')
 wait(lambda: not app.job)
 app.close_project()
 
