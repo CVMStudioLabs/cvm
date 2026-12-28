@@ -22,7 +22,7 @@ from studio_editor import Editor
 from studio_job import Job
 from studio_debug import Inspector
 from studio_code import Code
-from studio_sim import Instruments
+from studio_sim import Instruments, PicoIndicator
 from studio_session import EXAMPLES, Session, create, new_project
 from studio_settings import Wizard, Settings, scroll_body, WORKSPACE_TARGETS, USB_TARGET, load_theme, target_name
 
@@ -503,6 +503,7 @@ class Desktop(FileCommands):
         self.oled = tk.Canvas(panel, width=256, height=128, bg=self.theme['display'],
                               highlightthickness=0)
         self.oled.pack(pady=6)
+        self.pico_indicator = PicoIndicator(panel, self.theme['background'])
         self.pixels(b'')
         self.temp_row = row = ttk.Frame(panel)
         self.sensor = ttk.Label(row, text='Temp °C')
@@ -539,8 +540,9 @@ class Desktop(FileCommands):
         elif key == 'oled':
             self.pixels(bytes.fromhex(value))
         elif key == 'led':
+            self.pico_indicator.display(value)
             self.led.configure(text='● LED ' + value,
-                           foreground=self.theme['breakpoint'] if value == 'on' else self.theme['muted'])
+                           foreground=self.theme['accent'] if value == 'on' else self.theme['muted'])
         elif key == 'board':
             ms, pending, gpio = value.split()
             self.instruments.time = int(ms)
@@ -897,6 +899,7 @@ class Desktop(FileCommands):
         self.pace.pack_forget()
         self.sim.pack_forget()
         self.hardware.pack_forget()
+        self.pico_indicator.pack_forget()
         if plan.usb or port:
             self.hardware.pack(fill='x')
             self.board_heading.configure(text='PHYSICAL PICO 2')
@@ -908,6 +911,8 @@ class Desktop(FileCommands):
             self.sim.pack(fill='x')
             return
         self.board_heading.configure(text='SIMULATOR')
+        if not plan.desktop and plan.options[1] == 'sim-pico2':
+            self.pico_indicator.pack(before=self.devices, pady=3)
         if not plan.desktop and CAPABILITIES.get('realtime_sim'):
             self.pace.pack(after=self.devices, anchor='w', pady=3)
         self.led.place(relx=1.0, y=0, anchor='ne')
@@ -1170,6 +1175,7 @@ class Desktop(FileCommands):
             self.clock.set('Run and Debug use RAM')
         else:
             self.clock.set('Waiting for a session')
+        self.pico_indicator.display(None)
         self.led.configure(text='●', foreground=self.theme['muted'])
         self.temp.set('23')
         self.pixels(b'')
