@@ -365,10 +365,18 @@ assert summary.count('Paused · main.bas, line 1') <= 1
 assert 'Paused at breakpoint' in summary and 'main.bas, line 3' in summary, summary
 assert 'FOR i=1 TO 2' in summary
 assert 'PC ' not in app.status.get()
+def visible_debug():
+    return pane.tk.call(pane._w, 'get', '-displaychars', '1.0', 'end')
+
+banner = 'instructions, type help for commands'
+assert banner in summary and banner not in visible_debug()
+assert 'Paused at breakpoint' in visible_debug()
+app.inspector.transcript('Error: instruction limit reached\n')
+assert 'instruction limit reached' in visible_debug()
 assert pane.tag_ranges('vm') and pane.tk.getboolean(pane.tag_cget('vm', 'elide'))
 app.menus['Debug'].invoke('Show VM details')
 assert not pane.tk.getboolean(pane.tag_cget('vm', 'elide'))
-assert '-> pc' in pane.get('1.0', 'end')
+assert '-> pc' in visible_debug() and banner in visible_debug()
 app.menus['Debug'].invoke('Show VM details')
 assert any('samples = array[3]' in s for s in app.locals), app.locals
 command('observe temp * 1.8 + 32')

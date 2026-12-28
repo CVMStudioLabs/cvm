@@ -80,7 +80,8 @@ class Inspector:
         hit = re.fullmatch(r'breakpoint at pc [0-9]+ [(]#([0-9]+) hit [0-9]+[)]', line.strip())
         if hit:
             self.break_id = hit[1]
-        detail = hit or line.startswith(('-> pc ', 'halted result ', 'breakpoint set pc ')) or re.match(
+        banner = re.fullmatch(r'[0-9]+ instructions, type help for commands', line.strip())
+        detail = banner or hit or line.startswith(('-> pc ', 'halted result ', 'breakpoint set pc ')) or re.match(
             r'^[^ ]+ at .+:[0-9]+$', line)
         self.app.log('Debugger', line, detail=bool(detail))
 
