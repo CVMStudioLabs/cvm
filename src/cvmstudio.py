@@ -35,7 +35,22 @@ def main():
                         help='source file, project JSON or destination directory with --new')
     parser.add_argument('--theme', type=Path, help='JSON appearance overrides')
     parser.add_argument('--new', choices=[*EXAMPLES, 'project'], help='create a project and exit')
+    linux_bundle = sys.platform.startswith('linux') and getattr(sys, 'frozen', False)
+    if linux_bundle:
+        parser.add_argument('--install-user', action='store_true',
+                            help='install or update Studio and its applications menu entry for this user')
     args = parser.parse_args()
+    if linux_bundle and args.install_user:
+        if any((args.sdk, args.project, args.theme, args.new, args.save_pico2,
+                args.self_test, args.capabilities)):
+            parser.error('--install-user must be used alone')
+        from studio_linux import integrate, location
+        try:
+            integrate(Path(sys.executable).parent)
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
+        print(f'Installed Studio in {location()}. Open CVM Studio from your applications menu.')
+        return
     if args.save_pico2:
         from cvmproject import BIN
         from studio_firmware import monitor_image

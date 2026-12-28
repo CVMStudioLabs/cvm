@@ -69,6 +69,11 @@ with tempfile.TemporaryDirectory(prefix='Studio delivery ') as directory:
         from studio_linux import integrate, location
         from unittest.mock import patch
         with patch.dict(os.environ, env, clear=True):
+            run(package('.AppImage'), '--appimage-extract-and-run', '--install-user')
+            entry, = (home/'data/applications').glob('*.desktop')
+            assert f'Exec="{location()}/AppRun" %f' in entry.read_text()
+            assert not (home/'.local/bin/cvmstudio').exists()
+            smoke(location()/'AppRun')
             integrate(app, launcher=True)
             smoke(location()/'AppRun')
             integrate(app)

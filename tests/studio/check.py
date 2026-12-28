@@ -76,6 +76,10 @@ def check(case, root):
             (folder/name).write_text('test')
         with patch('pathlib.Path.home', return_value=root/'New User'), patch.dict(
                 'os.environ', XDG_DATA_HOME=str(root/'data')):
+            integrate(folder)
+            entry, = (root/'data/applications').glob('*.desktop')
+            assert f'Exec="{location()}/AppRun" %f' in entry.read_text()
+            assert not (root/'New User/.local/bin/cvmstudio').exists()
             integrate(folder, launcher=True)
             dest = location()
             link = root/'New User/.local/bin/cvmstudio'

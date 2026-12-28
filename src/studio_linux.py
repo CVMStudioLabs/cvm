@@ -98,7 +98,10 @@ def offer(menu):
 
     def apply(remove):
         action = 'Remove' if remove else 'Install or update'
-        if not messagebox.askokcancel(action + ' Studio', f'{action} Studio in {location()}?'):
+        explanation = ('Remove the local copy and its launchers. Your projects and preferences stay in place.'
+                       if remove else 'Copy the complete bundle and add an applications menu entry. '
+                       'The installed copy runs without FUSE or the downloaded file.')
+        if not messagebox.askokcancel(action + ' Studio', f'{action} Studio in {location()}?\n\n{explanation}'):
             return
         launcher = not remove and messagebox.askyesno('Optional command',
             'Create ~/.local/bin/cvmstudio for terminal use?')

@@ -75,11 +75,32 @@ chmod +x CVMStudio-*.AppImage
 ./CVMStudio-*.AppImage
 ```
 
-If FUSE cannot mount the AppImage, run it without mounting.
+### Linux launch recovery
+
+If double-clicking does nothing or you see a FUSE mount error, first
+check the downloaded checksum and allow execution as above. Open a
+terminal in the download directory. Run without mounting for one session.
 
 ```sh
 ./CVMStudio-*.AppImage --appimage-extract-and-run
 ```
+
+For a permanent launcher without FUSE, use **Help → Install or update Studio**
+in that session, or run this command once with the downloaded filename.
+
+```sh
+./CVMStudio-*.AppImage --appimage-extract-and-run --install-user
+```
+
+This copies the unpacked bundle to ~/.local/opt/cvmstudio and writes
+io.github.embedded-vm.cvmstudio.desktop under $XDG_DATA_HOME/applications
+(default ~/.local/share/applications). It needs no sudo, package downloads
+or changes to system settings. The command omits the optional terminal
+shortcut. Open CVM Studio from the applications menu to test the installed
+copy. To update, run the same command with a new download. To uninstall,
+choose Help → Remove local installation in the installed copy. Your
+projects and preferences remain. If Studio detects modified installation
+files, move the folder aside and review those changes before retrying.
 
 The **tar.gz** archive is an alternative. Extract it, open the CVMStudio
 folder and run `./AppRun`.
