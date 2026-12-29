@@ -29,10 +29,13 @@ assert app.visible(app.lower)
 assert panel.expanded is not None and not app.editor_header.winfo_manager()
 panel.expand_button.invoke()
 root.update()
-assert app.editor_header.winfo_manager() and panel.expanded is None
-panel.expand_button.invoke()
+assert app.welcome.winfo_manager() and panel.expanded is None
+assert not app.editors and app.session is None
+panel.open()
+root.update()
+assert panel.standalone and panel.expand_button.cget('text') == 'Welcome'
 app.refresh_menu('View', view)
-assert output.entrycget('Console', 'state') == 'normal'
+assert output.entrycget('Console', 'state') == 'disabled'
 
 
 def choose(index, value, confirm=None):
@@ -140,7 +143,7 @@ with patch('studio_interactive.Session', side_effect=OSError('connection failed'
     assert 'connection failed' in enter('42')
 choose(1, 'Pico 2 (Simulator)')
 assert enter('21*2').endswith('42')
-assert not app.editors[0].buf.dirty
+assert not app.editors
 panel.input.insert('1.0', 'int not_sent = 9;')
 with patch('tkinter.messagebox.askyesnocancel', return_value=None):
     app.close()
@@ -307,5 +310,18 @@ with patch.object(panel, 'clipboard_get', return_value='badname\ngpio_toggle(CVM
     settle()
     assert 'Paste stopped at 1 of 2' in panel.output.get('1.0','end')
     assert enter('gpio_get(CVM_LED_GREEN)').endswith('1')
+panel.expand_button.invoke()
+app.new_file('.c', blank=True)
+panel.open()
+root.update()
+assert not panel.standalone and len(app.editors) == 1
+panel.inspector.show(False, True)
+assert not inspect.lines.winfo_manager() and inspect.local_view.winfo_manager()
+panel.inspector.show(True, False)
+assert inspect.lines.winfo_manager() and not inspect.local_view.winfo_manager()
+panel.expand_button.invoke()
+panel.expand_button.invoke()
+root.update()
+assert panel.output.yview()[1] > .99
 root.destroy()
 assert panel.session.peer.closed

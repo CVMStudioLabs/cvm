@@ -288,8 +288,7 @@ Use `:load` only for trusted plain-text prompt submissions.
 
 ### Workspace and connections
 
-From Welcome, Interactive opens expanded. **Show editor** returns to split
-view. **Expand** hides editor controls again. The labeled **Target** inside
+From Welcome, Interactive opens expanded. **Welcome** returns to the launcher without creating a file. **Expand** hides editor controls again. The labeled **Target** inside
 Interactive is independent of **Editor target**. The simulator indicator
 shows GP25, virtual milliseconds and writes after each submission.
 
@@ -313,7 +312,7 @@ Duplicate BASIC routines identify the earlier submission and line.
 
 ### Visual debugging
 
-Open **Source & locals** to see accepted submissions numbered as
+Open **Source** to see accepted submissions numbered as
 `submission:line`. Click an executable line to set a breakpoint. A dot
 marks it. Click again to clear it or choose another line to move it.
 Submitting a call that reaches the breakpoint displays the paused source
@@ -334,3 +333,9 @@ blocks stay together. Use ordinary Enter to submit a single cell instead.
 Commands, incomplete blocks and pastes over 32 KiB or 100 submissions are
 rejected. The first error or pause stops the batch. Earlier effects remain,
 including GPIO changes. Continue finishes only the paused submission.
+
+From an open document use **Expand** and **Show editor** to change the
+layout. Studio remembers the expanded preference for editor sessions.
+Use **Source** and **Locals** independently to reclaim horizontal space.
+Opening Interactive from Welcome is always full size and keeps the
+session available when you return to Welcome.

@@ -43,7 +43,7 @@ class Interactive(ttk.Frame):
         self.app = app
         self.session = None
         self.busy = self.closed = False
-        self.opened = False
+        self.opened = self.standalone = False
         self.expanded = None
         self.saved = None
         self.session_paths = {}
@@ -168,18 +168,44 @@ class Interactive(ttk.Frame):
         self.opened = True
         welcome = self.app.welcome.winfo_manager()
         if welcome:
-            self.app.new_file('.bas' if self.language.get() == 'BASIC' else '.c', blank=True)
+            self.standalone = True
+            self.app.welcome.pack_forget()
+            self.app.workbench.pack(fill='both', expand=True)
         self.app.show_output(self)
-        if welcome and self.expanded is None:
+        if welcome:
+            for page in self.app.logs.tabs():
+                if page != str(self):
+                    self.app.logs.hide(page)
+        if self.expanded is None and (welcome or self.app.history.get('prompt_expanded') is True):
             self.expand()
+        elif self.expanded is None:
+            self.fit_prompt()
         self.input.focus_set()
+
+    def fit_prompt(self):
+        """Give split mode room for both the editor and the prompt."""
+        app = self.app
+        app.root.update_idletasks()
+        if app.visible(app.lower):
+            height = app.center.winfo_height()
+            app.center.sashpos(0, max(90, min(app.center.sashpos(0), height - 265)))
+        self.after_idle(self.output.see, 'end')
 
     def expand(self):
         """Focus the prompt without changing saved editor layout preferences."""
         app = self.app
         if self.expanded is not None:
+            standalone = self.standalone
             self.restore()
+            if standalone:
+                app.workbench.pack_forget()
+                app.welcome.pack(fill='both', expand=True)
+            else:
+                app.history['prompt_expanded'] = False
+                self.fit_prompt()
             return
+        if not self.standalone:
+            app.history['prompt_expanded'] = True
         if app.job or not app.visible(app.lower):
             return
         app.root.update_idletasks()
@@ -191,13 +217,17 @@ class Interactive(ttk.Frame):
         app.entry.pack_forget()
         app.root.update_idletasks()
         app.center.sashpos(0, 0)
-        self.expand_button.configure(text='Show editor')
+        self.expand_button.configure(text='Welcome' if self.standalone else 'Show editor')
+        self.after_idle(self.output.see, 'end')
         self.input.focus_set()
 
     def restore(self):
         if self.expanded is None:
             return
         app = self.app
+        if self.standalone:
+            self.standalone = False
+            app.output_mode()
         position, hidden = self.expanded
         self.expanded = None
         for widget in hidden:
