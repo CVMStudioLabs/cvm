@@ -184,11 +184,13 @@ virtual peripherals. Pico 2 (Hardware) connects over USB on the first submission
 
 The selectors are available whenever a command is not in progress, including
 after errors. Selecting the current value does nothing. When asked to switch,
-**No** restores the old selection and session. **Yes** releases the previous
-monitor and clears session state, including breakpoints, multiline drafts
-and recall history. The transcript and unsent input remain visible. Check
-the input before submitting it to the new target. Use **:export** before
-switching to save accepted code. Reset starts over with the same choices.
+choose Yes to save the old session (including unsent input), No to discard
+it or Cancel to stay. Cancelling the save also keeps the original session.
+A switch releases the monitor and clears input, history and breakpoints.
+The transcript remains visible. **Session → Reopen last session for this
+target** remembers the last saved or opened file per language and target
+until Studio closes. Reopening requires approval before replaying code.
+Reset starts over with the same choices.
 
 The Tk regression exercises the Welcome menu, confirms and cancels switches,
 checks recovery after errors and verifies that the editor stays untouched.
