@@ -58,3 +58,10 @@ if case == 'basic':
 if case == 'recovery':
     result = script('basic', 'DIM n = 7\nPRINT )\nmissing(n)\nPRINT n\n')
     assert result.returncode and 'undefined symbol' in result.stderr and result.stdout == '7\n', result
+
+if case == 'c':
+    result = script('c', Path(__file__).with_name('counter.c').read_text())
+    assert not result.returncode and result.stdout == '42\n21\n', result
+if case == 'duplicate':
+    result = script('c', 'int x = 7;\nint x = 8;\nputs("{");\nx\n')
+    assert result.returncode and 'Duplicate' in result.stderr and result.stdout == '{\n7\n', result

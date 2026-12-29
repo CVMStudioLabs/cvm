@@ -1,0 +1,50 @@
+"""C cell boundaries and external declarations. Semantics stay in cvmgen."""
+import re
+
+
+def pending(text):
+    """Ignore braces and parentheses inside literals and block comments."""
+    clean = re.sub(r'''"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|/\*.*?\*/''', '', text, flags=re.S)
+    return ('/*' in clean or clean.count('{') > clean.count('}') or
+            clean.count('(') > clean.count(')') or clean.endswith('\\'))
+
+
+def split(text, names):
+    """Return file-scope definitions and the body executed exactly once."""
+    declaration = re.fullmatch(
+        r'((?:(?:const|volatile|unsigned|signed|short|long|int|char|double|float|void)\s+)+\**\s*)'
+        r'([A-Za-z_]\w*)\s*(.*)', text, re.S)
+    if text.startswith('#'):
+        names[text] = text
+        return '', ''
+    if declaration:
+        kind, name, rest = declaration.groups()
+        if name in names or name == 'main':
+            raise ValueError('Duplicate or reserved name ' + name)
+        if rest.startswith('(') and '{' in rest:
+            names[name] = text.split('{', 1)[0].strip() + ';'
+            return text, ''
+        m = re.fullmatch(r'(\s*(?:\[[^]]*\]\s*)*)(?:=\s*(.*))?;', rest, re.S)
+        if not m:
+            raise ValueError('Enter one declaration ending in ; or a function definition')
+        variable = kind + name + m[1]
+        names[name] = 'extern ' + variable + ';'
+        if m[2] and not m[1] and 'const' not in kind:
+            return variable + ';', name + ' = ' + m[2] + ';'
+        return text, ''
+    if text.endswith((';', '}')):
+        return '', text
+    return '', 'printf("%d\\n", (int)(' + text + '));'
+
+
+def compile_cell(session, text, entry, names):
+    header = '\n'.join(['#include <stdio.h>', *names.values()])
+    definition, body = split(text, names)
+    source = session.path/(entry+'.c')
+    source.write_text(f'{header}\n{definition}\nint {entry}(void) {{\n{body}\nreturn 0;\n}}\n',
+                      encoding='utf-8')
+    locations = (session.path/'locations').as_posix()
+    pp = session.stage('cvmpp', source.as_posix(), (session.sdk/'include').as_posix(), locations)
+    tokens = session.stage('cvmscan', data=pp)
+    tree = session.stage('cvmparse', '-g', '--link-locations', '--locations', locations, data=tokens)
+    return session.stage('cvmgen', '-g', '-O0', data=tree)

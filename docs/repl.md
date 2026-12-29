@@ -65,3 +65,25 @@ session uses 128 KiB RAM and a 128 KiB image limit, 2048 register words and
 256 frames. Long-running or excessive-output entries require a reset.
 Piped input returns failure if any submission failed. The counter and
 recovery tests check no replay and recovery after syntax and link errors.
+
+## C prompt
+
+Start with `bin/cvmrepl -l c`. The prompt provides stdio.h. Enter one
+declaration or statement at a time. Put the opening function brace on
+the signature line. Balanced blocks and calls can span lines.
+
+~~~c
+int x = 21;
+int twice(int n) {
+    return n * 2;
+}
+twice(x)
+x++;
+printf("now %d\n", x);
+~~~
+
+A bare expression prints its signed int conversion. For other types use
+explicit formatting. Declarations use built-in scalar, simple pointer
+or array types. Complex declarations belong inside functions or headers.
+Use fresh names for definitions. Tests retain a pointer across cells and
+ensure a duplicate definition cannot replace the old value.
