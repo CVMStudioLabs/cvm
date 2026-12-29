@@ -38,6 +38,39 @@ try:
                         "missing": b"sensor unavailable\n" * 5,
                         "oled_check": b"OLED pattern sent\n"}
             assert result.stdout == expected[case], result
+        elif case == "cells":
+            from studio_repl import Session
+            with Client(tools, None, port=port) as client:
+                client.upload(path)
+                before = client.request("CHECKSUM", "demo")
+            for language in ("c", "basic"):
+                session = Session(language, "usb", port)
+                try:
+                    if language == "c":
+                        session.line("#include <hal/board.h>")
+                        session.line("gpio_toggle(CVM_LED_GREEN);")
+                        assert session.line("gpio_get(CVM_LED_GREEN)") == "1\n"
+                        session.line("int x = 21;")
+                        expression = "x * 2"
+                    else:
+                        session.line("GPIO_TOGGLE LED_GREEN")
+                        assert session.line("PRINT GPIO_GET(LED_GREEN)") == "1\n"
+                        session.line("DIM x = 21")
+                        expression = "PRINT x * 2"
+                    for prefix in (0, session.prefix):
+                        try:
+                            session.peer.upload(b"bad", ram=True, cell=prefix)
+                        except MonitorError as exc:
+                            assert ("session mismatch" if not prefix else "bad magic") in str(exc)
+                        else:
+                            raise AssertionError("invalid cell accepted")
+                    session.line(":debug")
+                    assert "Paused at" in session.line(expression)
+                    assert session.line(":continue") == "42\n"
+                    assert session.peer.request("CHECKSUM", "demo") == before
+                    assert session.peer.request("DIR") == "demo 96\nEND"
+                finally:
+                    session.close()
         elif case == "source":
             with Client(tools, None, port=port) as client:
                 client.begin_debug(path)

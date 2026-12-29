@@ -26,7 +26,7 @@ class Interactive(ttk.Frame):
         bar.pack(fill='x')
         self.selectors = []
         for var, values in [(self.language, ('BASIC', 'C')),
-                            (self.target, ('Desktop VM', 'Pico 2 (Simulator)'))]:
+                            (self.target, ('Desktop VM', 'Pico 2 (Simulator)', 'Pico 2 (Hardware)'))]:
             box = ttk.Combobox(bar, textvariable=var, values=values, state='readonly',
                                width=max(map(len, values)))
             box.pack(side='left')
@@ -114,6 +114,17 @@ class Interactive(ttk.Frame):
         if text.strip() in (':reset', ':quit'):
             self.reset()
             return 'break'
+        target = {'Desktop VM': 'desktop', 'Pico 2 (Simulator)': 'sim',
+                  'Pico 2 (Hardware)': 'usb'}[self.target.get()]
+        port = None
+        if target == 'usb' and not self.session:
+            import studio_monitor
+            if self.app.job and self.app.job.port:
+                self.write('Stop hardware execution before connecting.\n')
+                return 'break'
+            port = studio_monitor.execution_port(self.app, 'run interactive code')
+            if not port:
+                return 'break'
         self.history.append(text)
         self.index = len(self.history)
         self.input.delete('1.0', 'end')
@@ -122,16 +133,15 @@ class Interactive(ttk.Frame):
         self.busy = True
         for widget in [*self.selectors, self.input, self.reset_button, self.send]:
             widget.configure(state='disabled')
-        target = 'sim' if self.target.get().startswith('Pico') else 'desktop'
-        threading.Thread(target=self.execute, args=(self.language.get().lower(), target, text),
+        threading.Thread(target=self.execute, args=(self.language.get().lower(), target, text, port),
                          daemon=True).start()
         self.after(20, self.receive)
         return 'break'
 
-    def execute(self, language, target, text):
+    def execute(self, language, target, text, port):
         try:
             if not self.session:
-                self.session = Session(language, target)
+                self.session = Session(language, target, port)
             answer = self.session.line(text)
         except Exception as exc:
             answer = 'Error: ' + str(exc) + '\n'

@@ -8,6 +8,7 @@ extern int running;
 int monitor_agent(const char *name);
 const char *request(int n, char **v);
 int active(void);
+int cell_session(void);
 void tick(void);
 void session_reset(void);
 const char *start_guest(const char *name);

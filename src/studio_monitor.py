@@ -114,6 +114,10 @@ def change_port(app):
 
 
 def execution_port(app, action):
+    interactive = getattr(app, 'interactive', None)
+    if interactive and interactive.session and interactive.session.port:
+        app.status.set('Reset Interactive to release the Pico 2 USB port first.')
+        return ''
     panel = getattr(app, "monitor", None)
     if panel and panel.winfo_exists() and panel.port:
         if not panel.closed and (panel.busy or panel.active):

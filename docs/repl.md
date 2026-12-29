@@ -40,7 +40,7 @@ Use `cvmld --session ENTRY NEXT.cvr -g CELL.cvmd [PREVIOUS.cvr] CELL.cvo [archiv
 CVR1 retains all selected objects in order, including library members.
 Only the new input is compiled. The linker resolves the complete ordered
 image each time. Earlier data offsets and instruction indices remain stable.
-Optional --gc-sections prunes unused private helpers in new cells only. Commit the candidate only after validation.
+Optional --gc-sections prunes unused private helpers and archive sections before appending. Commit the candidate only after validation.
 Tests check the second entry PC, retained symbols and growing data extent.
 
 ## BASIC prompt
@@ -144,3 +144,29 @@ of project toolbar actions. Local inspection covers live 32-bit integer
 slots after the function prologue. Stepping stops after 4096 instructions
 or three seconds, possibly inside generated code. The automated tests
 check a call across cells, source position, argument and final output.
+
+## Physical Pico 2
+
+Install the [Cortex-M33 monitor](pico2.md) built from this revision.
+Check INFO for CELL1. Close other programs using the serial port and
+stop any running application. In Studio choose **Pico 2 (Hardware)** in
+Interactive. The first submission opens the port. Alternatively use
+`bin/cvmrepl --port /dev/ttyACM0` or `python bin/cvmrepl --port COM4`,
+substituting the actual port. Use -l c for C.
+
+1. In BASIC enter `GPIO_TOGGLE LED_GREEN`. Inspect the onboard LED.
+2. Enter `PRINT GPIO_GET(LED_GREEN)`. Expect 1. Repeat the read and
+   check that the LED stays on.
+3. Enter `DIM n = 21`, then `:debug`, then `PRINT n * 2`. At the source
+   pause enter `:continue` and expect 42.
+4. Use **Reset** in Studio or **:quit** on the command line to release
+   the port. CLI :reset starts another session on the same port.
+
+The workstation sends the complete linked image to SRAM for each input.
+This trades transfer time for simple recovery and unchanged flash slots.
+Opening and closing a USB session resets volatile state and outputs.
+Code you enter can still change external devices. A disconnect loses RAM.
+Do not retry a command with uncertain effects without checking the device.
+The endpoint test uses a pseudo-terminal, deterministic board I/O and
+the firmware protocol to verify both languages, rejection of corrupt images,
+preservation of RAM and an unchanged installed application checksum.
