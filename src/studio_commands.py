@@ -137,7 +137,7 @@ def install(app, primary, mod):
                     enabled = app.inspector.running
                 elif item in ('Toggle breakpoint', 'Clear all breakpoints'):
                     enabled = ((idle or app.ready) and has if item == 'Toggle breakpoint'
-                               else idle and (has or project))
+                               else (idle or app.ready) and (has or project))
             menu.entryconfigure(i, state='normal' if enabled else 'disabled')
 
     app.refresh_menu = refresh

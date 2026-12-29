@@ -1098,7 +1098,10 @@ reports the VM result. Restart reruns the image and Stop returns to editing.
 Project breakpoints stay with the file when you close its tab or rename
 it through Studio. Reopening the project restores stops for unchanged files,
 including closed members. **View → Output → Breakpoints** lists stops.
-Double-click a row to open its file. **Clear all breakpoints** includes
+Select a row and use **Go to source** or double-click to open its file.
+**Enable** or **Disable** changes a live stop. **Remove** deletes one stop.
+**Remove all** clears saved and live stops while idle or paused. Hover
+over a button for a description below the table. **Clear all breakpoints** includes
 closed members.
 
 The gutter is the strip beside the line numbers. A hollow circle requests a stop on the next Debug. A filled circle confirms
