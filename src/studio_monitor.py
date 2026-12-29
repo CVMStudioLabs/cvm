@@ -8,7 +8,7 @@ from tkinter import filedialog, messagebox, simpledialog, ttk
 from tkinter.scrolledtext import ScrolledText
 
 from cvmproject import BIN, user_directory
-from studio_monitor_client import Client, MonitorError, fingerprint
+from studio_monitor_client import Client, MonitorError, fingerprint, board_summary
 from studio_ports import candidates
 
 
@@ -159,7 +159,7 @@ def connect(app):
     body.pack(fill="both", expand=True)
     for title, text in (
             ("1   Prepare a non-wireless Raspberry Pi Pico 2",
-             "Already running the CVM monitor? Skip to step 2. Otherwise back up board data. "
+             "Test an existing monitor first. For a new install or a CELL1 update, back up board data. "
              "Choose Save monitor UF2… and save it on your computer. Hold BOOTSEL while connecting a Micro-USB data cable. Release it and copy "
              "cvmmon-pico2-arm.uf2 to RP2350. This replaces existing firmware."),
             ("2   Test USB",
@@ -233,7 +233,7 @@ def connect(app):
             info, devices, status, directory = reply
             app.device_snapshot(info, directory)
             debug = "Source debugging available" if "DBG1" in info.split() else "Update UF2 for source debugging"
-            result.set(f"Test passed on {port} · {info}\n{debug}\n{devices}")
+            result.set(f"Test passed on {port} · {board_summary(info, port)}\n{debug}\n{devices}")
 
         result.set("Testing " + port + "…")
         for button in actions.winfo_children():

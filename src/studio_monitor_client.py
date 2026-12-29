@@ -13,6 +13,18 @@ class MonitorError(Exception):
     """The monitor rejected a request or the transport failed."""
 
 
+def board_summary(info, port):
+    """Report negotiated capabilities independently of Studio's version."""
+    fields = info.split()
+    version = fields[1] if len(fields) > 1 and fields[0] == 'CVM' else 'unknown'
+    board = 'Raspberry Pi Pico 2' if 'pico2' in fields else 'Unknown board'
+    cpu = 'Cortex-M33' if 'Cortex-M33' in fields else 'unknown processor'
+    compatibility = 'Compatible (CELL1)' if 'CELL1' in fields else 'Update monitor UF2 for CELL1'
+    debug = 'available' if 'DBG1' in fields and 'CELL1' in fields else 'unavailable'
+    return (f'{board} · {cpu} · USB {port}\nMonitor {version} · {compatibility}\n'
+            f'Interactive debugging: {debug} · Interactive execution: RAM only')
+
+
 def permission_hint(port):
     """Compare the running process with the account database, read-only."""
     if sys.platform == "win32":

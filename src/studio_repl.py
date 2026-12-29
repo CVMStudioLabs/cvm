@@ -8,7 +8,7 @@ import sys
 import tempfile
 import time
 
-from studio_monitor_client import Client, MonitorError
+from studio_monitor_client import Client, MonitorError, board_summary
 from studio_sdk import locate
 import studio_repl_c
 from studio_repl_diagnostics import ToolError, render
@@ -102,8 +102,10 @@ class Session(CellDebug):
         self.peer = Client(self.tools, self.path/'volatile', desktop=target == 'desktop', port=port)
         if port:
             try:
-                if 'CELL1' not in self.peer.request('INFO').split():
-                    raise SessionError('Update the Pico 2 monitor UF2 for CELL1 interactive sessions')
+                info = self.peer.request('INFO')
+                if 'CELL1' not in info.split():
+                    raise SessionError(board_summary(info, port) +
+                                       '\nBack up the board. In Studio choose USB setup → Save monitor UF2…')
                 if self.peer.request('STATUS').split()[0] in ('running', 'paused', 'breakpoint'):
                     raise SessionError('Stop the active Pico 2 program before connecting')
                 self.peer.request('RESET')
@@ -292,8 +294,9 @@ class Session(CellDebug):
             return self.peer.request('BOARD') + '\n'
         if verb == ':board':
             if self.port:
-                return (f'Connected · {self.port}\n' + self.peer.request('INFO') + '\n' +
-                        self.peer.request('DEVICES') + '\n')
+                info = self.peer.request('INFO')
+                return (board_summary(info, self.port) + '\nCapabilities: ' + info + '\n'
+                        + self.peer.request('DEVICES') + '\n')
             return 'Desktop VM · local execution, no board connected\n'
         if verb == ':history':
             return ''.join(f'{i}  {s}\n' for i, s in enumerate(self.journal.cells, 1))
