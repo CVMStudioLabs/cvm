@@ -94,9 +94,13 @@ def fingerprint(buf):
     return hashlib.sha256(buf.text.encode()).hexdigest()
 
 
+def saved_points(buf):
+    return dict(points=sorted(buf.points), disabled=sorted(buf.disabled_points),
+                digest=fingerprint(buf))
+
+
 def location(editor):
-    return dict(cursor=editor.text.index('insert'), points=sorted(editor.points),
-                digest=fingerprint(editor.buf))
+    return dict(cursor=editor.text.index('insert'), **saved_points(editor.buf))
 
 
 def standalone_location(editor):
@@ -132,7 +136,7 @@ def remember(app):
         tabs = list(files)
         for buf in app.session.buffers:
             if buf.points and buf not in app.session.documents:
-                files[app.session.title(buf)] = dict(points=sorted(buf.points), digest=fingerprint(buf))
+                files[app.session.title(buf)] = saved_points(buf)
         panels = {key: widget.winfo_width() if str(widget) in app.layout.panes() else 0
                   for key, widget in [('project', app.side), ('target', app.right)]}
         save_json(state_file(app.session), dict(panels=panels, tabs=tabs,
@@ -182,8 +186,12 @@ def reopen(app):
         app.tab_changed(None)
 
 
-def valid_points(buf, row):
-    points = row.get('points')
+def restore_points(buf, row):
+    buf.points = valid_points(buf, row.get('points'))
+    buf.disabled_points = buf.points & valid_points(buf, row.get('disabled'))
+
+
+def valid_points(buf, points):
     if not isinstance(points, list):
         return set()
     limit = buf.text.count('\n') + 1
@@ -198,7 +206,7 @@ def restore_position(e, row):
         e.text.mark_set('insert', cursor)
         e.text.see(cursor)
     if isinstance(row.get('points'), list):
-        e.points = valid_points(e.buf, row)
+        restore_points(e.buf, row)
         e.anchor_points()
         e.lines()
 
@@ -213,7 +221,7 @@ def restore(app):
         if buf not in app.session.documents:
             row = data['files'].get(app.session.title(buf))
             if isinstance(row, dict) and row.get('digest') == fingerprint(buf):
-                buf.points = valid_points(buf, row)
+                restore_points(buf, row)
     for e in app.editors:
         row = data['files'].get(e.buf.path.relative_to(app.session.path.parent).as_posix())
         restore_position(e, row)

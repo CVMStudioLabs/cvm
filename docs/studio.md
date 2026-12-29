@@ -1096,6 +1096,10 @@ count and any condition. Select a stop and press Space to disable or enable
 it for this session. At normal completion Studio selects Console and
 reports the VM result. Restart reruns the image and Stop returns to editing.
 
+Disabled gutter breakpoints keep their slash after Edit, rebuild and Debug.
+They move with the source when inserting lines and are restored for unchanged
+files when reopening the project. Enable a live stop with **Space**.
+
 Project breakpoints stay with the file when you close its tab or rename
 it through Studio. Reopening the project restores stops for unchanged files,
 including closed members. **View → Output → Breakpoints** lists stops.

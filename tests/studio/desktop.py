@@ -1168,6 +1168,21 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     points.actions['Enable'].invoke()
     wait(lambda: app.ready)
     assert app.editors[1].states[2] == 'enabled'
+    assert not app.editors[1].buf.disabled_points
+    command('disable 1')
+    app.stop()
+    wait(lambda: not app.job)
+    editor.text.insert('1.0', '/* heading */\n')
+    root.update()
+    assert editor.buf.disabled_points == {3}
+    assert app.save()
+    app.close_project()
+    app.load(project)
+    root.update()
+    assert app.editors[1].buf.disabled_points == {3}
+    app.start('debug')
+    wait(lambda: app.ready and not app.pending)
+    assert app.editors[1].states[3] == 'disabled'
     points.actions['Remove all'].invoke()
     wait(lambda: app.ready and not app.pending)
     assert not app.active_points and not points.rows and not any(b.points for b in app.point_buffers())
