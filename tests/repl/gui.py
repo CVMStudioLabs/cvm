@@ -225,5 +225,49 @@ if panel.session.paused:
     inspect.buttons[':continue'].invoke()
     settle()
 assert not panel.session.paused
+with patch('studio_help.manual') as help_page:
+    panel.help_button.invoke()
+    help_page.assert_called_once_with(app, 'repl', 'first-session')
+
+def example(label):
+    panel.example_menu()
+    before = len(panel.history)
+    panel.example_choices.invoke(label)
+    assert len(panel.history) == before and not panel.busy
+    panel.send.invoke()
+    settle()
+    return panel.output.get('1.0', 'end').strip()
+
+choose(1, "Desktop VM", True)
+enter("42")
+for lang in ('C', 'BASIC'):
+    choose(0, lang, True)
+    assert 'LED · toggle' not in dict(panel.examples())
+    assert example('Arithmetic').endswith('42')
+    example('Variable · define')
+    assert example('Variable · use').endswith('42')
+    example('Function · define')
+    example('Debug · pause on next input')
+    assert 'Paused at' in example('Function · call')
+    assert enter(':continue').endswith('42')
+    choose(1, 'Pico 2 (Simulator)', True)
+    if lang == 'C':
+        example('LED · include board header first')
+    example('LED · toggle')
+    assert example('LED · read').endswith('1')
+    assert 'GP25 HIGH' in example('Board information')
+    choose(1, 'Desktop VM', True)
+    enter('42')
+choose(1, 'Pico 2 (Hardware)', True)
+with patch('studio_monitor.execution_port') as usb:
+    panel.example_menu()
+    panel.example_choices.invoke('LED · toggle')
+    assert not usb.called and not panel.session
+    with patch('tkinter.messagebox.askyesno', return_value=False):
+        panel.example_choices.invoke('Arithmetic')
+        assert panel.input.get('1.0','end-1c') == 'GPIO_TOGGLE LED_GREEN'
+panel.input.delete('1.0','end')
+choose(1, 'Desktop VM')
+enter('42')
 root.destroy()
 assert panel.session.peer.closed

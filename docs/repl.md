@@ -1,5 +1,36 @@
 # Interactive C and BASIC
 
+## First session
+
+Choose **Interactive** on Welcome or **View → Output → Interactive**.
+Select BASIC or C and **Desktop VM**. Try these steps in a fresh session.
+
+1. Choose **Examples → Arithmetic**. Check the input, then press Enter.
+   The answer is 42. Examples never run until you submit them.
+
+2. Submit **Variable · define**, then **Variable · use**. The value
+   persists across submissions. Use **:vars** to inspect declarations.
+
+3. Submit **Function · define**. Click **Debug next** and submit
+   **Function · call**. Use **Step into** until you reach the return
+   statement. Locals shows n = 21. Click **Continue** for 42.
+
+4. Choose **Session → Save Session** before switching targets if you
+   want to keep your work. Switching starts a new session.
+
+5. Choose **Pico 2 (Simulator)**. For C submit the board header example
+   first. Submit **LED · toggle**, then **LED · read**. Expect GP25
+   high and the value 1. Toggle again to turn it off.
+
+6. With the [resident monitor](pico2.md) installed, select **Pico 2
+   (Hardware)** and connect. Confirm the port and check **Board information**.
+   Repeat step 5 on the actual board, including the header in C.
+   Click **Disconnect** to release it. These steps use RAM only.
+
+The top editor toolbar controls files and projects. Use the buttons inside
+Interactive to work with the prompt. Choose **Show editor** for split view
+and **Expand** to focus on Interactive.
+
 ## Session contract
 
 A session owns one language, one target and a private journal. Blank input
@@ -49,14 +80,14 @@ Run `bin/cvmrepl` (or `python bin/cvmrepl` on Windows) with the installed SDK.
 Python 3 drives the actual compiler, linker and a private hosted VM over
 the existing monitor protocol. No named application or user flash file is used.
 
-~~~basic
+```basic
 DIM x AS INTEGER
 x = 21
 FUNCTION twice(n)
     RETURN 2 * n
 END FUNCTION
 PRINT twice(x)
-~~~
+```
 
 Expect 42. A bare expression also prints its value. Prompt variables are
 integer globals. Other types can be used inside routines where supported.
@@ -72,7 +103,7 @@ Start with `bin/cvmrepl -l c`. The prompt provides stdio.h. Enter one
 declaration or statement at a time. Put the opening function brace on
 the signature line or the following line. Balanced blocks and calls can span lines.
 
-~~~c
+```c
 int x = 21;
 int twice(int n) {
     return n * 2;
@@ -80,7 +111,7 @@ int twice(int n) {
 twice(x)
 x++;
 printf("now %d\n", x);
-~~~
+```
 
 A bare scalar expression uses %g for real values, %u for unsigned values and addresses, and %d for signed integers. For custom precision use
 explicit formatting. Declarations use built-in scalar, simple pointer
@@ -116,17 +147,17 @@ For a multiline submission, count from the first line of that submission,
 including blank lines. A caret marks the offending token when its column
 can be mapped reliably. For example, try this BASIC block.
 
-~~~basic
+```basic
 IF 1 THEN
     PRINT missing
 END IF
-~~~
+```
 
-~~~text
+```text
 Error: undefined variable 'missing' on line 2
     PRINT missing
           ^^^^^^^
-~~~
+```
 
 With `:load`, a location such as `example.bas:12:` means line 12 of the
 file, even inside a multiline routine. Fix the rejected submission before
@@ -166,11 +197,11 @@ checks recovery after errors and verifies that the editor stays untouched.
 
 Start a fresh BASIC prompt. Define the following three-line function.
 
-~~~basic
+```basic
 FUNCTION twice(n)
 RETURN n*2
 END FUNCTION
-~~~
+```
 
 Enter `:break 1:2` to stop on line 2 of submission 1, then enter
 `twice(21)`. The prompt shows the original statement. Enter `:locals`
@@ -269,7 +300,8 @@ Studio's `:help` works offline, including before connecting.
 
 ### Expression results and faults
 
-Enter `1.5 + 1.2` in C to see `2.7`. A trailing semicolon executes a
+Enter `1.5 + 1.2` in C to see `2.7` (the Pico firmware may display
+`2.70000`). A trailing semicolon executes a
 statement without printing its value. An exported program uses the same
 format as the prompt. Expressions with side effects run once.
 

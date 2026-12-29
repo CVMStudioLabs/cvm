@@ -194,7 +194,7 @@ def manual(app, topic='studio', section=''):
         except (OSError, UnicodeError) as error:
             data = str(error)
         fenced = False
-        for line in manual_lines(data, page.stem in ('studio', 'install', 'basic')):
+        for line in manual_lines(data, page.stem in ('studio', 'install', 'basic', 'repl')):
             if line.startswith('```'):
                 fenced = not fenced
                 continue
@@ -209,7 +209,7 @@ def manual(app, topic='studio', section=''):
                 text.insert('end', title + '\n', 'h%d' % len(heading[1]))
             elif picture:
                 illustration(page, picture[2], picture[1])
-            elif page.stem not in ('studio', 'install', 'basic'):
+            elif page.stem not in ('studio', 'install', 'basic', 'repl'):
                 text.insert('end', line + '\n', 'code' if line.startswith('|') else '')
             elif line.startswith('|'):
                 if not re.fullmatch(r'[| -]+', line):
@@ -274,6 +274,7 @@ def install(app, menu):
     help_menu = tk.Menu(menu, tearoff=False)
     menu.add_cascade(label='Help', menu=help_menu)
     help_menu.add_command(label='Studio manual', accelerator='F1', command=lambda: manual(app))
+    help_menu.add_command(label='Interactive guide', command=lambda: manual(app, 'repl', 'first-session'))
     help_menu.add_cascade(label='Tutorials', menu=tutorials(app, help_menu))
     help_menu.add_command(label='Restore debug entry hint', command=lambda: app.inspector.entry_hint.restore())
     help_menu.add_command(label='Installation guide', command=lambda: manual(app, 'install'))
