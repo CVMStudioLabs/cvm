@@ -272,6 +272,11 @@ class Inspector:
     def describe(self, state):
         """Use the structured stop record and the editor's actual source buffer."""
         app = self.app
+        # Inspection and breakpoint commands refresh the snapshot at the
+        # same stop. Desktop.send invalidates last_stop before execution.
+        if state == 'paused' and self.last_stop and not self.break_id:
+            app.status.set(self.last_stop)
+            return
         title = state.capitalize()
         if state == 'paused' and self.break_id:
             title += ' at breakpoint ' + self.break_id

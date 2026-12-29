@@ -1119,6 +1119,9 @@ Removing an inactive request leaves execution paused. If a new stop cannot be se
 log explain why. For blank lines choose an executable statement. For a shared header try
 a unique location in the calling file. The status bar keeps the paused line. Inspect the
 Breakpoints table for the ID, state, location and hit count for this run.
+Inspecting values or disabling the current breakpoint keeps the original
+pause reason and hit count until execution resumes. The transcript shows
+one pause for that stop.
 At a breakpoint, the status bar also shows Hits alongside the source
 location, even with Console selected. Restart returns Hits to zero. The command-line debugger and raw VM details
 retain cumulative counts for the session. Select a row
