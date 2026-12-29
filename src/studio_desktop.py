@@ -1364,6 +1364,8 @@ class Desktop(FileCommands):
         self.inspector.stop_site = self.inspector.break_id = self.inspector.last_stop = None
         self.first_debug_stop = action == 'debug'
         self.active_points = {}
+        self.hit_totals = {}
+        self.hit_offsets = {}
         data = self.stdin.get('1.0', 'end-1c').encode() if context.plan.desktop else b''
         if action == 'debug' and not context.plan.desktop and not port:
             self.instruments.begin(context.path)
@@ -1483,6 +1485,8 @@ class Desktop(FileCommands):
             self.job.child.stdin.flush()
             # Dispatch succeeded. Clear the previous pass before polling for output.
             if verb in ('restart', 'run'):
+                # cvmdbg retains cumulative counts across guest restarts.
+                self.hit_offsets = self.hit_totals.copy()
                 self.exit_status = None
                 for pane in ('Console', 'Stderr'):
                     self.log(pane, '', True)
@@ -1544,7 +1548,13 @@ class Desktop(FileCommands):
                 path, row = location
                 site = '%s:%d' % (path.name, row) if path else 'PC ' + fields[3]
                 condition = 'If ' + ' '.join(fields[6:]) if len(fields) > 6 else ''
-                self.inspector.points.add(path, row, site, fields[1], fields[0], fields[5], condition)
+                identity = (fields[0], fields[3], condition)
+                total = int(fields[5])
+                self.hit_totals[identity] = total
+                if total < self.hit_offsets.get(identity, 0):
+                    self.hit_offsets.pop(identity)  # Counter reset or replacement.
+                hits = total - self.hit_offsets.get(identity, 0)
+                self.inspector.points.add(path, row, site, fields[1], fields[0], str(hits), condition)
             elif key in self.inspector.boxes:
                 self.inspector.boxes[key].insert('end', value)
             elif key == 'scenario':
@@ -1559,6 +1569,7 @@ class Desktop(FileCommands):
                 self.inspector.points.remember_view()
                 self.inspector.clear()
                 self.active_points.clear()
+                self.hit_totals.clear()
                 if self.first_debug_stop:
                     self.pc_locations = {pc: location for location, sites in self.job.sites.items()
                                          for pc in sites.values()}
@@ -1593,6 +1604,8 @@ class Desktop(FileCommands):
                 self.inspector.describe(value)
                 self.log('Build', self.job.session.build, True)
                 self.controls()
+                for removed in self.hit_offsets.keys() - self.hit_totals.keys():
+                    del self.hit_offsets[removed]
                 self.sync_points()
                 self.inspector.points.restore_view()
                 if value == 'halted' and self.exit_status is not None:
