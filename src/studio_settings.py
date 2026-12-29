@@ -418,15 +418,17 @@ class Wizard(tk.Toplevel):
             self.fields[label] = field
         ttk.Button(body, text='Browse…', command=self.browse).grid(row=1, column=2, padx=6)
         self.preview = ttk.Label(body, wraplength=460, justify='left')
-        self.preview.grid(row=7, column=0, columnspan=3, sticky='w', pady=(8, 0))
+        self.language_heading = ttk.Label(body, font=('TkDefaultFont', 11, 'bold'))
+        self.language_heading.grid(row=7, column=0, columnspan=3, sticky='w', pady=(8, 2))
+        self.preview.grid(row=8, column=0, columnspan=3, sticky='w')
         self.hint = ttk.Label(body, wraplength=436)
-        self.hint.grid(row=8, column=0, columnspan=3, sticky='w', pady=12)
+        self.hint.grid(row=9, column=0, columnspan=3, sticky='w', pady=12)
         actions = ttk.Frame(body)
-        actions.grid(row=9, column=0, columnspan=3, sticky='e')
+        actions.grid(row=10, column=0, columnspan=3, sticky='e')
         ttk.Button(actions, text='Cancel', command=self.destroy).pack(side='left', padx=6)
         ttk.Button(actions, text='Create', command=self.choose).pack(side='left')
         self.help_button = ttk.Button(body, text='Help', command=self.explain)
-        self.help_button.grid(row=9, column=0, sticky='w', padx=6)
+        self.help_button.grid(row=10, column=0, sticky='w', padx=6)
         self.bind('<F1>', self.explain)
         self.templates = tuple(self.fields['Template']['values'])
         self.name.trace_add('write', self.update_preview)
@@ -488,7 +490,7 @@ class Wizard(tk.Toplevel):
                 'Multi-file application': 'Call twice(21) in main.bas and step into twice.bas.',
                 'Single-file application': 'Print a greeting from main.bas.',
                 'TMP102 thermometer': 'Read the simulated TMP102 at 23 degrees Celsius.',
-                'Blink LED': 'Toggle the onboard LED using blink.bas.',
+                'Blink LED': 'For the BASIC tutorial, check that the starter file is blink.bas.',
                 'Empty project': 'Start with a blank main.bas.',
                 'Import existing files': 'Select the primary .bas source first. C helpers are welcome.',
                 'Copy an example': 'Copy BASIC sources with their example target and settings.'
@@ -524,6 +526,10 @@ class Wizard(tk.Toplevel):
             files = Path(EXAMPLES[key][1]).name
             if key == 'thermometer':
                 files += ', thermometer.trace'
+        heading = f'{self.language.get()}  ·  {kind}'
+        if kind == 'Blink LED':
+            heading += '  ·  ' + files
+        self.language_heading.configure(text=heading)
         folder = self.name.get().strip() or '(project name)'
         self.preview.configure(text=f'{folder}/   project.json, {files}\n{summary}')
 

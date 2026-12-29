@@ -124,6 +124,12 @@ with patch('studio_settings.messagebox.showinfo') as info:
     wizard.target.set('Pico 2 (Simulator)')
     wizard.template.set('Blink LED')
     assert 'blink.bas' in wizard.preview['text']
+    assert wizard.language_heading['text'] == 'BASIC  ·  Blink LED  ·  blink.bas'
+    wizard.language.set('C')
+    assert wizard.language_heading['text'] == 'C  ·  Blink LED  ·  blink.c'
+    assert 'blink.bas' not in wizard.preview['text']
+    wizard.language.set('BASIC')
+    assert wizard.template.get() == 'Blink LED'
     wizard.focus_force()
     root.update()
     wizard.event_generate('<F1>')
