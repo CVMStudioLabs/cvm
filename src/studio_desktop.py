@@ -664,7 +664,8 @@ class Desktop(FileCommands):
         self.inspector.points.clear()
         for buf in self.point_buffers():
             for row in sorted(buf.points):
-                self.inspector.points.add(buf.path, row, f'{self.session.title(buf)}:{row}', 'Requested')
+                state = 'Disabled' if row in buf.disabled_points else 'Requested'
+                self.inspector.points.add(buf.path, row, f'{self.session.title(buf)}:{row}', state)
 
     def remove_point(self, path, row, identifier=None):
         """Remove the saved request even if the VM could not bind it."""
@@ -673,6 +674,7 @@ class Desktop(FileCommands):
         for buf in self.point_buffers():
             if buf.path == path:
                 buf.points.discard(row)
+                buf.disabled_points.discard(row)
         for editor in self.editors:
             if editor.buf.path == path:
                 editor.hide_hint()
@@ -693,6 +695,7 @@ class Desktop(FileCommands):
         if clear:
             for buf in self.point_buffers():
                 buf.points.clear()
+                buf.disabled_points.clear()
             self.list_points()
             for editor in self.editors:
                 editor.points.clear()
@@ -1365,6 +1368,7 @@ class Desktop(FileCommands):
         self.build_name = context.plan.sources[0].name
         self.status.set('Preparing ' + self.build_name + '…')
         self.pending = []
+        self.disable_on_bind = set()
         for editor in self.editors:
             editor.text.configure(state='disabled')
         self.step_focus = False
@@ -1552,6 +1556,11 @@ class Desktop(FileCommands):
             elif key == 'point':
                 fields = value.split()
                 self.active_points[fields[3]] = fields[1]
+                # IDs belong to this debugger instance. Wait for the actual
+                # binding before disabling a saved source breakpoint.
+                if fields[3] in self.disable_on_bind:
+                    self.disable_on_bind.remove(fields[3])
+                    self.pending.append('disable ' + fields[0].lstrip('#'))
                 location = self.pc_locations.get(fields[3], (None, 0))
                 path, row = location
                 site = '%s:%d' % (path.name, row) if path else 'PC ' + fields[3]
@@ -1647,7 +1656,14 @@ class Desktop(FileCommands):
                 pc = next(iter(sites.values())) if len(sites) == 1 else None
                 if self.first_debug_stop and pc:
                     self.pending.append('break ' + pc)
+                    if row in buf.disabled_points:
+                        self.disable_on_bind.add(pc)
                 state = self.active_points.get(pc, 'rejected')
+                if not self.pending and state != 'rejected':
+                    if state == 'disabled':
+                        buf.disabled_points.add(row)
+                    else:
+                        buf.disabled_points.discard(row)
                 if state == 'rejected':
                     reason = ('No executable code on this line' if not sites else
                               'Multiple code locations for this line' if len(sites) > 1 else
@@ -1659,6 +1675,7 @@ class Desktop(FileCommands):
                 editor.lines()
         self.first_debug_stop = False
         if not self.pending:
+            self.disable_on_bind.clear()
             for buf, row, reason in rejected:
                 self.inspector.points.add(buf.path, row, f'{self.session.title(buf)}:{row}',
                                           'Inactive', explanation=reason)

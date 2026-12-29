@@ -216,7 +216,7 @@ class Editor:
             if n in self.bookmarks:
                 canvas.create_rectangle(16,y-4,21,y+4,fill=self.theme['accent'],outline='')
             if n in self.points or self.states.get(n) in ('enabled', 'disabled'):
-                state = self.states.get(n, 'requested')
+                state = self.states.get(n, 'disabled' if n in self.buf.disabled_points else 'requested')
                 color = self.theme['breakpoint']
                 canvas.create_oval(4, y-5, 14, y+5, outline=color,
                                    fill=color if state == 'enabled' else '')
@@ -255,6 +255,7 @@ class Editor:
         self.app.status.set('Breakpoints apply on Debug')
 
     def anchor_points(self):
+        self.buf.disabled_points.intersection_update(self.points)
         for name in self.point_marks:
             self.text.mark_unset(name)
         self.point_marks = []
@@ -289,7 +290,11 @@ class Editor:
             return
         t.edit_modified(False)
         if self.point_marks:
-            self.points = {int(t.index(mark).split('.')[0]) for mark in self.point_marks}
+            moves = {int(mark[5:]): int(t.index(mark).split('.')[0]) for mark in self.point_marks}
+            self.buf.disabled_points = {moves[n] for n in self.buf.disabled_points if n in moves}
+            self.points = set(moves.values())
+            self.anchor_points()
+            self.app.list_points()
         self.app.findbar.count()
         self.buf.text = t.get('1.0', 'end-1c')
         self.app.labels()

@@ -162,6 +162,7 @@ class Buffer:
         self.path = path
         self.untitled = False
         self.points = set()
+        self.disabled_points = set()
         self.original = path.read_bytes()
         raw = self.original.decode('utf-8')
         self.saved_eol = self.eol = '\r\n' if '\r\n' in raw else '\n'
