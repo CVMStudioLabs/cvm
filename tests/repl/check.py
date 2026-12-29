@@ -100,3 +100,40 @@ if case.startswith('debug-'):
     assert not result.returncode, result
     assert 'Paused at 1:2' in result.stdout and 'n = 21' in result.stdout, result
     assert result.stdout.endswith('42\n'), result
+
+if case.startswith('diagnostic-'):
+    _, language, kind = case.split('-')
+    c = language == 'c'
+    if kind == 'single':
+        lines = ('int x = 0;\nprint(x);\nx\n' if c else 'DIM x = 0\nPRINT missing\nx\n')
+        result = script(language, lines)
+        reason = "Unknown identifier 'print'" if c else "undefined variable 'missing'"
+        assert result.stderr == 'Error: ' + reason + '\n', result
+        assert result.returncode and result.stdout == '0\n', result
+    elif kind == 'multi':
+        lines = ('#include <hal/board.h>\nint x=1;\nint f(int x) {\n\n    print(x);\n    return x;\n}\n'
+                 if c else 'DIM x = 1\nIF x THEN\n\n    PRINT missing\nEND IF\n')
+        result = script(language, lines)
+        snippet = '    print(x);\n    ^^^^^' if c else '    PRINT missing\n          ^^^^^^^'
+        assert result.returncode and 'on line 3\n' + snippet in result.stderr, result
+        assert 'replcell' not in result.stderr and 'cvm-repl-' not in result.stderr, result
+    elif kind == 'load':
+        import tempfile
+        with tempfile.TemporaryDirectory() as directory:
+            ext = 'c' if c else 'bas'
+            path = Path(directory)/('bad input.'+ext)
+            path.write_bytes(Path(__file__).with_name('diagnostic.'+ext).read_bytes())
+            result = script(language, f':load {path}\nx\n')
+            assert result.returncode and result.stdout == '0\n0\n', result
+            assert result.stderr.startswith(f'Error: {path}:{6 if c else 5}: '), result
+            assert 'replcell' not in result.stderr and '^^^^^' in result.stderr, result
+    elif kind == 'syntax':
+        lines = ('int f(){\n  @\n}\nint g(){\n  int x = ;\n  int y = ;\n}\n'
+                 if c else 'FUNCTION bad(x)\n  PRINT (\nEND FUNCTION\n')
+        result = script(language, lines)
+        assert result.returncode and 'on line 2' in result.stderr, result
+        assert 'replcell' not in result.stderr and 'on line 4' not in result.stderr, result
+        if c:
+            missing = script('c', '#include <absent_header.h>\n21*2\n')
+            assert missing.stderr == 'Error: absent_header.h\n' and missing.stdout == '42\n', missing
+            assert 'on line 2\n  @\n  ^' in result.stderr and 'on line 3' in result.stderr, result

@@ -71,12 +71,22 @@ assert first.peer.closed and panel.session is None and not panel.history
 assert panel.input.get('1.0', 'end-1c') == 'PRINT saved*2'
 panel.input.delete('1.0', 'end')
 assert 'Error:' in enter('PRINT (')
+assert panel.output.tag_cget('error', 'background') == app.theme['error_line']
+start, end = panel.output.tag_ranges('error')
+assert panel.output.get(start, end).startswith('Error: expected identifier')
 failed = panel.session
 choose(0, 'C', True)
 assert failed.peer.closed and panel.session is None and panel.index == 0
 assert panel.target.get() == 'Pico 2 (Simulator)'
 assert enter('21*2').endswith('42')
 assert 'GP25 LOW' in enter(':board')
+enter(':load ' + str(Path(__file__).with_name('diagnostic.c')))
+start, end = panel.output.tag_ranges('error')[-2:]
+marked = panel.output.get(start, end)
+assert marked.startswith('Error: ') and "Unknown identifier 'print'" in marked
+assert '^^^^^' in marked and panel.output.get('1.0', start).endswith('0\n')
+assert enter('puts("Error: ordinary output");').endswith('Error: ordinary output')
+assert panel.output.tag_ranges('error')[-1] == end
 assert 'Debug next' in enter(':debug')
 assert 'Paused at' in enter('6*7')
 assert enter(':continue').endswith('42')

@@ -5,7 +5,7 @@ import threading
 import tkinter as tk
 from tkinter import ttk, messagebox
 
-from studio_repl import Session
+from studio_repl import Session, SessionError
 
 
 class Interactive(ttk.Frame):
@@ -49,6 +49,8 @@ class Interactive(ttk.Frame):
             self.input.bind('<'+key+'>', lambda e, s=step: self.recall(s))
         self.output = tk.Text(self, height=4, width=20, font=app.mono, wrap='word',
                               bg=app.theme['console'], fg=app.theme['console_text'], state='disabled')
+        self.output.tag_configure('error', background=app.theme['error_line'],
+                                  foreground=app.theme['text'])
         scroll = ttk.Scrollbar(self, command=self.output.yview)
         scroll.pack(side='right', fill='y')
         self.output.configure(yscrollcommand=scroll.set)
@@ -108,9 +110,9 @@ class Interactive(ttk.Frame):
         self.input.edit_reset()
         self.write('Session reset. Select a language and target.\n')
 
-    def write(self, text):
+    def write(self, text, error=False):
         self.output.configure(state='normal')
-        self.output.insert('end', text)
+        self.output.insert('end', text, ('error',) if error else ())
         self.output.delete('1.0', 'end-2000lines')
         self.output.see('end')
         self.output.configure(state='disabled')
@@ -145,7 +147,7 @@ class Interactive(ttk.Frame):
         if target == 'usb' and not self.session:
             import studio_monitor
             if self.app.job and self.app.job.port:
-                self.write('Stop hardware execution before connecting.\n')
+                self.write('Stop hardware execution before connecting.\n', error=True)
                 return 'break'
             port = studio_monitor.execution_port(self.app, 'run interactive code')
             if not port:
@@ -164,24 +166,28 @@ class Interactive(ttk.Frame):
         return 'break'
 
     def execute(self, language, target, text, port):
+        diagnostic = ''
         try:
             if not self.session:
                 self.session = Session(language, target, port)
             answer = self.session.line(text)
         except Exception as exc:
-            answer = 'Error: ' + str(exc) + '\n'
-        self.responses.put(answer)
+            answer = exc.output if isinstance(exc, SessionError) else ''
+            diagnostic = 'Error: ' + str(exc) + '\n'
+        self.responses.put((answer, diagnostic))
         if self.closed and self.session:
             self.session.close()
 
     def receive(self):
         try:
-            answer = self.responses.get_nowait()
+            answer, diagnostic = self.responses.get_nowait()
         except queue.Empty:
             self.after(20, self.receive)
             return
         self.busy = False
         self.write(answer)
+        if diagnostic:
+            self.write(diagnostic, error=True)
         for box in self.selectors:
             box.configure(state='readonly')
         for widget in (self.input, self.send, self.reset_button):

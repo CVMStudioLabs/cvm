@@ -41,12 +41,14 @@ def compile_cell(session, text, entry, names):
     header = '\n'.join(['#include <stdio.h>', *names.values()])
     definition, body = split(text, names)
     source = session.path/(entry+'.c')
+    if text.startswith('#'):
+        definition = text
     start = header.count('\n') + (2 if definition and not body else 4)
     session.origin = (source.as_posix(), start)
     source.write_text(f'{header}\n{definition}\nint {entry}(void) {{\n{body}\nreturn 0;\n}}\n',
                       encoding='utf-8')
     locations = (session.path/'locations').as_posix()
     pp = session.stage('cvmpp', source.as_posix(), (session.sdk/'include').as_posix(), locations)
-    tokens = session.stage('cvmscan', data=pp)
-    tree = session.stage('cvmparse', '-g', '--link-locations', '--locations', locations, data=tokens)
+    session.tokens = session.stage('cvmscan', data=pp)
+    tree = session.stage('cvmparse', '-g', '--link-locations', '--locations', locations, data=session.tokens)
     return session.stage('cvmgen', '-g', '-O0', data=tree)

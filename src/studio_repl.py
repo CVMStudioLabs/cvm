@@ -11,11 +11,18 @@ import time
 from studio_monitor_client import Client, MonitorError
 from studio_sdk import locate
 import studio_repl_c
+from studio_repl_diagnostics import ToolError, render
 from studio_repl_debug import CellDebug
 
 
 class SessionError(Exception):
     """An input or target rejected an operation."""
+
+    output = ''  # Successful submissions before a :load failure.
+
+
+class Diagnostic(SessionError):
+    """A diagnostic already mapped to user input."""
 
 
 @dataclass
@@ -98,7 +105,7 @@ class Session(CellDebug):
         p = subprocess.run([self.tools/name, *args], input=data, capture_output=True,
                            timeout=15, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         if p.returncode:
-            raise SessionError(p.stderr.decode(errors='replace').strip() or name + ' failed')
+            raise ToolError(name, p.stderr.decode(errors='replace').strip() or name + ' failed', p.stdout)
         return p.stdout
 
     def basic(self, text, entry, names):
@@ -130,8 +137,16 @@ class Session(CellDebug):
         source.write_text(header+self.pending_unit, encoding='utf-8')
         return self.stage('cvmbasic', '-g', '--session-globals', str(count), source.as_posix())
 
-    def submit(self, text):
-        text = text.strip()
+    def submit(self, text, file=None, first=1):
+        self.tokens = b''
+        try:
+            return self.run_cell(text.strip())
+        except ToolError as exc:
+            raise Diagnostic(render(exc, self.origin, text, self.tokens, file, first)) from exc
+        finally:
+            self.tokens = b''
+
+    def run_cell(self, text):
         if not text:
             return ''
         if self.paused:
@@ -264,12 +279,14 @@ class Session(CellDebug):
                 for n, source in enumerate(path.read_text(encoding='utf-8-sig').splitlines(), 1):
                     if source.lstrip().startswith(':'):
                         raise SessionError('Commands are not allowed in source files')
-                    result.append(self.line(source))
+                    result.append(self.line(source, path, n))
                 if self.journal.draft:
                     raise SessionError('Incomplete source')
             except (SessionError, MonitorError) as exc:
                 self.journal.draft.clear()
-                raise SessionError(''.join(result) + f'{path}:{n}: {exc}') from exc
+                error = SessionError(str(exc) if isinstance(exc, Diagnostic) else f'{path}:{n}: {exc}')
+                error.output = ''.join(result)
+                raise error from exc
             return ''.join(result)
         raise SessionError('Unknown command or missing argument. Try :help')
 
@@ -278,7 +295,7 @@ class Session(CellDebug):
         self.close()
         self.__init__(language, target, self.port)
 
-    def line(self, line):
+    def line(self, line, file=None, row=1):
         if line.strip() == ':cancel':
             self.journal.draft.clear()
             return ''
@@ -286,7 +303,10 @@ class Session(CellDebug):
             return self.command(line)
         text = self.journal.feed(line, basic_pending if self.journal.language == 'basic'
                                  else studio_repl_c.pending)
-        return self.submit(text) if text is not None else ''
+        if text is None:
+            return ''
+        first = row - text.count('\n') if file else 1
+        return self.submit(text, file, first)
 
 
 def main():
@@ -323,7 +343,9 @@ def main():
                     failed = True
                 break
             except (SessionError, MonitorError, OSError, UnicodeError, subprocess.TimeoutExpired) as exc:
-                print(exc, file=sys.stderr)
+                if isinstance(exc, SessionError):
+                    print(exc.output, end='', flush=True)
+                print('Error:', exc, file=sys.stderr)
                 failed = True
     finally:
         session.close()
