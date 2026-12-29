@@ -182,6 +182,27 @@ for preference, expected in [('C', 'C'), ('BASIC', 'BASIC'), ('Last used', 'BASI
     wizard.destroy()
 app.start('debug')
 wait(lambda: app.ready)
+hint = app.inspector.entry_hint
+assert hint.winfo_viewable() and not root.grab_current()
+assert hint.master is app.workbench and hint.winfo_width() > app.logs.winfo_width()
+assert 'Continue (F5)' in hint.message['text'] and 'Step over (F10)' in hint.message['text']
+hint.dismiss.invoke()
+hint.show_once()
+assert not hint.winfo_manager()
+bar = root.nametowidget(root['menu'])
+help_menu = root.nametowidget(bar.entrycget('Help', 'menu'))
+help_menu.invoke('Restore debug entry hint')
+hint.show_once()
+hint.disable.invoke()
+from studio_workspace import remember
+remember(app)
+assert read_state(user_directory()/'windows.json')['hide_debug_hint']
+hint.shown = False
+hint.show_once()
+assert not hint.winfo_manager()
+help_menu.invoke('Restore debug entry hint')
+remember(app)
+assert not read_state(user_directory()/'windows.json')['hide_debug_hint']
 menu = app.menus['Project']
 for key, label in [('Next', 'Step over'), ('Step', 'Step into')]:
     assert app.buttons[key].cget('text') == label
@@ -244,6 +265,7 @@ assert accept.cget('text') == 'Switch to Debug and start'
 accept.invoke()
 assert app.session.plan.debuggable
 wait(lambda: app.ready)
+assert hint.winfo_viewable()
 editor = app.editors[0].text
 editor.focus_force()
 root.update()
@@ -251,6 +273,7 @@ editor.event_generate('<F10>')
 wait(lambda: app.ready)
 assert root.tk.call('grab', 'current') == '', 'F10 activated the menu'
 assert 'next' in app.views['Debugger'].get('1.0', 'end')
+assert not hint.winfo_manager()
 if not app.completed_debug:
     app.send('continue')
     wait(lambda: app.completed_debug and app.ready)

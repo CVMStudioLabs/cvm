@@ -91,10 +91,44 @@ class BreakpointPanel(ttk.Frame):
         return 'break'
 
 
+class EntryHint(ttk.Frame):
+    """Explain the first source pause without taking focus or changing tabs."""
+
+    def __init__(self, app):
+        super().__init__(app.workbench, padding=(6, 3))
+        self.app = app
+        self.shown = False
+        self.message = ttk.Label(self, wraplength=390, justify='left')
+        self.dismiss = ttk.Button(self, text='Dismiss', command=self.pack_forget)
+        self.disable = ttk.Button(self, text="Don't show again", command=self.disable_hint)
+        self.disable.pack(side='right')
+        self.dismiss.pack(side='right', padx=4)
+        self.message.pack(side='left', fill='x', expand=True)
+        self.message.bind('<Configure>', lambda e: self.message.configure(wraplength=max(100, e.width-4)))
+
+    def show_once(self):
+        if self.shown or self.app.history.get('hide_debug_hint') is True:
+            return
+        self.shown = True
+        keys = self.app.prefs['keys']
+        self.message.configure(text=f"Paused at program entry. Continue ({keys['Run']}) runs to "
+                               f"the next breakpoint or exit. Step over ({keys['Next']}) executes one statement.")
+        self.pack(before=self.app.layout, fill='x')
+
+    def disable_hint(self):
+        self.app.history['hide_debug_hint'] = True
+        self.pack_forget()
+
+    def restore(self):
+        self.app.history['hide_debug_hint'] = False
+        self.shown = False
+
+
 class Inspector:
     def __init__(self, app, menu):
         self.app = app
         self.running = self.expired = False
+        self.entry_hint = EntryHint(app)
         self.details = tk.BooleanVar(master=app.root)
         self.break_id = None
         self.stop_site = self.last_stop = None

@@ -108,6 +108,7 @@ def remember(app):
     try:
         state = dict(app.window.snapshot(), panes=app.panes.choices, paths=list(map(str, app.paths)),
                      recent_files=list(map(str, app.file_paths)))
+        state['hide_debug_hint'] = app.history.get('hide_debug_hint') is True
         state['project_language'] = app.history.get('project_language', 'C')
         if app.session:
             app.store_inputs()

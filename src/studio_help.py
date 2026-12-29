@@ -268,6 +268,7 @@ def install(app, menu):
     menu.add_cascade(label='Help', menu=help_menu)
     help_menu.add_command(label='Studio manual', accelerator='F1', command=lambda: manual(app))
     help_menu.add_cascade(label='Tutorials', menu=tutorials(app, help_menu))
+    help_menu.add_command(label='Restore debug entry hint', command=lambda: app.inspector.entry_hint.restore())
     help_menu.add_command(label='Installation guide', command=lambda: manual(app, 'install'))
     help_menu.add_command(label='Getting started', command=lambda: manual(app, section='working-with-individual-files'))
     help_menu.add_command(label='Multi-file tutorial',

@@ -1471,6 +1471,7 @@ class Desktop(FileCommands):
             return
         if verb in ('restart', 'run', 'c', 'continue', 'next', 'n', 's', 'step', 'si', 'finish', 'until'):
             self.inspector.last_stop = None
+            self.inspector.entry_hint.pack_forget()
         self.step_focus = command in ('step', 'next', 'finish', 'si') and self.root.focus_get() != self.entry
         self.entry.delete(0, 'end')
         self.ready = False
@@ -1580,6 +1581,8 @@ class Desktop(FileCommands):
                 self.inspector.pause()
                 # Later stops refresh the data without changing the user's output tab.
                 if self.first_debug_stop:
+                    if self.paused and self.inspector.stop_site and self.inspector.stop_site[1]:
+                        self.inspector.entry_hint.show_once()
                     self.output_mode(debugging=True)
                     self.logs.select(self.views['Debugger'])
                 self.labels()
@@ -1637,6 +1640,7 @@ class Desktop(FileCommands):
                     editors[buf].inactive[row] = reason
 
     def finish(self, status):
+        self.inspector.entry_hint.pack_forget()
         self.completed_debug = self.halted_debug = False
         self.explorer.inventory()
         self.inspector.pause()
