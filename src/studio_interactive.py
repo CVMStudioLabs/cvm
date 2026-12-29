@@ -37,6 +37,15 @@ class Interactive(ttk.Frame):
             box.pack(side='left')
             box.bind('<<ComboboxSelected>>', self.change_selection)
             self.selectors.append(box)
+        self.file_button = ttk.Menubutton(bar, text='Session')
+        menu = tk.Menu(self.file_button, tearoff=False)
+        self.file_button.configure(menu=menu)
+        self.file_button.pack(side='left')
+        menu.add_command(label='Open Session…', command=self.open_session)
+        menu.add_command(label='Save Session…', command=self.save_session)
+        menu.add_separator()
+        menu.add_command(label='Export Program…', command=lambda: self.save_copy(False))
+        menu.add_command(label='Save Transcript…', command=lambda: self.save_copy(True))
         self.reset_button = ttk.Button(bar, text='Reset', command=self.reset, width=-1)
         self.reset_button.pack(side='right')
         self.send = ttk.Button(bar, text='Enter', command=self.submit, width=-1)
@@ -71,6 +80,68 @@ class Interactive(ttk.Frame):
             self.app.new_file('.bas' if self.language.get() == 'BASIC' else '.c', blank=True)
         self.app.show_output(self)
         self.input.focus_set()
+
+    def save_copy(self, transcript):
+        if self.busy:
+            return
+        if not transcript and (not self.session or not self.session.journal.cells):
+            self.write('Enter code before exporting a program.\n', error=True)
+            return
+        suffix = '.txt' if transcript else ('.bas' if self.language.get() == 'BASIC' else '.c')
+        path = filedialog.asksaveasfilename(parent=self, defaultextension=suffix,
+                                            title='Save transcript' if transcript else 'Export program')
+        if path:
+            try:
+                files.save_text(path, self.output.get('1.0', 'end-1c') if transcript else
+                                self.session.export())
+            except (OSError, ValueError) as exc:
+                messagebox.showerror('Interactive', str(exc), parent=self)
+                return
+            self.write(f'Saved {path}\n')
+
+    def open_session(self):
+        """Never select hardware from a file or replay unconfirmed source."""
+        if self.busy:
+            return
+        path = filedialog.askopenfilename(parent=self, title='Open Interactive session',
+                                          filetypes=[('Interactive session', '*.cvmrepl')])
+        if not path:
+            return
+        try:
+            data = files.read_session(path)
+        except (OSError, ValueError, RecursionError) as exc:
+            messagebox.showerror('Open Interactive session', str(exc), parent=self)
+            return
+        target = self.target.get()
+        if not messagebox.askyesno('Replay trusted source?',
+                f"Run {len(data['cells'])} {data['language']} submissions on {target}?\n"
+                'Only open files you trust. This replaces the current session and repeats '
+                'side effects, including device writes. Execution stops on the first error.',
+                parent=self, default='no'):
+            return
+        if not self.confirm_exit():
+            return
+        port = self.session.port if self.session else None
+        if target == 'Pico 2 (Hardware)' and not port:
+            port = self.hardware_port()
+            if not port:
+                return
+        self.end_session()
+        self.language.set(data['language'])
+        self.selection = self.language.get(), target
+        self.input.delete('1.0', 'end')
+        self.input.insert('1.0', data['input'])
+        self.input.edit_reset()
+        self.highlight()
+        self.write(f'Opening {path} on {target}\n')
+        self.start_request(data, port)
+
+    def hardware_port(self):
+        import studio_monitor
+        if self.app.job and self.app.job.port:
+            self.write('Stop hardware execution before connecting.\n', error=True)
+            return ''
+        return studio_monitor.execution_port(self.app, 'run interactive code')
 
     def snapshot(self):
         journal = self.session.journal if self.session else None
@@ -199,15 +270,9 @@ class Interactive(ttk.Frame):
         if text.strip() in (':reset', ':quit'):
             self.reset()
             return 'break'
-        target = {'Desktop VM': 'desktop', 'Pico 2 (Simulator)': 'sim',
-                  'Pico 2 (Hardware)': 'usb'}[self.target.get()]
         port = None
-        if target == 'usb' and not self.session:
-            import studio_monitor
-            if self.app.job and self.app.job.port:
-                self.write('Stop hardware execution before connecting.\n', error=True)
-                return 'break'
-            port = studio_monitor.execution_port(self.app, 'run interactive code')
+        if self.target.get() == 'Pico 2 (Hardware)' and not self.session:
+            port = self.hardware_port()
             if not port:
                 return 'break'
         self.history.append(text)
@@ -215,43 +280,61 @@ class Interactive(ttk.Frame):
         self.input.delete('1.0', 'end')
         self.input.edit_reset()
         self.write(('... ' if self.session and self.session.journal.draft else '>>> ') + text + '\n')
+        self.start_request(text, port)
+        return 'break'
+
+    def start_request(self, text, port):
+        target = {'Desktop VM': 'desktop', 'Pico 2 (Simulator)': 'sim',
+                  'Pico 2 (Hardware)': 'usb'}[self.target.get()]
         self.prompt.set('Working…')
         self.busy = True
-        for widget in [*self.selectors, self.input, self.reset_button, self.send]:
+        for widget in [*self.selectors, self.input, self.reset_button, self.file_button, self.send]:
             widget.configure(state='disabled')
         threading.Thread(target=self.execute, args=(self.language.get().lower(), target, text, port),
                          daemon=True).start()
         self.after(20, self.receive)
-        return 'break'
 
     def execute(self, language, target, text, port):
         diagnostic = ''
+        output = []
         try:
             if not self.session:
                 self.session = Session(language, target, port)
-            answer = self.session.line(text)
+            if isinstance(text, dict):
+                for cell in text['cells']:
+                    output.append('>>> ' + cell + '\n')
+                    output.append(self.session.submit(cell))
+                self.session.journal.draft.extend(text['draft'])
+                answer = ''.join(output) + 'Session restored.\n'
+            else:
+                answer = self.session.line(text)
         except Exception as exc:
-            answer = exc.output if isinstance(exc, SessionError) else ''
+            answer = ''.join(output) + (exc.output if isinstance(exc, SessionError) else '')
             diagnostic = 'Error: ' + str(exc) + '\n'
-        self.responses.put((answer, diagnostic))
+        self.responses.put((answer, diagnostic, isinstance(text, dict)))
         if self.closed and self.session:
             self.session.close()
 
     def receive(self):
         try:
-            answer, diagnostic = self.responses.get_nowait()
+            answer, diagnostic, replay = self.responses.get_nowait()
         except queue.Empty:
             self.after(20, self.receive)
             return
         self.busy = False
         self.prompt.set('Continue block · :cancel to discard' if self.session and
                         self.session.journal.draft else 'Ready')
+        if replay and self.session:
+            self.history = list(self.session.journal.cells)
+            self.index = len(self.history)
+            if not diagnostic:
+                self.saved = self.snapshot()
         self.write(answer)
         if diagnostic:
             self.write(diagnostic, error=True)
         for box in self.selectors:
             box.configure(state='readonly')
-        for widget in (self.input, self.send, self.reset_button):
+        for widget in (self.input, self.send, self.file_button, self.reset_button):
             widget.configure(state='normal')
         if self.winfo_viewable():
             self.input.focus_set()

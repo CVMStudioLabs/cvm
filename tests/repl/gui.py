@@ -134,5 +134,43 @@ record = json.loads(saved.read_text())
 assert record['input'] == 'int not_sent = 9;' and record['cells'] == ['21*2']
 with patch('tkinter.messagebox.askyesnocancel') as prompt:
     assert panel.confirm_exit() and not prompt.called
+def reopen(path, consent):
+    with patch('tkinter.filedialog.askopenfilename', return_value=str(path)), \
+            patch('tkinter.messagebox.askyesno', return_value=consent), \
+            patch('tkinter.messagebox.askyesnocancel', return_value=False):
+        panel.open_session()
+        deadline = time.monotonic()+10
+        while panel.busy:
+            root.update()
+            time.sleep(.01)
+            assert time.monotonic() < deadline
+
+before = panel.session
+reopen(saved, False)
+assert panel.session is before
+reopen(saved, True)
+assert before.peer.closed and panel.snapshot() == panel.saved
+assert panel.input.get('1.0', 'end-1c') == 'int not_sent = 9;'
+panel.input.delete('1.0', 'end')
+choose(0, 'BASIC', True)
+enter('DIM q = 42')
+enter('FUNCTION f(n)')
+with patch('tkinter.filedialog.asksaveasfilename', return_value=str(saved)):
+    assert panel.save_session()
+enter(':cancel')
+reopen(saved, True)
+assert panel.session.journal.draft == ['FUNCTION f(n)']
+enter(':cancel')
+assert enter('q').endswith('42')
+for transcript in (True, False):
+    dest = Path(home.name)/('log.txt' if transcript else 'program.bas')
+    with patch('tkinter.filedialog.asksaveasfilename', return_value=str(dest)):
+        panel.save_copy(transcript)
+    assert ('>>> q' if transcript else 'SUB main') in dest.read_text()
+saved.write_text('{"format":"CVMREPL1","language":"C","cells":[":reset"],"draft":[],"input":""}')
+before = panel.session
+with patch('tkinter.messagebox.showerror') as error:
+    reopen(saved, True)
+    assert error.called and panel.session is before
 root.destroy()
 assert panel.session.peer.closed
