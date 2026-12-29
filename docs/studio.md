@@ -1929,3 +1929,7 @@ firmware and release the port. **:help** works without a USB connection.
 Use **Source & locals** in Interactive to toggle a breakpoint by clicking
 a numbered line. **Debug next**, **Step into**, **Step over**, and
 **Continue** act on the prompt and leave unsent input intact.
+
+Choose **Help → Interactive guide** or the **Help** button in the panel for
+a [first session](repl.md#first-session). **Examples** inserts editable code
+for the selected language and target. Review it and press Enter to execute.

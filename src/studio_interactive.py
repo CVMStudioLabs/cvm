@@ -5,6 +5,7 @@ import threading
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
 
+import studio_help
 import studio_repl_files as files
 from studio_repl_inspector import Inspector
 
@@ -40,7 +41,7 @@ class Interactive(ttk.Frame):
             box.pack(side='left')
             box.bind('<<ComboboxSelected>>', self.change_selection)
             self.selectors.append(box)
-        self.file_button = ttk.Menubutton(bar, text='Session')
+        self.file_button = ttk.Menubutton(bar, text='Session', width=-1)
         menu = tk.Menu(self.file_button, tearoff=False)
         self.file_button.configure(menu=menu)
         self.file_button.pack(side='left')
@@ -49,6 +50,13 @@ class Interactive(ttk.Frame):
         menu.add_separator()
         menu.add_command(label='Export Program…', command=lambda: self.save_copy(False))
         menu.add_command(label='Save Transcript…', command=lambda: self.save_copy(True))
+        self.example_button = ttk.Menubutton(bar, text='Examples', width=-1)
+        self.example_choices = tk.Menu(self.example_button, tearoff=False, postcommand=self.example_menu)
+        self.example_button.configure(menu=self.example_choices)
+        self.example_button.pack(side='left')
+        self.help_button = ttk.Button(bar, text='Help', width=-1,
+                                      command=lambda: studio_help.manual(app, 'repl', 'first-session'))
+        self.help_button.pack(side='left')
         self.reset_button = ttk.Button(bar, text='Reset', command=self.reset, width=-1)
         self.reset_button.pack(side='right')
         self.send = ttk.Button(bar, text='Enter', command=self.submit, width=-1)
@@ -87,8 +95,48 @@ class Interactive(ttk.Frame):
         scroll.pack(side='right', fill='y')
         self.output.configure(yscrollcommand=scroll.set)
         self.output.pack(fill='both', expand=True)
-        self.write('Enter to submit · Shift+Enter for a new line · :help for commands\n')
+        self.write('Try 6 * 7 or choose Examples. Enter submits, Shift+Enter adds a line.\n'
+                   'Use :help for commands or Help for a walkthrough.\n')
         self.bind('<Destroy>', self.dispose)
+
+    def examples(self):
+        """Offer one editable submission per action, never a batch of device writes."""
+        c = self.language.get() == 'C'
+        yield 'Arithmetic', '6 * 7'
+        yield 'Variable · define', 'int value = 21;' if c else 'DIM value = 21'
+        yield 'Variable · use', 'value * 2' if c else 'PRINT value * 2'
+        yield 'Function · define', ('int twice(int n) {\n    return n * 2;\n}' if c else
+                                    'FUNCTION twice(n)\n    RETURN n * 2\nEND FUNCTION')
+        yield 'Function · call', 'twice(21)'
+        yield 'Debug · pause on next input', ':debug'
+        if self.target.get() != 'Desktop VM':
+            if c:
+                yield 'LED · include board header first', '#include <hal/board.h>'
+            yield 'LED · toggle', 'gpio_toggle(CVM_LED_GREEN);' if c else 'GPIO_TOGGLE LED_GREEN'
+            yield 'LED · read', 'gpio_get(CVM_LED_GREEN)' if c else 'PRINT GPIO_GET(LED_GREEN)'
+            yield 'Board information', ':board'
+
+    def example_menu(self):
+        menu = self.example_choices
+        menu.delete(0, 'end')
+        for label, code in self.examples():
+            menu.add_command(label=label, command=lambda text=code: self.insert_example(text))
+
+    def insert_example(self, text):
+        if self.busy:
+            return
+        if self.session and (self.session.journal.draft or self.session.paused):
+            self.write('Finish the block, use :cancel or continue debugging before inserting code.\n')
+            return
+        if self.input.get('1.0', 'end-1c') and not messagebox.askyesno(
+                'Insert example', 'Replace the unsent input?', parent=self, default='no'):
+            return
+        self.input.delete('1.0', 'end')
+        self.input.insert('1.0', text)
+        self.input.configure(height=max(2, len(text.splitlines())))
+        self.highlight()
+        self.input.focus_set()
+        self.prompt.set('Review this example, then press Enter to submit')
 
     def open(self):
         self.opened = True
@@ -140,7 +188,7 @@ class Interactive(ttk.Frame):
         if self.busy:
             return
         if self.session:
-            if self.confirm_exit():
+            if self.confirm_exit("disconnecting"):
                 self.end_session()
             return
         port = self.hardware_port()
@@ -203,7 +251,7 @@ class Interactive(ttk.Frame):
                 'side effects, including device writes. Execution stops on the first error.',
                 parent=self, default='no'):
             return
-        if not self.confirm_exit():
+        if not self.confirm_exit("opening another session"):
             return
         port = self.session.port if self.session else None
         if target == 'Pico 2 (Hardware)' and not port:
@@ -251,7 +299,7 @@ class Interactive(ttk.Frame):
         self.write(f'Saved session to {path}\n')
         return True
 
-    def confirm_exit(self):
+    def confirm_exit(self, action='closing Studio'):
         """Protect the independent prompt even if the editor has no changes."""
         if self.busy:
             messagebox.showinfo('Interactive', 'Wait for the current command before closing Studio.',
@@ -261,8 +309,8 @@ class Interactive(ttk.Frame):
         if not any(state[1:]) or self.saved == state:
             return True
         choice = messagebox.askyesnocancel(
-            'Save Interactive session?', 'Save your Interactive source and drafts before closing?\n'
-            'Yes saves a session file. No discards this work. Cancel keeps Studio open.',
+            'Save Interactive session?', f'Save your Interactive source and drafts before {action}?\n'
+            'Yes saves a session file. No discards this work. Cancel returns to your session.',
             parent=self.app.root, default='cancel')
         return choice is False or (choice is True and self.save_session())
 
@@ -372,6 +420,7 @@ class Interactive(ttk.Frame):
         self.index = len(self.history)
         self.input.delete('1.0', 'end')
         self.input.edit_reset()
+        self.input.configure(height=2)
         self.write(('... ' if self.session and self.session.journal.draft else '>>> ') + text + '\n')
         self.start_request(text, port)
         return 'break'
