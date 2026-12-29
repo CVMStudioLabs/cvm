@@ -1861,3 +1861,9 @@ The explanation follows the selected target, language and template.
 Close the explanation to continue with the same name and settings. For
 a copied example the example provides its own target and build settings.
 After creating the project, choose Help → Tutorials for a walkthrough.
+
+### Reading long breakpoint details
+
+The two-line area below Breakpoints shows the reason first and uses
+project-relative paths. Select a row and press **F2** or click its details
+to read the full path and condition without shrinking the table.
