@@ -23,6 +23,7 @@ class Interactive(ttk.Frame):
         self.opened = False
         self.expanded = None
         self.saved = None
+        self.session_paths = {}
         self.history = []
         self.index = 0
         self.scratch = ''
@@ -47,6 +48,7 @@ class Interactive(ttk.Frame):
         self.file_button.pack(side='left')
         menu.add_command(label='Open Session…', command=self.open_session)
         menu.add_command(label='Save Session…', command=self.save_session)
+        menu.add_command(label='Reopen last session for this target', command=self.reopen_last)
         menu.add_separator()
         menu.add_command(label='Export Program…', command=lambda: self.save_copy(False))
         menu.add_command(label='Save Transcript…', command=lambda: self.save_copy(True))
@@ -231,11 +233,18 @@ class Interactive(ttk.Frame):
                 return
             self.write(f'Saved {path}\n')
 
-    def open_session(self):
+    def reopen_last(self):
+        path = self.session_paths.get(self.selection)
+        if path:
+            self.open_session(path)
+        else:
+            self.write('No saved session for this language and target. Use Open Session.\n')
+
+    def open_session(self, path=None):
         """Never select hardware from a file or replay unconfirmed source."""
         if self.busy:
             return
-        path = filedialog.askopenfilename(parent=self, title='Open Interactive session',
+        path = path or filedialog.askopenfilename(parent=self, title='Open Interactive session',
                                           filetypes=[('Interactive session', '*.cvmrepl')])
         if not path:
             return
@@ -266,6 +275,7 @@ class Interactive(ttk.Frame):
         self.input.edit_reset()
         self.highlight()
         self.write(f'Opening {path} on {target}\n')
+        self.session_paths[self.selection] = path
         self.start_request(data, port)
 
     def hardware_port(self):
@@ -296,6 +306,7 @@ class Interactive(ttk.Frame):
             messagebox.showerror('Save Interactive session', str(exc), parent=self)
             return False
         self.saved = snapshot
+        self.session_paths[self.selection] = path
         self.write(f'Saved session to {path}\n')
         return True
 
@@ -324,17 +335,18 @@ class Interactive(ttk.Frame):
         choice = self.language.get(), self.target.get()
         if choice == self.selection:
             return
-        if self.busy or ((self.session or self.history) and not messagebox.askyesno(
-                'Change Interactive session',
-                f'Switch to {choice[0]} on {choice[1]}?\n\n'
-                'This ends the current session and discards its variables, '
-                'functions, unfinished submissions and history. The transcript stays visible.',
-                parent=self, default='no')):
-            self.language.set(self.selection[0])
-            self.target.set(self.selection[1])
+        # Tk already changed the selector. Save with the original language.
+        self.language.set(self.selection[0])
+        self.target.set(self.selection[1])
+        if self.busy or not self.confirm_exit(f'switching to {choice[0]} on {choice[1]}'):
             return
         self.end_session()
+        self.input.delete('1.0', 'end')
+        self.input.edit_reset()
+        self.input.configure(height=2)
         self.selection = choice
+        self.language.set(choice[0])
+        self.target.set(choice[1])
         self.show_target()
         self.write(f'{choice[0]} · {choice[1]} — ready for input.\n')
         self.highlight()

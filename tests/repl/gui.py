@@ -38,7 +38,8 @@ assert output.entrycget('Console', 'state') == 'normal'
 def choose(index, value, confirm=None):
     box = panel.selectors[index]
     assert box.instate(['readonly', '!disabled'])
-    with patch('studio_interactive.messagebox.askyesno', return_value=confirm) as ask:
+    with patch('studio_interactive.messagebox.askyesnocancel',
+               return_value=False if confirm else None) as ask:
         box.current(box['values'].index(value))
         box.event_generate('<<ComboboxSelected>>')
         root.update()
@@ -59,6 +60,18 @@ def enter(text):
     return panel.output.get('1.0', 'end').strip()
 
 
+panel.input.insert('1.0', 'PRINT 42')
+choose(0, 'C', False)
+assert panel.input.get('1.0', 'end-1c') == 'PRINT 42'
+switch_file = Path(home.name)/'switch.cvmrepl'
+with patch('tkinter.messagebox.askyesnocancel', return_value=True), \
+        patch('tkinter.filedialog.asksaveasfilename', return_value=str(switch_file)):
+    panel.language.set('C')
+    panel.change_selection(None)
+assert panel.session_paths['BASIC', 'Desktop VM'] == str(switch_file)
+assert '"language": "BASIC"' in switch_file.read_text()
+assert not panel.input.get('1.0', 'end-1c')
+choose(0, 'BASIC')
 choose(1, 'Pico 2 (Hardware)')
 with patch('studio_monitor.execution_port') as usb:
     assert ':board' in enter(':help') and not usb.called
@@ -93,8 +106,7 @@ panel.recall(-1)
 assert panel.input.get('1.0', 'end-1c') == 'PRINT saved*2'
 choose(1, 'Pico 2 (Simulator)', True)
 assert first.peer.closed and panel.session is None and not panel.history
-assert panel.input.get('1.0', 'end-1c') == 'PRINT saved*2'
-panel.input.delete('1.0', 'end')
+assert not panel.input.get('1.0', 'end-1c')
 assert 'Error:' in enter('PRINT (')
 assert panel.output.tag_cget('error', 'background') == app.theme['error_line']
 start, end = panel.output.tag_ranges('error')
@@ -126,7 +138,7 @@ assert panel.session is None
 choose(1, 'Desktop VM')
 with patch('studio_interactive.Session', side_effect=OSError('connection failed')):
     assert 'connection failed' in enter('42')
-choose(1, 'Pico 2 (Simulator)', True)
+choose(1, 'Pico 2 (Simulator)')
 assert enter('21*2').endswith('42')
 assert not app.editors[0].buf.dirty
 panel.input.insert('1.0', 'int not_sent = 9;')
