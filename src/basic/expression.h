@@ -29,7 +29,7 @@ static int atom(int depth) {
     return result(SUB, result(IMM, 0, 0), i);
   }
   if (isdigit((unsigned char)*cursor)) {
-    char *start = cursor;
+    BasicToken token = basic_token(cursor);
     do {
       digit = *cursor++ - '0';
       if (value > ((Word)-1 - digit) / 10)
@@ -39,13 +39,11 @@ static int atom(int depth) {
     if (*cursor == '.') {
       char decimal[256];
       int length, r;
-      ++cursor;
-      while (isdigit((unsigned char)*cursor))
-        ++cursor;
-      length = (int)(cursor - start);
+      cursor = token.end;
+      length = (int)(cursor - token.start);
       if (length > 255)
         fail("decimal too long");
-      memcpy(decimal, start, length);
+      memcpy(decimal, token.start, length);
       decimal[length] = 0;
       r = literal(decimal);
       if (take('!'))
