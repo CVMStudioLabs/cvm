@@ -28,6 +28,12 @@ def check_tutorials():
         form = root.grab_current()
         assert isinstance(form, Wizard)
         assert (form.target.get(), form.template.get(), form.mode.get()) == (target, template, 'Debug')
+        if template == 'Blink LED':
+            form.language.set('BASIC')
+            form.target.set('Desktop VM')
+            assert form.template.get() == 'Single-file application'
+            form.target.set(target)
+            assert form.template.get() == 'Blink LED'
         form.destroy()
     with patch('studio_monitor.connect') as connect:
         choices['Connect a physical Pico 2…'].invoke()
