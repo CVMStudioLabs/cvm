@@ -236,3 +236,19 @@ submission restores the text you were typing. A C function can start with
 `int twice(int n)` and put the opening brace on the next line. While Studio
 shows **Continue block**, use `:help` without adding it to your code or
 `:cancel` to abandon the block.
+
+### Session menu
+
+- **Save Session** writes up to 1 MiB of human-readable JSON. Treat this
+  file as source code. It can contain sensitive literals.
+- **Open Session** restores the language and runs the accepted submissions
+  in order on the currently selected target. Review the file and target
+  before confirming. Replay can repeat device writes. It stops at the
+  first error and retains earlier effects. Drafts return without execution.
+- **Export Program** creates standalone C or BASIC source for the editor.
+  It includes an entry point and is unsuitable as input to `:load`.
+- **Save Transcript** copies visible history including errors and output
+  (the latest 2,000 lines). Review it before sharing.
+
+This format does not capture memory, breakpoints or an instruction pointer.
+Use `:load` only for trusted plain-text prompt submissions.
