@@ -99,5 +99,23 @@ with patch('studio_interactive.Session', side_effect=OSError('connection failed'
 choose(1, 'Pico 2 (Simulator)', True)
 assert enter('21*2').endswith('42')
 assert not app.editors[0].buf.dirty
+panel.input.insert('1.0', 'int not_sent = 9;')
+with patch('tkinter.messagebox.askyesnocancel', return_value=None):
+    app.close()
+    assert panel.winfo_exists() and not panel.session.peer.closed
+with patch('tkinter.messagebox.askyesnocancel', return_value=False):
+    assert panel.confirm_exit()
+with patch('tkinter.messagebox.askyesnocancel', return_value=True), \
+        patch('tkinter.filedialog.asksaveasfilename', return_value=''):
+    assert not panel.confirm_exit()
+saved = Path(home.name)/'new.cvmrepl'
+with patch('tkinter.messagebox.askyesnocancel', return_value=True), \
+        patch('tkinter.filedialog.asksaveasfilename', return_value=str(saved)):
+    assert panel.confirm_exit()
+import json
+record = json.loads(saved.read_text())
+assert record['input'] == 'int not_sent = 9;' and record['cells'] == ['21*2']
+with patch('tkinter.messagebox.askyesnocancel') as prompt:
+    assert panel.confirm_exit() and not prompt.called
 root.destroy()
 assert panel.session.peer.closed

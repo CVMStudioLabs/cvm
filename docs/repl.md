@@ -218,3 +218,12 @@ In BASIC use `PRINT GPIO_GET(LED_GREEN)`. In C include `<hal/board.h>`
 and enter `gpio_get(CVM_LED_GREEN)` without a trailing semicolon.
 GP25 starts at zero. After one toggle, repeated reads return one without
 changing the LED or increasing the write count. Toggle again for zero.
+
+### Leaving Studio
+
+Closing Studio checks Interactive independently of editor tabs. Choose
+**Yes** to save a `.cvmrepl` file, **No** to discard the work, or **Cancel**
+to return. Cancelling the file chooser or failing to save also keeps Studio
+open. The file contains the language, accepted source, pending lines and
+unsent input. It excludes serial settings, VM memory and command output.
+Wait for an outstanding command to finish before closing.
