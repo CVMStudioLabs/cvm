@@ -208,7 +208,16 @@ END FUNCTION
 Enter `:break 1:2` to stop on line 2 of submission 1, then enter
 `twice(21)`. The prompt shows the original statement. Enter `:locals`
 to see n = 21, then `:continue` for 42. Use `:history` for submission
-numbers. One breakpoint is retained until replaced or cleared with `:break`.
+numbers. Repeat a numbered `:break` to remove that point, or use `:break`
+alone to clear all. Multiple active points use bounded single-stepping
+on CELL1 and can be slower over USB. Continue again at a step limit.
+
+While paused type `n` or `n * 2` for a read-only calculation using live
+integer locals, parentheses, +, -, *, / and %. Intermediate results use
+host integers and division truncates toward zero. Assignments and calls
+are rejected. Studio keeps rejected expressions in the input for editing.
+Use Out (`:out`) to return to the caller. Shift-click a source line or
+enter `:until 1:2` to run to that line or a regular breakpoint.
 
 In either language use `:debug` before the next input to stop at entry.
 Use `:step` to step into calls, `:next` to step over, `:where` to repeat

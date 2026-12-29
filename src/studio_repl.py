@@ -16,7 +16,7 @@ from studio_repl_debug import CellDebug
 
 
 HELP = (':history  :vars  :type NAME  :load FILE  :export FILE\n'
-        ':debug  :break CELL:LINE  :where  :step  :next  :continue  :locals\n'
+        ':debug  :break CELL:LINE  :where  :step  :next  :out  :until CELL:LINE  :continue  :locals\n'
         ':board  :details  :cancel  :reset  :quit\n')
 
 
@@ -206,7 +206,7 @@ class Session(CellDebug):
         if not all(new.startswith(old) for new, old in zip(layout, self.layout)):
             raise SessionError('Link changed the committed layout. Export and reset.')
         try:
-            debug = self.pause_next or self.break_at is not None
+            debug = self.pause_next or bool(self.breakpoints)
             self.peer.upload(image, ram=True, cell=self.prefix, pause=debug)
         except MonitorError:
             self.broken = self.peer.closed
@@ -279,7 +279,7 @@ class Session(CellDebug):
     def command(self, line):
         verb, _, arg = line.strip().partition(' ')
         arg = arg.strip()
-        if verb in (':debug', ':break', ':where', ':step', ':next', ':continue', ':locals'):
+        if verb in (':debug', ':break', ':where', ':step', ':next', ':out', ':until', ':continue', ':locals'):
             return self.debug_command(verb, arg)
         if verb == ':details':
             return (self.details or 'No runtime fault recorded') + '\n'
@@ -342,6 +342,11 @@ class Session(CellDebug):
             if self.journal.draft and line.strip() not in (':help', ':reset', ':history', ':vars'):
                 raise SessionError('Finish the pending block or use :cancel first.')
             return self.command(line)
+        if self.paused:
+            try:
+                return self.evaluate(line.strip())
+            except ValueError as error:
+                raise SessionError(str(error)) from error
         text = self.journal.feed(line, basic_pending if self.journal.language == 'basic'
                                  else studio_repl_c.pending)
         if text is None:

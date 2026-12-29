@@ -8,7 +8,7 @@ class Inspector:
         self.panel = panel
         self.buttons = {}
         for label, command in [('Debug next', ':debug'), ('Step into', ':step'),
-                               ('Step over', ':next'), ('Continue', ':continue')]:
+                               ('Step over', ':next'), ('Out', ':out'), ('Continue', ':continue')]:
             button = ttk.Button(toolbar, text=label, width=-1, command=lambda c=command: self.send(c))
             button.pack(side='left', padx=1)
             self.buttons[command] = button
@@ -30,6 +30,8 @@ class Inspector:
         self.lines.pack(fill='both', expand=True)
         self.lines.bind('<ButtonRelease-1>', self.clicked)
         self.lines.bind('<Return>', self.clicked)
+        self.lines.bind('<Shift-ButtonRelease-1>', self.run_to)
+        self.lines.bind('<Shift-Return>', self.run_to)
         self.refresh()
         # The output scrollbar is created after the inspector.
         self.panel.after_idle(self.initial_layout)
@@ -75,12 +77,18 @@ class Inspector:
         panel.write('>>> ' + command + '\n')
         panel.start_request(command, port)
 
+    def run_to(self, event):
+        if self.panel.session and self.panel.session.paused and self.lines.curselection():
+            cell, row = self.sites[self.lines.curselection()[0]]
+            self.send(f':until {cell}:{row}')
+        return 'break'
+
     def clicked(self, event):
         if self.panel.busy or not self.lines.curselection():
             return
         index = self.lines.curselection()[0]
         cell, row = site = self.sites[index]
-        self.send(':break' if site == self.panel.session.break_at else f':break {cell}:{row}')
+        self.send(f':break {cell}:{row}')
 
     def controls(self):
         session = self.panel.session
@@ -100,7 +108,7 @@ class Inspector:
         if session.paused:
             if not self.frame.winfo_manager():
                 self.show()
-            self.panel.prompt.set('Paused · Step into, Step over or Continue')
+            self.panel.prompt.set('Paused · inspect a local or expression, step or Continue')
             if values.startswith('No live'):
                 values = 'No live integers. Step past entry.'
             self.locals.set('Locals\n' + values.strip())
@@ -109,7 +117,7 @@ class Inspector:
         for cell, source in enumerate(session.journal.cells, 1):
             for row, line in enumerate(source.splitlines(), 1):
                 site = (cell, row)
-                mark = '●' if site == session.break_at else ' '
+                mark = '●' if site in session.breakpoints else ' '
                 self.sites.append(site)
                 self.lines.insert('end', f'{mark} {cell}:{row}  {line}')
                 if site == current:
