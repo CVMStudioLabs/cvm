@@ -359,3 +359,13 @@ guarantee CELL1. DBG1 indicates debugger support. If CELL1 is missing,
 back up your board, choose **USB setup → Save monitor UF2…**, then follow
 the BOOTSEL instructions in the dialog. Replacing firmware is separate
 from running a submission. Disconnect before testing the port again.
+
+### Finding commands and earlier code
+
+Type **:help** for grouped descriptions. Type **:his** then Tab to complete
+**:history** in Studio. Ambiguous prefixes list possibilities. **Ctrl+R**
+or **Session → Search history** searches accepted submissions locally,
+without executing them. **:history twice** does a case-insensitive search
+with original submission numbers. Recall with Alt+Up also includes failed
+attempts. **:load** executes source, **:export** creates a standalone
+program, and Save Session stores editable submissions and drafts.

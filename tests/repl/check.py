@@ -81,7 +81,7 @@ if case.startswith('export-'):
         assert subprocess.check_output([tools/'cvm', image], text=True) == result.stdout.split('Saved ')[0]
 if case == 'history':
     result = script('basic', 'DIM x = 3\n:type X\n:history\n:reset\n:vars\n')
-    assert result.stdout == 'INTEGER\n1  DIM x = 3\nSession reset\n', result
+    assert result.stdout == 'INTEGER\n1  DIM x = 3\nSession reset\nNo declarations yet.\n', result
 
 if case.startswith('sim-'):
     language = case[4:]

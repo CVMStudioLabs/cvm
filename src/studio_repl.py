@@ -15,9 +15,37 @@ from studio_repl_diagnostics import ToolError, render
 from studio_repl_debug import CellDebug
 
 
-HELP = (':history  :vars  :type NAME  :load FILE  :export FILE\n'
-        ':debug  :break CELL:LINE  :where  :step  :next  :out  :until CELL:LINE  :continue  :locals\n'
-        ':board  :details  :cancel  :reset  :quit\n')
+HELP = """Session
+:help              Show commands. In Studio press Tab after a colon prefix.
+:history [TEXT]    Find accepted submissions, for example :history twice
+:vars              List declarations
+:type NAME         Inspect a declaration, for example :type value
+:cancel            Discard an unfinished block
+:reset             Start over and clear the session
+:quit              Exit the CLI or reset the Studio prompt
+
+Files
+:load FILE         Execute trusted source line by line on this target
+:export FILE       Write a new runnable program, for example :export demo.c
+Studio Session → Save Session retains source and drafts for confirmed replay.
+Save Transcript saves visible text and output only.
+
+Debugging
+:debug             Pause on the next submission
+:break CELL:LINE   Toggle a stop, for example :break 1:2. No argument clears all.
+:where             Show the paused location
+:locals            Inspect live integer locals, then try an expression like n * 2
+:step              Step into a call
+:next              Step over a call
+:out               Step out of the current function
+:until CELL:LINE   Run to a source location or another breakpoint
+:continue          Resume execution
+
+Device
+:board             Show target status and capabilities
+:details           Show the last runtime fault
+"""
+COMMANDS = tuple(line.split()[0] for line in HELP.splitlines() if line.startswith(':'))
 
 
 class SessionError(Exception):
@@ -299,9 +327,11 @@ class Session(CellDebug):
                         + self.peer.request('DEVICES') + '\n')
             return 'Desktop VM · local execution, no board connected\n'
         if verb == ':history':
-            return ''.join(f'{i}  {s}\n' for i, s in enumerate(self.journal.cells, 1))
+            matches = (f'{i}  {s}\n' for i, s in enumerate(self.journal.cells, 1)
+                       if arg.casefold() in s.casefold())
+            return ''.join(matches) or ('No matching submissions.\n' if arg else 'No submissions yet.\n')
         if verb == ':vars':
-            return ''.join(f'{n}  {t}\n' for n, t in self.names.items() if not n.startswith('#'))
+            return ''.join(f'{n}  {t}\n' for n, t in self.names.items() if not n.startswith('#')) or 'No declarations yet.\n'
         if verb == ':type':
             name = arg.lower() if self.journal.language == 'basic' else arg
             if name not in self.names:
