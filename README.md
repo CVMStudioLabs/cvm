@@ -107,3 +107,5 @@ Use `build check` to build and run the [test suite](tests/README.md).
 [installation and HTML guide](docs/user-guide.md#install-and-build-the-html-documentation).
 
 See [CI and protected merges](docs/ci.md) for local preflight, pull requests and release checks.
+
+See the [interactive C and BASIC guide](docs/repl.md) for session behavior.
