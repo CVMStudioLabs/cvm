@@ -1,4 +1,5 @@
 #include "cells.h"
+#include "profile.h"
 
 CASE(compact_wire) {
   cell(0, 1, 0, 0);
@@ -98,5 +99,50 @@ CASE(branch_signedness) {
   cell(IMM, 0, 0, 0);
   cell(RET, 0, 0, 0);
   OK2(0xffffffffU);
+  return 0;
+}
+
+/** Confirm immediate forms retain their opcode identity during profiling. */
+CASE(arithmetic_immediates) {
+  CvmProfile profile = {0};
+  cell(ENTER, 1, 0, 0);
+  cell(SUBI, 0, 0, 1);
+  cell(MULI, 0, 0, 255);
+  cell(ADDI, 0, 0, 254);
+  cell(RET, 0, 0, 0);
+  OK2(0xffffffffU);
+  CHECK(!cvm_run_profile(&vm, image, SIZE2, &profile));
+  CHECK(vm.result == 0xffffffffU && profile.instructions == 5);
+  CHECK(profile.opcodes[ADDI] == 1 && profile.opcodes[SUBI] == 1 &&
+        profile.opcodes[MULI] == 1);
+  return 0;
+}
+CASE(sub_right_alias) {
+  cell(ENTER, 2, 0, 0);
+  cell(IMM, 0, 7, 0);
+  cell(IMM, 1, 10, 0);
+  cell(SUB, 1, 0, 1);
+  cell(RET, 1, 0, 0);
+  OK2(0xfffffffdU);
+  return 0;
+}
+CASE(mul_all_alias) {
+  cell(ENTER, 1, 0, 0);
+  cell(IMM, 0, 13, 0);
+  cell(MUL, 0, 0, 0);
+  cell(RET, 0, 0, 0);
+  OK2(169);
+  return 0;
+}
+CASE(mul_bad_right) {
+  cell(ENTER, 1, 0, 0);
+  cell(MUL, 0, 0, 1);
+  FAIL2("invalid register");
+  return 0;
+}
+CASE(subi_bad_left) {
+  cell(ENTER, 1, 0, 0);
+  cell(SUBI, 0, 1, 255);
+  FAIL2("invalid register");
   return 0;
 }

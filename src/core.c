@@ -238,6 +238,20 @@ static const char *execute(CvmState *state) {
         CHECK(c);
         c = R(c);
       }
+      /* Both forms now have a checked left register and a value in c.
+         These common unsigned operations wrap and cannot trap. */
+      if (op == ADD) {
+        R(a) = R(b) + c;
+        continue;
+      }
+      if (op == SUB) {
+        R(a) = R(b) - c;
+        continue;
+      }
+      if (op == MUL) {
+        R(a) = R(b) * c;
+        continue;
+      }
       err = arithmetic_error(op, c);
       if (err)
         return err;

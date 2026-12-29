@@ -99,6 +99,43 @@ The second command returns 115, the low byte of 317811. See the
 memory peaks for repeatable comparisons. Timing varies by processor, compiler,
 cache and system load. A lower register count alone need not reduce CPU time.
 
+## Interpreter dispatch measurements
+
+The original experiment moved secondary operand checks into their handlers
+and gave ADD and MUL direct paths. On GCC, Fibonacci at guest `-O0` went
+from 83.55 to 87.85 ms. Moving the checks alone took 76.68 ms. The guest
+profile showed 1,028,456 SUB instructions, 514,228 ADD instructions and
+no MUL. The new branches therefore also affected a frequent subtraction
+path. Handling SUB directly as well brought that trial to 77.29 ms.
+This isolates a useful remedy without assuming a particular host branch
+predictor or code layout.
+
+The following table compares the combined changes against the pre-change
+interpreter (commit `4439b98`). Each value is the percentage of CPU time
+saved on Linux x86-64, Ryzen 9 5900X, CMake Release, using six alternating
+trials of the comparison script. Each pair of executables used the same
+host compiler and CPU affinity. Guest optimization levels are independent
+of the Release build.
+
+| Workload | GCC 15.3 O0 | O1 | O2 | Clang 22.1 O0 | O1 | O2 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Arithmetic | 11.9 | 12.1 | 19.6 | 10.1 | 6.7 | 21.4 |
+| Array | 14.3 | 13.5 | 21.6 | 10.2 | 9.9 | 25.3 |
+| Widths | 7.2 | -2.4 | -0.9 | 3.1 | 1.9 | 4.2 |
+| Recursion | 6.7 | 17.9 | 22.4 | 9.2 | 10.1 | 18.6 |
+| Registers | 10.9 | 9.7 | 25.2 | 5.5 | 7.0 | 30.5 |
+| Calls | 13.6 | 14.2 | 21.1 | 6.2 | 5.3 | 13.3 |
+
+A twelve-trial GCC repeat on widths showed 0.5% more time at O1 and
+effectively unchanged time at O2. Treat small differences cautiously.
+All compared images retained their expected results, instruction counts
+and peak resource counts.
+
+For a size check, Clang 22.1 with `-Os -ffreestanding -std=c89` compiled
+the continuous interpreter object for Cortex-M33 Thumb and RV32IMAC.
+The text column from `size` grew by 156 and 86 bytes respectively.
+These are object sizes. Timing on a physical Pico 2 remains unmeasured.
+
 ## Comparing with Python
 
 The [comparison script](../benchmarks/compare_python.py) builds each guest
