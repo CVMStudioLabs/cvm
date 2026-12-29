@@ -1,6 +1,7 @@
 """Project preferences for CVM Studio. All changes stay local until Save."""
 from cvmproject import SOURCE_FILTER, CAPABILITIES, default_libraries
 import json
+import os
 import re
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
@@ -423,15 +424,23 @@ class Wizard(tk.Toplevel):
         self.preview.grid(row=8, column=0, columnspan=3, sticky='w')
         self.hint = ttk.Label(body, wraplength=436)
         self.hint.grid(row=9, column=0, columnspan=3, sticky='w', pady=12)
+        self.destination = ttk.Label(body, wraplength=460, justify='left')
+        self.destination.grid(row=10, column=0, columnspan=3, sticky='w')
+        self.validation = ttk.Label(body, wraplength=460, justify='left', font=('TkDefaultFont', 10, 'bold'))
+        self.validation.grid(row=11, column=0, columnspan=3, sticky='w')
         actions = ttk.Frame(body)
-        actions.grid(row=10, column=0, columnspan=3, sticky='e')
+        actions.grid(row=12, column=0, columnspan=3, sticky='e')
         ttk.Button(actions, text='Cancel', command=self.destroy).pack(side='left', padx=6)
-        ttk.Button(actions, text='Create', command=self.choose).pack(side='left')
+        self.create_button = ttk.Button(actions, text='Create', command=self.choose)
+        self.create_button.pack(side='left')
         self.help_button = ttk.Button(body, text='Help', command=self.explain)
-        self.help_button.grid(row=10, column=0, sticky='w', padx=6)
+        self.help_button.grid(row=12, column=0, sticky='w', padx=6)
         self.bind('<F1>', self.explain)
         self.templates = tuple(self.fields['Template']['values'])
         self.name.trace_add('write', self.update_preview)
+        self.name.trace_add('write', self.check_destination)
+        self.location.trace_add('write', self.check_destination)
+        self.check_destination()
         self.mode.trace_add('write', self.update_preview)
         self.language.trace_add('write', self.adjust)
         self.template.trace_add('write', self.adjust)
@@ -581,17 +590,45 @@ class Wizard(tk.Toplevel):
         if path:
             self.location.set(path)
 
+    def check_destination(self, *args):
+        """Validate without creating directories. Recheck when Create is pressed."""
+        from studio_workspace import project_directory
+        name = self.name.get().strip()
+        self.destination.configure(text='')
+        try:
+            require(name and name not in ('.', '..') and '/' not in name and
+                    '\\' not in name and Path(name).name == name and
+                    not any(ord(c) < 32 for c in name),
+                    'Enter a project name without directories.')
+            if os.name == 'nt':
+                require(not any(c in name for c in '<>:"|?*') and not name.endswith('.')
+                        and not (os.path.isreserved(name) if hasattr(os.path, 'isreserved') else Path(name).is_reserved()), 'Choose a valid Windows folder name.')
+            parent = project_directory(self.location.get())
+            folder = parent / name
+            self.destination.configure(text=f'Destination: {folder}')
+            require(not folder.exists() and not folder.is_symlink(),
+                    'This destination already exists. Change Project name or Location.')
+            ancestor = parent
+            while not ancestor.exists() and ancestor != ancestor.parent:
+                require(not ancestor.is_symlink(), 'Location contains a broken link.')
+                ancestor = ancestor.parent
+            require(ancestor.is_dir(), 'Location must be a directory.')
+            require(os.access(ancestor, os.W_OK | os.X_OK), 'Choose a writable location.')
+        except (OSError, ValueError) as error:
+            self.validation.configure(text=str(error))
+            self.create_button.state(['disabled'])
+            return None
+        self.validation.configure(text='')
+        self.create_button.state(['!disabled'])
+        return folder
+
     def choose(self):
         from studio_session import create, new_project
-        from studio_workspace import project_directory
         kind = self.template.get()
-        name = self.name.get().strip()
+        folder = self.check_destination()
+        if folder is None:
+            return
         try:
-            require(name and name not in ('.', '..') and '/' not in name and '\\' not in name
-                    and Path(name).name == name, 'Enter a project name without directories.')
-            folder = project_directory(self.location.get())/name
-            require(not folder.exists() and not folder.is_symlink(),
-                    '%s already exists. Change Project name or Location.' % folder)
             sources = None
             if self.language.get() == 'BASIC' and kind not in ('Copy an example', 'Import existing files'):
                 from studio_basic import starters

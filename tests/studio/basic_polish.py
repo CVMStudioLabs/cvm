@@ -108,6 +108,30 @@ for target, source, expected in [('Desktop VM', 'PRINT SQRT(9)', '3'),
 project('MyProject')
 wizard = Wizard(app)
 assert wizard.name.get() == 'MyProject2'
+assert wizard.create_button.instate(['!disabled'])
+original_location = wizard.location.get()
+for invalid in ('', '.', '..', '../escape', 'two/parts', 'MyProject'):
+    wizard.name.set(invalid)
+    assert wizard.create_button.instate(['disabled']) and wizard.validation['text']
+assert 'already exists' in wizard.validation['text']
+wizard.name.set('CustomProject')
+wizard.location.set('relative')
+assert wizard.create_button.instate(['disabled'])
+wizard.location.set('~/Nested/Projects')
+assert str(Path.home()/'Nested'/'Projects'/'CustomProject') in wizard.destination['text']
+wizard.location.set(str(Path(home.name)/'Nested'/'Projects'))
+folder = Path(home.name)/'Nested'/'Projects'/'CustomProject'
+assert wizard.check_destination() == folder and str(folder) in wizard.destination['text']
+assert not folder.parent.exists() and not wizard.validation['text']
+folder.parent.mkdir(parents=True)
+folder.touch()
+wizard.create_button.invoke()
+assert wizard.winfo_exists() and wizard.create_button.instate(['disabled'])
+wizard.location.set(str(folder))
+assert 'directory' in wizard.validation['text']
+wizard.location.set(original_location)
+wizard.name.set('MyProject2')
+assert wizard.create_button.instate(['!disabled'])
 wizard.template.set('Multi-file application')
 assert 'MyProject2/   project.json, main.bas, twice.bas' in wizard.preview['text']
 assert not wizard.fields['Example'].winfo_manager()

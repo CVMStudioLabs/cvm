@@ -40,7 +40,12 @@ opens USB setup separately.
 Check the preview in **New project** before choosing Create. It shows the
 folder under Location, project.json, starter files, target, language and build
 type. Import asks for files after Create. Only **Copy an example** shows an
-Example selector and uses the example's settings. The preview writes nothing.
+Example selector and uses the example's settings. The preview writes nothing. **Destination** expands a leading `~/` and
+shows the folder that Create will use. Enter just the folder name under
+Project name. Choose a writable absolute Location or one starting with
+`~/`. Create stays disabled while a name is invalid or the destination
+already exists. Correct the inline message and check the resulting path.
+Studio rechecks it when you click Create.
 
 Choose **Tutorials** on Welcome or **Help → Tutorials** while working.
 The guides open locally and leave your workspace unchanged. Start with
