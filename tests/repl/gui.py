@@ -281,5 +281,31 @@ with patch('studio_monitor.execution_port') as usb:
 panel.input.delete('1.0','end')
 choose(1, 'Desktop VM')
 enter('42')
+from studio_repl import paste_cells, SessionError
+assert len(paste_cells('C', 'int f(int n)\n{\nreturn n;\n}\nf(42)')) == 2
+assert len(paste_cells('BASIC', 'FUNCTION f(n)\nRETURN n\nEND FUNCTION\nf(42)')) == 2
+for bad in ('1\n:reset', 'int f(int n) {', '1\n'*101):
+    try:
+        paste_cells('C', bad)
+        assert False
+    except SessionError:
+        pass
+choose(0, 'C', True)
+choose(1, 'Pico 2 (Simulator)')
+block = '#include <hal/board.h>\ngpio_toggle(CVM_LED_GREEN);\ngpio_get(CVM_LED_GREEN)'
+with patch.object(panel, 'clipboard_get', return_value=block), patch('studio_interactive.PastePreview') as preview:
+    preview.return_value.result = False
+    panel.paste_run()
+    assert not panel.session
+    preview.return_value.result = True
+    panel.paste_run()
+    settle()
+    assert panel.output.get('1.0','end').strip().endswith('1')
+    assert len(panel.session.journal.cells) == 3
+with patch.object(panel, 'clipboard_get', return_value='badname\ngpio_toggle(CVM_LED_GREEN);'), patch('studio_interactive.PastePreview'):
+    panel.paste_run()
+    settle()
+    assert 'Paste stopped at 1 of 2' in panel.output.get('1.0','end')
+    assert enter('gpio_get(CVM_LED_GREEN)').endswith('1')
 root.destroy()
 assert panel.session.peer.closed

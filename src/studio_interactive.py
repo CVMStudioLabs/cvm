@@ -3,13 +3,36 @@ import queue
 import re
 import threading
 import tkinter as tk
-from tkinter import ttk, messagebox, filedialog
+from tkinter import simpledialog, ttk, messagebox, filedialog
 
 import studio_help
 import studio_repl_files as files
 from studio_repl_inspector import Inspector
 
-from studio_repl import HELP, Session, SessionError
+from studio_repl import HELP, Session, SessionError, paste_cells
+
+
+class PastePreview(simpledialog.Dialog):
+    """Review all cell boundaries before contacting a device."""
+
+    def __init__(self, panel, cells):
+        self.cells = cells
+        self.target = panel.target.get()
+        super().__init__(panel, f'Paste and Run · {panel.language.get()} · {self.target}')
+
+    def body(self, parent):
+        from tkinter.scrolledtext import ScrolledText
+        warning = ' OK can change physical outputs.' if 'Hardware' in self.target else ''
+        ttk.Label(parent, text=f'OK runs {len(self.cells)} submissions on {self.target}.{warning}').pack()
+        view = ScrolledText(parent, width=65, height=15, wrap='word')
+        view.pack(fill='both', expand=True)
+        for n, cell in enumerate(self.cells, 1):
+            view.insert('end', f'── {n} ──\n{cell}\n')
+        view.configure(state='disabled')
+        return view
+
+    def apply(self):
+        self.result = True
 
 
 class Interactive(ttk.Frame):
@@ -49,6 +72,7 @@ class Interactive(ttk.Frame):
         menu.add_command(label='Open Session…', command=self.open_session)
         menu.add_command(label='Save Session…', command=self.save_session)
         menu.add_command(label='Reopen last session for this target', command=self.reopen_last)
+        menu.add_command(label='Paste and Run…', command=self.paste_run)
         menu.add_separator()
         menu.add_command(label='Export Program…', command=lambda: self.save_copy(False))
         menu.add_command(label='Save Transcript…', command=lambda: self.save_copy(True))
@@ -412,6 +436,27 @@ class Interactive(ttk.Frame):
             self.highlight()
         return 'break'
 
+    def paste_run(self):
+        if self.busy:
+            return
+        if self.input.get('1.0', 'end-1c') or (self.session and (
+                self.session.journal.draft or self.session.paused or self.session.pause_next)):
+            self.write('Finish the current input or debug session before Paste and Run.\n', True)
+            return
+        try:
+            cells = paste_cells(self.language.get(), self.clipboard_get())
+        except (tk.TclError, SessionError, UnicodeError) as error:
+            self.write(f'Cannot paste: {error}\n', True)
+            return
+        if not PastePreview(self, cells).result:
+            return
+        port = None
+        if self.target.get() == 'Pico 2 (Hardware)' and not self.session:
+            port = self.hardware_port()
+            if not port:
+                return
+        self.start_request(cells, port)
+
     def submit(self, event=None):
         text = self.input.get('1.0', 'end-1c')
         if self.busy or not text.strip():
@@ -452,10 +497,19 @@ class Interactive(ttk.Frame):
     def execute(self, language, target, text, port):
         diagnostic = ''
         output = []
+        index = -1
         try:
             if not self.session:
                 self.session = Session(language, target, port)
-            if isinstance(text, dict):
+            if isinstance(text, list):
+                for index, cell in enumerate(text):
+                    output.append('>>> ' + cell + '\n')
+                    output.append(self.session.submit(cell))
+                    if self.session.paused:
+                        output.append(f'Batch stopped at breakpoint. {len(text)-index-1} unsubmitted.\n')
+                        break
+                answer = ''.join(output)
+            elif isinstance(text, dict):
                 for cell in text['cells']:
                     output.append('>>> ' + cell + '\n')
                     output.append(self.session.submit(cell))
@@ -472,6 +526,9 @@ class Interactive(ttk.Frame):
                 board = self.session.command(':board').strip()
             except Exception:
                 board = 'Simulator unavailable'
+        submitted = text[:index+1] if isinstance(text, list) and self.session else []
+        if submitted and diagnostic:
+            diagnostic += f'Paste stopped at {len(submitted)} of {len(text)}. Earlier effects remain.\n'
         current, values = None, ''
         if self.session and self.session.paused:
             try:
@@ -480,13 +537,13 @@ class Interactive(ttk.Frame):
                 values = self.session.command(':locals')
             except Exception as exc:
                 values = str(exc)
-        self.responses.put((answer, diagnostic, isinstance(text, dict), board, current, values))
+        self.responses.put((answer, diagnostic, isinstance(text, dict), board, current, values, submitted))
         if self.closed and self.session:
             self.session.close()
 
     def receive(self):
         try:
-            answer, diagnostic, replay, board, current, values = self.responses.get_nowait()
+            answer, diagnostic, replay, board, current, values, submitted = self.responses.get_nowait()
         except queue.Empty:
             self.after(20, self.receive)
             return
@@ -495,6 +552,9 @@ class Interactive(ttk.Frame):
                         self.session.journal.draft else 'Ready')
         self.show_target(board)
         self.inspector.refresh(current, values)
+        if submitted:
+            self.history.extend(submitted)
+            self.index = len(self.history)
         if replay and self.session:
             self.history = list(self.session.journal.cells)
             self.index = len(self.history)

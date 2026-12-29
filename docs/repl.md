@@ -324,3 +324,13 @@ into** to follow calls, **Step over** to stay in the caller and **Continue**
 to resume. A first stop at a function header can precede argument setup.
 Step once more to see the values. The buttons preserve text being edited.
 These controls operate on the Interactive session only.
+
+### Paste and Run
+
+Copy a block and choose **Session → Paste and Run…** with an empty prompt.
+Review the language, target and numbered submissions before pressing OK.
+Use one statement or expression per line. Multiline functions and BASIC
+blocks stay together. Use ordinary Enter to submit a single cell instead.
+Commands, incomplete blocks and pastes over 32 KiB or 100 submissions are
+rejected. The first error or pause stops the batch. Earlier effects remain,
+including GPIO changes. Continue finishes only the paused submission.

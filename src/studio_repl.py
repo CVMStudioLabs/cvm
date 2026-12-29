@@ -65,6 +65,27 @@ def basic_pending(text):
     return depth > 0
 
 
+def paste_cells(language, source):
+    """Split only at completed prompt boundaries. Never run pasted commands."""
+    if len(source.encode('utf-8')) > 32768 or '\0' in source:
+        raise SessionError('Paste up to 32 KiB of text at a time.')
+    pending = studio_repl_c.pending if language == 'C' else basic_pending
+    journal = Journal(language.lower())
+    for line in source.splitlines():
+        if line.lstrip().startswith(':'):
+            raise SessionError('Submit prompt commands separately.')
+        if not line.strip() and not journal.draft:
+            continue
+        cell = journal.feed(line, pending)
+        if cell is not None:
+            journal.commit(cell.strip())
+            if len(journal.cells) > 100:
+                raise SessionError('Paste up to 100 submissions at once.')
+    if journal.draft or not journal.cells:
+        raise SessionError('Paste complete examples including the end of each block.')
+    return journal.cells
+
+
 class Session(CellDebug):
     """Compile one new unit per submission. Never execute the journal."""
 
