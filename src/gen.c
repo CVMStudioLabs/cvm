@@ -39,7 +39,7 @@ static Type integer = {4, 0, 'i', NULL, NULL, NULL, 0},
             byte = {1, 0, 'i', NULL, NULL, NULL, 0};
 static Sym *symbols, *addressed;
 static Node *source;
-static int debug, warn_shadow, warnings_fatal;
+static int debug, warn_shadow, warnings_fatal, repl;
 static int level = 2, compact = 1;
 static Record *first, **tail = &first;
 static int seq, regno, frame, fn, noemit;
@@ -759,6 +759,28 @@ static Value eval(Node *n) {
       arg_types[k] = x.t;
       argv[k++] = x.r;
     }
+    /* The prompt supplies one expression. Select its formatter from the
+       evaluated type, without evaluating a side-effecting expression twice. */
+    if (repl && IS(n->a, "id") && EQS(n->a->s, "__cvm_display")) {
+      Node fmt;
+      char *spec;
+      if (k != 1 || !strchr("idp", arg_types[0]->kind))
+        error("expected scalar expression");
+      spec = arg_types[0]->kind == 'd' ? "%g" :
+             arg_types[0]->kind == 'p' || arg_types[0]->uns ? "%u" : "%d";
+      printf("REPL-FORMAT %s\n", spec);
+      sprintf(op, "\"%s\\n\"", spec);
+      memset(&fmt, 0, sizeof fmt);
+      fmt.kind = "str";
+      fmt.s = op;
+      argv[1] = argv[0];
+      arg_types[1] = arg_types[0];
+      x = eval(&fmt);
+      argv[0] = x.r;
+      arg_types[0] = x.t;
+      k = 2;
+      n->a->s = "printf";
+    }
     r = regno++;
     if (native) {
       /* Evaluate nested calls before staging any arguments. */
@@ -1318,6 +1340,8 @@ int main(int argc, char **argv) {
       warn_shadow = 1;
     else if (EQS(argv[i], "-Werror"))
       warnings_fatal = 1;
+    else if (EQS(argv[i], "--repl"))
+      repl = 1;
     else if (EQS(argv[i], "-g"))
       debug = 1;
     else if (EQS(argv[i], "-O0") || EQS(argv[i], "-O1") || EQS(argv[i], "-O2"))
@@ -1325,7 +1349,7 @@ int main(int argc, char **argv) {
     else if (EQS(argv[i], "-mcvm1") || EQS(argv[i], "-mcvm2"))
       compact = EQS(argv[i], "-mcvm2");
     else
-      error("usage: cvmgen [-g] [-Wshadow] [-Werror] [-O0|-O1|-O2] [-mcvm1|-mcvm2]");
+      error("usage: cvmgen [--repl] [-g] [-Wshadow] [-Werror] [-O0|-O1|-O2] [-mcvm1|-mcvm2]");
   }
   if (debug && level > 1)
     error("-g requires -O0 or -O1");
