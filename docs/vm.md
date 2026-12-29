@@ -23,6 +23,13 @@ top to the data length. It does not clear the rest of linear memory. A
 function must execute ENTER first. Execution continues until the outermost
 RET or a trap.
 
+Operand validation follows each instruction's encoding. For instance,
+CALL reads its target from a checked register, while CALLD and CALL1
+carry a literal instruction index. LOAD and STORE check the address
+register before checking the access width. COPY and FILL validate the
+registers and destination range before writing any bytes. The continuous,
+profiling and stepping interpreters share these checks.
+
 A host can also register native functions and address ranges for scalar
 device accesses. See the [host interface](host-interface.md) for the
 callback contract, permissions and simulator.

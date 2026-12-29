@@ -1,4 +1,5 @@
 #include "fixture.h"
+#include "profile.h"
 CASE(move_word) {
   ENTER4();
   IMM_R(3, 0xff001122U);
@@ -152,6 +153,27 @@ CASE(jump_past_end) {
   TRAP("invalid instruction address");
   return 0;
 }
+/** Verify register traps precede width, address and host I/O checks. */
+static int invalid_operand(Word op, Word b, Word c) {
+  CvmProfile profile = {0};
+  const char *err;
+  ENTER4();
+  emit(op, 0, b, c);
+  RET_R(0);
+  TRAP("invalid register");
+  err = cvm_run_profile(&vm, image, LENGTH, &profile);
+  CHECK(err && strcmp(err, "invalid register") == 0);
+  CHECK(profile.instructions == 2 && profile.opcodes[op] == 1);
+  return 0;
+}
+CASE(load_bad_base) { return invalid_operand(LOAD, 4, 3); }
+CASE(store_bad_base) { return invalid_operand(STORE, 4, 3); }
+CASE(copy_bad_source) { return invalid_operand(COPY, 4, 1); }
+CASE(copy_bad_length) { return invalid_operand(COPY, 1, 4); }
+CASE(fill_bad_value) { return invalid_operand(FILL, 4, 1); }
+CASE(call_bad_target) { return invalid_operand(CALL, 4, 0); }
+CASE(out_bad_source) { return invalid_operand(OUT, 4, 0); }
+CASE(puts_bad_source) { return invalid_operand(PUTS, 4, 0); }
 CASE(bad_destination) {
   ENTER4();
   IMM_R(4, 42);
