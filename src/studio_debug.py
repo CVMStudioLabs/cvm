@@ -95,7 +95,7 @@ class EntryHint(ttk.Frame):
     """Explain the first source pause without taking focus or changing tabs."""
 
     def __init__(self, app):
-        super().__init__(app.lower, padding=(6, 3))
+        super().__init__(app.workbench, padding=(6, 3))
         self.app = app
         self.shown = False
         self.message = ttk.Label(self, wraplength=390, justify='left')
@@ -113,7 +113,7 @@ class EntryHint(ttk.Frame):
         keys = self.app.prefs['keys']
         self.message.configure(text=f"Paused at program entry. Continue ({keys['Run']}) runs to "
                                f"the next breakpoint or exit. Step over ({keys['Next']}) executes one statement.")
-        self.pack(before=self.app.logs, fill='x')
+        self.pack(before=self.app.layout, fill='x')
 
     def disable_hint(self):
         self.app.history['hide_debug_hint'] = True

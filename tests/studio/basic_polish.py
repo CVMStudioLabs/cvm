@@ -184,6 +184,7 @@ app.start('debug')
 wait(lambda: app.ready)
 hint = app.inspector.entry_hint
 assert hint.winfo_viewable() and not root.grab_current()
+assert hint.master is app.workbench and hint.winfo_width() > app.logs.winfo_width()
 assert 'Continue (F5)' in hint.message['text'] and 'Step over (F10)' in hint.message['text']
 hint.dismiss.invoke()
 hint.show_once()
