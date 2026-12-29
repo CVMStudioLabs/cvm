@@ -33,6 +33,7 @@ class BreakpointPanel(ttk.Frame):
         footer.configure(height=self.detail.winfo_reqheight())
         self.detail.configure(text='')
         self.detail.place(in_=footer, relwidth=1, relheight=1)
+        self.detail.lift(footer)
         self.detail.bind('<Button-1>', self.show_details)
 
         self.bind('<Configure>', lambda e: self.detail.configure(wraplength=max(80, e.width-12)))

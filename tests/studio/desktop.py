@@ -1130,6 +1130,8 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
         points.describe()
         root.update()
         assert tree.winfo_height() == height
+    if points.detail.winfo_viewable():
+        assert root.winfo_containing(points.detail.winfo_rootx()+5, points.detail.winfo_rooty()+5) == points.detail
     with patch('studio_debug.messagebox.showinfo') as info:
         points.show_details()
         assert str(record[0]) in info.call_args[0][1]
