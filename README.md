@@ -20,6 +20,12 @@ Release and development builds lack publisher signatures and Apple notarization.
 | Linux x86-64 | [Run the AppImage](docs/install.md#linux) | tar.gz archive |
 | macOS Apple silicon | [Drag from DMG](docs/install.md#macos) | ZIP |
 
+**[Try Interactive C and BASIC](docs/repl.md#first-session)**. Choose
+**Interactive** on Welcome, select **Desktop VM**, enter `6 * 7` and press
+Enter. Try **Examples** to explore functions, debugging and the simulated
+LED. For the physical Pico 2, use a monitor with `CELL1` support, included
+in Studio 0.1.9 and later.
+
 **[Run Blink on a physical Pico 2](docs/studio.md#blink-on-a-physical-pico-2)**.
 Studio 0.1.1 and later include the monitor in every desktop package. Choose
 **Help → Connect your Pico 2… → Save monitor UF2…**.
