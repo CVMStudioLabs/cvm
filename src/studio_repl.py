@@ -40,6 +40,7 @@ import time
 
 from studio_monitor_client import Client, MonitorError
 from studio_sdk import locate
+import studio_repl_c
 
 
 def basic_pending(text):
@@ -114,7 +115,13 @@ class Session:
             raise SessionError('Session interrupted. Reset before continuing.')
         names = self.names.copy()
         entry = 'replcell' + str(len(self.journal.cells)+1)
-        obj = self.basic(text, entry, names)
+        if self.journal.language == 'basic':
+            obj = self.basic(text, entry, names)
+        else:
+            try:
+                obj = studio_repl_c.compile_cell(self, text, entry, names)
+            except ValueError as exc:
+                raise SessionError(str(exc)) from exc
         unit = self.path/'cell.cvo'
         unit.write_bytes(obj)
         candidate = self.path/(entry+'.cvr')
@@ -159,13 +166,14 @@ class Session:
         if line.strip() == ':cancel':
             self.journal.draft.clear()
             return ''
-        text = self.journal.feed(line, basic_pending)
+        text = self.journal.feed(line, basic_pending if self.journal.language == 'basic'
+                                 else studio_repl_c.pending)
         return self.submit(text) if text is not None else ''
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--language', '-l', choices=['basic'], default='basic')
+    parser.add_argument('--language', '-l', choices=['basic', 'c'], default='basic')
     options = parser.parse_args()
     session = Session(options.language)
     failed = False
