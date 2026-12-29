@@ -440,6 +440,12 @@ def visible_debug():
 banner = 'instructions, type help for commands'
 assert banner in summary and banner not in visible_debug()
 assert 'Paused at breakpoint' in visible_debug()
+reason = app.status.get()
+pauses = visible_debug().count('Paused')
+for inspection in ('disable 1', 'observe i', 'unobserve', 'enable 1'):
+    command(inspection)
+    assert app.status.get() == reason and 'Hits 1' in reason
+    assert visible_debug().count('Paused') == pauses
 app.inspector.transcript('Error: instruction limit reached\n')
 assert 'instruction limit reached' in visible_debug()
 assert pane.tag_ranges('vm') and pane.tk.getboolean(pane.tag_cget('vm', 'elide'))
@@ -454,6 +460,7 @@ command('observe temp / 0')
 assert 'divisor' in app.inspector.boxes['probe'].get(1)
 for line in (4, 5, 9, 3):
     command('next')
+    assert 'Hits 1' not in app.status.get()
     assert str(editor.tag_ranges('current')[0]).split('.')[0] == str(line), editor.tag_ranges('current')
 command('continue')
 command('continue')
