@@ -66,6 +66,7 @@ class Session:
         self.peer = Client(self.tools, self.path/'volatile', desktop=target == 'desktop')
         self.prefix = 0
         self.names = {}
+        self.units = []
         self.previous = []
         self.broken = False
 
@@ -104,7 +105,8 @@ class Session:
             body = 'PRINT ' + text
         header = ''.join(f'GLOBAL {n}\n' for n, t in names.items() if t == 'INTEGER')
         source = self.path/(entry+'.bas')
-        source.write_text(f'{header}{routine}\nSUB {entry}()\n{body}\nEND SUB\n', encoding='utf-8')
+        self.pending_unit = f'{routine}\nSUB {entry}()\n{body}\nEND SUB\n'
+        source.write_text(header+self.pending_unit, encoding='utf-8')
         return self.stage('cvmbasic', '-g', '--session-globals', str(count), source.as_posix())
 
     def submit(self, text):
@@ -135,6 +137,8 @@ class Session:
         except MonitorError:
             self.broken = self.peer.closed
             raise
+        if self.journal.language == 'basic':
+            self.units.append(self.pending_unit)
         self.names = names
         self.journal.commit(text)
         self.prefix = int.from_bytes(image[8:12], 'little')
@@ -162,10 +166,74 @@ class Session:
             raise SessionError(result + status)
         return result
 
+    def export(self):
+        """Assemble ordinary source without executing any saved statement."""
+        if self.journal.language == 'c':
+            names, parts, calls = {}, ['#include <stdio.h>'], []
+            for index, text in enumerate(self.journal.cells, 1):
+                definition, body = studio_repl_c.split(text, names)
+                if definition:
+                    parts.append(definition)
+                if body:
+                    parts.append(f'static int replcell{index}(void) {{\n{body}\nreturn 0;\n}}')
+                    calls.append(f'    replcell{index}();')
+            return '\n'.join(parts + ['int main(void) {', *calls, '    return 0;', '}', ''])
+        globals_ = ['GLOBAL '+n for n, t in self.names.items() if t == 'INTEGER']
+        calls = ['CALL replcell%d()' % i for i in range(1, len(self.journal.cells)+1)]
+        return '\n'.join(globals_ + ['SUB main()', *calls, 'END SUB', *self.units, ''])
+
+    def command(self, line):
+        verb, _, arg = line.strip().partition(' ')
+        arg = arg.strip()
+        if verb == ':help':
+            return (':history  :vars  :type NAME  :load FILE  :export FILE\n'
+                    ':cancel  :reset  :quit\n')
+        if verb == ':reset':
+            self.reset()
+            return 'Session reset\n'
+        if verb == ':history':
+            return ''.join(f'{i}  {s}\n' for i, s in enumerate(self.journal.cells, 1))
+        if verb == ':vars':
+            return ''.join(f'{n}  {t}\n' for n, t in self.names.items() if not n.startswith('#'))
+        if verb == ':type':
+            name = arg.lower() if self.journal.language == 'basic' else arg
+            if name not in self.names:
+                raise SessionError('Unknown name ' + arg)
+            return self.names[name] + '\n'
+        if verb == ':export' and arg:
+            source = self.export()
+            with Path(arg).expanduser().open('x', encoding='utf-8') as out:
+                out.write(source)
+            return 'Saved ' + arg + '\n'
+        if verb == ':load' and arg:
+            path = Path(arg).expanduser()
+            if path.stat().st_size > 131072:
+                raise SessionError('Source exceeds 128 KiB')
+            result = []
+            try:
+                for n, source in enumerate(path.read_text(encoding='utf-8-sig').splitlines(), 1):
+                    if source.lstrip().startswith(':'):
+                        raise SessionError('Commands are not allowed in source files')
+                    result.append(self.line(source))
+                if self.journal.draft:
+                    raise SessionError('Incomplete source')
+            except (SessionError, MonitorError) as exc:
+                self.journal.draft.clear()
+                raise SessionError(''.join(result) + f'{path}:{n}: {exc}') from exc
+            return ''.join(result)
+        raise SessionError('Unknown command or missing argument. Try :help')
+
+    def reset(self):
+        language, target = self.journal.language, self.journal.target
+        self.close()
+        self.__init__(language, target)
+
     def line(self, line):
         if line.strip() == ':cancel':
             self.journal.draft.clear()
             return ''
+        if line.strip() == ':reset' or (not self.journal.draft and line.lstrip().startswith(':')):
+            return self.command(line)
         text = self.journal.feed(line, basic_pending if self.journal.language == 'basic'
                                  else studio_repl_c.pending)
         return self.submit(text) if text is not None else ''
@@ -175,6 +243,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--language', '-l', choices=['basic', 'c'], default='basic')
     options = parser.parse_args()
+    if sys.stdin.isatty():
+        try:
+            import readline  # Optional terminal editing and in-memory history.
+        except ImportError:
+            pass
     session = Session(options.language)
     failed = False
     try:
@@ -190,7 +263,7 @@ def main():
                     print('Incomplete input', file=sys.stderr)
                     failed = True
                 break
-            except (SessionError, MonitorError, OSError, subprocess.TimeoutExpired) as exc:
+            except (SessionError, MonitorError, OSError, UnicodeError, subprocess.TimeoutExpired) as exc:
                 print(exc, file=sys.stderr)
                 failed = True
     finally:
