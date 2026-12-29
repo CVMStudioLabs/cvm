@@ -1,6 +1,7 @@
 /** @file Guest-visible services on Pico 2. */
 #include "hal/hal.h"
 #include "io.h"
+#include "cvm_stream.h"
 #include "session.h"
 static CvmHal hal;
 void reset_devices(void) { io_clear(); }
@@ -67,6 +68,19 @@ static int read_byte(void *ctx, Word address, Word reg, unsigned char *value) {
   Word done;
   return transfer_bytes(ctx, 0, address, reg, value, 1, &done) != CVM_I2C_OK;
 }
+/** The shared formatter references fputc, even for a numeric PRINT.
+ * Only console streams exist on this target. No paths are dereferenced. */
+static int console_stream(void *ctx, const Word *args, Word *result) {
+  (void)ctx;
+  *result = (Word)-1;
+  if (args[0] == CVM_FLUSH &&
+      (args[1] == 1 || args[1] == 2 || args[1] == (Word)-1))
+    *result = 0;
+  if (args[0] == CVM_PUTC && (args[1] == 1 || args[1] == 2) && vm.output)
+    *result = (Word)vm.output((int)(args[2] & 255), vm.context);
+  return 0;
+}
+
 void board_init(void) {
   static const CvmPin led[] = {{CVM_LED_USER, CVM_GPIO_TOGGLE, 25, 0},
                                {CVM_LED_USER, CVM_GPIO_GET, 25, 0}};
@@ -75,6 +89,8 @@ void board_init(void) {
   static const CvmI2c bus = {NULL, write_byte, read_byte};
   io_init();
   cvm_hal_init(&hal);
+  hal.services[CVM_FILE].call = console_stream;
+  hal.services[CVM_FILE].arity = 4;
   cvm_hal_board(&hal, &board);
   cvm_hal_timer(&hal, &timer);
   cvm_hal_i2c(&hal, &bus);
