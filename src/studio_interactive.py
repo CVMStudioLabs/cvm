@@ -6,6 +6,7 @@ import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
 
 import studio_repl_files as files
+from studio_repl_inspector import Inspector
 
 from studio_repl import HELP, Session, SessionError
 
@@ -62,6 +63,7 @@ class Interactive(ttk.Frame):
         self.device = ttk.Label(info)
         self.device.pack(side='left')
         self.show_target()
+        self.inspector = Inspector(self, info)
         self.app.logs.bind('<<NotebookTabChanged>>', lambda e:
                            self.restore() if self.app.logs.select() != str(self) else None, add='+')
         self.prompt = tk.StringVar(value='Ready')
@@ -81,7 +83,7 @@ class Interactive(ttk.Frame):
                               bg=app.theme['console'], fg=app.theme['console_text'], state='disabled')
         self.output.tag_configure('error', background=app.theme['error_line'],
                                   foreground=app.theme['text'])
-        scroll = ttk.Scrollbar(self, command=self.output.yview)
+        self.output_scroll = scroll = ttk.Scrollbar(self, command=self.output.yview)
         scroll.pack(side='right', fill='y')
         self.output.configure(yscrollcommand=scroll.set)
         self.output.pack(fill='both', expand=True)
@@ -298,6 +300,7 @@ class Interactive(ttk.Frame):
         self.saved = None
         self.prompt.set('Ready')
         self.show_target()
+        self.inspector.refresh()
         self.history.clear()
         self.index = 0
         self.scratch = ''
@@ -378,6 +381,7 @@ class Interactive(ttk.Frame):
                   'Pico 2 (Hardware)': 'usb'}[self.target.get()]
         self.prompt.set('Working…')
         self.busy = True
+        self.inspector.controls()
         for widget in [*self.selectors, self.input, self.reset_button, self.file_button, self.send]:
             widget.configure(state='disabled')
         threading.Thread(target=self.execute, args=(self.language.get().lower(), target, text, port),
@@ -407,13 +411,21 @@ class Interactive(ttk.Frame):
                 board = self.session.command(':board').strip()
             except Exception:
                 board = 'Simulator unavailable'
-        self.responses.put((answer, diagnostic, isinstance(text, dict), board))
+        current, values = None, ''
+        if self.session and self.session.paused:
+            try:
+                pc, _ = self.session.position()
+                current = self.session.locations.get(pc)
+                values = self.session.command(':locals')
+            except Exception as exc:
+                values = str(exc)
+        self.responses.put((answer, diagnostic, isinstance(text, dict), board, current, values))
         if self.closed and self.session:
             self.session.close()
 
     def receive(self):
         try:
-            answer, diagnostic, replay, board = self.responses.get_nowait()
+            answer, diagnostic, replay, board, current, values = self.responses.get_nowait()
         except queue.Empty:
             self.after(20, self.receive)
             return
@@ -421,6 +433,7 @@ class Interactive(ttk.Frame):
         self.prompt.set('Continue block · :cancel to discard' if self.session and
                         self.session.journal.draft else 'Ready')
         self.show_target(board)
+        self.inspector.refresh(current, values)
         if replay and self.session:
             self.history = list(self.session.journal.cells)
             self.index = len(self.history)

@@ -1925,3 +1925,7 @@ exporting programs and saving the transcript. Review the selected target
 before replaying source. The simulator shows the LED and virtual clock.
 On hardware use **Connect**, **:board** and **Disconnect** to check
 firmware and release the port. **:help** works without a USB connection.
+
+Use **Source & locals** in Interactive to toggle a breakpoint by clicking
+a numbered line. **Debug next**, **Step into**, **Step over**, and
+**Continue** act on the prompt and leave unsent input intact.
