@@ -1129,6 +1129,13 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     with patch.object(app, 'send') as send:
         editor.gutter.event_generate('<Button-1>', x=9, y=y)
         assert editor.points == {2} and not editor.inactive
+        editor.gutter.event_generate('<Button-1>', x=9, y=y)
+        assert 'Choose a line containing a statement' in editor.tip_label['text']
+        editor.text.mark_set('insert', '4.0')
+        with patch.dict(app.job.sites, {(editor.buf.path, 4): {'a': '1', 'b': '2'}}):
+            app.inspector.location('until')
+            assert 'Multiple code locations' in editor.tip_label['text']
+        editor.hide_hint()
         assert len(points.rows) == len(tree.get_children()) == 5
         tree.selection_set(tree.get_children()[3])
         points.remove()

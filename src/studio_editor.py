@@ -176,13 +176,27 @@ class Editor:
         if event.x > 16 or row not in self.inactive:
             self.hide_hint()
             return
+        self.show_hint(self.inactive[row], event.x_root, event.y_root)
+
+    def explain_site(self, line, sites):
+        """Show a local diagnostic without obscuring the current stop."""
+        message = ('Multiple code locations for this line. Choose a statement in the calling file.'
+                   if sites else 'No executable code on this line. Choose a line containing a statement.')
+        self.app.log('Debugger', message + '\n')
+        info = self.text.dlineinfo(f'{line}.0')
+        if info:
+            self.show_hint(message, self.gutter.winfo_rootx(), self.text.winfo_rooty() + info[1])
+            tip = self.tip
+            self.gutter.after(4000, lambda: self.hide_hint() if self.tip is tip else None)
+
+    def show_hint(self, message, x, y):
         if self.tip is None:
             self.tip = tk.Toplevel(self.gutter)
             self.tip.overrideredirect(True)
             self.tip_label = ttk.Label(self.tip, padding=6, relief='solid')
             self.tip_label.pack()
-        self.tip_label.configure(text=self.inactive[row])
-        self.tip.geometry(f'+{event.x_root+16}+{event.y_root+12}')
+        self.tip_label.configure(text=message, wraplength=340)
+        self.tip.geometry(f'+{x+16}+{y+12}')
 
     def reset_points(self):
         self.hide_hint()
@@ -222,7 +236,7 @@ class Editor:
                 return
             sites = self.app.job.sites.get((self.buf.path, line), {})
             if len(sites) != 1:
-                self.app.status.set('Choose an unambiguous executable line')
+                self.explain_site(line, sites)
                 return
             pc = next(iter(sites.values()))
             if pc in self.app.active_points:
