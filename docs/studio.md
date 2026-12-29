@@ -775,6 +775,10 @@ compiles from scratch and keeps the previous output until verification succeeds.
 If publication is interrupted, rerun Build or Clean. The temporary receipt
 recognizes both old and new hashes during replacement. A partial pair may
 remain until retry. Run and Debug always compile fresh temporary images.
+Select a row to read the complete wrapped message below the table. Scroll
+within the details for long paths. **Copy diagnostic** copies the path, line,
+column and message. Next and Previous Error update the selection too.
+
 Double-click a Problems row to navigate. Stop cancels the active tool.
 
 ## Blink on a physical Pico 2

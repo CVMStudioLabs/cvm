@@ -230,7 +230,9 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     assert 'Check' in output_names()
     first.text.delete('1.0', 'end')
     root.update()
-    assert not app.problems.get_children()
+    assert not app.problem_tree.get_children()
+    assert app.copy_issue.instate(['disabled'])
+    assert not app.problem_text.get('1.0', 'end-1c')
     first.text.insert('1.0', 'int main(void) { return 0; }')
     root.update()
     run('run')
@@ -497,13 +499,18 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     run('build')
     assert {i.path.name for i in app.session.issues} == {'main.c', 'display.c'}, app.session.build
     assert 'duplicate symbol: main' in app.status.get(), app.status.get()
-    assert len(app.problems.get_children()) == 2
+    assert len(app.problem_tree.get_children()) == 2
+    assert 'duplicate symbol: main' in app.problem_text.get('1.0', 'end')
+    app.copy_issue.invoke()
+    assert root.clipboard_get() == app.problem_text.get('1.0', 'end-1c')
+    assert 'display.c:' in root.clipboard_get()
     assert app.session.issues[0].path == display.buf.path
     assert app.session.issues[0].col == 17
     assert display.text.get('insert', 'insert wordend') == 'main'
     app.next_error()
     root.update()
     assert app.editors[app.session.active].buf.path.name == 'main.c'
+    assert 'main.c:' in app.problem_text.get('1.0', 'end')
     assert main_editor.text.index('insert') == '8.4'
     display.text.edit_undo()
     root.update()
@@ -1233,7 +1240,7 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     root.update()
     run('build')
     assert app.logs.select() == str(app.problems)
-    assert app.problems.get_children() and 'Build time' in app.session.build
+    assert app.problem_tree.get_children() and 'Build time' in app.session.build
     root.geometry('850x560')
     root.update()
     assert not app.values.winfo_viewable()
