@@ -439,11 +439,17 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     assert box.set(box.get_children()[0], 'location') == 'convert.c:10'
     assert box.set(box.get_children()[0], 'hits') == '0'
     from types import SimpleNamespace
+    app.logs.select(points)
+    root.update()
+    box.selection_set(box.get_children()[0])
+    box.focus_force()
+    root.update()
     for expected in ('disabled', 'enabled'):
-        box.selection_set(box.get_children()[0])
-        points.toggle()
+        box.event_generate('<space>')
         wait(lambda: app.ready)
         assert converter.states[10] == expected
+        assert box.selection() == box.get_children()
+        assert box.focus() == box.selection()[0] and root.focus_get() == box
     app.buttons['Continue'].invoke()
     wait(lambda: app.ready)
     assert 'result = 420' in app.values.get(0, 'end')

@@ -1111,7 +1111,8 @@ Removing an inactive request leaves execution paused. For blank lines choose an 
 a unique location in the calling file. The status bar keeps the paused line. Inspect the
 Breakpoints table for the ID, state, location and hit count. Select a row
 to read the wrapped source path and condition or inactivity reason below
-the table. Press Enter to visit the source or Space to toggle a live stop. Studio accepts spaces and
+the table. Press Enter to visit the source or Space to toggle a live stop.
+The selected stop keeps keyboard focus across updates, so press Space again to reverse the change. Studio accepts spaces and
 repeated filenames in different directories. Check the marks after editing
 or reloading a file. Gutter changes and F9 apply while paused and persist on the next launch. Use
 `delete #1` to remove breakpoint 1 for this session.
