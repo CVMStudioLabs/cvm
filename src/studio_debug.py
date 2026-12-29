@@ -1,7 +1,7 @@
 """Views of the current cvmdbg snapshot. All evaluation stays in cvmdbg."""
 import re
 import tkinter as tk
-from tkinter import simpledialog, ttk
+from tkinter import messagebox, simpledialog, ttk
 
 
 class BreakpointPanel(ttk.Frame):
@@ -25,7 +25,16 @@ class BreakpointPanel(ttk.Frame):
             button.bind('<Leave>', self.describe)
             self.actions[title] = button
         self.detail = ttk.Label(self, anchor='w', justify='left', wraplength=360)
-        self.detail.pack(side='bottom', fill='x', padx=5)
+        # Bound wrapping independently of the table, even for deep paths.
+        footer = ttk.Frame(self)
+        footer.pack(side='bottom', fill='x', padx=5)
+        self.detail.configure(text='A\nB')
+        footer.configure(height=self.detail.winfo_reqheight())
+        self.detail.configure(text='')
+        self.detail.place(in_=footer, relwidth=1, relheight=1)
+        self.detail.lift(footer)
+        self.detail.bind('<Button-1>', self.show_details)
+
         self.bind('<Configure>', lambda e: self.detail.configure(wraplength=max(80, e.width-12)))
         self.tree = tree = ttk.Treeview(self, columns=('id', 'state', 'location', 'hits'),
                                       show='headings', height=4, selectmode='browse')
@@ -38,6 +47,7 @@ class BreakpointPanel(ttk.Frame):
         tree.configure(yscrollcommand=bar.set)
         tree.pack(fill='both', expand=True)
         tree.bind('<<TreeviewSelect>>', self.describe)
+        tree.bind('<F2>', self.show_details)
         tree.bind('<space>', self.toggle)
         tree.bind('<Delete>', self.remove)
         tree.bind('<Return>', self.visit)
@@ -109,9 +119,17 @@ class BreakpointPanel(ttk.Frame):
         text = ''
         if record:
             path, row, _, state, explanation = record
-            location = f'{path}:{row}' if path else state
-            text = location + ('  ·  ' + explanation if explanation else '')
+            location = f'{self.app.diagnostic_name(path)}:{row}' if path else state
+            text = (explanation + '  ·  ' if explanation else '') + location
         self.detail.configure(text=text)
+
+    def show_details(self, event=None):
+        record = self.selected()
+        if record:
+            path, row, _, state, explanation = record
+            messagebox.showinfo('Breakpoint', f'{path}:{row}' if path else state,
+                                detail=explanation or state, parent=self)
+        return 'break'
 
     def visit(self, event=None):
         record = self.selected()

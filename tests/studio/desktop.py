@@ -1112,6 +1112,19 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     tree.selection_set(tree.get_children()[3])
     root.update()
     assert 'No executable code on this line' in points.detail['text']
+    assert str(project.parent) not in points.detail['text']
+    height = tree.winfo_height()
+    record = points.selected()
+    with patch.object(app, 'diagnostic_name', return_value='folder/' * 100):
+        points.describe()
+        root.update()
+        assert tree.winfo_height() == height
+    if points.detail.winfo_viewable():
+        assert root.winfo_containing(points.detail.winfo_rootx()+5, points.detail.winfo_rooty()+5) == points.detail
+    with patch('studio_debug.messagebox.showinfo') as info:
+        points.show_details()
+        assert str(record[0]) in info.call_args[0][1]
+    points.describe()
     assert app.status.get().startswith('Paused'), app.status.get()
     with patch.object(app, 'send') as send:
         points.toggle()
