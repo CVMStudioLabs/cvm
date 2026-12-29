@@ -1006,6 +1006,10 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     app.menus['Debug'].invoke('Toggle breakpoint')
     assert app.editors[1].points
     app.menus['Debug'].invoke('Clear all breakpoints')
+    assert app.can_undo_clear()
+    app.undo_clear()
+    assert app.editors[1].points and not app.can_undo_clear()
+    app.breakpoints(True)
     assert not any(e.points for e in app.editors)
     app.menus['View'].invoke('Toolbar')
     app.menus['View'].invoke('Output panel')
@@ -1194,6 +1198,14 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     wait(lambda: app.ready and not app.pending)
     assert not app.active_points and not points.rows and not any(b.points for b in app.point_buffers())
     assert points.actions['Remove all'].instate(['disabled'])
+    assert app.can_undo_clear() and points.undo.winfo_manager()
+    points.undo.invoke()
+    wait(lambda: app.ready and not app.pending)
+    assert app.editors[1].states[3] == 'disabled'
+    assert len(app.active_points) == 3 and len(points.rows) == 4
+    assert not app.can_undo_clear()
+    app.breakpoints(True)
+    wait(lambda: app.ready and not app.pending)
     app.stop()
     wait(lambda: not app.job)
     abandoned = base/'cancelled'

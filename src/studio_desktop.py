@@ -40,6 +40,7 @@ class Desktop(FileCommands):
         self.root = root
         self.last_source = None
         self.session = self.job = None
+        self.cleared_points = None
         self.after_debug = None
         self.completed_debug = self.halted_debug = False
         self.usb_port = self.usb_serial = None
@@ -704,10 +705,55 @@ class Desktop(FileCommands):
         else:
             self.inspector.points.discard(path, row)
 
+    def remember_clear(self):
+        saved = [(buf, workspace.fingerprint(buf), buf.points.copy(), buf.disabled_points.copy())
+                 for buf in self.point_buffers() if buf.points]
+        live = []
+        if self.job:
+            for _, pc, condition in self.hit_totals:
+                suffix = ' if ' + condition[3:] if condition else ''
+                live.append((pc, suffix, self.active_points[pc]))
+        if saved or live:
+            self.cleared_points = self.session, self.job, saved, live
+
+    def can_undo_clear(self):
+        if not self.cleared_points or (self.job and not self.ready):
+            return False
+        session, job, saved, _ = self.cleared_points
+        if session is not self.session or job is not self.job or (job and self.active_points):
+            return False
+        buffers = self.point_buffers()
+        return not any(b.points for b in buffers) and all(
+            b in buffers and workspace.fingerprint(b) == digest for b, digest, _, _ in saved)
+
+    def undo_clear(self):
+        if not self.can_undo_clear():
+            return
+        _, _, saved, live = self.cleared_points
+        self.cleared_points = None
+        for buf, _, points, disabled in saved:
+            buf.points.update(points)
+            buf.disabled_points.update(disabled)
+        for editor in self.editors:
+            editor.anchor_points()
+            editor.lines()
+        if not self.job:
+            self.list_points()
+        elif live:
+            for pc, suffix, state in live:
+                self.pending.append('break ' + pc + suffix)
+                if state == 'disabled':
+                    self.disable_on_bind.add(pc)
+            self.send(self.pending.pop(0))
+        else:
+            self.sync_points()
+        self.inspector.points.refresh_actions()
+
     def breakpoints(self, clear=False):
         if (self.job and not self.ready) or (not clear and not self.editors):
             return
         if clear:
+            self.remember_clear()
             for buf in self.point_buffers():
                 buf.points.clear()
                 buf.disabled_points.clear()
@@ -723,6 +769,7 @@ class Desktop(FileCommands):
                 panel.clear()
                 if self.pending:
                     self.send(self.pending.pop(0))
+            self.inspector.points.refresh_actions()
         else:
             self.editors[self.tabs.index('current')].toggle(None)
 
@@ -842,6 +889,7 @@ class Desktop(FileCommands):
                 messagebox.showwarning('Ignoring local theme', str(error))
         self.last_source = None
         self.apply_palette(palette)
+        self.cleared_points = None
         self.session = session
         self.panes.mode = None
         workspace.restore_members(session)
@@ -1410,6 +1458,7 @@ class Desktop(FileCommands):
         self.logs.select(self.views['Build'])
         self.build_name = context.plan.sources[0].name
         self.status.set('Preparing ' + self.build_name + '…')
+        self.cleared_points = None
         self.pending = []
         self.disable_on_bind = set()
         for editor in self.editors:
@@ -1731,6 +1780,7 @@ class Desktop(FileCommands):
         self.explorer.inventory()
         self.inspector.pause()
         self.live = False
+        self.cleared_points = None
         action = self.job.action
         monitor_done = getattr(self.job, "monitor_done", None)
         s = self.job.session
