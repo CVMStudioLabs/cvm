@@ -1616,7 +1616,7 @@ class Desktop(FileCommands):
                     action()
                 if self.closing:
                     self.closing = False
-                    if self.confirm() and self.instruments.confirm_exit():
+                    if self.confirm() and self.instruments.confirm_exit() and self.interactive.confirm_exit():
                         editing.discard(self)
                         workspace.remember(self)
                         self.root.destroy()
@@ -1852,7 +1852,7 @@ class Desktop(FileCommands):
         if self.job:
             self.closing = True
             self.stop()
-        elif self.confirm() and self.instruments.confirm_exit():
+        elif self.confirm() and self.instruments.confirm_exit() and self.interactive.confirm_exit():
             editing.discard(self)
             workspace.remember(self)
             self.root.destroy()

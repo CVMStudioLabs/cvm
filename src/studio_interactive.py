@@ -3,7 +3,9 @@ import queue
 import re
 import threading
 import tkinter as tk
-from tkinter import ttk, messagebox
+from tkinter import ttk, messagebox, filedialog
+
+import studio_repl_files as files
 
 from studio_repl import Session, SessionError
 
@@ -17,6 +19,7 @@ class Interactive(ttk.Frame):
         self.session = None
         self.busy = self.closed = False
         self.opened = False
+        self.saved = None
         self.history = []
         self.index = 0
         self.responses = queue.Queue()
@@ -65,6 +68,45 @@ class Interactive(ttk.Frame):
         self.app.show_output(self)
         self.input.focus_set()
 
+    def snapshot(self):
+        journal = self.session.journal if self.session else None
+        cells = list(journal.cells) if journal else []
+        draft = list(journal.draft) if journal else []
+        unsent = self.input.get('1.0', 'end-1c')
+        return self.language.get(), cells, draft, unsent
+
+    def save_session(self):
+        if self.busy:
+            return False
+        path = filedialog.asksaveasfilename(parent=self, title='Save Interactive session',
+                                            defaultextension='.cvmrepl')
+        if not path:
+            return False
+        snapshot = self.snapshot()
+        try:
+            files.save_text(path, files.encode(*snapshot))
+        except (OSError, ValueError) as exc:
+            messagebox.showerror('Save Interactive session', str(exc), parent=self)
+            return False
+        self.saved = snapshot
+        self.write(f'Saved session to {path}\n')
+        return True
+
+    def confirm_exit(self):
+        """Protect the independent prompt even if the editor has no changes."""
+        if self.busy:
+            messagebox.showinfo('Interactive', 'Wait for the current command before closing Studio.',
+                                parent=self.app.root)
+            return False
+        state = self.snapshot()
+        if not any(state[1:]) or self.saved == state:
+            return True
+        choice = messagebox.askyesnocancel(
+            'Save Interactive session?', 'Save your Interactive source and drafts before closing?\n'
+            'Yes saves a session file. No discards this work. Cancel keeps Studio open.',
+            parent=self.app.root, default='cancel')
+        return choice is False or (choice is True and self.save_session())
+
     def dispose(self, event):
         self.closed = True
         if not self.busy and self.session:
@@ -95,13 +137,14 @@ class Interactive(ttk.Frame):
         if self.session:
             self.session.close()
             self.session = None
+        self.saved = None
         self.history.clear()
         self.index = 0
 
     def reset(self):
         if self.busy:
             return
-        if self.session and (self.session.journal.cells or self.session.journal.draft):
+        if any(self.snapshot()[1:]):
             if not messagebox.askyesno(
                     'Reset Interactive', 'Discard this session and its history?', parent=self):
                 return
