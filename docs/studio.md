@@ -1110,7 +1110,9 @@ Breakpoints row and press Delete. Right-click offers **Remove breakpoint**.
 Removing an inactive request leaves execution paused. If a new stop cannot be set while paused, a temporary tip and the Debugger
 log explain why. For blank lines choose an executable statement. For a shared header try
 a unique location in the calling file. The status bar keeps the paused line. Inspect the
-Breakpoints table for the ID, state, location and hit count. Select a row
+Breakpoints table for the ID, state, location and hit count for this run.
+Restart returns Hits to zero. The command-line debugger and raw VM details
+retain cumulative counts for the session. Select a row
 to read the wrapped source path and condition or inactivity reason below
 the table. Press Enter to visit the source or Space to toggle a live stop.
 The selected stop keeps keyboard focus across updates, so press Space again to reverse the change. Studio accepts spaces and

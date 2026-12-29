@@ -481,12 +481,22 @@ assert app.session.console.strip() == blink_output and app.session.snapshot == f
 app.start('debug')
 assert not app.job.realtime
 wait(lambda: app.ready)
-command('continue')
-assert output.get('1.0', 'end').strip() == blink_output
-command('restart')
-assert not output.get('1.0', 'end-1c')
-command('continue')
-assert output.get('1.0', 'end').strip() == blink_output
+editor = app.editors[0]
+editor.text.mark_set('insert', '7.0')
+editor.toggle(None)
+wait(lambda: app.ready)
+tree = app.inspector.points.tree
+for turn in range(2):
+    if turn:
+        command('restart')
+        assert not output.get('1.0', 'end-1c')
+    assert tree.set(tree.get_children()[0], 'hits') == '0'
+    for hit in range(1, 5):
+        command('continue')
+        assert tree.set(tree.get_children()[0], 'hits') == str(hit)
+        assert list(app.hit_totals.values()) == [4 * turn + hit]
+    command('continue')
+    assert output.get('1.0', 'end').strip() == blink_output
 app.stop()
 wait(lambda: not app.job)
 edit('PRINT "waiting"\nDELAY_MS 60000\n')
