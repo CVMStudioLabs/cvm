@@ -152,6 +152,16 @@ with patch('studio_settings.messagebox.showinfo') as info:
     wizard.language.set('C')
     assert wizard.language_heading['text'] == 'C  ·  Blink LED  ·  blink.c'
     assert 'blink.bas' not in wizard.preview['text']
+    wizard.template.set('OLED display')
+    wizard.language.set('BASIC')
+    assert wizard.template.get() == 'Blink LED'
+    wizard.target.set('Desktop VM')
+    assert wizard.template.get() == 'Single-file application'
+    wizard.template.set('Multi-file application')
+    wizard.target.set('Pico 2 (Simulator)')
+    assert 'blink.bas' in wizard.preview['text']
+    wizard.language.set('C')
+    assert wizard.template.get() == 'OLED display'
     wizard.language.set('BASIC')
     assert wizard.template.get() == 'Blink LED'
     wizard.focus_force()
