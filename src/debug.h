@@ -29,6 +29,11 @@ CvmStatus cvm_start(CvmState *state, Cvm *vm, const unsigned char *image,
 /** Load initial data and prepare the entry PC. Retain the image, VM and host until execution ends. */
 CvmStatus cvm_start_host(CvmState *state, Cvm *vm, const unsigned char *image,
                          size_t length, const CvmHost *host);
+/** Verify a new entry before updating RAM. The caller guarantees that
+ * prefix bytes belong to unchanged data symbols in the new image.
+ * On rejection neither the caller's context nor guest RAM changes. */
+const char *cvm_start_cell(CvmState *state, Cvm *vm, const unsigned char *image,
+                           size_t length, const CvmHost *host, Word prefix);
 /** Attempt one instruction. A halted or trapped session stays unchanged. */
 CvmStatus cvm_step(CvmState *state);
 /** Run up to budget instructions. A ready result permits another slice.
