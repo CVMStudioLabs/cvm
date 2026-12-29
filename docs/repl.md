@@ -25,3 +25,11 @@ digits and a keyword prefix beside an operator.
 BASIC scans names, decimals, doubled-quote strings and punctuation without
 parser state. The parser consumes spans and handles errors and conversion.
 The mixed-case test uses NOT2 as a variable and an escaped quote.
+
+## VM lifetime
+
+The stepping API cvm_start_cell validates a candidate and retains the
+previous data prefix. The caller must supply the exact previous data size
+and preserve its layout. Only appended data is initialized. Automatic
+locals and temporary register values have no lifetime across entries.
+Tests cover fresh results, invalid entry points and oversized prefixes.

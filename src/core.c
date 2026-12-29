@@ -129,9 +129,12 @@ const char *cvm_run_host(Cvm *vm, const unsigned char *image, size_t length,
   }
   code = image + 16 + data;
   table = code + size * stride;
+#ifndef CVM_STEP
   for (i = 0; i < data; i++)
     mem[i] = image[16 + i];
+#endif
 #ifdef CVM_STEP
+  (void)mem;
   state->pc = pc;
   state->sp = sp;
   state->size = size;
@@ -155,7 +158,36 @@ CvmStatus cvm_start_host(CvmState *state, Cvm *vm, const unsigned char *image,
   state->host = host;
   state->error = initialize(state, vm, image, length, host);
   state->status = state->error ? CVM_TRAPPED : CVM_READY;
+  if (!state->error) {
+    Word i;
+    for (i = 0; i < state->sp; ++i)
+      vm->memory[i] = image[16 + i];
+  }
   return state->status;
+}
+
+const char *cvm_start_cell(CvmState *state, Cvm *vm, const unsigned char *image,
+                           size_t length, const CvmHost *host, Word prefix) {
+  CvmState next = {0};
+  Word i;
+  const char *error;
+  next.vm = vm;
+  next.host = host;
+  next.entering = 1;
+  next.status = CVM_READY;
+  error = initialize(&next, vm, image, length, host);
+  if (error)
+    return error;
+  if (prefix > next.sp || (prefix && prefix < 16))
+    return "invalid persistent prefix";
+  error = cvm_verify(&next);
+  if (error)
+    return error;
+  for (i = prefix; i < next.sp; ++i)
+    vm->memory[i] = image[16 + i];
+  vm->result = 0;
+  *state = next;
+  return NULL;
 }
 
 const char *cvm_decode(const CvmState *state, Word pc, CvmInstruction *out) {

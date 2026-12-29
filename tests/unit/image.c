@@ -67,3 +67,20 @@ static int corrupt_magic(int index) {
 CASE(magic_c) { return corrupt_magic(0); }
 CASE(magic_v) { return corrupt_magic(1); }
 CASE(magic_m) { return corrupt_magic(2); }
+
+CASE(cell_preserves_data) {
+  CvmState s;
+  emit(ENTER, 1, 0, 0);
+  emit(IMM, 0, 42, 0);
+  emit(RET, 0, 0, 0);
+  CHECK(!cvm_start_cell(&s, &vm, image, LENGTH, NULL, 0));
+  CHECK(cvm_slice(&s, 8, NULL) == CVM_HALTED && vm.result == 42);
+  memory[9] = 17;
+  CHECK(!cvm_start_cell(&s, &vm, image, LENGTH, NULL, 16));
+  CHECK(memory[9] == 17 && s.pc == 1 && !s.depth && !vm.result);
+  CHECK(cvm_start_cell(&s, &vm, image, LENGTH, NULL, 20));
+  put_word(image + 4, 2);
+  CHECK(cvm_start_cell(&s, &vm, image, LENGTH, NULL, 0));
+  CHECK(memory[9] == 17 && s.pc == 1);
+  return 0;
+}
