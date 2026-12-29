@@ -1,5 +1,6 @@
 /** @file Private BASIC scanner routines. */
 #include <setjmp.h>
+#include "tokens.h"
 static jmp_buf recovery;
 static int recovering, errors;
 static void fail(const char *message) {
@@ -10,8 +11,7 @@ static void fail(const char *message) {
   exit(1);
 }
 static void spaces(void) {
-  while (isspace((unsigned char)*cursor))
-    ++cursor;
+  cursor = token_start(cursor);
 }
 static int take(char c) {
   spaces();
@@ -28,27 +28,24 @@ static void need(char c) {
   }
 }
 static void identifier(char *name) {
-  int n = 0;
-  spaces();
+  BasicToken t = basic_token(cursor);
+  cursor = t.start;
   if (!isalpha((unsigned char)*cursor) && *cursor != '_')
     fail("expected identifier");
-  while (isalnum((unsigned char)*cursor) || *cursor == '_') {
-    if (n == 63)
-      fail("identifier exceeds 63 characters");
-    name[n++] = (char)tolower((unsigned char)*cursor++);
+  if (t.end - cursor > 63) {
+    cursor += 63;
+    fail("identifier exceeds 63 characters");
   }
-  name[n] = 0;
+  while (cursor < t.end)
+    *name++ = (char)tolower((unsigned char)*cursor++);
+  *name = 0;
 }
-/** Consume a whole keyword, preserving the cursor on mismatch. */
+/** Consume a whole keyword, preserving the token on mismatch. */
 static int word(const char *text) {
-  char *p;
-  spaces();
-  p = cursor;
-  while (*text)
-    if (tolower((unsigned char)*p++) != *text++)
-      return 0;
-  if (isalnum((unsigned char)*p) || *p == '_')
+  BasicToken t = basic_token(cursor);
+  cursor = t.start;
+  if (!basic_matches(t, text))
     return 0;
-  cursor = p;
+  cursor = t.end;
   return 1;
 }

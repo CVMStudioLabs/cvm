@@ -19,3 +19,9 @@ The shared ANSI C scanner helpers return source spans without advancing
 the caller on a failed match. The C scanner and preprocessor preserve
 original case and physical columns. The span regression checks underscores,
 digits and a keyword prefix beside an operator.
+
+### BASIC lookahead
+
+BASIC scans names, decimals, doubled-quote strings and punctuation without
+parser state. The parser consumes spans and handles errors and conversion.
+The mixed-case test uses NOT2 as a variable and an escaped quote.

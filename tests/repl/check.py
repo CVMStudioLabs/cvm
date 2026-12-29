@@ -25,3 +25,8 @@ if case == 'span':
     import subprocess
     out = subprocess.check_output([tools/'cvmscan'], input=b'  int int2 = _ab3;\n')
     assert out.splitlines()[:4] == [b'1:3 kw int', b'1:7 id int2', b'1:12 op =', b'1:14 id _ab3']
+
+if case == 'tokens':
+    import subprocess
+    obj = subprocess.check_output([tools/'cvmbasic', Path(__file__).with_name('tokens.bas')])
+    assert b'B 1 34' in obj and b' 21 ' in obj
