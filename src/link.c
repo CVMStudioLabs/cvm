@@ -264,6 +264,9 @@ static void save_session(const char *path) {
     if (obj->selected) {
       fputs(obj->extended ? "CVO2\n" : "CVO1\n", f);
       for (line = obj->lines; line; line = line->next) {
+        Line *bound = !strncmp(line->text, "G P ", 4) ? line->next : line;
+        if (collect && bound->section && !bound->section->live)
+          continue;
         fputs(line->text, f);
         /* bind_site terminates the path in place. */
         if (!strchr(line->text, '\n'))
@@ -297,8 +300,8 @@ int main(int argc, char **argv) {
     argc--;
   }
   if (argc >= 5 && EQS(argv[1], "--session")) {
-    if (collect || !compact)
-      error("sessions require CVM2 without section removal");
+    if (!compact || EQS(argv[2], "main"))
+      error("sessions require CVM2 and a unique entry");
     entry_name = argv[2];
     session = argv[3];
     argc -= 3;

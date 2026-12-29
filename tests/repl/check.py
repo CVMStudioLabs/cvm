@@ -82,3 +82,13 @@ if case.startswith('export-'):
 if case == 'history':
     result = script('basic', 'DIM x = 3\n:type X\n:history\n:reset\n:vars\n')
     assert result.stdout == 'INTEGER\n1  DIM x = 3\nSession reset\n', result
+
+if case.startswith('sim-'):
+    language = case[4:]
+    file = 'board.c' if language == 'c' else 'board.bas'
+    result = script(language, Path(__file__).with_name(file).read_text(), '--target', 'sim')
+    assert not result.returncode, result
+    assert result.stdout.startswith('GP25 HIGH') and result.stdout.endswith('writes=2\n'), result
+    assert 'GP25 LOW' in result.stdout
+    if language == 'basic':
+        assert result.stdout.count('time=250 ms writes=1') == 2 and '\n250\n' in result.stdout
