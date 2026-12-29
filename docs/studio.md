@@ -1889,14 +1889,21 @@ to read the full path and condition without shrinking the table.
 
 ## Interactive C and BASIC
 
-Click **Interactive** on Welcome or choose **View → Output → Interactive**.
+From Welcome, click **Interactive** or choose **View → Output → Interactive**.
+Neither route requires a file or project.
 Welcome opens a blank unsaved editor to display the workbench. The prompt
 is independent of projects, editor contents, Run and Debug. Choose BASIC
-or C and Desktop VM or Pico 2 (Simulator) before the first submission.
+or C in the panel. **Desktop VM** runs on this computer, **Pico 2 (Simulator)**
+uses simulated devices and **Pico 2 (Hardware)** uses the USB board.
 Type in the lower input area. Press Enter to send, Shift+Enter to add a
 line, or Up and Down to recall input. Try PRINT 6*7 in BASIC. The answer
 appears above the prompt. Use :help for commands or :export followed by
-a new file path to keep the work. Reset before changing language or target.
+a new file path to keep the work.
+
+Change language or target between commands. If prompted, choose **No** to
+keep working or **Yes** to end the session and release its target. Switching
+keeps the transcript and unsent text but clears variables, functions,
+unfinished submissions and command history.
 Closing Studio discards interactive state. See the [interactive guide](repl.md).
 
 Type **:debug** before a submission to step at the prompt. Use **:step**,

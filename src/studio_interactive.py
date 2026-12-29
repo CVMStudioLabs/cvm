@@ -22,6 +22,7 @@ class Interactive(ttk.Frame):
         self.responses = queue.Queue()
         self.language = tk.StringVar(value='BASIC')
         self.target = tk.StringVar(value='Desktop VM')
+        self.selection = (self.language.get(), self.target.get())
         bar = ttk.Frame(self)
         bar.pack(fill='x')
         self.selectors = []
@@ -30,6 +31,7 @@ class Interactive(ttk.Frame):
             box = ttk.Combobox(bar, textvariable=var, values=values, state='readonly',
                                width=max(map(len, values)))
             box.pack(side='left')
+            box.bind('<<ComboboxSelected>>', self.change_selection)
             self.selectors.append(box)
         self.reset_button = ttk.Button(bar, text='Reset', command=self.reset, width=-1)
         self.reset_button.pack(side='right')
@@ -66,19 +68,42 @@ class Interactive(ttk.Frame):
         if not self.busy and self.session:
             self.session.close()
 
+    def change_selection(self, event):
+        """Commit both choices together only after the user accepts a restart."""
+        choice = self.language.get(), self.target.get()
+        if choice == self.selection:
+            return
+        if self.busy or ((self.session or self.history) and not messagebox.askyesno(
+                'Change Interactive session',
+                f'Switch to {choice[0]} on {choice[1]}?\n\n'
+                'This ends the current session and discards its variables, '
+                'functions, unfinished submissions and history. The transcript stays visible.',
+                parent=self, default='no')):
+            self.language.set(self.selection[0])
+            self.target.set(self.selection[1])
+            return
+        self.end_session()
+        self.selection = choice
+        self.write(f'{choice[0]} · {choice[1]} — ready for input.\n')
+        self.highlight()
+        self.input.focus_set()
+
+    def end_session(self):
+        """Release the monitor and clear recall without touching unsent text."""
+        if self.session:
+            self.session.close()
+            self.session = None
+        self.history.clear()
+        self.index = 0
+
     def reset(self):
         if self.busy:
             return
-        if self.session:
-            if self.session.journal.cells and not messagebox.askyesno(
+        if self.session and (self.session.journal.cells or self.session.journal.draft):
+            if not messagebox.askyesno(
                     'Reset Interactive', 'Discard this session and its history?', parent=self):
                 return
-            self.session.close()
-            self.session = None
-        for box in self.selectors:
-            box.configure(state='readonly')
-        self.history.clear()
-        self.index = 0
+        self.end_session()
         self.input.delete('1.0', 'end')
         self.input.edit_reset()
         self.write('Session reset. Select a language and target.\n')
@@ -157,6 +182,8 @@ class Interactive(ttk.Frame):
             return
         self.busy = False
         self.write(answer)
+        for box in self.selectors:
+            box.configure(state='readonly')
         for widget in (self.input, self.send, self.reset_button):
             widget.configure(state='normal')
         if self.winfo_viewable():

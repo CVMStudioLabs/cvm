@@ -117,9 +117,20 @@ Tests check repeated reads without additional writes in both languages.
 ## Studio
 
 Choose Interactive on Welcome or use View → Output → Interactive.
-Studio runs compilation and monitor requests on a worker thread.
-The Tk regression submits BASIC, recalls history, changes to simulated
-C after reset and checks that the editor remains untouched.
+Both routes work before opening a file or project. Select BASIC or C and
+a target in the panel. Desktop VM runs locally. Pico 2 (Simulator) uses
+virtual peripherals. Pico 2 (Hardware) connects over USB on the first submission.
+
+The selectors are available whenever a command is not in progress, including
+after errors. Selecting the current value does nothing. When asked to switch,
+**No** restores the old selection and session. **Yes** releases the previous
+monitor and clears session state, including breakpoints, multiline drafts
+and recall history. The transcript and unsent input remain visible. Check
+the input before submitting it to the new target. Use **:export** before
+switching to save accepted code. Reset starts over with the same choices.
+
+The Tk regression exercises the Welcome menu, confirms and cancels switches,
+checks recovery after errors and verifies that the editor stays untouched.
 
 ## Source debugging at the prompt
 

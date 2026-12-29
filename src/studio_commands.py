@@ -79,6 +79,12 @@ def install(app, primary, mod):
                 enabled = has and (idle or item in ('Copy', 'Find…', 'Select all', 'Go to line…'))
             elif name == 'View':
                 enabled = bool(has or project)
+                if item == 'Output':
+                    output = menu.nametowidget(menu.entrycget(i, 'menu'))
+                    for page in range(output.index('end') + 1):
+                        available = enabled or output.entrycget(page, 'label') == 'Interactive'
+                        output.entryconfigure(page, state='normal' if available else 'disabled')
+                    enabled = True
                 if item == 'Program input…':
                     enabled = idle and (has or project) and (not project or app.session.plan.desktop)
                 if item == 'Simulator':

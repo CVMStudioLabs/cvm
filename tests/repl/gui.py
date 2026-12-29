@@ -16,14 +16,35 @@ root = tk.Tk()
 app = Desktop(root)
 panel = app.interactive
 root.update()
-panel.open()
+view = app.menus['View']
+app.refresh_menu('View', view)
+assert view.entrycget('Output', 'state') == 'normal'
+output = view.nametowidget(view.entrycget('Output', 'menu'))
+assert output.entrycget('Console', 'state') == 'disabled'
+assert output.entrycget('Interactive', 'state') == 'normal'
+output.invoke('Interactive')
 root.update()
 assert app.logs.select() == str(panel)
+assert app.visible(app.lower)
+app.refresh_menu('View', view)
+assert output.entrycget('Console', 'state') == 'normal'
+
+
+def choose(index, value, confirm=None):
+    box = panel.selectors[index]
+    assert box.instate(['readonly', '!disabled'])
+    with patch('studio_interactive.messagebox.askyesno', return_value=confirm) as ask:
+        box.current(box['values'].index(value))
+        box.event_generate('<<ComboboxSelected>>')
+        root.update()
+        assert ask.call_count == int(confirm is not None)
+
 
 
 def enter(text):
     panel.input.insert('1.0', text)
     panel.send.invoke()
+    assert all(box.instate(['disabled']) for box in panel.selectors)
     deadline = time.monotonic() + 10
     while panel.busy:
         root.update()
@@ -32,18 +53,41 @@ def enter(text):
     return panel.output.get('1.0', 'end').strip()
 
 
-assert enter('PRINT 6*7').endswith('42')
+choose(1, 'Pico 2 (Hardware)')
+assert panel.session is None
+choose(1, 'Desktop VM')
+assert enter('DIM saved = 21')
+assert enter('PRINT saved*2').endswith('42')
+first = panel.session
+choose(0, 'BASIC')
+choose(0, 'C', False)
+choose(1, 'Pico 2 (Simulator)', False)
+assert panel.language.get() == 'BASIC' and panel.target.get() == 'Desktop VM'
+assert panel.session is first and enter('PRINT saved*2').endswith('42')
 panel.recall(-1)
-assert panel.input.get('1.0', 'end-1c') == 'PRINT 6*7'
-with patch('studio_interactive.messagebox.askyesno', return_value=True):
-    panel.reset()
-panel.language.set('C')
-panel.target.set('Pico 2 (Simulator)')
+assert panel.input.get('1.0', 'end-1c') == 'PRINT saved*2'
+choose(1, 'Pico 2 (Simulator)', True)
+assert first.peer.closed and panel.session is None and not panel.history
+assert panel.input.get('1.0', 'end-1c') == 'PRINT saved*2'
+panel.input.delete('1.0', 'end')
+assert 'Error:' in enter('PRINT (')
+failed = panel.session
+choose(0, 'C', True)
+assert failed.peer.closed and panel.session is None and panel.index == 0
+assert panel.target.get() == 'Pico 2 (Simulator)'
 assert enter('21*2').endswith('42')
 assert 'GP25 LOW' in enter(':board')
 assert 'Debug next' in enter(':debug')
 assert 'Paused at' in enter('6*7')
 assert enter(':continue').endswith('42')
+with patch('studio_interactive.messagebox.askyesno', return_value=True):
+    panel.reset_button.invoke()
+assert panel.session is None
+choose(1, 'Desktop VM')
+with patch('studio_interactive.Session', side_effect=OSError('connection failed')):
+    assert 'connection failed' in enter('42')
+choose(1, 'Pico 2 (Simulator)', True)
+assert enter('21*2').endswith('42')
 assert not app.editors[0].buf.dirty
 root.destroy()
 assert panel.session.peer.closed
