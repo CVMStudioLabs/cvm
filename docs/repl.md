@@ -369,3 +369,19 @@ without executing them. **:history twice** does a case-insensitive search
 with original submission numbers. Recall with Alt+Up also includes failed
 attempts. **:load** executes source, **:export** creates a standalone
 program, and Save Session stores editable submissions and drafts.
+
+### From an experiment to a program
+
+Finish the current block or paused call and clear unsent text. In Session:
+
+- **Copy as runnable program** puts ordinary C or BASIC on the clipboard.
+- **Open as source file** creates an unsaved Debug document with the same
+  language and target. Save changes to any open project before leaving it.
+- **Create project from session…** asks for a new folder and creates a
+  Debug project with main.c or main.bas for the selected target.
+
+Conversion never executes code. Review the numbered helpers before Run.
+Accepted statements, including earlier device writes, run again from
+the beginning. The program does not contain RAM, history commands, local
+breakpoints or a serial port. For hardware disconnect the prompt before
+using the project Run button. Add any local include files separately.

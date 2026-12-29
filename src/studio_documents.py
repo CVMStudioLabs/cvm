@@ -153,7 +153,7 @@ class FileCommands:
             return NewModule(self, {'.h': 'C header', '.bas': 'BASIC source'}.get(suffix, 'C source'))
         self.new_file(suffix)
 
-    def new_file(self, suffix='.c', blank=False):
+    def new_file(self, suffix='.c', blank=False, program=None, target=None):
         if self.job:
             return
         self.ensure_workspace()
@@ -163,7 +163,11 @@ class FileCommands:
         buf = Buffer(path)
         buf.untitled = True
         try:
-            if suffix == '.bas' and not blank:
+            if program is not None:
+                text, cursor = program, '1.0'
+                buf.execution.board, buf.execution.usb = target
+                buf.execution.mode = 'Debug'
+            elif suffix == '.bas' and not blank:
                 from cvmproject import CAPABILITIES
                 from studio_basic import HELLO
                 text, cursor = 'FUNCTION main()\n    PRINT 6 * 7\n    RETURN 0\nEND FUNCTION\n', '2.10'
@@ -174,7 +178,8 @@ class FileCommands:
         except (OSError, UnicodeError) as error:
             messagebox.showwarning('Custom template', str(error) + '\nStarting with an empty file.')
             text, cursor = '', '1.0'
-        buf.text = buf.saved = text
+        buf.text = text
+        buf.saved = text if program is None else ''
         self.show_document(buf)
         self.editors[self.session.active].text.mark_set('insert', cursor)
         self.position()

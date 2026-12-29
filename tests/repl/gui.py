@@ -356,5 +356,31 @@ panel.expand_button.invoke()
 panel.expand_button.invoke()
 root.update()
 assert panel.output.yview()[1] > .99
+panel.program('copy')
+source = panel.clipboard_get()
+assert '#include <hal/board.h>' in source and 'replcell' not in source
+assert 'gpio_toggle' in source and 'int main(void)' in source
+panel.program('file')
+root.update()
+buf = app.editors[app.session.active].buf
+assert buf.untitled and buf.dirty and buf.text == source
+assert buf.execution.board == 'sim-pico2' and not buf.execution.usb
+with patch.object(app, 'choose_project_folder', return_value=str(Path(home.name)/'led')), \
+        patch.object(app, 'confirm', return_value=True):
+    panel.program('project')
+    root.update()
+assert app.session.project and not app.session.plan.desktop
+assert app.session.buffers[0].text == source
+app.session.execute('build')
+choose(0, 'BASIC', True)
+choose(1, 'Desktop VM')
+enter('PRINT 42')
+with patch.object(app, 'choose_project_folder', return_value=str(Path(home.name)/'answer')):
+    panel.program('project')
+    root.update()
+assert app.session.project and app.session.plan.desktop
+assert app.session.buffers[0].path.name == 'main.bas'
+app.session.execute('run')
+assert '42' in app.session.console
 root.destroy()
 assert panel.session.peer.closed

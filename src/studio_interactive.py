@@ -74,6 +74,9 @@ class Interactive(ttk.Frame):
         menu.add_command(label='Reopen last session for this target', command=self.reopen_last)
         menu.add_command(label='Paste and Run…', command=self.paste_run)
         menu.add_separator()
+        for label, action in [('Open as source file', 'file'), ('Create project from session…', 'project'),
+                              ('Copy as runnable program', 'copy')]:
+            menu.add_command(label=label, command=lambda a=action: self.program(a))
         menu.add_command(label='Export Program…', command=lambda: self.save_copy(False))
         menu.add_command(label='Save Transcript…', command=lambda: self.save_copy(True))
         self.example_button = ttk.Menubutton(bar, text='Examples', width=-1)
@@ -283,6 +286,52 @@ class Interactive(ttk.Frame):
         self.device.configure(text=label)
         self.led.configure(text='●' if 'GP25 HIGH' in label else '○' if 'GP25 LOW' in label else '',
                            foreground=self.app.theme['accent'] if 'HIGH' in label else self.app.theme['muted'])
+
+    def program(self, action):
+        """Convert accepted code only. Neither conversion nor copying runs it."""
+        from pathlib import Path
+        from studio_settings import WORKSPACE_TARGETS, USB_TARGET
+        from studio_session import new_project, Session as Project
+        if self.busy or self.app.job:
+            self.write('Wait for the current command or program to finish.\n', True)
+            return
+        if not self.session or not self.session.journal.cells:
+            self.write('Submit code before creating a program.\n', True)
+            return
+        if self.session.paused or self.session.journal.draft or self.input.get('1.0', 'end-1c'):
+            self.write('Finish debugging and submit or clear pending input first.\n', True)
+            return
+        suffix = '.bas' if self.language.get() == 'BASIC' else '.c'
+        source = self.session.export()
+        target = self.target.get()
+        board, usb = WORKSPACE_TARGETS[target], target == USB_TARGET
+        app = self.app
+        try:
+            if action == 'copy':
+                self.clipboard_clear()
+                self.clipboard_append(source)
+                self.write('Program copied. Running it repeats the accepted submissions.\n')
+                return
+            if action == 'file':
+                if app.session and app.session.project:
+                    app.close_project()
+                    if app.session.project:
+                        return
+                app.new_file(suffix, program=source, target=(board, usb))
+            else:
+                folder = app.choose_project_folder(app.root, 'InteractiveExample')
+                if not folder or not app.confirm():
+                    return
+                path = new_project(Path(folder), board, 'Debug', [('main'+suffix, source.encode('utf-8'))])
+                if usb:
+                    Project(path).configure('Debug', board, usb=True)
+                app.load(path, confirmed=True)
+            app.show_output(app.views['Console'])
+            if usb:
+                app.status.set('Disconnect Interactive before using Run or Debug over USB.')
+        except (OSError, ValueError, tk.TclError) as exc:
+            messagebox.showerror('Interactive program', str(exc), parent=self)
+
 
     def save_copy(self, transcript):
         if self.busy:
