@@ -24,6 +24,7 @@ class BreakpointPanel(ttk.Frame):
             button.bind('<Enter>', lambda e, text=hint: self.detail.configure(text=text))
             button.bind('<Leave>', self.describe)
             self.actions[title] = button
+        self.undo = ttk.Button(bar, text='Undo clear', width=-1, command=app.undo_clear)
         self.detail = ttk.Label(self, anchor='w', justify='left', wraplength=360)
         # Bound wrapping independently of the table, even for deep paths.
         footer = ttk.Frame(self)
@@ -104,6 +105,10 @@ class BreakpointPanel(ttk.Frame):
 
     def refresh_actions(self):
         record = self.selected()
+        if self.app.can_undo_clear():
+            self.undo.pack(side='left', padx=1)
+        else:
+            self.undo.pack_forget()
         editable = not self.app.job or self.app.ready
         self.actions['Enable'].configure(text='Disable' if record and record[3] == 'enabled' else 'Enable')
         for name, enabled in (
@@ -233,6 +238,7 @@ class Inspector:
         action('Toggle breakpoint', app.breakpoints, '' if 'F9' in keys.values() else 'F9')
         action('Conditional breakpoint…', lambda: self.location('break'))
         action('Clear all breakpoints', lambda: app.breakpoints(True))
+        action('Undo clear breakpoints', app.undo_clear)
         debug.add_separator()
         watches = tk.Menu(debug, tearoff=False)
         debug.add_cascade(label='Watches', menu=watches)

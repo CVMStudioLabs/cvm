@@ -1109,6 +1109,11 @@ it through Studio. Reopening the project restores stops for unchanged files,
 including closed members. **View → Output → Breakpoints** lists stops.
 Select a row and use **Go to source** or double-click to open its file.
 **Enable** or **Disable** changes a live stop. **Remove** deletes one stop.
+After clearing, use **Undo clear** or **Debug → Undo clear breakpoints**
+before editing affected files, adding stops or changing sessions. It restores
+closed-file requests and disabled stops. Recreated live stops get fresh IDs
+and hit counts.
+
 **Remove all** clears saved and live stops while idle or paused. Hover
 over a button for a description below the table. **Clear all breakpoints** includes
 closed members.

@@ -135,6 +135,8 @@ def install(app, primary, mod):
                     enabled = app.ready and not app.halted_debug
                 elif item == 'Pause':
                     enabled = app.inspector.running
+                elif item == 'Undo clear breakpoints':
+                    enabled = app.can_undo_clear()
                 elif item in ('Toggle breakpoint', 'Clear all breakpoints'):
                     enabled = ((idle or app.ready) and has if item == 'Toggle breakpoint'
                                else (idle or app.ready) and (has or project))
