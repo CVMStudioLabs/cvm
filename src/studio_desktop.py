@@ -199,13 +199,28 @@ class Desktop(FileCommands):
             self.logs.add(view, text=name)
             self.views[name] = view
         self.views['Build'].bind('<Double-1>', self.next_error)
-        self.problems = ttk.Treeview(self.logs, columns=('line', 'message'), height=5)
-        self.problems.heading('#0', text='File')
-        self.problems.heading('line', text='Line:Col')
-        self.problems.column('line', width=88, stretch=False)
-        self.problems.heading('message', text='Diagnostic')
-        self.problems.bind('<Double-1>', self.problem)
-        self.problems.bind('<Return>', self.problem)
+        self.problems = ttk.Frame(self.logs)
+        details = ttk.Frame(self.problems)
+        details.pack(side='bottom', fill='x')
+        self.copy_issue = ttk.Button(details, text='Copy diagnostic', command=self.copy_problem,
+                                     state='disabled')
+        self.copy_issue.pack(side='right', padx=3)
+        self.problem_text = tk.Text(details, height=3, width=1, wrap='word', state='disabled',
+                                    font='TkDefaultFont', relief='flat')
+        scroll = ttk.Scrollbar(details, command=self.problem_text.yview)
+        scroll.pack(side='right', fill='y')
+        self.problem_text.configure(yscrollcommand=scroll.set)
+        self.problem_text.pack(fill='x', expand=True)
+        self.problem_tree = ttk.Treeview(self.problems, columns=('line', 'message'), height=3,
+                                         selectmode='browse')
+        self.problem_tree.pack(fill='both', expand=True)
+        self.problem_tree.bind('<<TreeviewSelect>>', self.describe_problem)
+        self.problem_tree.heading('#0', text='File')
+        self.problem_tree.heading('line', text='Line:Col')
+        self.problem_tree.column('line', width=88, stretch=False)
+        self.problem_tree.heading('message', text='Diagnostic')
+        self.problem_tree.bind('<Double-1>', self.problem)
+        self.problem_tree.bind('<Return>', self.problem)
         self.logs.add(self.problems, text='Problems')
         keys = self.prefs['keys']
         def dispatch(action):
@@ -1191,11 +1206,38 @@ class Desktop(FileCommands):
         return path.name
 
     def display_issues(self, issues, origin='Build'):
-        self.problems.delete(*self.problems.get_children())
-        self.problems.heading('message', text=origin + ' diagnostic')
+        self.problem_tree.delete(*self.problem_tree.get_children())
+        self.diagnostics = {}
+        self.problem_tree.heading('message', text=origin + ' diagnostic')
         for i, issue in enumerate(issues):
-            self.problems.insert('', 'end', str(i), text=self.diagnostic_name(issue.path),
+            self.diagnostics[str(i)] = f'{issue.path}:{issue.row}:{issue.col}: {issue.message}'
+            self.problem_tree.insert('', 'end', str(i), text=self.diagnostic_name(issue.path),
                                  values=('%d:%d' % (issue.row, issue.col), issue.message))
+
+        if self.diagnostics:
+            self.select_problem(0)
+        self.describe_problem()
+
+    def select_problem(self, index):
+        item = str(index)
+        if self.problem_tree.exists(item):
+            self.problem_tree.selection_set(item)
+            self.problem_tree.focus(item)
+            self.problem_tree.see(item)
+
+    def describe_problem(self, event=None):
+        selection = self.problem_tree.selection()
+        text = self.diagnostics.get(selection[0], '') if selection else ''
+        self.problem_text.configure(state='normal')
+        self.problem_text.delete('1.0', 'end')
+        self.problem_text.insert('1.0', text)
+        self.problem_text.yview_moveto(0)
+        self.problem_text.configure(state='disabled')
+        self.copy_issue.state(['!disabled' if text else 'disabled'])
+
+    def copy_problem(self):
+        self.root.clipboard_clear()
+        self.root.clipboard_append(self.problem_text.get('1.0', 'end-1c'))
 
     def reset(self):
         self.display_issues([])
@@ -1248,6 +1290,7 @@ class Desktop(FileCommands):
             if direction < 0 and self.session.issue == -1:
                 self.session.issue = 0
             self.session.issue = (self.session.issue + direction) % len(self.session.issues)
+            self.select_problem(self.session.issue)
             issue = self.session.issues[self.session.issue]
             path = issue.path
             if path.is_absolute():
@@ -1277,8 +1320,8 @@ class Desktop(FileCommands):
         self.explorer.tree.focus_set()
 
     def problem(self, event):
-        if self.session and self.problems.focus():
-            self.session.issue = int(self.problems.focus()) - 1
+        if self.session and self.problem_tree.focus():
+            self.session.issue = int(self.problem_tree.focus()) - 1
             self.next_error()
 
     def confirm_files(self):
