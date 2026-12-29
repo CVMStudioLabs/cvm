@@ -1904,6 +1904,12 @@ Change language or target between commands. If prompted, choose **No** to
 keep working or **Yes** to end the session and release its target. Switching
 keeps the transcript and unsent text but clears variables, functions,
 unfinished submissions and command history.
+
+Interactive highlights C and BASIC errors using the theme's error color.
+Single commands omit line numbers. Multiline errors count from the start
+of your input, and **:load** errors use the original file and line.
+See [Reading diagnostics](repl.md#reading-diagnostics) for examples.
+
 Closing Studio discards interactive state. See the [interactive guide](repl.md).
 
 Type **:debug** before a submission to step at the prompt. Use **:step**,

@@ -105,6 +105,36 @@ with main belongs in the normal editor. Exported source recreates effects
 when run. It does not snapshot RAM. The export tests compile and run both
 generated programs and compare their output with the interactive results.
 
+## Reading diagnostics
+
+Both the terminal and Studio report errors against the C or BASIC input
+you submitted. Single-line errors omit line numbers. For example, after
+`int x = 0;`, entering `print(x);` reports `Error: Unknown identifier 'print'`.
+Enter `x` to display the value or use `printf("%d\n", x);` in C.
+
+For a multiline submission, count from the first line of that submission,
+including blank lines. A caret marks the offending token when its column
+can be mapped reliably. For example, try this BASIC block.
+
+~~~basic
+IF 1 THEN
+    PRINT missing
+END IF
+~~~
+
+~~~text
+Error: undefined variable 'missing' on line 2
+    PRINT missing
+          ^^^^^^^
+~~~
+
+With `:load`, a location such as `example.bas:12:` means line 12 of the
+file, even inside a multiline routine. Fix the rejected submission before
+continuing. Previous submissions remain active, so reloading the entire
+file can repeat their effects. In the terminal, earlier program output
+goes to standard output and diagnostics go to standard error. Studio uses
+the editor theme's error background for the diagnostic and source excerpt.
+
 ## Simulated Pico 2
 
 Run `bin/cvmrepl --target sim`. In BASIC enter `GPIO_TOGGLE LED_GREEN`,
