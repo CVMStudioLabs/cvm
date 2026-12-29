@@ -12,3 +12,10 @@ The workstation owns source, objects and symbols. The target owns RAM and
 device state. Each new entry starts with a fresh stack. Older statements
 are never called to reconstruct state. Reset discards the session.
 The journal test separates pending, committed and independent input.
+
+## Token boundaries
+
+The shared ANSI C scanner helpers return source spans without advancing
+the caller on a failed match. The C scanner and preprocessor preserve
+original case and physical columns. The span regression checks underscores,
+digits and a keyword prefix beside an operator.

@@ -20,3 +20,8 @@ if case == 'journal':
         pass
     else:
         raise AssertionError('accepted unknown language')
+
+if case == 'span':
+    import subprocess
+    out = subprocess.check_output([tools/'cvmscan'], input=b'  int int2 = _ab3;\n')
+    assert out.splitlines()[:4] == [b'1:3 kw int', b'1:7 id int2', b'1:12 op =', b'1:14 id _ab3']
