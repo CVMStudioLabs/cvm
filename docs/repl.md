@@ -40,7 +40,7 @@ Use `cvmld --session ENTRY NEXT.cvr -g CELL.cvmd [PREVIOUS.cvr] CELL.cvo [archiv
 CVR1 retains all selected objects in order, including library members.
 Only the new input is compiled. The linker resolves the complete ordered
 image each time. Earlier data offsets and instruction indices remain stable.
-Section pruning is disabled. Commit the candidate only after validation.
+Optional --gc-sections prunes unused private helpers in new cells only. Commit the candidate only after validation.
 Tests check the second entry PC, retained symbols and growing data extent.
 
 ## BASIC prompt
@@ -104,3 +104,12 @@ Loading stops on the first error. Earlier effects remain. A full program
 with main belongs in the normal editor. Exported source recreates effects
 when run. It does not snapshot RAM. The export tests compile and run both
 generated programs and compare their output with the interactive results.
+
+## Simulated Pico 2
+
+Run `bin/cvmrepl --target sim`. In BASIC enter `GPIO_TOGGLE LED_GREEN`,
+then `DELAY_MS 250` and `:board`. Expect GP25 HIGH, 250 ms of virtual
+time and one output write. Toggle again for LOW. In C include
+`#include <hal/board.h>` and use `gpio_toggle(CVM_LED_GREEN);`.
+The simulator keeps its device state between cells. Reset starts fresh.
+Tests check repeated reads without additional writes in both languages.

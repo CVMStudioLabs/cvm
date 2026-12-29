@@ -24,7 +24,7 @@ struct Section {
   Section *next;
 };
 struct Input {
-  int extended, selected;
+  int extended, selected, fresh;
   Line *lines;
   Input *next;
 };
@@ -116,6 +116,7 @@ static void read_objects(char *path) {
       obj = alloc_zero(sizeof *obj);
       obj->extended = EQS(buf, "CVO2\n");
       obj->selected = !archive;
+      obj->fresh = !archive && !resident;
       *append_input = obj;
       append_input = &obj->next;
       end = &obj->lines;
@@ -135,6 +136,7 @@ static void read_objects(char *path) {
   index_sections(obj);
 }
 
+static char *entry_name = "main";
 static int activate(Input *from, const char *name) {
   Section *s, *candidate = NULL;
   if (EQS(name, "-"))
@@ -151,6 +153,10 @@ static int activate(Input *from, const char *name) {
   }
   if (!candidate || candidate->live)
     return 0;
+  if (collect && !EQS(entry_name, "main") && !candidate->owner->selected)
+    for (s = sections; s; s = s->next)
+      if (s->owner == candidate->owner)
+        s->live = 1;
   candidate->owner->selected = 1;
   candidate->live = 1;
   return 1;
@@ -158,10 +164,18 @@ static int activate(Input *from, const char *name) {
 
 /* Resolve transitive member dependencies until no further symbols are
    requested. Internal control-flow labels stay in their parent function. */
-static char *entry_name = "main";
+
 static void select_objects(void) {
   int changed;
   Input *obj;
+  if (collect && !EQS(entry_name, "main")) {
+    Section *root;
+    /* Preserve the resident prefix, exports and archive layouts.
+       Unused private helpers in the new unit may require absent HALs. */
+    for (root = sections; root; root = root->next)
+      if (root->owner->selected && (!root->owner->fresh || root->name[0] != '.'))
+        root->live = 1;
+  }
   activate(NULL, entry_name);
   do {
     Section *section;

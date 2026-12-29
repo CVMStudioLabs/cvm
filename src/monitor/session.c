@@ -125,6 +125,12 @@ static void drain(int raw) {
 const char *control(int n, char **v) {
   Word value = 0;
 #ifndef CVM_PICO2
+  if (n == 1 && IS("BOARD") && sim.profile) {
+    sprintf(response, "GP25 %s time=%lu ms writes=%lu",
+            sim.output & ((Word)1 << 25) ? "HIGH" : "LOW",
+            (unsigned long)sim.millis, (unsigned long)sim.writes);
+    return NULL;
+  }
   if (n == 2 && IS("CELL") && !active() && number(v[1], &value)) {
     const char *error;
     if (value != retained)

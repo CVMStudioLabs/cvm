@@ -101,7 +101,7 @@ class Session:
             names.setdefault(assignment[1].lower(), 'INTEGER')
         elif re.match(r'(?i)^(dim|global)\b', text):
             raise SessionError('Persistent BASIC variables require INTEGER')
-        elif not re.match(r"(?i)^(print|call|if|for|while|do|select|rem|input|delay_ms|gpio_toggle)\b|^'", text):
+        elif not re.match(r"(?i)^(print|call|if|for|while|do|select|rem|input|delay_ms|gpio_toggle|gpio_set|gpio_clear|i2c_write|uart_write)\b|^'", text):
             body = 'PRINT ' + text
         header = ''.join(f'GLOBAL {n}\n' for n, t in names.items() if t == 'INTEGER')
         source = self.path/(entry+'.bas')
@@ -128,7 +128,7 @@ class Session:
         unit.write_bytes(obj)
         candidate = self.path/(entry+'.cvr')
         libraries = [self.lib/('lib'+lib+'.cva') for lib in ('guest', 'fixed', 'm', 'peripherals')]
-        image = self.stage('cvmld', '--session', entry, candidate, '-g', self.path/(entry+'.cvmd'),
+        image = self.stage('cvmld', '--gc-sections', '--session', entry, candidate, '-g', self.path/(entry+'.cvmd'),
                            *self.previous, unit, *(p for p in libraries if p.exists()))
         if len(image) > 131072:
             raise SessionError('Session image full. Export and reset.')
@@ -187,10 +187,12 @@ class Session:
         arg = arg.strip()
         if verb == ':help':
             return (':history  :vars  :type NAME  :load FILE  :export FILE\n'
-                    ':cancel  :reset  :quit\n')
+                    ':board (simulator)  :cancel  :reset  :quit\n')
         if verb == ':reset':
             self.reset()
             return 'Session reset\n'
+        if verb == ':board' and self.journal.target == 'sim':
+            return self.peer.request('BOARD') + '\n'
         if verb == ':history':
             return ''.join(f'{i}  {s}\n' for i, s in enumerate(self.journal.cells, 1))
         if verb == ':vars':
@@ -242,13 +244,14 @@ class Session:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--language', '-l', choices=['basic', 'c'], default='basic')
+    parser.add_argument('--target', choices=['desktop', 'sim'], default='desktop')
     options = parser.parse_args()
     if sys.stdin.isatty():
         try:
             import readline  # Optional terminal editing and in-memory history.
         except ImportError:
             pass
-    session = Session(options.language)
+    session = Session(options.language, options.target)
     failed = False
     try:
         while True:
