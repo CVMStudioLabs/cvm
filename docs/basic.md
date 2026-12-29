@@ -42,7 +42,9 @@ PRINT "Celsius = "; (temperature - 32) * 5 / 9
 ## First embedded program
 
 Choose Project → New project and enter an unused name. Select Pico 2
-(Simulator), Debug, BASIC and Blink LED. Click Create. This exercise
+(Simulator), Debug, BASIC and Blink LED. Both C and BASIC offer Blink LED.
+Look for **BASIC** and **blink.bas** in the preview heading. If you see
+blink.c, change Language to BASIC before clicking Create. This exercise
 requires no board. If asked for a port, check the target.
 For visible flashes, check **Real-time delays (Run)** in the simulator
 panel before pressing F5. With the default fast clock the LED may already
