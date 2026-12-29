@@ -1107,7 +1107,8 @@ means the requested stop is inactive. Hover over the circle or open
 **Breakpoints** to see why. Double-click its row to visit the source.
 While paused, click the hollow marker again to remove it, or select its
 Breakpoints row and press Delete. Right-click offers **Remove breakpoint**.
-Removing an inactive request leaves execution paused. For blank lines choose an executable statement. For a shared header try
+Removing an inactive request leaves execution paused. If a new stop cannot be set while paused, a temporary tip and the Debugger
+log explain why. For blank lines choose an executable statement. For a shared header try
 a unique location in the calling file. The status bar keeps the paused line. Inspect the
 Breakpoints table for the ID, state, location and hit count. Select a row
 to read the wrapped source path and condition or inactivity reason below

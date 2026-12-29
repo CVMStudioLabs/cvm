@@ -303,7 +303,7 @@ class Inspector:
             line = editor.text.index('insert').split('.')[0]
             sites = self.app.job.sites.get((editor.buf.path, int(line)), {})
             if len(sites) != 1:
-                self.app.status.set('Choose an unambiguous executable line')
+                editor.explain_site(int(line), sites)
                 return
             pc = next(iter(sites.values()))
             target = 'break ' + pc if command == 'break' else 'until @' + pc
