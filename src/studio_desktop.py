@@ -1556,6 +1556,7 @@ class Desktop(FileCommands):
             elif key == 'at':
                 table = self.instruments.table
                 table.delete(*table.get_children())
+                self.inspector.points.remember_view()
                 self.inspector.clear()
                 self.active_points.clear()
                 if self.first_debug_stop:
@@ -1593,10 +1594,14 @@ class Desktop(FileCommands):
                 self.log('Build', self.job.session.build, True)
                 self.controls()
                 self.sync_points()
+                self.inspector.points.restore_view()
                 if value == 'halted' and self.exit_status is not None:
                     self.status.set('Program finished · exit code %d · Output in Console · Restart or Edit' % self.exit_status)
                 if self.pending:
                     self.send(self.pending.pop(0))
+                elif self.root.focus_get() == self.inspector.points.tree and self.inspector.points.winfo_viewable():
+                    # Leave keyboard navigation with the user across table refreshes.
+                    pass
                 elif self.step_focus and self.editors:
                     self.editors[self.tabs.index('current')].text.focus_set()
                 else:

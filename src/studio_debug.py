@@ -46,6 +46,20 @@ class BreakpointPanel(ttk.Frame):
         item = self.tree.insert('', 'end', values=(identifier, state, location, hits))
         self.rows[item] = (path, row, identifier, state, explanation)
 
+    def remember_view(self):
+        """Tree item IDs expire when the debugger replaces its snapshot."""
+        record = self.selected()
+        self.saved_view = (record[:3] if record else None, self.tree.yview()[0])
+
+    def restore_view(self):
+        key, offset = getattr(self, 'saved_view', (None, 0))
+        for item, record in self.rows.items():
+            if record[:3] == key:
+                self.tree.selection_set(item)
+                self.tree.focus(item)
+                break
+        self.tree.yview_moveto(offset)
+
     def clear(self):
         self.tree.delete(*self.tree.get_children())
         self.rows.clear()
