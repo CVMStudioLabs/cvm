@@ -11,6 +11,19 @@ class BreakpointPanel(ttk.Frame):
         super().__init__(parent)
         self.app = app
         self.rows = {}
+        bar = ttk.Frame(self)
+        bar.pack(fill='x')
+        self.actions = {}
+        for title, command, hint in (
+                ('Enable', self.toggle, 'Enable or disable the selected live stop (Space)'),
+                ('Remove', self.remove, 'Remove the selected stop (Delete)'),
+                ('Remove all', lambda: app.breakpoints(True), 'Clear all stops, including closed files'),
+                ('Go to source', self.visit, 'Open the selected source line (Enter)')):
+            button = ttk.Button(bar, text=title, command=command, width=-1, state='disabled')
+            button.pack(side='left', padx=1)
+            button.bind('<Enter>', lambda e, text=hint: self.detail.configure(text=text))
+            button.bind('<Leave>', self.describe)
+            self.actions[title] = button
         self.detail = ttk.Label(self, anchor='w', justify='left', wraplength=360)
         self.detail.pack(side='bottom', fill='x', padx=5)
         self.bind('<Configure>', lambda e: self.detail.configure(wraplength=max(80, e.width-12)))
@@ -45,6 +58,8 @@ class BreakpointPanel(ttk.Frame):
     def add(self, path, row, location, state, identifier='', hits='', explanation=''):
         item = self.tree.insert('', 'end', values=(identifier, state, location, hits))
         self.rows[item] = (path, row, identifier, state, explanation)
+        if len(self.rows) == 1:
+            self.refresh_actions()
 
     def remember_view(self):
         """Tree item IDs expire when the debugger replaces its snapshot."""
@@ -63,6 +78,7 @@ class BreakpointPanel(ttk.Frame):
     def clear(self):
         self.tree.delete(*self.tree.get_children())
         self.rows.clear()
+        self.refresh_actions()
         self.detail.configure(text='')
 
     def discard(self, path, row):
@@ -76,7 +92,19 @@ class BreakpointPanel(ttk.Frame):
         selection = self.tree.selection()
         return self.rows.get(selection[0]) if selection else None
 
+    def refresh_actions(self):
+        record = self.selected()
+        editable = not self.app.job or self.app.ready
+        self.actions['Enable'].configure(text='Disable' if record and record[3] == 'enabled' else 'Enable')
+        for name, enabled in (
+                ('Enable', self.app.ready and record and record[2]),
+                ('Remove', editable and record),
+                ('Remove all', editable and self.rows),
+                ('Go to source', record and record[0] and record[1])):
+            self.actions[name].state(['!disabled' if enabled else 'disabled'])
+
     def describe(self, event=None):
+        self.refresh_actions()
         record = self.selected()
         text = ''
         if record:
@@ -85,7 +113,7 @@ class BreakpointPanel(ttk.Frame):
             text = location + ('  ·  ' + explanation if explanation else '')
         self.detail.configure(text=text)
 
-    def visit(self, event):
+    def visit(self, event=None):
         record = self.selected()
         if record and record[0] and record[1]:
             self.app.locate(record[0], record[1], tag='cursorline')

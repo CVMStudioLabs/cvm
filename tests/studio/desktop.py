@@ -1138,7 +1138,9 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
         editor.hide_hint()
         assert len(points.rows) == len(tree.get_children()) == 5
         tree.selection_set(tree.get_children()[3])
-        points.remove()
+        root.update()
+        assert points.actions['Enable'].instate(['disabled'])
+        points.actions['Remove'].invoke()
         assert len(points.rows) == len(tree.get_children()) == 4
         assert app.status.get() == paused_status
         send.assert_not_called()
@@ -1148,6 +1150,17 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     assert app.session.active == 1
     command('disable 1')
     assert app.editors[1].states[2] == 'disabled'
+    tree.selection_set(tree.get_children()[0])
+    root.update()
+    assert points.actions['Enable']['text'] == 'Enable'
+    points.actions['Go to source'].invoke()
+    points.actions['Enable'].invoke()
+    wait(lambda: app.ready)
+    assert app.editors[1].states[2] == 'enabled'
+    points.actions['Remove all'].invoke()
+    wait(lambda: app.ready and not app.pending)
+    assert not app.active_points and not points.rows and not any(b.points for b in app.point_buffers())
+    assert points.actions['Remove all'].instate(['disabled'])
     app.stop()
     wait(lambda: not app.job)
     abandoned = base/'cancelled'

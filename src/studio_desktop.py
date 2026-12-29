@@ -604,6 +604,7 @@ class Desktop(FileCommands):
                 self.clock.set(state + ' · RAM only')
         self.menu_states(idle)
         self.list_points()
+        self.inspector.points.refresh_actions()
         for widget in (self.spin, self.apply):
             widget.configure(state='normal' if self.can_inject() and
                              {'tmp102', 'emc2101'}.intersection(self.session.plan.devices) else 'disabled')
@@ -687,7 +688,7 @@ class Desktop(FileCommands):
             self.inspector.points.discard(path, row)
 
     def breakpoints(self, clear=False):
-        if (self.job and (clear or not self.ready)) or (not clear and not self.editors):
+        if (self.job and not self.ready) or (not clear and not self.editors):
             return
         if clear:
             for buf in self.point_buffers():
@@ -695,8 +696,15 @@ class Desktop(FileCommands):
             self.list_points()
             for editor in self.editors:
                 editor.points.clear()
+                editor.reset_points()
                 editor.anchor_points()
                 editor.lines()
+            if self.job:
+                panel = self.inspector.points
+                self.pending.extend('delete ' + record[2] for record in panel.rows.values() if record[2])
+                panel.clear()
+                if self.pending:
+                    self.send(self.pending.pop(0))
         else:
             self.editors[self.tabs.index('current')].toggle(None)
 
