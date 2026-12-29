@@ -5,7 +5,10 @@ import re
 def pending(text):
     """Ignore braces and parentheses inside literals and block comments."""
     clean = re.sub(r'''"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|/\*.*?\*/''', '', text, flags=re.S)
-    return ('/*' in clean or clean.count('{') > clean.count('}') or
+    signature = re.fullmatch(
+        r'\s*(?:(?:const|static|unsigned|signed|short|long|int|char|double|float|void)\s+)+'
+        r'\**\s*[A-Za-z_]\w*\s*\([^;{}]*\)\s*', clean)
+    return (signature is not None or '/*' in clean or clean.count('{') > clean.count('}') or
             clean.count('(') > clean.count(')') or clean.endswith('\\'))
 
 

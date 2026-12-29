@@ -59,6 +59,23 @@ choose(1, 'Desktop VM')
 assert enter('DIM saved = 21')
 assert enter('PRINT saved*2').endswith('42')
 first = panel.session
+panel.input.insert('1.0', 'PRINT 98')
+panel.recall(-1)
+panel.recall(1)
+assert panel.input.get('1.0', 'end-1c') == 'PRINT 98'
+panel.input.insert('end', '\nPRINT 99')
+assert panel.navigate(-1) is None
+panel.recall(-1)
+panel.recall(1)
+assert panel.input.get('1.0', 'end-1c') == 'PRINT 98\nPRINT 99'
+panel.input.delete('1.0', 'end')
+enter('FUNCTION pending(n)')
+assert ':cancel' in panel.prompt.get()
+enter(':help')
+assert panel.session.journal.draft == ['FUNCTION pending(n)']
+enter(':cancel')
+assert not panel.session.journal.draft
+assert enter("PRINT saved*2").endswith("42")
 choose(0, 'BASIC')
 choose(0, 'C', False)
 choose(1, 'Pico 2 (Simulator)', False)

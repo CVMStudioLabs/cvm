@@ -227,3 +227,12 @@ to return. Cancelling the file chooser or failing to save also keeps Studio
 open. The file contains the language, accepted source, pending lines and
 unsent input. It excludes serial settings, VM memory and command output.
 Wait for an outstanding command to finish before closing.
+
+### Editing drafts
+
+Shift+Enter inserts a newline. In multiline text Up and Down move the cursor.
+Use Alt+Up and Alt+Down for history anywhere. Returning past the newest
+submission restores the text you were typing. A C function can start with
+`int twice(int n)` and put the opening brace on the next line. While Studio
+shows **Continue block**, use `:help` without adding it to your code or
+`:cancel` to abandon the block.
