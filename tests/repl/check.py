@@ -46,3 +46,15 @@ if case == 'link':
             assert struct.unpack_from('<II', data, 4) == (1+3*(i-1), 16+4*i)
             assert out.read_text().count('L cell') == i
             previous = [out]
+
+def script(language, source, *args):
+    import subprocess
+    return subprocess.run([sys.executable, tools/'cvmrepl', '-l', language, *args],
+                          input=source, text=True, capture_output=True, timeout=25)
+
+if case == 'basic':
+    result = script('basic', Path(__file__).with_name('counter.bas').read_text())
+    assert not result.returncode and result.stdout == '21\n42\n21\n', result
+if case == 'recovery':
+    result = script('basic', 'DIM n = 7\nPRINT )\nmissing(n)\nPRINT n\n')
+    assert result.returncode and 'undefined symbol' in result.stderr and result.stdout == '7\n', result

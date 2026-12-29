@@ -245,6 +245,7 @@ file(GLOB studio_modules CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/src/studio_*.p
 list(REMOVE_ITEM studio_modules "${PROJECT_SOURCE_DIR}/src/studio_build.py")
 list(APPEND studio_modules "${PROJECT_SOURCE_DIR}/src/cvmproject.py")
 add_custom_target(cvmlab ALL
+  COMMAND "${CMAKE_COMMAND}" -E copy "${PROJECT_SOURCE_DIR}/src/cvmrepl.py" "${bin_dir}/cvmrepl"
   COMMAND "${CMAKE_COMMAND}" -E copy "${PROJECT_SOURCE_DIR}/src/cvmctl.py" "${bin_dir}/cvmctl"
   COMMAND "${CMAKE_COMMAND}" -E copy "${PROJECT_SOURCE_DIR}/src/cvmpack.py" "${bin_dir}/cvmpack"
   COMMAND "${CMAKE_COMMAND}" -E copy "${PROJECT_SOURCE_DIR}/src/cvmlab.py" "${bin_dir}/cvmlab"
@@ -255,6 +256,7 @@ if(BUILD_TESTING)
   add_dependencies(test-binaries cvmlab)
 endif()
 install(PROGRAMS src/cvmpack.py DESTINATION bin RENAME cvmpack)
+install(PROGRAMS src/cvmrepl.py DESTINATION bin RENAME cvmrepl)
 install(PROGRAMS src/cvmctl.py DESTINATION bin RENAME cvmctl)
 install(PROGRAMS src/cvmlab.py DESTINATION bin RENAME cvmlab)
 install(FILES libraries/ssd1306/device.json DESTINATION share/cvm/libraries/ssd1306)

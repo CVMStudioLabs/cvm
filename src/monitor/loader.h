@@ -18,6 +18,7 @@ extern Sim sim;
 void reset_devices(void);
 int delay_pending(void);
 void cancel_upload(void);
+const char *load_cell(CvmState *state, Word prefix);
 const Slot *lookup_image(const char *name);
 extern Cvm vm;
 extern const CvmHost *host;

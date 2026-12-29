@@ -66,6 +66,19 @@ const Slot *lookup_image(const char *name) {
   return i < 0 ? NULL : &store.slots[i];
 }
 
+/** Validate a volatile submission without writing any application slot. */
+const char *load_cell(CvmState *state, Word prefix) {
+  const char *error;
+  if (!upload.length || used != upload.length)
+    return "incomplete upload";
+  if (expected != fingerprint(&upload))
+    return "checksum mismatch";
+  error = cvm_start_cell(state, &vm, upload.image, upload.length, host, prefix);
+  if (!error)
+    upload.length = 0;
+  return error;
+}
+
 static const char *commit(int ram) {
   CvmState state;
   const char *error;

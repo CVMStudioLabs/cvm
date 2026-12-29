@@ -180,7 +180,7 @@ class UsbPort:
 class Client:
     """Own one hosted or USB peer. Issue requests sequentially from one worker."""
 
-    def __init__(self, tools, flash, timeout=5, oled=0x3c, port=None):
+    def __init__(self, tools, flash, timeout=5, oled=0x3c, port=None, desktop=False):
         exe = Path(tools) / ("cvmmon.exe" if os.name == "nt" else "cvmmon")
         self.timeout = timeout
         self.serial = 0
@@ -203,7 +203,7 @@ class Client:
         self.replies = queue.Queue()
         self.process = subprocess.Popen(
             [str(exe.resolve()), "--protocol", "--recovery", "--flash", str(flash)] +
-            (["--ssd1306=0x3d"] if oled == 0x3d else []),
+            (["--desktop"] if desktop else []) + (["--ssd1306=0x3d"] if oled == 0x3d else []),
             stdin=subprocess.PIPE, stdout=subprocess.PIPE,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         threading.Thread(target=self._reader, daemon=True).start()
@@ -274,7 +274,7 @@ class Client:
             raise MonitorError(text)
         return text
 
-    def upload(self, file, name=None, ram=False, cancelled=None):
+    def upload(self, file, name=None, ram=False, cancelled=None, cell=None):
         if isinstance(file, bytes):
             data = file
         else:
@@ -291,7 +291,10 @@ class Client:
                 self.request("WRITE", offset, data[offset:offset+256].hex())
             if cancelled and cancelled.is_set():
                 raise InterruptedError()
-            self.request("STAGE" if ram else "COMMIT")
+            if cell is not None:
+                self.request("CELL", cell)
+            else:
+                self.request("STAGE" if ram else "COMMIT")
         except (MonitorError, InterruptedError):
             if not self.closed:
                 self.request("CANCEL")
