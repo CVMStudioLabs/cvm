@@ -92,3 +92,11 @@ if case.startswith('sim-'):
     assert 'GP25 LOW' in result.stdout
     if language == 'basic':
         assert result.stdout.count('time=250 ms writes=1') == 2 and '\n250\n' in result.stdout
+
+if case.startswith('debug-'):
+    lang = case[6:]
+    src = 'debug.c' if lang == 'c' else 'debug.bas'
+    result = script(lang, Path(__file__).with_name(src).read_text())
+    assert not result.returncode, result
+    assert 'Paused at 1:2' in result.stdout and 'n = 21' in result.stdout, result
+    assert result.stdout.endswith('42\n'), result

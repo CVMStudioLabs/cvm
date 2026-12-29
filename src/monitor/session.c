@@ -131,7 +131,15 @@ const char *control(int n, char **v) {
             (unsigned long)sim.millis, (unsigned long)sim.writes);
     return NULL;
   }
-  if (n == 2 && IS("CELL") && !active() && number(v[1], &value)) {
+  if (n == 2 && IS("LOCAL") && paused && retained && !state.entering &&
+      number(v[1], &value) && value >= 4 && value <= state.sp - retained) {
+    unsigned char *p = vm.memory + state.sp - value;
+    Word w = p[0] | ((Word)p[1] << 8) | ((Word)p[2] << 16) | ((Word)p[3] << 24);
+    sprintf(response, "%lu", (unsigned long)w);
+    return NULL;
+  }
+  if (n == 3 && IS("CELL") && !active() && number(v[1], &value) &&
+      (!strcmp(v[2], "RUN") || !strcmp(v[2], "DEBUG"))) {
     const char *error;
     if (value != retained)
       return "session mismatch";
@@ -144,8 +152,9 @@ const char *control(int n, char **v) {
     vm.context = NULL;
     selected[0] = 0;
     out_count = dropped = breakpoint = 0;
-    running = 1;
-    reason = "running";
+    paused = !strcmp(v[2], "DEBUG");
+    running = !paused;
+    reason = paused ? "paused" : "running";
     return NULL;
   }
 #endif

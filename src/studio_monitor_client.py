@@ -274,7 +274,7 @@ class Client:
             raise MonitorError(text)
         return text
 
-    def upload(self, file, name=None, ram=False, cancelled=None, cell=None):
+    def upload(self, file, name=None, ram=False, cancelled=None, cell=None, pause=False):
         if isinstance(file, bytes):
             data = file
         else:
@@ -292,7 +292,7 @@ class Client:
             if cancelled and cancelled.is_set():
                 raise InterruptedError()
             if cell is not None:
-                self.request("CELL", cell)
+                self.request("CELL", cell, "DEBUG" if pause else "RUN")
             else:
                 self.request("STAGE" if ram else "COMMIT")
         except (MonitorError, InterruptedError):

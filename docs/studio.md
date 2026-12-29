@@ -1898,3 +1898,7 @@ line, or Up and Down to recall input. Try PRINT 6*7 in BASIC. The answer
 appears above the prompt. Use :help for commands or :export followed by
 a new file path to keep the work. Reset before changing language or target.
 Closing Studio discards interactive state. See the [interactive guide](repl.md).
+
+Type **:debug** before a submission to step at the prompt. Use **:step**,
+**:next**, **:locals**, **:where** and **:continue** there. For example,
+**:break 1:2** targets line two of the first accepted submission.

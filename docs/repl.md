@@ -120,3 +120,27 @@ Choose Interactive on Welcome or use View → Output → Interactive.
 Studio runs compilation and monitor requests on a worker thread.
 The Tk regression submits BASIC, recalls history, changes to simulated
 C after reset and checks that the editor remains untouched.
+
+## Source debugging at the prompt
+
+Start a fresh BASIC prompt. Define the following three-line function.
+
+~~~basic
+FUNCTION twice(n)
+RETURN n*2
+END FUNCTION
+~~~
+
+Enter `:break 1:2` to stop on line 2 of submission 1, then enter
+`twice(21)`. The prompt shows the original statement. Enter `:locals`
+to see n = 21, then `:continue` for 42. Use `:history` for submission
+numbers. One breakpoint is retained until replaced or cleared with `:break`.
+
+In either language use `:debug` before the next input to stop at entry.
+Use `:step` to step into calls, `:next` to step over, `:where` to repeat
+the current location and `:continue` to resume. These commands also work
+in Studio's Interactive tab. They operate on the prompt's VM independently
+of project toolbar actions. Local inspection covers live 32-bit integer
+slots after the function prologue. Stepping stops after 4096 instructions
+or three seconds, possibly inside generated code. The automated tests
+check a call across cells, source position, argument and final output.

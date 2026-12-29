@@ -544,7 +544,7 @@ if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux" AND NOT CMAKE_CROSSCOMPILING)
 endif()
 
 if(NOT CMAKE_CROSSCOMPILING)
-  foreach(case journal span tokens link basic recovery c duplicate export-basic export-c history sim-c sim-basic)
+  foreach(case journal span tokens link basic recovery c duplicate export-basic export-c history sim-c sim-basic debug-basic debug-c)
     cvm_optional_test(python repl.${case} 45 "vm;repl"
       "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/repl/check.py" "${bin_dir}" ${case})
   endforeach()
