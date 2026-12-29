@@ -32,6 +32,7 @@ static int write_byte(int c, void *ctx) {
   output[out_count++] = (unsigned char)c;
   return c;
 }
+int cell_session(void) { return retained != 0; }
 int active(void) { return paused || running; }
 void session_reset(void) {
   running = paused = 0;
@@ -50,6 +51,7 @@ const char *start_guest(const char *name) {
   const char *error;
   if (!slot)
     return "unknown application";
+  retained = 0;
   reset_devices();
   vm.input = read_byte;
   vm.output = write_byte;
@@ -63,7 +65,6 @@ const char *start_guest(const char *name) {
     session_reset();
     return error;
   }
-  retained = 0;
   breakpoint = 0;
   strcpy(selected, slot->name);
   running = 1;
@@ -131,8 +132,10 @@ const char *control(int n, char **v) {
             (unsigned long)sim.millis, (unsigned long)sim.writes);
     return NULL;
   }
+#endif
   if (n == 2 && IS("LOCAL") && paused && retained && !state.entering &&
-      number(v[1], &value) && value >= 4 && value <= state.sp - retained) {
+      number(v[1], &value) && value >= 4 && state.sp >= retained &&
+      value <= state.sp - retained) {
     unsigned char *p = vm.memory + state.sp - value;
     Word w = p[0] | ((Word)p[1] << 8) | ((Word)p[2] << 16) | ((Word)p[3] << 24);
     sprintf(response, "%lu", (unsigned long)w);
@@ -151,13 +154,13 @@ const char *control(int n, char **v) {
     vm.output = write_byte;
     vm.context = NULL;
     selected[0] = 0;
-    out_count = dropped = breakpoint = 0;
+    out_count = 0;
+    dropped = breakpoint = 0;
     paused = !strcmp(v[2], "DEBUG");
     running = !paused;
     reason = paused ? "paused" : "running";
     return NULL;
   }
-#endif
   if (n == 2 && IS("DEBUG") && !active()) {
     const char *error = start_guest(v[1]);
     if (error)
@@ -204,6 +207,7 @@ const char *control(int n, char **v) {
   } else if (n == 1 && IS("STOP") && active()) {
     paused = running = 0;
     in_count = 0;
+    retained = 0;
     reason = "stopped";
     reset_devices();
   } else if (n == 1 && IS("PAUSE") && running) {

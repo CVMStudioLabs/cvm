@@ -4,10 +4,10 @@
 /* Some libc headers implement strcpy and sprintf as fortified macros. */
 #ifdef CVM_PICO2
 #define EXTRA_COMMANDS "STAGE "
-#define INFO_FORMAT "CVM %s pico2 Cortex-M33 CVM1 CVM2 MON1 DBG1 max_image=%lu"
+#define INFO_FORMAT "CVM %s pico2 Cortex-M33 CVM1 CVM2 MON1 DBG1 CELL1 max_image=%lu"
 #else
 #define EXTRA_COMMANDS "LOAD XMODEM QUIT "
-#define INFO_FORMAT "CVM %s hosted CVM1 CVM2 MON1 sim-pico2 max_image=%lu"
+#define INFO_FORMAT "CVM %s hosted CVM1 CVM2 MON1 sim-pico2 CELL1 max_image=%lu"
 #endif
 
 /** Format only fixed messages, checked names and machine words. */
@@ -19,7 +19,7 @@ const char *request(int n, char **v) {
                      "VERIFY BEGIN WRITE "
                      "COMMIT CANCEL DIR DELETE AUTORUN RUN STATUS STOP PAUSE "
                      "CONTINUE RESET RESTART REBOOT INPUT READ CONSOLE DEBUG "
-                     "BREAK STEP REGS");
+                     "BREAK STEP REGS CELL LOCAL");
   else if (n == 1 && IS("INFO"))
     sprintf(response, INFO_FORMAT, CVM_VERSION, (unsigned long)LIMIT);
   else if (n == 1 && IS("MEM"))
@@ -47,6 +47,8 @@ const char *request(int n, char **v) {
              IS("STAGE") || IS("WRITE") || IS("COMMIT") || IS("CANCEL")) {
     if (active())
       return "stop guest first";
+    if (cell_session() && !IS("BEGIN") && !IS("WRITE") && !IS("CANCEL"))
+      return "RESET interactive session first";
     return transfer(n, v);
   } else
     return control(n, v);

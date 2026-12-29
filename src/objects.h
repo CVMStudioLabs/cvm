@@ -153,10 +153,6 @@ static int activate(Input *from, const char *name) {
   }
   if (!candidate || candidate->live)
     return 0;
-  if (collect && !EQS(entry_name, "main") && !candidate->owner->selected)
-    for (s = sections; s; s = s->next)
-      if (s->owner == candidate->owner)
-        s->live = 1;
   candidate->owner->selected = 1;
   candidate->live = 1;
   return 1;
@@ -170,7 +166,7 @@ static void select_objects(void) {
   Input *obj;
   if (collect && !EQS(entry_name, "main")) {
     Section *root;
-    /* Preserve the resident prefix, exports and archive layouts.
+    /* Preserve the resident prefix and new exports.
        Unused private helpers in the new unit may require absent HALs. */
     for (root = sections; root; root = root->next)
       if (root->owner->selected && (!root->owner->fresh || root->name[0] != '.'))

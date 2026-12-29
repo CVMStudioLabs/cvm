@@ -1902,3 +1902,7 @@ Closing Studio discards interactive state. See the [interactive guide](repl.md).
 Type **:debug** before a submission to step at the prompt. Use **:step**,
 **:next**, **:locals**, **:where** and **:continue** there. For example,
 **:break 1:2** targets line two of the first accepted submission.
+
+**Pico 2 (Hardware)** in Interactive requires CELL1 firmware. Stop other
+board programs first. Reset Interactive before using project Run or Debug
+on that USB port. See [the RAM session walkthrough](repl.md).

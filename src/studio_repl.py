@@ -1,5 +1,17 @@
 """Incremental Studio sessions. A cell is one independently compiled input."""
 from dataclasses import dataclass, field
+import argparse
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+import time
+
+from studio_monitor_client import Client, MonitorError
+from studio_sdk import locate
+import studio_repl_c
+from studio_repl_debug import CellDebug
 
 
 class SessionError(Exception):
@@ -30,19 +42,6 @@ class Journal:
         self.cells.append(text)
 
 
-import argparse
-from pathlib import Path
-import re
-import subprocess
-import sys
-import tempfile
-import time
-
-from studio_monitor_client import Client, MonitorError
-from studio_sdk import locate
-import studio_repl_c
-
-
 def basic_pending(text):
     depth = 0
     for line in text.splitlines():
@@ -54,27 +53,44 @@ def basic_pending(text):
     return depth > 0
 
 
-from studio_repl_debug import CellDebug
-
-
 class Session(CellDebug):
     """Compile one new unit per submission. Never execute the journal."""
 
-    def __init__(self, language='basic', target='desktop'):
+    def __init__(self, language='basic', target='desktop', port=None):
         super().__init__()
         self.journal = Journal(language, target)
+        if (target == 'usb') != bool(port):
+            raise SessionError('USB requires an explicit serial port')
+        self.port = port
         root, self.sdk = locate()
         self.tools, self.lib = root/'bin', root/'lib'
         self.temp = tempfile.TemporaryDirectory(prefix='cvm-repl-')
         self.path = Path(self.temp.name)
-        self.peer = Client(self.tools, self.path/'volatile', desktop=target == 'desktop')
+        self.peer = Client(self.tools, self.path/'volatile', desktop=target == 'desktop', port=port)
+        if port:
+            try:
+                if 'CELL1' not in self.peer.request('INFO').split():
+                    raise SessionError('Update the Pico 2 monitor UF2 for CELL1 interactive sessions')
+                if self.peer.request('STATUS').split()[0] in ('running', 'paused', 'breakpoint'):
+                    raise SessionError('Stop the active Pico 2 program before connecting')
+                self.peer.request('RESET')
+            except Exception:
+                self.peer.close()
+                self.temp.cleanup()
+                raise
         self.prefix = 0
+        self.layout = (b"", b"", b"")
         self.names = {}
         self.units = []
         self.previous = []
         self.broken = False
 
     def close(self):
+        if self.port and not self.peer.closed:
+            try:
+                self.peer.request('RESET')
+            except MonitorError:
+                pass
         self.peer.close()
         self.temp.cleanup()
 
@@ -139,6 +155,14 @@ class Session(CellDebug):
                            *self.previous, unit, *(p for p in libraries if p.exists()))
         if len(image) > 131072:
             raise SessionError('Session image full. Export and reset.')
+        # Validate each append against immutable initial bytes, instructions
+        # and wide operands before sending anything to a live device.
+        prefix = int.from_bytes(image[8:12], 'little')
+        code = 16 + prefix
+        wide = code + 4 * int.from_bytes(image[12:16], 'little')
+        layout = (image[16:code], image[code:wide], image[wide:-4])
+        if not all(new.startswith(old) for new, old in zip(layout, self.layout)):
+            raise SessionError('Link changed the committed layout. Export and reset.')
         try:
             debug = self.pause_next or self.break_at is not None
             self.peer.upload(image, ram=True, cell=self.prefix, pause=debug)
@@ -149,10 +173,10 @@ class Session(CellDebug):
             self.units.append(self.pending_unit)
         self.names = names
         self.journal.commit(text)
-        self.prefix = int.from_bytes(image[8:12], 'little')
-        if self.previous:
-            self.previous[0].unlink()
-        self.previous = [candidate]
+        self.prefix, self.layout = prefix, layout
+        old, self.previous = self.previous, [candidate]
+        if old:
+            old[0].unlink(missing_ok=True)
         source, start = self.origin
         self.origins[source] = (len(self.journal.cells), start, len(text.splitlines()))
         self.symbols(self.path/(entry+'.cvmd'))
@@ -252,7 +276,7 @@ class Session(CellDebug):
     def reset(self):
         language, target = self.journal.language, self.journal.target
         self.close()
-        self.__init__(language, target)
+        self.__init__(language, target, self.port)
 
     def line(self, line):
         if line.strip() == ':cancel':
@@ -268,14 +292,19 @@ class Session(CellDebug):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--language', '-l', choices=['basic', 'c'], default='basic')
-    parser.add_argument('--target', choices=['desktop', 'sim'], default='desktop')
+    targets = parser.add_mutually_exclusive_group()
+    targets.add_argument('--target', choices=['desktop', 'sim'], default='desktop')
+    targets.add_argument('--port', help='Use the physical Pico 2 over USB, RAM only')
     options = parser.parse_args()
     if sys.stdin.isatty():
         try:
             import readline  # Optional terminal editing and in-memory history.
         except ImportError:
             pass
-    session = Session(options.language, options.target)
+    try:
+        session = Session(options.language, 'usb' if options.port else options.target, options.port)
+    except (SessionError, OSError, MonitorError) as exc:
+        parser.error(str(exc))
     failed = False
     try:
         while True:
@@ -285,6 +314,9 @@ def main():
                 if line.strip() == ':quit':
                     break
                 print(session.line(line), end='', flush=True)
+            except KeyboardInterrupt:
+                print('Session closed', file=sys.stderr)
+                return 130
             except EOFError:
                 if session.journal.draft:
                     print('Incomplete input', file=sys.stderr)

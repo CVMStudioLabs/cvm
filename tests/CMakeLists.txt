@@ -509,7 +509,7 @@ if(UNIX AND NOT CMAKE_CROSSCOMPILING)
     target_compile_definitions(pico_peer PRIVATE CVM_PICO2)
     target_link_libraries(pico_peer PRIVATE cvm_monitor cvm_core cvm_hal)
   endif()
-  foreach(scenario blink thermometer oled_check missing debug reconnect reject source old)
+  foreach(scenario blink thermometer oled_check missing debug reconnect reject source old cells)
     cvm_optional_test(python monitor.usb.${scenario} 20 monitor
       "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/monitor/usb.py" $<TARGET_FILE:pico_peer> "${bin_dir}" ${scenario})
   endforeach()

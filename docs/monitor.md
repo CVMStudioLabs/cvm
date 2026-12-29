@@ -192,3 +192,20 @@ to the same client as cvmctl. Compilation uses the normal Studio build job.
 Only a successful fresh build triggers upload. Closing the window disconnects
 the peer. The desktop simulator, DBG1 and hosted monitor use independent
 sessions. No physical device is probed or programmed.
+
+## CELL1 volatile execution
+
+With an idle CELL1 monitor, RESET once, then BEGIN and WRITE a complete
+checksummed image. Instead of COMMIT, issue **CELL prefix RUN** or
+**CELL prefix DEBUG**. The decimal prefix must be zero initially and
+then match the previous initial data size. The client checks that the
+old data, instructions and wide operands form unchanged prefixes.
+The target verifies the image before initializing only appended data.
+A failed admission leaves committed RAM intact. CANCEL the failed upload.
+No active guest may be replaced. RESET before ordinary transfers.
+
+DEBUG starts paused. Use STEP, BREAK, CONTINUE, STATUS and READ.
+LOCAL offset reads one little-endian word at the given positive byte
+distance below SP in the paused interactive stack. REGS provides depth
+and PC. On USB use sequenced MON1 requests so a duplicate acknowledgement
+does not execute a second entry. No new flash layout or guest opcode is used.

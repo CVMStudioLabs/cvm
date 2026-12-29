@@ -593,3 +593,11 @@ compiles as C90. The SDK owns startup, USB and interrupt handlers.
   orientation, sensor absence, Stop latency, reconnect and power-cycle
   results during physical qualification. Real flash interruptions and
   native stack headroom remain unmeasured.
+
+## Interactive RAM sessions
+
+A monitor advertising **CELL1** supports the [interactive guide](repl.md).
+Use the matching UF2 built from this revision. Sessions own the USB port
+until reset or exit and never install a startup program. Console output
+supports integer PRINT and printf. The stream adapter provides console
+output and flush only. It cannot open files on the workstation.
