@@ -505,6 +505,9 @@ for turn in range(2):
         command('continue')
         assert tree.set(tree.get_children()[0], 'hits') == str(hit)
         assert list(app.hit_totals.values()) == [4 * turn + hit]
+        assert f'Hits {hit} · blink.bas, line 7' in app.status.get(), app.status.get()
+        app.logs.select(output)
+        root.update()
     command('continue')
     assert output.get('1.0', 'end').strip() == blink_output
 app.stop()

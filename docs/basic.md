@@ -53,7 +53,9 @@ and LED off. The delay setting only affects Run.
 
 Set a breakpoint on DELAY_MS,
 start debugging and continue. The first two stops show edge equal to 1
-and 2. Continue to see 3 (on), 4 (off) and then exit. Choose Edit.
+and 2. With Console open, check Hits in the status bar alongside the
+source line. Continue to see 3 (on), 4 (off) and then exit. Restart
+resets the displayed count for another pass. Choose Edit.
 In blink.bas change DELAY_MS 250 to DELAY_MS 500. Save and run with
 real-time delays enabled. The same two flashes now take about two seconds.
 

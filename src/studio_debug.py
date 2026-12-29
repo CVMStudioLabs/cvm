@@ -257,6 +257,10 @@ class Inspector:
         title = state.capitalize()
         if state == 'paused' and self.break_id:
             title += ' at breakpoint ' + self.break_id
+            for identity, total in app.hit_totals.items():
+                if identity[0] == '#' + self.break_id:
+                    title += ' · Hits ' + str(total - app.hit_offsets.get(identity, 0))
+                    break
         self.break_id = None
         location = 'PC ' + str(app.pc)
         snippet = ''
