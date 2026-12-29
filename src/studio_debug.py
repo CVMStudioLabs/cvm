@@ -4,6 +4,93 @@ import tkinter as tk
 from tkinter import simpledialog, ttk
 
 
+class BreakpointPanel(ttk.Frame):
+    """Keep the source identity separate from text shown in the table."""
+
+    def __init__(self, parent, app):
+        super().__init__(parent)
+        self.app = app
+        self.rows = {}
+        self.detail = ttk.Label(self, anchor='w', justify='left', wraplength=360)
+        self.detail.pack(side='bottom', fill='x', padx=5)
+        self.bind('<Configure>', lambda e: self.detail.configure(wraplength=max(80, e.width-12)))
+        self.tree = tree = ttk.Treeview(self, columns=('id', 'state', 'location', 'hits'),
+                                      show='headings', height=4, selectmode='browse')
+        for field, title, width in [('id', 'ID', 46), ('state', 'State', 90),
+                                    ('location', 'Location', 155), ('hits', 'Hits', 54)]:
+            tree.heading(field, text=title)
+            tree.column(field, width=width, minwidth=36, stretch=field == 'location')
+        bar = ttk.Scrollbar(self, command=tree.yview)
+        bar.pack(side='right', fill='y')
+        tree.configure(yscrollcommand=bar.set)
+        tree.pack(fill='both', expand=True)
+        tree.bind('<<TreeviewSelect>>', self.describe)
+        tree.bind('<space>', self.toggle)
+        tree.bind('<Delete>', self.remove)
+        tree.bind('<Return>', self.visit)
+        tree.bind('<Double-1>', self.visit)
+        self.menu = tk.Menu(tree, tearoff=False)
+        self.menu.add_command(label='Remove breakpoint', command=self.remove)
+        tree.bind('<Button-3>', self.popup)
+        if tree.tk.call('tk', 'windowingsystem') == 'aqua':
+            tree.bind('<Control-Button-1>', self.popup)
+
+    def popup(self, event):
+        item = self.tree.identify_row(event.y)
+        if item:
+            self.tree.selection_set(item)
+            self.menu.tk_popup(event.x_root, event.y_root)
+        return 'break'
+
+    def add(self, path, row, location, state, identifier='', hits='', explanation=''):
+        item = self.tree.insert('', 'end', values=(identifier, state, location, hits))
+        self.rows[item] = (path, row, identifier, state, explanation)
+
+    def clear(self):
+        self.tree.delete(*self.tree.get_children())
+        self.rows.clear()
+        self.detail.configure(text='')
+
+    def discard(self, path, row):
+        for item, record in list(self.rows.items()):
+            if record[:2] == (path, row) and not record[2]:
+                self.tree.delete(item)
+                del self.rows[item]
+        self.describe()
+
+    def selected(self):
+        selection = self.tree.selection()
+        return self.rows.get(selection[0]) if selection else None
+
+    def describe(self, event=None):
+        record = self.selected()
+        text = ''
+        if record:
+            path, row, _, state, explanation = record
+            location = f'{path}:{row}' if path else state
+            text = location + ('  ·  ' + explanation if explanation else '')
+        self.detail.configure(text=text)
+
+    def visit(self, event):
+        record = self.selected()
+        if record and record[0] and record[1]:
+            self.app.locate(record[0], record[1], tag='cursorline')
+        return 'break'
+
+    def remove(self, event=None):
+        record = self.selected()
+        if record:
+            self.app.remove_point(*record[:3])
+        return 'break'
+
+    def toggle(self, event=None):
+        record = self.selected()
+        if self.app.ready and record and record[2]:
+            command = 'disable' if record[3] == 'enabled' else 'enable'
+            self.app.send(command + ' ' + record[2].lstrip('#'))
+        return 'break'
+
+
 class Inspector:
     def __init__(self, app, menu):
         self.app = app
@@ -13,27 +100,14 @@ class Inspector:
         self.stop_site = self.last_stop = None
         self.boxes = {}
         for key, title in [('frame', 'Stack'), ('point', 'Breakpoints'), ('probe', 'Watches')]:
+            if key == 'point':
+                self.points = BreakpointPanel(app.logs, app)
+                app.logs.add(self.points, text=title)
+                continue
             box = tk.Listbox(app.logs, font=app.mono, bg=app.theme['panel'],
                              fg=app.theme['text'], height=5, exportselection=False)
             app.logs.add(box, text=title)
             self.boxes[key] = box
-        points = self.boxes['point']
-        points.bind('<space>', self.toggle_enabled)
-        points.bind('<Delete>', self.remove_selected)
-        point_menu = tk.Menu(points, tearoff=False)
-        point_menu.add_command(label='Remove breakpoint', command=self.remove_selected)
-
-        def popup(event):
-            if points.size():
-                index = points.nearest(event.y)
-                points.selection_clear(0, 'end')
-                points.selection_set(index)
-                point_menu.tk_popup(event.x_root, event.y_root)
-            return 'break'
-
-        points.bind('<Button-3>', popup)
-        if points.tk.call('tk', 'windowingsystem') == 'aqua':
-            points.bind('<Control-Button-1>', popup)
         self.boxes['frame'].bind('<Double-1>', self.frame)
         app.values.bind('<Double-1>', self.assign)
         app.values.bind('<Return>', self.assign)
@@ -132,28 +206,9 @@ class Inspector:
         self.app.start('debug', usb=True)
 
     def clear(self):
+        self.points.clear()
         for box in self.boxes.values():
             box.delete(0, 'end')
-
-    def remove_selected(self, event=None):
-        points = self.boxes['point']
-        selection = points.curselection()
-        if selection and selection[0] < len(self.app.point_locations):
-            index = selection[0]
-            label = points.get(index)
-            identifier = label.split()[0] if self.app.job and label.startswith('#') else None
-            self.app.remove_point(*self.app.point_locations[index], identifier)
-        return 'break'
-
-    def toggle_enabled(self, event):
-        selection = event.widget.curselection()
-        if self.app.ready and selection:
-            identifier, state = event.widget.get(selection[0]).split()[:2]
-            if state not in ('enabled', 'disabled'):
-                return 'break'
-            command = 'disable' if state == 'enabled' else 'enable'
-            self.app.send(command + ' ' + identifier.lstrip('#'))
-        return 'break'
 
     def frame(self, event):
         selection = event.widget.curselection()

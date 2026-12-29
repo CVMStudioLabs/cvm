@@ -434,12 +434,14 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     converter.text.mark_set('insert', '10.0')
     app.menus['Debug'].invoke('Toggle breakpoint')
     wait(lambda: app.ready)
-    assert 'convert.c:10' in app.inspector.boxes['point'].get(0)
+    points = app.inspector.points
+    box = points.tree
+    assert box.set(box.get_children()[0], 'location') == 'convert.c:10'
+    assert box.set(box.get_children()[0], 'hits') == '0'
     from types import SimpleNamespace
-    box = app.inspector.boxes['point']
     for expected in ('disabled', 'enabled'):
-        box.selection_set(0)
-        app.inspector.toggle_enabled(SimpleNamespace(widget=box))
+        box.selection_set(box.get_children()[0])
+        points.toggle()
         wait(lambda: app.ready)
         assert converter.states[10] == expected
     app.buttons['Continue'].invoke()
@@ -630,7 +632,7 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     app.load(base/'maze/project.json')
     root.update()
     assert module not in [e.buf.path.name for e in app.editors]
-    assert any(module in item for item in app.inspector.boxes['point'].get(0, 'end'))
+    assert any(module == item[0].name for item in app.inspector.points.rows.values())
     app.start('debug')
     wait(lambda: app.ready and not app.pending)
     command('c')
@@ -710,7 +712,7 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     assert 'sample' in app.inspector.boxes['probe'].get(0)
     command('unobserve')
     boxes = app.inspector.boxes
-    assert boxes['frame'].size() and boxes['point'].size()
+    assert boxes['frame'].size() and app.inspector.points.rows
     with patch('studio_debug.simpledialog.askstring', return_value='sample + 1556480'), \
          patch('studio_debug.simpledialog.askinteger', return_value=16):
         app.inspector.fixed_watch()
@@ -1098,13 +1100,15 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
         assert editor.points == {2, 4}
     app.start('debug')
     wait(lambda: app.ready and not app.pending)
-    points = app.inspector.boxes['point']
-    assert points.size() == len(app.point_locations) == 6
-    assert all('No executable code' in label for label in points.get(3, 'end'))
+    points = app.inspector.points
+    tree = points.tree
+    assert len(points.rows) == len(tree.get_children()) == 6
+    tree.selection_set(tree.get_children()[3])
+    root.update()
+    assert 'No executable code on this line' in points.detail['text']
     assert app.status.get().startswith('Paused'), app.status.get()
-    points.selection_set(3)
     with patch.object(app, 'send') as send:
-        app.inspector.toggle_enabled(type('Event', (), {'widget': points})())
+        points.toggle()
         send.assert_not_called()
     assert all(e.states == {2:'enabled', 4:'rejected'} for e in app.editors[1:])
     app.tabs.select(app.editors[1].frame)
@@ -1119,11 +1123,10 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     with patch.object(app, 'send') as send:
         editor.gutter.event_generate('<Button-1>', x=9, y=y)
         assert editor.points == {2} and not editor.inactive
-        assert points.size() == len(app.point_locations) == 5
-        points.selection_clear(0, 'end')
-        points.selection_set(3)
-        app.inspector.remove_selected()
-        assert points.size() == len(app.point_locations) == 4
+        assert len(points.rows) == len(tree.get_children()) == 5
+        tree.selection_set(tree.get_children()[3])
+        points.remove()
+        assert len(points.rows) == len(tree.get_children()) == 4
         assert app.status.get() == paused_status
         send.assert_not_called()
     editor.text.mark_set('insert', '2.0')

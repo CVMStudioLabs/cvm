@@ -365,9 +365,6 @@ class Desktop(FileCommands):
         from studio_settings import share_configuration
         command(project, 'Save shared project configuration…', lambda: share_configuration(self))
         self.inspector = Inspector(self, menu)
-        self.point_locations = []
-        for event in ('<Double-1>', '<Return>'):
-            self.inspector.boxes['point'].bind(event, self.visit_point)
         self.panes = Layout(self)
         self.visibility = {}
         for label, widget in [('Toolbar', tools), ('Status bar', bottom),
@@ -429,7 +426,7 @@ class Desktop(FileCommands):
                 self.logs.hide(page)
 
     def show_output(self, page):
-        if str(page) == str(self.inspector.boxes['point']):
+        if str(page) == str(self.inspector.points):
             self.list_points()
         self.logs.add(page)
         if not self.visible(self.lower):
@@ -663,13 +660,10 @@ class Desktop(FileCommands):
     def list_points(self):
         if self.job:
             return
-        box = self.inspector.boxes['point']
-        box.delete(0, 'end')
-        self.point_locations = []
+        self.inspector.points.clear()
         for buf in self.point_buffers():
             for row in sorted(buf.points):
-                box.insert('end', '%s:%d' % (self.session.title(buf), row))
-                self.point_locations.append((buf.path, row))
+                self.inspector.points.add(buf.path, row, f'{self.session.title(buf)}:{row}', 'Requested')
 
     def remove_point(self, path, row, identifier=None):
         """Remove the saved request even if the VM could not bind it."""
@@ -689,17 +683,8 @@ class Desktop(FileCommands):
             self.send('delete ' + identifier)
         elif not self.job:
             self.list_points()
-        elif (path, row) in self.point_locations:
-            index = self.point_locations.index((path, row))
-            self.point_locations.pop(index)
-            self.inspector.boxes['point'].delete(index)
-
-    def visit_point(self, event):
-        selection = event.widget.curselection()
-        if selection and selection[0] < len(self.point_locations):
-            path, row = self.point_locations[selection[0]]
-            if path and row:
-                self.locate(path, row, tag='cursorline')
+        else:
+            self.inspector.points.discard(path, row)
 
     def breakpoints(self, clear=False):
         if (self.job and (clear or not self.ready)) or (not clear and not self.editors):
@@ -1555,13 +1540,10 @@ class Desktop(FileCommands):
                 fields = value.split()
                 self.active_points[fields[3]] = fields[1]
                 location = self.pc_locations.get(fields[3], (None, 0))
-                self.point_locations.append(location)
                 path, row = location
                 site = '%s:%d' % (path.name, row) if path else 'PC ' + fields[3]
-                label = '%s   %s   %s   hits %s' % (fields[0], fields[1], site, fields[5])
-                if len(fields) > 6:
-                    label += '   if ' + ' '.join(fields[6:])
-                self.inspector.boxes[key].insert('end', label)
+                condition = 'If ' + ' '.join(fields[6:]) if len(fields) > 6 else ''
+                self.inspector.points.add(path, row, site, fields[1], fields[0], fields[5], condition)
             elif key in self.inspector.boxes:
                 self.inspector.boxes[key].insert('end', value)
             elif key == 'scenario':
@@ -1578,7 +1560,6 @@ class Desktop(FileCommands):
                 if self.first_debug_stop:
                     self.pc_locations = {pc: location for location, sites in self.job.sites.items()
                                          for pc in sites.values()}
-                self.point_locations = []
                 pc, row, path = value.split(' ', 2)
                 self.pc = pc
                 self.locals = []
@@ -1650,9 +1631,8 @@ class Desktop(FileCommands):
         self.first_debug_stop = False
         if not self.pending:
             for buf, row, reason in rejected:
-                label = f'Inactive   {self.session.title(buf)}:{row}   {reason}'
-                self.inspector.boxes['point'].insert('end', label)
-                self.point_locations.append((buf.path, row))
+                self.inspector.points.add(buf.path, row, f'{self.session.title(buf)}:{row}',
+                                          'Inactive', explanation=reason)
                 if buf in editors:
                     editors[buf].inactive[row] = reason
 
