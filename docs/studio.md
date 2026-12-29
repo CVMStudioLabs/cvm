@@ -1891,7 +1891,7 @@ to read the full path and condition without shrinking the table.
 
 From Welcome, click **Interactive** or choose **View → Output → Interactive**.
 Neither route requires a file or project.
-Welcome opens a blank unsaved editor to display the workbench. The prompt
+Welcome opens the expanded Interactive workspace. Choose **Show editor** for split view. The prompt
 is independent of projects, editor contents, Run and Debug. Choose BASIC
 or C in the panel. **Desktop VM** runs on this computer, **Pico 2 (Simulator)**
 uses simulated devices and **Pico 2 (Hardware)** uses the USB board.
@@ -1919,3 +1919,9 @@ Type **:debug** before a submission to step at the prompt. Use **:step**,
 **Pico 2 (Hardware)** in Interactive requires CELL1 firmware. Stop other
 board programs first. Reset Interactive before using project Run or Debug
 on that USB port. See [the RAM session walkthrough](repl.md).
+
+Interactive has its own **Session** menu for opening and saving sessions,
+exporting programs and saving the transcript. Review the selected target
+before replaying source. The simulator shows the LED and virtual clock.
+On hardware use **Connect**, **:board** and **Disconnect** to check
+firmware and release the port. **:help** works without a USB connection.

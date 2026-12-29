@@ -10,6 +10,7 @@ class Layout:
         self.names = {app.side: 'files', app.right: 'target', app.lower: 'output'}
 
     def change(self, widget):
+        self.app.interactive.restore()
         self.app.toggle_panel(widget)
         if self.mode and widget in self.names:
             self.choices[self.mode + '/' + self.names[widget]] = self.app.visible(widget)

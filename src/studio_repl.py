@@ -15,6 +15,11 @@ from studio_repl_diagnostics import ToolError, render
 from studio_repl_debug import CellDebug
 
 
+HELP = (':history  :vars  :type NAME  :load FILE  :export FILE\n'
+        ':debug  :break CELL:LINE  :where  :step  :next  :continue  :locals\n'
+        ':board  :cancel  :reset  :quit\n')
+
+
 class SessionError(Exception):
     """An input or target rejected an operation."""
 
@@ -248,14 +253,17 @@ class Session(CellDebug):
         if verb in (':debug', ':break', ':where', ':step', ':next', ':continue', ':locals'):
             return self.debug_command(verb, arg)
         if verb == ':help':
-            return (':history  :vars  :type NAME  :load FILE  :export FILE\n'
-                    ':debug  :break CELL:LINE  :where  :step  :next  :continue  :locals\n'
-                    ':board (simulator)  :cancel  :reset  :quit\n')
+            return HELP
         if verb == ':reset':
             self.reset()
             return 'Session reset\n'
         if verb == ':board' and self.journal.target == 'sim':
             return self.peer.request('BOARD') + '\n'
+        if verb == ':board':
+            if self.port:
+                return (f'Connected · {self.port}\n' + self.peer.request('INFO') + '\n' +
+                        self.peer.request('DEVICES') + '\n')
+            return 'Desktop VM · local execution, no board connected\n'
         if verb == ':history':
             return ''.join(f'{i}  {s}\n' for i, s in enumerate(self.journal.cells, 1))
         if verb == ':vars':
