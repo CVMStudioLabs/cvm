@@ -74,8 +74,9 @@ class Welcome(ttk.Frame):
         self.demo = ttk.Button(self.history, text='Open thermometer',
                                command=lambda: self.app.example('thermometer'))
         self.demo.pack(anchor='w')
-        ttk.Button(self.history, text='Pico 2 tutorial', command=lambda: studio_help.manual(
-            self.app, section='build-a-pico-2-thermometer')).pack(anchor='w', pady=4)
+        for label, topic, section in studio_help.simulator_guides():
+            ttk.Button(self.history, text=label, command=lambda t=topic, s=section:
+                       studio_help.manual(self.app, t, s)).pack(anchor='w', pady=2)
         ttk.Button(self.history, text='Set up Studio…', command=self.setup).pack(anchor='w', pady=6)
         for title, items, document in [('Recent files', self.app.file_paths, True),
                                        ('Recent projects', self.app.paths, False)]:

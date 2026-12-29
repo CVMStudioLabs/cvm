@@ -1163,12 +1163,12 @@ the session. See [the command reference](debugger.md) for expression syntax.
 ## Build a Pico 2 thermometer
 
 This exercise uses the Pico 2 simulator, a TMP102 temperature sensor and
-an SSD1306 OLED. From Studio, **Help → Pico 2 tutorial** opens this page.
+an SSD1306 OLED. From Studio, **Help → C · Pico 2 thermometer** opens this page.
 No board, debugger probe or external SDK is required.
 
 1. Choose **Project → New project**, enter `Thermometer` and choose
    **Pico 2 (Simulator)** as the target. Leave the build type at **Debug**.
-2. Choose **Digital thermometer** under Template and click **Create**.
+2. Set **Language** to **C**. Choose **Digital thermometer** under Template and click **Create**.
    Studio copies the program and a scenario file into your project folder.
 3. Open **Project → Project settings → Hardware**. Check the reserved
    pins (1). The source detection button (2) helps when adapting other
@@ -1470,7 +1470,9 @@ For ordinary source debugging, select **Pico 2 (Simulator)** and press F6.
 ### Help
 
 **Studio manual**, **Getting started** and **Keyboard shortcuts** open this
-guide. **Pico 2 tutorial** opens the simulated thermometer exercise. **Debugger**, **Simulator** and **Compiler** open companion manuals.
+guide. Welcome and Help offer **C · Pico 2 thermometer** for the simulated
+thermometer and **BASIC · Pico 2 Blink** for the LED walkthrough when BASIC
+is installed. **Debugger**, **Simulator** and **Compiler** open companion manuals.
 **Runtime library** groups Desktop C library, Floating point and Fixed-point math. **About** shows version information. **Copy diagnostic report**
 copies environment details, display size, target, build type and diagnostic
 count. Review it before sharing. It excludes source, arguments, file paths

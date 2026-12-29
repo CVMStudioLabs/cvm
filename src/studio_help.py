@@ -262,6 +262,13 @@ def tutorials(app, parent):
     return menu
 
 
+def simulator_guides():
+    from cvmproject import SOURCES
+    yield 'C · Pico 2 thermometer', 'studio', 'build-a-pico-2-thermometer'
+    if '.bas' in SOURCES and any(page.stem == 'basic' for page in manuals()):
+        yield 'BASIC · Pico 2 Blink', 'basic', 'first-embedded-program'
+
+
 def install(app, menu):
     import studio_monitor
     help_menu = tk.Menu(menu, tearoff=False)
@@ -276,8 +283,8 @@ def install(app, menu):
     help_menu.add_command(label='Connect your Pico 2…', command=lambda: studio_monitor.connect(app))
     help_menu.add_command(label='Physical Pico 2 tutorial',
                           command=lambda: manual(app, section='blink-on-a-physical-pico-2'))
-    help_menu.add_command(label='Pico 2 tutorial',
-                          command=lambda: manual(app, section='build-a-pico-2-thermometer'))
+    for label, topic, section in simulator_guides():
+        help_menu.add_command(label=label, command=lambda t=topic, s=section: manual(app, t, s))
     help_menu.add_separator()
     if any(page.name == 'basic.md' for page in manuals()):
         help_menu.add_command(label='CVM BASIC', command=lambda: manual(app, 'basic'))

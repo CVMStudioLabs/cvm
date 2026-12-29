@@ -40,6 +40,15 @@ def check_tutorials():
         connect.assert_called_once_with(app)
     bar = root.nametowidget(root['menu'])
     help_menu = root.nametowidget(bar.entrycget('Help', 'menu'))
+    for label, topic, section in (
+            ('C · Pico 2 thermometer', 'studio', 'build-a-pico-2-thermometer'),
+            ('BASIC · Pico 2 Blink', 'basic', 'first-embedded-program')):
+        with patch('studio_help.manual') as manual:
+            choices[label].invoke()
+            manual.assert_called_once_with(app, topic, section)
+            manual.reset_mock()
+            help_menu.invoke(label)
+            manual.assert_called_once_with(app, topic, section)
     start = app.welcome.history.master.winfo_children()[0]
     button = next(b for b in start.winfo_children() if isinstance(b, ttk.Menubutton))
     assert button.winfo_viewable() and button['text'] == 'Tutorials'
