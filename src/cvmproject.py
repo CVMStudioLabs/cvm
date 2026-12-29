@@ -198,7 +198,7 @@ def validate_project(base, config, entries):
         require(pin not in pins, 'GP%d is already assigned to %s' % (pin, owner))
         pins.add(pin)
     available = SERVICES.copy()
-    if board in ('sim', 'sim-f446re'):
+    if board in ('sim', 'sim-f446re', 'sim-pico2'):
         available.add('CVM_GPIO_GET')
     require(isinstance(config['requires'], list) and
             set(config['requires']) <= available, 'unavailable HAL service')

@@ -141,8 +141,8 @@ def check(case, root):
         assert app.execute('run') == 'Guest exit 0', app.build
         assert 'LED on' in app.console
         app.buffers[0].text = app.buffers[0].text.replace('gpio_toggle', 'gpio_get')
-        assert app.execute('build') == 'Build failed'
-        assert 'CVM_GPIO_GET' in app.build and 'pico2' in app.build, app.build
+        assert app.execute('run') == 'Guest exit 0', app.build
+        assert 'LED off' in app.console
         return
     if case == 'converter_module':
         import re

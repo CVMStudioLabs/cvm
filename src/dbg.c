@@ -357,7 +357,7 @@ static void show_devices(void) {
     Word bits = pin->service == CVM_GPIO_GET ? sim.input : sim.output;
     int high = (bits & ((Word)1 << pin->line)) != 0;
     int active = pin->active_low ? !high : high;
-    if (pin->device == CVM_LED_USER)
+    if (pin->device == CVM_LED_USER && pin->service == CVM_GPIO_TOGGLE)
       fprintf(stderr, "%s LED %s\n", sim.profile->color, active ? "on" : "off");
     else if (pin->device == CVM_BUTTON_USER)
       fprintf(stderr, "user button %s\n", active ? "pressed" : "released");

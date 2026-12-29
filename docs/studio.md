@@ -1726,8 +1726,8 @@ outside Studio and reopen the project to pick up new settings.
 New board projects enable **Linker → Discard unused sections**. Enable it
 in older projects when including `hal/board.h` so unused helpers do not
 require extra native services. Verification still rejects calls to missing
-services. Pico 2 supports toggling its onboard LED but has no mapped
-`CVM_GPIO_GET` input. Check the target and service ID in Build output.
+services. Pico 2 supports both toggling and reading the onboard LED
+on GP25. It has no mapped user button. Check the target and service ID in Build output.
 
 ### Check installation
 
