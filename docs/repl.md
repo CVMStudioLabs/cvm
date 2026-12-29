@@ -211,3 +211,10 @@ Do not retry a command with uncertain effects without checking the device.
 The endpoint test uses a pseudo-terminal, deterministic board I/O and
 the firmware protocol to verify both languages, rejection of corrupt images,
 preservation of RAM and an unchanged installed application checksum.
+
+### Read the simulated LED
+
+In BASIC use `PRINT GPIO_GET(LED_GREEN)`. In C include `<hal/board.h>`
+and enter `gpio_get(CVM_LED_GREEN)` without a trailing semicolon.
+GP25 starts at zero. After one toggle, repeated reads return one without
+changing the LED or increasing the write count. Toggle again for zero.

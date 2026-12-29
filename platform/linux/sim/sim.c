@@ -10,7 +10,8 @@ static const CvmPin generic[] = {{CVM_LED_GREEN, CVM_GPIO_TOGGLE, 5, 0},
 static const CvmPin f446re[] = {{CVM_LED_GREEN, CVM_GPIO_TOGGLE, 5, 0},
                                 {CVM_BUTTON_USER, CVM_GPIO_GET, 13, 1}};
 static const CvmPin feather[] = {{CVM_LED_USER, CVM_GPIO_TOGGLE, 7, 0}};
-static const CvmPin pico2[] = {{CVM_LED_GREEN, CVM_GPIO_TOGGLE, 25, 0}};
+static const CvmPin pico2[] = {{CVM_LED_GREEN, CVM_GPIO_TOGGLE, 25, 0},
+                               {CVM_LED_GREEN, CVM_GPIO_GET, 25, 0}};
 #define COUNT(a) (sizeof(a) / sizeof((a)[0]))
 static const SimProfile profiles[] = {
     {"sim", "OUT5", "IN0", "green", generic, COUNT(generic)},
@@ -31,7 +32,9 @@ static int toggle_line(void *ctx, Word line, Word *level) {
 }
 static int get_line(void *ctx, Word line, Word *level) {
   Sim *s = ctx;
-  *level = s->input & ((Word)1 << line);
+  /* GP25 reads the output latch, independent of injected inputs. */
+  Word bits = s->board.pins == pico2 && line == 25 ? s->output : s->input;
+  *level = bits & ((Word)1 << line);
   return 0;
 }
 static int gpio_set(void *ctx, Word mask, Word *result) {

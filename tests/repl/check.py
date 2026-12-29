@@ -137,3 +137,13 @@ if case.startswith('diagnostic-'):
             missing = script('c', '#include <absent_header.h>\n21*2\n')
             assert missing.stderr == 'Error: absent_header.h\n' and missing.stdout == '42\n', missing
             assert 'on line 2\n  @\n  ^' in result.stderr and 'on line 3' in result.stderr, result
+
+if case.startswith('readback-'):
+    lang = case[9:]
+    c = lang == 'c'
+    toggle = 'gpio_toggle(CVM_LED_GREEN);' if c else 'GPIO_TOGGLE LED_GREEN'
+    read = 'gpio_get(CVM_LED_GREEN)' if c else 'PRINT GPIO_GET(LED_GREEN)'
+    lines = ['#include <hal/board.h>'] if c else []
+    result = script(lang, '\n'.join(lines + [read, toggle, read, read, toggle, read, ':board']),
+                    '--target', 'sim')
+    assert not result.returncode and result.stdout == '0\n1\n1\n0\nGP25 LOW time=0 ms writes=2\n', result
