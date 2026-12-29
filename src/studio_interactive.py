@@ -22,6 +22,7 @@ class Interactive(ttk.Frame):
         self.saved = None
         self.history = []
         self.index = 0
+        self.scratch = ''
         self.responses = queue.Queue()
         self.language = tk.StringVar(value='BASIC')
         self.target = tk.StringVar(value='Desktop VM')
@@ -40,6 +41,8 @@ class Interactive(ttk.Frame):
         self.reset_button.pack(side='right')
         self.send = ttk.Button(bar, text='Enter', command=self.submit, width=-1)
         self.send.pack(side='right')
+        self.prompt = tk.StringVar(value='Ready')
+        ttk.Label(self, textvariable=self.prompt).pack(side='bottom', anchor='w')
         self.input = tk.Text(self, height=2, width=20, font=app.mono, undo=True,
                              bg=app.theme['panel'], fg=app.theme['text'],
                              insertbackground=app.theme['text'])
@@ -49,7 +52,8 @@ class Interactive(ttk.Frame):
         self.input.bind('<Return>', self.submit)
         self.input.bind('<Shift-Return>', lambda e: None)
         for key, step in [('Up', -1), ('Down', 1)]:
-            self.input.bind('<'+key+'>', lambda e, s=step: self.recall(s))
+            self.input.bind('<'+key+'>', lambda e, s=step: self.navigate(s))
+            self.input.bind('<Alt-'+key+'>', lambda e, s=step: self.recall(s))
         self.output = tk.Text(self, height=4, width=20, font=app.mono, wrap='word',
                               bg=app.theme['console'], fg=app.theme['console_text'], state='disabled')
         self.output.tag_configure('error', background=app.theme['error_line'],
@@ -138,8 +142,10 @@ class Interactive(ttk.Frame):
             self.session.close()
             self.session = None
         self.saved = None
+        self.prompt.set('Ready')
         self.history.clear()
         self.index = 0
+        self.scratch = ''
 
     def reset(self):
         if self.busy:
@@ -168,12 +174,21 @@ class Interactive(ttk.Frame):
         for m in re.finditer(words, self.input.get('1.0', 'end-1c')):
             self.input.tag_add('keyword', f'1.0+{m.start()}c', f'1.0+{m.end()}c')
 
+    def navigate(self, step):
+        # Leave ordinary cursor movement to Tk inside a multiline entry.
+        if '\n' in self.input.get('1.0', 'end-1c'):
+            return None
+        return self.recall(step)
+
     def recall(self, step):
         if not self.busy and self.history:
+            if self.index == len(self.history):
+                self.scratch = self.input.get('1.0', 'end-1c')
             self.index = min(len(self.history), max(0, self.index + step))
             self.input.delete('1.0', 'end')
-            if self.index < len(self.history):
-                self.input.insert('1.0', self.history[self.index])
+            self.input.insert('1.0', self.history[self.index] if self.index < len(self.history)
+                              else self.scratch)
+            self.input.see('insert')
             self.highlight()
         return 'break'
 
@@ -200,6 +215,7 @@ class Interactive(ttk.Frame):
         self.input.delete('1.0', 'end')
         self.input.edit_reset()
         self.write(('... ' if self.session and self.session.journal.draft else '>>> ') + text + '\n')
+        self.prompt.set('Working…')
         self.busy = True
         for widget in [*self.selectors, self.input, self.reset_button, self.send]:
             widget.configure(state='disabled')
@@ -228,6 +244,8 @@ class Interactive(ttk.Frame):
             self.after(20, self.receive)
             return
         self.busy = False
+        self.prompt.set('Continue block · :cancel to discard' if self.session and
+                        self.session.journal.draft else 'Ready')
         self.write(answer)
         if diagnostic:
             self.write(diagnostic, error=True)

@@ -147,3 +147,9 @@ if case.startswith('readback-'):
     result = script(lang, '\n'.join(lines + [read, toggle, read, read, toggle, read, ':board']),
                     '--target', 'sim')
     assert not result.returncode and result.stdout == '0\n1\n1\n0\nGP25 LOW time=0 ms writes=2\n', result
+
+if case == 'draft':
+    result = script('c', 'int next(int n)\n:help\n{\nreturn n+1;\n}\nnext(41)\n')
+    assert not result.returncode and result.stdout.endswith('42\n'), result
+    result = script('basic', 'FUNCTION inc(n)\n:help\nRETURN n+1\nEND FUNCTION\ninc(41)\n')
+    assert not result.returncode and result.stdout.endswith('42\n'), result

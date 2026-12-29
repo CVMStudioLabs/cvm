@@ -299,7 +299,9 @@ class Session(CellDebug):
         if line.strip() == ':cancel':
             self.journal.draft.clear()
             return ''
-        if line.strip() == ':reset' or (not self.journal.draft and line.lstrip().startswith(':')):
+        if line.lstrip().startswith(':'):
+            if self.journal.draft and line.strip() not in (':help', ':reset', ':history', ':vars'):
+                raise SessionError('Finish the pending block or use :cancel first.')
             return self.command(line)
         text = self.journal.feed(line, basic_pending if self.journal.language == 'basic'
                                  else studio_repl_c.pending)
