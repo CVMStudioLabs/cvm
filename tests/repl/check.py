@@ -30,3 +30,19 @@ if case == 'tokens':
     import subprocess
     obj = subprocess.check_output([tools/'cvmbasic', Path(__file__).with_name('tokens.bas')])
     assert b'B 1 34' in obj and b' 21 ' in obj
+
+if case == 'link':
+    import subprocess
+    import tempfile
+    import struct
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        previous = []
+        for i in (1, 2):
+            source = root/'new.cvo'
+            source.write_text(f'CVO2\nD x{i} 4\nL cell{i}\nI 0 1 0 0 -\nI 1 0 {i} 0 -\nI 31 0 0 0 -\n')
+            out = root/f'{i}.cvr'
+            data = subprocess.check_output([tools/'cvmld', '--session', f'cell{i}', out, *previous, source])
+            assert struct.unpack_from('<II', data, 4) == (1+3*(i-1), 16+4*i)
+            assert out.read_text().count('L cell') == i
+            previous = [out]

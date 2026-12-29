@@ -251,7 +251,31 @@ static void write_listing(void) {
     error("cannot write link map");
 }
 
+/** Freeze the selected members in layout order. The next link appends
+ * a cell after this prefix, including any newly needed archive members. */
+static void save_session(const char *path) {
+  Input *obj;
+  Line *line;
+  FILE *f = fopen(path, "w");
+  if (!f)
+    error("cannot create session object");
+  fputs("CVR1\n", f);
+  for (obj = inputs; obj; obj = obj->next)
+    if (obj->selected) {
+      fputs(obj->extended ? "CVO2\n" : "CVO1\n", f);
+      for (line = obj->lines; line; line = line->next) {
+        fputs(line->text, f);
+        /* bind_site terminates the path in place. */
+        if (!strchr(line->text, '\n'))
+          fputc('\n', f);
+      }
+    }
+  if (ferror(f) || fclose(f))
+    error("cannot write session object");
+}
+
 int main(int argc, char **argv) {
+  const char *session = NULL;
   int pass;
   Symbol *main_sym;
   Word i;
@@ -271,6 +295,14 @@ int main(int argc, char **argv) {
     collect = 1;
     argv++;
     argc--;
+  }
+  if (argc >= 5 && EQS(argv[1], "--session")) {
+    if (collect || !compact)
+      error("sessions require CVM2 without section removal");
+    entry_name = argv[2];
+    session = argv[3];
+    argc -= 3;
+    argv += 3;
   }
   if (argc >= 4 && EQS(argv[1], "-Map")) {
     listing = fopen(argv[2], "w");
@@ -332,5 +364,7 @@ int main(int argc, char **argv) {
   }
   if (listing)
     write_listing();
+  if (session && !ferror(stdout))
+    save_session(session);
   return ferror(stdout) != 0;
 }
