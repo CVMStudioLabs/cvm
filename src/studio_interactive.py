@@ -1,0 +1,153 @@
+"""An independent, lazily started REPL for the Studio output notebook."""
+import queue
+import re
+import threading
+import tkinter as tk
+from tkinter import ttk, messagebox
+
+from studio_repl import Session
+
+
+class Interactive(ttk.Frame):
+    """All monitor traffic runs off the Tk thread, one submission at a time."""
+
+    def __init__(self, app):
+        super().__init__(app.logs)
+        self.app = app
+        self.session = None
+        self.busy = self.closed = False
+        self.opened = False
+        self.history = []
+        self.index = 0
+        self.responses = queue.Queue()
+        self.language = tk.StringVar(value='BASIC')
+        self.target = tk.StringVar(value='Desktop VM')
+        bar = ttk.Frame(self)
+        bar.pack(fill='x')
+        self.selectors = []
+        for var, values in [(self.language, ('BASIC', 'C')),
+                            (self.target, ('Desktop VM', 'Pico 2 (Simulator)'))]:
+            box = ttk.Combobox(bar, textvariable=var, values=values, state='readonly',
+                               width=max(map(len, values)))
+            box.pack(side='left')
+            self.selectors.append(box)
+        self.reset_button = ttk.Button(bar, text='Reset', command=self.reset, width=-1)
+        self.reset_button.pack(side='right')
+        self.send = ttk.Button(bar, text='Enter', command=self.submit, width=-1)
+        self.send.pack(side='right')
+        self.input = tk.Text(self, height=2, width=20, font=app.mono, undo=True,
+                             bg=app.theme['panel'], fg=app.theme['text'],
+                             insertbackground=app.theme['text'])
+        self.input.pack(fill='x', side='bottom')
+        self.input.tag_configure('keyword', foreground=app.theme['accent'])
+        self.input.bind('<KeyRelease>', self.highlight)
+        self.input.bind('<Return>', self.submit)
+        self.input.bind('<Shift-Return>', lambda e: None)
+        for key, step in [('Up', -1), ('Down', 1)]:
+            self.input.bind('<'+key+'>', lambda e, s=step: self.recall(s))
+        self.output = tk.Text(self, height=4, width=20, font=app.mono, wrap='word',
+                              bg=app.theme['console'], fg=app.theme['console_text'], state='disabled')
+        scroll = ttk.Scrollbar(self, command=self.output.yview)
+        scroll.pack(side='right', fill='y')
+        self.output.configure(yscrollcommand=scroll.set)
+        self.output.pack(fill='both', expand=True)
+        self.write('Enter to submit · Shift+Enter for a new line · :help for commands\n')
+        self.bind('<Destroy>', self.dispose)
+
+    def open(self):
+        self.opened = True
+        if self.app.welcome.winfo_manager():
+            self.app.new_file('.bas' if self.language.get() == 'BASIC' else '.c', blank=True)
+        self.app.show_output(self)
+        self.input.focus_set()
+
+    def dispose(self, event):
+        self.closed = True
+        if not self.busy and self.session:
+            self.session.close()
+
+    def reset(self):
+        if self.busy:
+            return
+        if self.session:
+            if self.session.journal.cells and not messagebox.askyesno(
+                    'Reset Interactive', 'Discard this session and its history?', parent=self):
+                return
+            self.session.close()
+            self.session = None
+        for box in self.selectors:
+            box.configure(state='readonly')
+        self.history.clear()
+        self.index = 0
+        self.input.delete('1.0', 'end')
+        self.input.edit_reset()
+        self.write('Session reset. Select a language and target.\n')
+
+    def write(self, text):
+        self.output.configure(state='normal')
+        self.output.insert('end', text)
+        self.output.delete('1.0', 'end-2000lines')
+        self.output.see('end')
+        self.output.configure(state='disabled')
+
+    def highlight(self, event=None):
+        self.input.tag_remove('keyword', '1.0', 'end')
+        words = ('(?i)\\b(print|dim|function|return|if|then|end|for|next|sub|as|integer)\\b'
+                 if self.language.get() == 'BASIC' else
+                 r'\b(int|float|double|unsigned|char|void|if|else|return|for|while|long)\b')
+        for m in re.finditer(words, self.input.get('1.0', 'end-1c')):
+            self.input.tag_add('keyword', f'1.0+{m.start()}c', f'1.0+{m.end()}c')
+
+    def recall(self, step):
+        if not self.busy and self.history:
+            self.index = min(len(self.history), max(0, self.index + step))
+            self.input.delete('1.0', 'end')
+            if self.index < len(self.history):
+                self.input.insert('1.0', self.history[self.index])
+            self.highlight()
+        return 'break'
+
+    def submit(self, event=None):
+        text = self.input.get('1.0', 'end-1c')
+        if self.busy or not text.strip():
+            return 'break'
+        if text.strip() in (':reset', ':quit'):
+            self.reset()
+            return 'break'
+        self.history.append(text)
+        self.index = len(self.history)
+        self.input.delete('1.0', 'end')
+        self.input.edit_reset()
+        self.write(('... ' if self.session and self.session.journal.draft else '>>> ') + text + '\n')
+        self.busy = True
+        for widget in [*self.selectors, self.input, self.reset_button, self.send]:
+            widget.configure(state='disabled')
+        target = 'sim' if self.target.get().startswith('Pico') else 'desktop'
+        threading.Thread(target=self.execute, args=(self.language.get().lower(), target, text),
+                         daemon=True).start()
+        self.after(20, self.receive)
+        return 'break'
+
+    def execute(self, language, target, text):
+        try:
+            if not self.session:
+                self.session = Session(language, target)
+            answer = self.session.line(text)
+        except Exception as exc:
+            answer = 'Error: ' + str(exc) + '\n'
+        self.responses.put(answer)
+        if self.closed and self.session:
+            self.session.close()
+
+    def receive(self):
+        try:
+            answer = self.responses.get_nowait()
+        except queue.Empty:
+            self.after(20, self.receive)
+            return
+        self.busy = False
+        self.write(answer)
+        for widget in (self.input, self.send, self.reset_button):
+            widget.configure(state='normal')
+        if self.winfo_viewable():
+            self.input.focus_set()

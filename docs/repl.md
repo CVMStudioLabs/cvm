@@ -113,3 +113,10 @@ time and one output write. Toggle again for LOW. In C include
 `#include <hal/board.h>` and use `gpio_toggle(CVM_LED_GREEN);`.
 The simulator keeps its device state between cells. Reset starts fresh.
 Tests check repeated reads without additional writes in both languages.
+
+## Studio
+
+Choose Interactive on Welcome or use View → Output → Interactive.
+Studio runs compilation and monitor requests on a worker thread.
+The Tk regression submits BASIC, recalls history, changes to simulated
+C after reset and checks that the editor remains untouched.

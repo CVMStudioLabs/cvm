@@ -397,10 +397,14 @@ class Desktop(FileCommands):
             console.add_command(label=label, command=lambda a=action: self.console_action(a))
         for name in ('Console', 'Stderr'):
             studio_commands.popup(self.views[name], console)
+        from studio_interactive import Interactive
+        self.interactive = Interactive(self)
+        self.logs.add(self.interactive, text='Interactive')
+        self.logs.hide(self.interactive)
         output = tk.Menu(view, tearoff=False)
         view.add_cascade(label='Output', menu=output)
         for page in self.logs.tabs():
-            output.add_command(label=self.logs.tab(page, 'text'), command=lambda p=page: self.show_output(p))
+            output.add_command(label=self.logs.tab(page, 'text'), command=lambda p=page: self.interactive.open() if p == str(self.interactive) else self.show_output(p))
         view.add_separator()
         command(view, 'Next file', lambda: self.cycle(1), 'Ctrl+Tab')
         command(view, 'Previous file', lambda: self.cycle(-1), 'Ctrl+Shift+Tab')
@@ -435,6 +439,8 @@ class Desktop(FileCommands):
                 names.add('Inputs')
         if self.views['Stderr'].compare('end-1c', '>', '1.0'):
             names.add('Stderr')
+        if self.interactive.opened:
+            names.add('Interactive')
         for page in self.logs.tabs():
             if self.logs.tab(page, 'text') in names:
                 self.logs.add(page)

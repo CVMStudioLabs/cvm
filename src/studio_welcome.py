@@ -37,6 +37,7 @@ class Welcome(ttk.Frame):
             button.pack(fill='x', pady=2)
         if '.bas' in SOURCES:
             ttk.Button(start, text='New BASIC file', command=lambda: app.new_file('.bas')).pack(fill='x', pady=2)
+        ttk.Button(start, text='Interactive', command=app.interactive.open).pack(fill='x', pady=2)
         ttk.Separator(start).pack(fill='x', pady=8)
         guides = ttk.Menubutton(start, text='Tutorials')
         guides.configure(menu=studio_help.tutorials(app, guides))
