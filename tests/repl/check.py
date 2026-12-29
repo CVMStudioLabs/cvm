@@ -65,3 +65,20 @@ if case == 'c':
 if case == 'duplicate':
     result = script('c', 'int x = 7;\nint x = 8;\nputs("{");\nx\n')
     assert result.returncode and 'Duplicate' in result.stderr and result.stdout == '{\n7\n', result
+
+if case.startswith('export-'):
+    import tempfile
+    import subprocess
+    language = case.split('-')[1]
+    ext = 'bas' if language == 'basic' else 'c'
+    with tempfile.TemporaryDirectory() as directory:
+        src = Path(__file__).with_name('counter.'+ext)
+        dest = Path(directory)/('my example.'+ext)
+        result = script(language, f':load {src}\n:export {dest}\n')
+        assert not result.returncode, result
+        image = dest.with_suffix('.cvm')
+        subprocess.run([tools/'cvmcc', dest, '-lguest', '-o', image], check=True)
+        assert subprocess.check_output([tools/'cvm', image], text=True) == result.stdout.split('Saved ')[0]
+if case == 'history':
+    result = script('basic', 'DIM x = 3\n:type X\n:history\n:reset\n:vars\n')
+    assert result.stdout == 'INTEGER\n1  DIM x = 3\nSession reset\n', result

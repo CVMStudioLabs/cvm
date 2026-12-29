@@ -87,3 +87,20 @@ explicit formatting. Declarations use built-in scalar, simple pointer
 or array types. Complex declarations belong inside functions or headers.
 Use fresh names for definitions. Tests retain a pointer across cells and
 ensure a duplicate definition cannot replace the old value.
+
+## Working with sessions
+
+| Command | Effect |
+|---|---|
+| :help | List commands |
+| :history | Numbered accepted submissions, retained only in memory |
+| :vars | Show variables and routines with their declarations |
+| :type x | Inspect one declaration. Enter x separately to see its value |
+| :load path | Execute trusted prompt-style source in order, one declaration or statement per input. Include spaces in paths without quotes |
+| :export path | Write a new standalone source program with an entry point. Existing files are protected |
+| :reset | Release the old session and start empty |
+
+Loading stops on the first error. Earlier effects remain. A full program
+with main belongs in the normal editor. Exported source recreates effects
+when run. It does not snapshot RAM. The export tests compile and run both
+generated programs and compare their output with the interactive results.
