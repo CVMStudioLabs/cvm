@@ -247,14 +247,8 @@ static const char *execute(CvmState *state) {
     if (op != ENTER && op != JMP) {
       CHECK(a);
     }
-    if (op == MOV || op == LOAD || op == STORE || op == CALL || op == OUT ||
-        op == PUTS || op == COPY || op == FILL) {
-      CHECK(b);
-    }
-    if (op == COPY || op == FILL) {
-      CHECK(c);
-      RANGE(R(a), R(c));
-    }
+    /* B and C can be literals or registers. Validate them in the handler
+       that knows their roles, before any access or side effect. */
     switch (op) {
     case ENTER:
       if (b != nargs || a < b || !a)
@@ -277,6 +271,7 @@ static const char *execute(CvmState *state) {
       R(a) = b;
       break;
     case MOV:
+      CHECK(b);
       R(a) = R(b);
       break;
     case LOCAL:
@@ -286,6 +281,7 @@ static const char *execute(CvmState *state) {
       break;
     case LOAD:
     case STORE: {
+      CHECK(b);
       if (c != 1 && c != 2 && c != 4)
         trap("invalid width");
       if (R(b) >= vm->memory_size) {
@@ -317,6 +313,9 @@ static const char *execute(CvmState *state) {
       break;
     }
     case COPY:
+      CHECK(b);
+      CHECK(c);
+      RANGE(R(a), R(c));
       RANGE(R(b), R(c));
       if (R(a) < R(b)) {
         for (i = 0; i < R(c); i++)
@@ -327,6 +326,9 @@ static const char *execute(CvmState *state) {
       }
       break;
     case FILL:
+      CHECK(b);
+      CHECK(c);
+      RANGE(R(a), R(c));
       for (i = 0; i < R(c); i++)
         mem[R(a) + i] = (unsigned char)R(b);
       break;
@@ -383,6 +385,9 @@ static const char *execute(CvmState *state) {
     case CALL1:
     case CALLD:
     case CALL:
+      if (op == CALL) {
+        CHECK(b);
+      }
       if (op == CALL1) {
         CHECK(c);
         if (nargs)
@@ -434,6 +439,7 @@ static const char *execute(CvmState *state) {
       break;
     }
     case OUT:
+      CHECK(b);
       R(a) = !vm->output || vm->output((int)(R(b) & 255), vm->context) < 0
                  ? (Word)-1
                  : R(b) & 255;
@@ -444,6 +450,7 @@ static const char *execute(CvmState *state) {
       break;
     }
     case PUTS: {
+      CHECK(b);
       i = R(b);
       RANGE(i, 1);
       for (value = i; value < vm->memory_size && mem[value]; value++) {
