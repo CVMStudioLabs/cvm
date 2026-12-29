@@ -276,3 +276,17 @@ format as the prompt. Expressions with side effects run once.
 Runtime errors such as **Division by zero** show the cause. Enter
 `:details` for the most recent monitor fault and program counter.
 Duplicate BASIC routines identify the earlier submission and line.
+
+### Visual debugging
+
+Open **Source & locals** to see accepted submissions numbered as
+`submission:line`. Click an executable line to set a breakpoint. A dot
+marks it. Click again to clear it or choose another line to move it.
+Submitting a call that reaches the breakpoint displays the paused source
+line and live integer locals.
+
+Alternatively click **Debug next**, then enter an expression. Use **Step
+into** to follow calls, **Step over** to stay in the caller and **Continue**
+to resume. A first stop at a function header can precede argument setup.
+Step once more to see the values. The buttons preserve text being edited.
+These controls operate on the Interactive session only.

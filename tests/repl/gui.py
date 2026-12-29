@@ -185,5 +185,45 @@ before = panel.session
 with patch('tkinter.messagebox.showerror') as error:
     reopen(saved, True)
     assert error.called and panel.session is before
+def settle():
+    deadline = time.monotonic() + 10
+    while panel.busy:
+        root.update()
+        time.sleep(.01)
+        assert time.monotonic() < deadline
+    root.update()
+
+inspect = panel.inspector
+enter('FUNCTION twice(n)\nRETURN n*2\nEND FUNCTION')
+inspect.toggle.invoke()
+root.update()
+site = inspect.sites.index((3, 2))
+inspect.lines.selection_set(site)
+inspect.lines.event_generate('<ButtonRelease-1>')
+settle()
+assert panel.session.break_at == (3, 2)
+assert 'Paused at 3:2' in enter('twice(21)')
+assert 'n = 21' in inspect.locals.get()
+assert 'Paused' in panel.prompt.get() and inspect.lines.curselection() == (site,)
+panel.input.insert('1.0', 'q')
+inspect.buttons[':continue'].invoke()
+settle()
+assert panel.input.get('1.0', 'end-1c') == 'q'
+assert panel.output.get('1.0','end').strip().endswith('42')
+panel.input.delete('1.0', 'end')
+enter(':break')
+inspect.buttons[':debug'].invoke()
+settle()
+enter('twice(21)')
+for i in range(2):
+    inspect.buttons[':step'].invoke()
+    settle()
+assert 'n = 21' in inspect.locals.get()
+inspect.buttons[':next'].invoke()
+settle()
+if panel.session.paused:
+    inspect.buttons[':continue'].invoke()
+    settle()
+assert not panel.session.paused
 root.destroy()
 assert panel.session.peer.closed
