@@ -1886,3 +1886,15 @@ After creating the project, choose Help → Tutorials for a walkthrough.
 The two-line area below Breakpoints shows the reason first and uses
 project-relative paths. Select a row and press **F2** or click its details
 to read the full path and condition without shrinking the table.
+
+## Interactive C and BASIC
+
+Click **Interactive** on Welcome or choose **View → Output → Interactive**.
+Welcome opens a blank unsaved editor to display the workbench. The prompt
+is independent of projects, editor contents, Run and Debug. Choose BASIC
+or C and Desktop VM or Pico 2 (Simulator) before the first submission.
+Type in the lower input area. Press Enter to send, Shift+Enter to add a
+line, or Up and Down to recall input. Try PRINT 6*7 in BASIC. The answer
+appears above the prompt. Use :help for commands or :export followed by
+a new file path to keep the work. Reset before changing language or target.
+Closing Studio discards interactive state. See the [interactive guide](repl.md).
