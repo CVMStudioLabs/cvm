@@ -12,6 +12,7 @@
 
 #define LIMIT 128
 static char line[4096], *cursor, *path;
+static int imported = -1;
 static int pico_limit, row, debug, compact = 1, level = -1, sites = 1;
 static Record *first, **tail = &first, *entry;
 static int registers, variables, returned, functions;
@@ -58,7 +59,13 @@ int main(int argc, char **argv) {
   if (version_requested(argc, argv))
     return 0;
   for (i = 1; i < argc - 1; ++i) {
-    if (!strcmp(argv[i], "--basic-pico2"))
+    if (!strcmp(argv[i], "--session-globals") && i + 2 < argc) {
+      char *end;
+      long nimports = strtol(argv[++i], &end, 10);
+      if (*end || nimports < 0 || nimports > LIMIT)
+        return 1;
+      imported = (int)nimports;
+    } else if (!strcmp(argv[i], "--basic-pico2"))
       pico_limit = 1;
     else if (!strcmp(argv[i], "-g"))
       debug = 1;
@@ -119,8 +126,10 @@ int main(int argc, char **argv) {
   puts(compact ? "CVO2" : "CVO1");
   if (debug)
     puts("G T 1 i 4 0 0\nG T 2 t 4 0 0\nG T 3 q 4 0 0\nG T 4 r 4 0 0");
-  for (i = 0; i < globals; i++)
-    printf("D .shared%d 4\n", i);
+  if (imported > globals)
+    fail("missing session globals");
+  for (i = imported < 0 ? 0 : imported; i < globals; i++)
+    printf(imported < 0 ? "D .shared%d 4\n" : "D __shared%d 4\n", i);
   write_text();
   return cvm_ir_write(stdout, first, debug);
 }

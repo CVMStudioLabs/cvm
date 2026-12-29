@@ -10,7 +10,7 @@ static unsigned char input[512], output[4096];
 static unsigned in_count, out_count;
 static Word dropped;
 static int paused;
-static Word breakpoint;
+static Word breakpoint, retained;
 int running;
 static const char *reason = "idle";
 
@@ -35,6 +35,7 @@ static int write_byte(int c, void *ctx) {
 int active(void) { return paused || running; }
 void session_reset(void) {
   running = paused = 0;
+  retained = 0;
   breakpoint = 0;
   reason = "idle";
   vm.result = 0;
@@ -62,6 +63,7 @@ const char *start_guest(const char *name) {
     session_reset();
     return error;
   }
+  retained = 0;
   breakpoint = 0;
   strcpy(selected, slot->name);
   running = 1;
@@ -122,6 +124,25 @@ static void drain(int raw) {
 }
 const char *control(int n, char **v) {
   Word value = 0;
+#ifndef CVM_PICO2
+  if (n == 2 && IS("CELL") && !active() && number(v[1], &value)) {
+    const char *error;
+    if (value != retained)
+      return "session mismatch";
+    error = load_cell(&state, value);
+    if (error)
+      return error;
+    retained = state.sp;
+    vm.input = read_byte;
+    vm.output = write_byte;
+    vm.context = NULL;
+    selected[0] = 0;
+    out_count = dropped = breakpoint = 0;
+    running = 1;
+    reason = "running";
+    return NULL;
+  }
+#endif
   if (n == 2 && IS("DEBUG") && !active()) {
     const char *error = start_guest(v[1]);
     if (error)

@@ -42,3 +42,26 @@ Only the new input is compiled. The linker resolves the complete ordered
 image each time. Earlier data offsets and instruction indices remain stable.
 Section pruning is disabled. Commit the candidate only after validation.
 Tests check the second entry PC, retained symbols and growing data extent.
+
+## BASIC prompt
+
+Run `bin/cvmrepl` (or `python bin/cvmrepl` on Windows) with the installed SDK.
+Python 3 drives the actual compiler, linker and a private hosted VM over
+the existing monitor protocol. No named application or user flash file is used.
+
+~~~basic
+DIM x AS INTEGER
+x = 21
+FUNCTION twice(n)
+    RETURN 2 * n
+END FUNCTION
+PRINT twice(x)
+~~~
+
+Expect 42. A bare expression also prints its value. Prompt variables are
+integer globals. Other types can be used inside routines where supported.
+Use :cancel to discard an unfinished block and :quit to exit. The desktop
+session uses 128 KiB RAM and a 128 KiB image limit, 2048 register words and
+256 frames. Long-running or excessive-output entries require a reset.
+Piped input returns failure if any submission failed. The counter and
+recovery tests check no replay and recovery after syntax and link errors.

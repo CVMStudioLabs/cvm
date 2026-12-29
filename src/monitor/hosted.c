@@ -13,7 +13,7 @@
 static int protocol;
 #define IS(s) (!strcmp(v[0], s))
 static int prompt = 1;
-void reset_devices(void) { sim_reset(&sim); }
+void reset_devices(void) { if (sim.profile) sim_reset(&sim); }
 int delay_pending(void) { return 0; }
 static int dispatch(void *ctx, int n, char **v) {
   const char *error;
@@ -52,6 +52,8 @@ int main(int argc, char **argv) {
       agent = argv[++i];
     else if (!strcmp(argv[i], "--ssd1306=0x3d"))
       options.oled_address = 0x3d;
+    else if (!strcmp(argv[i], "--desktop"))
+      defaults[1] = "vm";
     else if (!strcmp(argv[i], "--recovery"))
       recovery = 1;
     else if (!strcmp(argv[i], "--protocol")) {
@@ -74,7 +76,7 @@ int main(int argc, char **argv) {
   }
   if (!host_option(defaults, &j, &options))
     return 2;
-  options.with_tmp102 = options.with_oled = 1;
+  options.with_tmp102 = options.with_oled = options.profile != NULL;
   options.tmp_celsius = 25;
   host = hosted_init(&sim, &vm, &options, NULL);
   if (!host)

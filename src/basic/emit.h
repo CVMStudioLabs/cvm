@@ -97,6 +97,6 @@ static void arity_record(const char *name, int count, int col) {
 }
 static int global_address(int i) {
   char buf[32];
-  sprintf(buf, ".shared%d", i);
+  sprintf(buf, imported < 0 ? ".shared%d" : "__shared%d", i);
   return address_of(buf, 0);
 }
