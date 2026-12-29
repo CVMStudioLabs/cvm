@@ -54,10 +54,14 @@ def basic_pending(text):
     return depth > 0
 
 
-class Session:
+from studio_repl_debug import CellDebug
+
+
+class Session(CellDebug):
     """Compile one new unit per submission. Never execute the journal."""
 
     def __init__(self, language='basic', target='desktop'):
+        super().__init__()
         self.journal = Journal(language, target)
         root, self.sdk = locate()
         self.tools, self.lib = root/'bin', root/'lib'
@@ -106,6 +110,7 @@ class Session:
         header = ''.join(f'GLOBAL {n}\n' for n, t in names.items() if t == 'INTEGER')
         source = self.path/(entry+'.bas')
         self.pending_unit = f'{routine}\nSUB {entry}()\n{body}\nEND SUB\n'
+        self.origin = (source.as_posix(), header.count('\n') + (1 if routine else 3))
         source.write_text(header+self.pending_unit, encoding='utf-8')
         return self.stage('cvmbasic', '-g', '--session-globals', str(count), source.as_posix())
 
@@ -113,6 +118,8 @@ class Session:
         text = text.strip()
         if not text:
             return ''
+        if self.paused:
+            raise SessionError('Paused. Use :step, :next, :continue or :reset')
         if self.broken:
             raise SessionError('Session interrupted. Reset before continuing.')
         names = self.names.copy()
@@ -133,7 +140,8 @@ class Session:
         if len(image) > 131072:
             raise SessionError('Session image full. Export and reset.')
         try:
-            self.peer.upload(image, ram=True, cell=self.prefix)
+            debug = self.pause_next or self.break_at is not None
+            self.peer.upload(image, ram=True, cell=self.prefix, pause=debug)
         except MonitorError:
             self.broken = self.peer.closed
             raise
@@ -145,6 +153,16 @@ class Session:
         if self.previous:
             self.previous[0].unlink()
         self.previous = [candidate]
+        source, start = self.origin
+        self.origins[source] = (len(self.journal.cells), start, len(text.splitlines()))
+        self.symbols(self.path/(entry+'.cvmd'))
+        if debug:
+            self.paused = True
+            if self.pause_next:
+                self.pause_next = False
+                pc, _ = self.position()
+                return self.location() if pc in self.locations else self.advance(':step')
+            return self.debug_command(':continue', '')
         return self.finish()
 
     def finish(self):
@@ -162,6 +180,9 @@ class Session:
                     self.peer.request('STOP')
                 raise SessionError('Execution limit reached. Reset the session.')
         result = output.decode(errors='replace')
+        self.paused = status.startswith(('paused', 'breakpoint'))
+        if self.paused:
+            return result + self.location()
         if not status.startswith('halted') or 'dropped=0 ' not in status:
             raise SessionError(result + status)
         return result
@@ -185,8 +206,11 @@ class Session:
     def command(self, line):
         verb, _, arg = line.strip().partition(' ')
         arg = arg.strip()
+        if verb in (':debug', ':break', ':where', ':step', ':next', ':continue', ':locals'):
+            return self.debug_command(verb, arg)
         if verb == ':help':
             return (':history  :vars  :type NAME  :load FILE  :export FILE\n'
+                    ':debug  :break CELL:LINE  :where  :step  :next  :continue  :locals\n'
                     ':board (simulator)  :cancel  :reset  :quit\n')
         if verb == ':reset':
             self.reset()

@@ -41,6 +41,9 @@ panel.language.set('C')
 panel.target.set('Pico 2 (Simulator)')
 assert enter('21*2').endswith('42')
 assert 'GP25 LOW' in enter(':board')
+assert 'Debug next' in enter(':debug')
+assert 'Paused at' in enter('6*7')
+assert enter(':continue').endswith('42')
 assert not app.editors[0].buf.dirty
 root.destroy()
 assert panel.session.peer.closed

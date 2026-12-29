@@ -41,6 +41,8 @@ def compile_cell(session, text, entry, names):
     header = '\n'.join(['#include <stdio.h>', *names.values()])
     definition, body = split(text, names)
     source = session.path/(entry+'.c')
+    start = header.count('\n') + (2 if definition and not body else 4)
+    session.origin = (source.as_posix(), start)
     source.write_text(f'{header}\n{definition}\nint {entry}(void) {{\n{body}\nreturn 0;\n}}\n',
                       encoding='utf-8')
     locations = (session.path/'locations').as_posix()
