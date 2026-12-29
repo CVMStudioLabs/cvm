@@ -1115,6 +1115,17 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     assert 'No executable code' in editor.tip_label['text']
     editor.gutter.event_generate('<Leave>')
     assert editor.tip is None
+    paused_status = app.status.get()
+    with patch.object(app, 'send') as send:
+        editor.gutter.event_generate('<Button-1>', x=9, y=y)
+        assert editor.points == {2} and not editor.inactive
+        assert points.size() == len(app.point_locations) == 5
+        points.selection_clear(0, 'end')
+        points.selection_set(3)
+        app.inspector.remove_selected()
+        assert points.size() == len(app.point_locations) == 4
+        assert app.status.get() == paused_status
+        send.assert_not_called()
     editor.text.mark_set('insert', '2.0')
     app.inspector.location('until')
     wait(lambda: app.ready)

@@ -17,7 +17,23 @@ class Inspector:
                              fg=app.theme['text'], height=5, exportselection=False)
             app.logs.add(box, text=title)
             self.boxes[key] = box
-        self.boxes['point'].bind('<space>', self.toggle_enabled)
+        points = self.boxes['point']
+        points.bind('<space>', self.toggle_enabled)
+        points.bind('<Delete>', self.remove_selected)
+        point_menu = tk.Menu(points, tearoff=False)
+        point_menu.add_command(label='Remove breakpoint', command=self.remove_selected)
+
+        def popup(event):
+            if points.size():
+                index = points.nearest(event.y)
+                points.selection_clear(0, 'end')
+                points.selection_set(index)
+                point_menu.tk_popup(event.x_root, event.y_root)
+            return 'break'
+
+        points.bind('<Button-3>', popup)
+        if points.tk.call('tk', 'windowingsystem') == 'aqua':
+            points.bind('<Control-Button-1>', popup)
         self.boxes['frame'].bind('<Double-1>', self.frame)
         app.values.bind('<Double-1>', self.assign)
         app.values.bind('<Return>', self.assign)
@@ -118,6 +134,16 @@ class Inspector:
     def clear(self):
         for box in self.boxes.values():
             box.delete(0, 'end')
+
+    def remove_selected(self, event=None):
+        points = self.boxes['point']
+        selection = points.curselection()
+        if selection and selection[0] < len(self.app.point_locations):
+            index = selection[0]
+            label = points.get(index)
+            identifier = label.split()[0] if self.app.job and label.startswith('#') else None
+            self.app.remove_point(*self.app.point_locations[index], identifier)
+        return 'break'
 
     def toggle_enabled(self, event):
         selection = event.widget.curselection()

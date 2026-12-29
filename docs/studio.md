@@ -1100,7 +1100,9 @@ The gutter is the strip beside the line numbers. A hollow circle requests a stop
 an active breakpoint. A slash means disabled. During Debug a hollow circle
 means the requested stop is inactive. Hover over the circle or open
 **Breakpoints** to see why. Double-click its row to visit the source.
-For blank lines choose an executable statement. For a shared header try
+While paused, click the hollow marker again to remove it, or select its
+Breakpoints row and press Delete. Right-click offers **Remove breakpoint**.
+Removing an inactive request leaves execution paused. For blank lines choose an executable statement. For a shared header try
 a unique location in the calling file. The status bar keeps the paused line. Inspect the
 Breakpoints tab for IDs and hit counts. Studio accepts spaces and
 repeated filenames in different directories. Check the marks after editing

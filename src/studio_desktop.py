@@ -671,6 +671,29 @@ class Desktop(FileCommands):
                 box.insert('end', '%s:%d' % (self.session.title(buf), row))
                 self.point_locations.append((buf.path, row))
 
+    def remove_point(self, path, row, identifier=None):
+        """Remove the saved request even if the VM could not bind it."""
+        if self.job and not self.ready:
+            return
+        for buf in self.point_buffers():
+            if buf.path == path:
+                buf.points.discard(row)
+        for editor in self.editors:
+            if editor.buf.path == path:
+                editor.hide_hint()
+                editor.inactive.pop(row, None)
+                editor.states.pop(row, None)
+                editor.anchor_points()
+                editor.lines()
+        if identifier:
+            self.send('delete ' + identifier)
+        elif not self.job:
+            self.list_points()
+        elif (path, row) in self.point_locations:
+            index = self.point_locations.index((path, row))
+            self.point_locations.pop(index)
+            self.inspector.boxes['point'].delete(index)
+
     def visit_point(self, event):
         selection = event.widget.curselection()
         if selection and selection[0] < len(self.point_locations):
