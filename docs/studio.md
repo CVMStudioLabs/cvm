@@ -32,6 +32,7 @@ choose a [startup mode](#startup-and-layout).
 ## Desktop quick start
 
 On Welcome, **Create a desktop project…** opens a multi-file application.
+The wizard remembers suggested starters such as Blink LED for each language and target while the dialog stays open.
 **Simulate a Pico 2…** selects Blink LED. Both shortcuts start in Debug,
 respect your language preference and let you change the form before Create.
 **New project…** uses your usual defaults. **Connect a physical Pico 2…**

@@ -472,7 +472,10 @@ class Wizard(tk.Toplevel):
         self.fields['Template'].configure(values=choices)
         if kind not in choices:
             kind = 'Single-file application'
-        if args and args[0] == str(self.template) and kind == self.template.get():
+        # A compatible starter inherited from Welcome or another language
+        # is a real choice too. Leave untouched generic defaults flexible.
+        if kind != 'Single-file application' or (
+                args and args[0] == str(self.template) and kind == self.template.get()):
             self.starters[key] = kind
         if kind != self.template.get():
             self.template.set(kind)
