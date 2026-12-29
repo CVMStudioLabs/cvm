@@ -26,6 +26,11 @@ output.invoke('Interactive')
 root.update()
 assert app.logs.select() == str(panel)
 assert app.visible(app.lower)
+assert panel.expanded is not None and not app.editor_header.winfo_manager()
+panel.expand_button.invoke()
+root.update()
+assert app.editor_header.winfo_manager() and panel.expanded is None
+panel.expand_button.invoke()
 app.refresh_menu('View', view)
 assert output.entrycget('Console', 'state') == 'normal'
 
@@ -44,7 +49,8 @@ def choose(index, value, confirm=None):
 def enter(text):
     panel.input.insert('1.0', text)
     panel.send.invoke()
-    assert all(box.instate(['disabled']) for box in panel.selectors)
+    if text != ':help':
+        assert all(box.instate(['disabled']) for box in panel.selectors)
     deadline = time.monotonic() + 10
     while panel.busy:
         root.update()
@@ -54,6 +60,8 @@ def enter(text):
 
 
 choose(1, 'Pico 2 (Hardware)')
+with patch('studio_monitor.execution_port') as usb:
+    assert ':board' in enter(':help') and not usb.called
 assert panel.session is None
 choose(1, 'Desktop VM')
 assert enter('DIM saved = 21')
@@ -91,6 +99,9 @@ assert 'Error:' in enter('PRINT (')
 assert panel.output.tag_cget('error', 'background') == app.theme['error_line']
 start, end = panel.output.tag_ranges('error')
 assert panel.output.get(start, end).startswith('Error: expected identifier')
+assert 'GP25 LOW' in panel.device.cget('text')
+enter('GPIO_TOGGLE LED_GREEN')
+assert 'GP25 HIGH' in panel.device.cget('text')
 failed = panel.session
 choose(0, 'C', True)
 assert failed.peer.closed and panel.session is None and panel.index == 0

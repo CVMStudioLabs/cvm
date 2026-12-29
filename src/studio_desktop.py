@@ -96,13 +96,13 @@ class Desktop(FileCommands):
         style.map('TNotebook.Tab', background=[('selected', self.theme['background'])],
                   foreground=[('selected', self.theme['accent'])])
         self.workbench = ttk.Frame(root)
-        top = tk.Frame(self.workbench, bg=self.theme['header'])
+        self.editor_header = top = tk.Frame(self.workbench, bg=self.theme['header'])
         top.pack(fill='x')
         tk.Label(top, text='CVM  /  STUDIO', font=('TkDefaultFont', 13, 'bold'),
                  fg=self.theme['header_accent'], bg=self.theme['header'], padx=17, pady=11).pack(side='left')
         self.selectors = []
         for label, variable, choices in [('Build type', self.mode, ('Debug', 'Release')),
-                                         ('Target', self.board, tuple(WORKSPACE_TARGETS))]:
+                                         ('Editor target', self.board, tuple(WORKSPACE_TARGETS))]:
             box = ttk.Combobox(top, state='disabled', values=choices, textvariable=variable,
                                width=max(map(len, choices)) + 1)
             box.pack(side='right', padx=(5, 12))
@@ -1069,6 +1069,7 @@ class Desktop(FileCommands):
         self.settings()
 
     def refresh_files(self):
+        self.interactive.restore()
         self.code.schedule()
         kept = {e.buf: e for e in self.editors}
         for editor in self.editors:
@@ -1460,6 +1461,7 @@ class Desktop(FileCommands):
                 return
         self.code.invalidate()
         self.reset()
+        self.interactive.restore()
         self.panes.enter(action if action in ('run', 'debug') else 'build')
         self.logs.select(self.views['Build'])
         self.build_name = context.plan.sources[0].name
@@ -1616,6 +1618,7 @@ class Desktop(FileCommands):
                     action()
                 if self.closing:
                     self.closing = False
+                    self.interactive.restore()
                     if self.confirm() and self.instruments.confirm_exit() and self.interactive.confirm_exit():
                         editing.discard(self)
                         workspace.remember(self)
@@ -1853,6 +1856,7 @@ class Desktop(FileCommands):
             self.closing = True
             self.stop()
         elif self.confirm() and self.instruments.confirm_exit() and self.interactive.confirm_exit():
+            self.interactive.restore()
             editing.discard(self)
             workspace.remember(self)
             self.root.destroy()

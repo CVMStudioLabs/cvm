@@ -45,6 +45,8 @@ try:
                 before = client.request("CHECKSUM", "demo")
             for language in ("c", "basic"):
                 session = Session(language, "usb", port)
+                board = session.line(":board")
+                assert port in board and "CELL1" in board and "GP25" in board, board
                 try:
                     if language == "c":
                         session.line("#include <hal/board.h>")

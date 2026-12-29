@@ -7,7 +7,7 @@ from tkinter import ttk, messagebox, filedialog
 
 import studio_repl_files as files
 
-from studio_repl import Session, SessionError
+from studio_repl import HELP, Session, SessionError
 
 
 class Interactive(ttk.Frame):
@@ -19,6 +19,7 @@ class Interactive(ttk.Frame):
         self.session = None
         self.busy = self.closed = False
         self.opened = False
+        self.expanded = None
         self.saved = None
         self.history = []
         self.index = 0
@@ -32,6 +33,7 @@ class Interactive(ttk.Frame):
         self.selectors = []
         for var, values in [(self.language, ('BASIC', 'C')),
                             (self.target, ('Desktop VM', 'Pico 2 (Simulator)', 'Pico 2 (Hardware)'))]:
+            ttk.Label(bar, text='Language' if not self.selectors else 'Target').pack(side='left', padx=4)
             box = ttk.Combobox(bar, textvariable=var, values=values, state='readonly',
                                width=max(map(len, values)))
             box.pack(side='left')
@@ -50,6 +52,18 @@ class Interactive(ttk.Frame):
         self.reset_button.pack(side='right')
         self.send = ttk.Button(bar, text='Enter', command=self.submit, width=-1)
         self.send.pack(side='right')
+        info = ttk.Frame(self)
+        info.pack(fill='x')
+        self.expand_button = ttk.Button(info, text='Expand', command=self.expand, width=-1)
+        self.expand_button.pack(side='right')
+        self.connection = ttk.Button(info, command=self.connect, width=-1)
+        self.led = ttk.Label(info)
+        self.led.pack(side='left', padx=4)
+        self.device = ttk.Label(info)
+        self.device.pack(side='left')
+        self.show_target()
+        self.app.logs.bind('<<NotebookTabChanged>>', lambda e:
+                           self.restore() if self.app.logs.select() != str(self) else None, add='+')
         self.prompt = tk.StringVar(value='Ready')
         ttk.Label(self, textvariable=self.prompt).pack(side='bottom', anchor='w')
         self.input = tk.Text(self, height=2, width=20, font=app.mono, undo=True,
@@ -76,10 +90,78 @@ class Interactive(ttk.Frame):
 
     def open(self):
         self.opened = True
-        if self.app.welcome.winfo_manager():
+        welcome = self.app.welcome.winfo_manager()
+        if welcome:
             self.app.new_file('.bas' if self.language.get() == 'BASIC' else '.c', blank=True)
         self.app.show_output(self)
+        if welcome and self.expanded is None:
+            self.expand()
         self.input.focus_set()
+
+    def expand(self):
+        """Focus the prompt without changing saved editor layout preferences."""
+        app = self.app
+        if self.expanded is not None:
+            self.restore()
+            return
+        if app.job or not app.visible(app.lower):
+            return
+        app.root.update_idletasks()
+        hidden = [w for w in (app.side, app.right, app.tools, app.bottom) if app.visible(w)]
+        self.expanded = app.center.sashpos(0), hidden
+        for widget in hidden:
+            app.toggle_panel(widget)
+        app.editor_header.pack_forget()
+        app.entry.pack_forget()
+        app.root.update_idletasks()
+        app.center.sashpos(0, 0)
+        self.expand_button.configure(text='Show editor')
+        self.input.focus_set()
+
+    def restore(self):
+        if self.expanded is None:
+            return
+        app = self.app
+        position, hidden = self.expanded
+        self.expanded = None
+        for widget in hidden:
+            if not app.visible(widget):
+                app.toggle_panel(widget)
+        app.editor_header.pack(fill='x', before=app.workbench.pack_slaves()[0])
+        app.entry.pack(side='bottom', fill='x', padx=5, pady=4, before=app.logs)
+        app.root.update_idletasks()
+        if app.visible(app.lower):
+            app.center.sashpos(0, position)
+        self.expand_button.configure(text='Expand')
+
+    def connect(self):
+        if self.busy:
+            return
+        if self.session:
+            if self.confirm_exit():
+                self.end_session()
+            return
+        port = self.hardware_port()
+        if port:
+            self.start_request(':board', port)
+
+    def show_target(self, board=''):
+        usb = self.target.get() == 'Pico 2 (Hardware)'
+        if usb:
+            self.connection.pack(side='right')
+            if self.session:
+                state = 'Disconnected' if self.session.peer.closed else 'Connected'
+                label = f'{state} · {self.session.port}'
+                self.connection.configure(text='Disconnect')
+            else:
+                label = 'Disconnected'
+                self.connection.configure(text='Connect')
+        else:
+            self.connection.pack_forget()
+            label = (board or 'GP25 LOW time=0 ms') if 'Simulator' in self.target.get() else 'Local VM'
+        self.device.configure(text=label)
+        self.led.configure(text='●' if 'GP25 HIGH' in label else '○' if 'GP25 LOW' in label else '',
+                           foreground=self.app.theme['accent'] if 'HIGH' in label else self.app.theme['muted'])
 
     def save_copy(self, transcript):
         if self.busy:
@@ -203,6 +285,7 @@ class Interactive(ttk.Frame):
             return
         self.end_session()
         self.selection = choice
+        self.show_target()
         self.write(f'{choice[0]} · {choice[1]} — ready for input.\n')
         self.highlight()
         self.input.focus_set()
@@ -214,6 +297,7 @@ class Interactive(ttk.Frame):
             self.session = None
         self.saved = None
         self.prompt.set('Ready')
+        self.show_target()
         self.history.clear()
         self.index = 0
         self.scratch = ''
@@ -270,6 +354,10 @@ class Interactive(ttk.Frame):
         if text.strip() in (':reset', ':quit'):
             self.reset()
             return 'break'
+        if text.strip() == ':help':
+            self.input.delete('1.0', 'end')
+            self.write('>>> :help\n' + HELP)
+            return 'break'
         port = None
         if self.target.get() == 'Pico 2 (Hardware)' and not self.session:
             port = self.hardware_port()
@@ -311,19 +399,26 @@ class Interactive(ttk.Frame):
         except Exception as exc:
             answer = ''.join(output) + (exc.output if isinstance(exc, SessionError) else '')
             diagnostic = 'Error: ' + str(exc) + '\n'
-        self.responses.put((answer, diagnostic, isinstance(text, dict)))
+        board = ''
+        if target == 'sim' and self.session:
+            try:
+                board = self.session.command(':board').strip()
+            except Exception:
+                board = 'Simulator unavailable'
+        self.responses.put((answer, diagnostic, isinstance(text, dict), board))
         if self.closed and self.session:
             self.session.close()
 
     def receive(self):
         try:
-            answer, diagnostic, replay = self.responses.get_nowait()
+            answer, diagnostic, replay, board = self.responses.get_nowait()
         except queue.Empty:
             self.after(20, self.receive)
             return
         self.busy = False
         self.prompt.set('Continue block · :cancel to discard' if self.session and
                         self.session.journal.draft else 'Ready')
+        self.show_target(board)
         if replay and self.session:
             self.history = list(self.session.journal.cells)
             self.index = len(self.history)

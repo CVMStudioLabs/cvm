@@ -252,3 +252,17 @@ shows **Continue block**, use `:help` without adding it to your code or
 
 This format does not capture memory, breakpoints or an instruction pointer.
 Use `:load` only for trusted plain-text prompt submissions.
+
+### Workspace and connections
+
+From Welcome, Interactive opens expanded. **Show editor** returns to split
+view. **Expand** hides editor controls again. The labeled **Target** inside
+Interactive is independent of **Editor target**. The simulator indicator
+shows GP25, virtual milliseconds and writes after each submission.
+
+Select **Pico 2 (Hardware)** and click **Connect**, or enter code and
+confirm the detected port. The connection line shows the port. Use
+`:board` for firmware identity, protocol capabilities and board services.
+The permitted I²C addresses describe monitor capabilities, not detected
+peripherals. **Disconnect** ends the session and releases the port.
+Studio's `:help` works offline, including before connecting.
