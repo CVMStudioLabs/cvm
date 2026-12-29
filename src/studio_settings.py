@@ -442,6 +442,8 @@ class Wizard(tk.Toplevel):
         self.location.trace_add('write', self.check_destination)
         self.check_destination()
         self.mode.trace_add('write', self.update_preview)
+        self.starters = {}
+        self.starter_key = None
         self.language.trace_add('write', self.adjust)
         self.template.trace_add('write', self.adjust)
         self.target.trace_add('write', self.adjust)
@@ -454,7 +456,10 @@ class Wizard(tk.Toplevel):
 
     def adjust(self, *args):
         kind = self.template.get()
-        example = kind == 'Copy an example'
+        key = (self.target.get(), self.language.get())
+        if key != self.starter_key:
+            self.starter_key = key
+            kind = self.starters.get(key, kind)
         pico = self.target.get() in (PICO_SIM_TARGET, USB_TARGET)
         from studio_session import EXAMPLES
         choices = self.templates + (tuple(PICO_STARTERS) if pico else ())
@@ -466,8 +471,12 @@ class Wizard(tk.Toplevel):
             self.example.set(available[0])
         self.fields['Template'].configure(values=choices)
         if kind not in choices:
-            self.template.set('Single-file application')
-            kind = self.template.get()
+            kind = 'Single-file application'
+        if args and args[0] == str(self.template) and kind == self.template.get():
+            self.starters[key] = kind
+        if kind != self.template.get():
+            self.template.set(kind)
+        example = kind == 'Copy an example'
         for name in ('Target', 'Build type'):
             for widget in (self.labels[name], self.fields[name]):
                 if example:
