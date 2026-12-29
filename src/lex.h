@@ -3,6 +3,7 @@
 #else
 #include "common.h"
 #endif
+#include "token_span.h"
 /* Consume one preprocessing token, preserving the literal spelling. */
 static int comment;
 /* Logical lines may span several physical lines via backslash-newline. */
@@ -15,8 +16,7 @@ static char *lex(char *p, char *buf) {
                        "%=",  "+=",  "-=",  "&=", "^=", "|=", "##", NULL};
   int i;
   for (;;) {
-    while (isspace((unsigned char)*p))
-      p++;
+    p = token_start(p);
     if (comment) {
       p = strstr(p, "*/");
       if (!p)
@@ -47,8 +47,7 @@ static char *lex(char *p, char *buf) {
     }
     p++;
   } else if (isalpha((unsigned char)*p) || *p == '_') {
-    while (isalnum((unsigned char)*p) || *p == '_')
-      p++;
+    p = identifier_end(p);
   } else if (isdigit((unsigned char)*p) ||
              (*p == '.' && isdigit((unsigned char)p[1]))) {
     while (isalnum((unsigned char)*p) || *p == '.' || *p == '_') {
