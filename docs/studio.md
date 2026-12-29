@@ -1813,6 +1813,13 @@ again before producing an optimized build.
 
 ### Reading source stops
 
+The first source pause after launching Studio shows a short explanation of
+Continue and Step over with your configured keys. The program waits at
+entry before running to a later breakpoint. You can continue immediately.
+**Dismiss** hides the hint for this session. **Don't show again** saves
+the choice on this computer when Studio saves its window state. Choose
+**Help → Restore debug entry hint** to show it on the next debug session.
+
 When a program pauses, read the file and line in the status bar. The
 Debugger tab includes the breakpoint number when hit and the source
 statement when available. Without a source location, use the program
