@@ -542,7 +542,7 @@ if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux" AND NOT CMAKE_CROSSCOMPILING)
 endif()
 
 if(NOT CMAKE_CROSSCOMPILING)
-  foreach(case journal span tokens)
+  foreach(case journal span tokens link)
     cvm_optional_test(python repl.${case} 45 "vm;repl"
       "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/repl/check.py" "${bin_dir}" ${case})
   endforeach()

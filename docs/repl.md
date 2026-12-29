@@ -33,3 +33,12 @@ previous data prefix. The caller must supply the exact previous data size
 and preserve its layout. Only appended data is initialized. Automatic
 locals and temporary register values have no lifetime across entries.
 Tests cover fresh results, invalid entry points and oversized prefixes.
+
+## Incremental linking
+
+Use `cvmld --session ENTRY NEXT.cvr -g CELL.cvmd [PREVIOUS.cvr] CELL.cvo [archives...]`.
+CVR1 retains all selected objects in order, including library members.
+Only the new input is compiled. The linker resolves the complete ordered
+image each time. Earlier data offsets and instruction indices remain stable.
+Section pruning is disabled. Commit the candidate only after validation.
+Tests check the second entry PC, retained symbols and growing data extent.

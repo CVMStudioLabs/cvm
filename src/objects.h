@@ -93,19 +93,23 @@ static void read_objects(char *path) {
   FILE *f = fopen(path, "r");
   Input *obj = NULL;
   Line **end = NULL;
-  int archive = 0;
+  int archive = 0, resident = 0;
   char buf[8192];
   if (!f)
     error(path);
   line_no = 0;
   while (fgets(buf, sizeof buf, f)) {
     ++line_no;
+    if (line_no == 1 && EQS(buf, "CVR1\n")) {
+      resident = 1;
+      continue;
+    }
     if (line_no == 1 && EQS(buf, "CVA1\n")) {
       archive = 1;
       continue;
     }
     if (EQS(buf, "CVO1\n") || EQS(buf, "CVO2\n")) {
-      if (obj && !archive)
+      if (obj && !archive && !resident)
         error("unexpected object header");
       if (obj)
         index_sections(obj);
@@ -158,13 +162,13 @@ static char *entry_name = "main";
 static void select_objects(void) {
   int changed;
   Input *obj;
-  activate(NULL, "main");
+  activate(NULL, entry_name);
   do {
     Section *section;
     changed = 0;
     /* Only a selected startup unit (atexit) wraps the main call. */
     for (section = sections; section; section = section->next)
-      if (section->owner->selected && EQS(section->name, "__cvm_start")) {
+      if (EQS(entry_name, "main") && section->owner->selected && EQS(section->name, "__cvm_start")) {
         entry_name = "__cvm_start";
         changed |= activate(NULL, entry_name);
       }
