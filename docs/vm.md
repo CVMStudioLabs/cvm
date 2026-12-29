@@ -146,6 +146,16 @@ truncates toward zero and the remainder follows the dividend's sign. Dividing
 the minimum signed word by −1 produces `0x80000000` in the VM. These are
 instruction semantics. C source still has its own rules for overflow.
 
+### Integer execution
+
+ADD, SUB and MUL share a direct execution path with ADDI, SUBI and MULI.
+After register validation the interpreter reads the right operand before
+writing the destination, so either input may alias the result. Unsigned
+32-bit operations wrap modulo 2^32. Division and shifts still use the
+checked arithmetic helper. The profiler counts the original opcode, and
+a debugger step still executes one instruction. These changes require
+no bytecode conversion.
+
 ## Instruction debugging
 
 The [hosted debugger](debugger.md) uses the same instruction indices as
