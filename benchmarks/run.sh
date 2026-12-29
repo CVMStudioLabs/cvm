@@ -11,7 +11,6 @@ measure() {
         bin/cvmbench "$image" "$2"
     done
 }
-measure arithmetic 3544800801
-measure array 3908553713
-measure widths 4240633616
-measure recursion 317811
+while read -r name expected; do
+    measure "$name" "$expected" </dev/null
+done < benchmarks/workloads.txt
