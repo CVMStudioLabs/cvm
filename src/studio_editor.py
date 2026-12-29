@@ -217,6 +217,9 @@ class Editor:
         index = '@0,%d' % event.y if event else 'insert'
         line = int(self.text.index(index).split('.')[0])
         if self.app.ready:
+            if line in self.inactive:
+                self.app.remove_point(self.buf.path, line)
+                return
             sites = self.app.job.sites.get((self.buf.path, line), {})
             if len(sites) != 1:
                 self.app.status.set('Choose an unambiguous executable line')
