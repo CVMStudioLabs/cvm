@@ -12,7 +12,7 @@ def pending(text):
             clean.count('(') > clean.count(')') or clean.endswith('\\'))
 
 
-def split(text, names):
+def split(text, names, spec=None):
     """Return file-scope definitions and the body executed exactly once."""
     declaration = re.fullmatch(
         r'((?:(?:const|volatile|unsigned|signed|short|long|int|char|double|float|void)\s+)+\**\s*)'
@@ -37,7 +37,9 @@ def split(text, names):
         return text, ''
     if text.endswith((';', '}')):
         return '', text
-    return '', 'printf("%d\\n", (int)(' + text + '));'
+    if spec:
+        return '', 'printf("' + spec + '\\n", (' + text + '));'
+    return '', '__cvm_display((' + text + '));'
 
 
 def compile_cell(session, text, entry, names):
@@ -54,4 +56,8 @@ def compile_cell(session, text, entry, names):
     pp = session.stage('cvmpp', source.as_posix(), (session.sdk/'include').as_posix(), locations)
     session.tokens = session.stage('cvmscan', data=pp)
     tree = session.stage('cvmparse', '-g', '--link-locations', '--locations', locations, data=session.tokens)
-    return session.stage('cvmgen', '-g', '-O0', data=tree)
+    obj = session.stage('cvmgen', '--repl', '-g', '-O0', data=tree)
+    marker = re.compile(rb'^REPL-FORMAT (%[gud])\r?\n', re.M)
+    match = marker.search(obj)
+    session.pending_unit = match[1].decode() if match else None
+    return marker.sub(b'', obj)

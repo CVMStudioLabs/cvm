@@ -316,6 +316,8 @@ class Interactive(ttk.Frame):
 
     def write(self, text, error=False):
         self.output.configure(state='normal')
+        if text and self.output.get('end-2c', 'end-1c') not in ('', '\n'):
+            self.output.insert('end', '\n', ())
         self.output.insert('end', text, ('error',) if error else ())
         self.output.delete('1.0', 'end-2000lines')
         self.output.see('end')

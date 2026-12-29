@@ -70,7 +70,7 @@ recovery tests check no replay and recovery after syntax and link errors.
 
 Start with `bin/cvmrepl -l c`. The prompt provides stdio.h. Enter one
 declaration or statement at a time. Put the opening function brace on
-the signature line. Balanced blocks and calls can span lines.
+the signature line or the following line. Balanced blocks and calls can span lines.
 
 ~~~c
 int x = 21;
@@ -82,7 +82,7 @@ x++;
 printf("now %d\n", x);
 ~~~
 
-A bare expression prints its signed int conversion. For other types use
+A bare scalar expression uses %g for real values, %u for unsigned values and addresses, and %d for signed integers. For custom precision use
 explicit formatting. Declarations use built-in scalar, simple pointer
 or array types. Complex declarations belong inside functions or headers.
 Use fresh names for definitions. Tests retain a pointer across cells and
@@ -266,3 +266,13 @@ confirm the detected port. The connection line shows the port. Use
 The permitted I²C addresses describe monitor capabilities, not detected
 peripherals. **Disconnect** ends the session and releases the port.
 Studio's `:help` works offline, including before connecting.
+
+### Expression results and faults
+
+Enter `1.5 + 1.2` in C to see `2.7`. A trailing semicolon executes a
+statement without printing its value. An exported program uses the same
+format as the prompt. Expressions with side effects run once.
+
+Runtime errors such as **Division by zero** show the cause. Enter
+`:details` for the most recent monitor fault and program counter.
+Duplicate BASIC routines identify the earlier submission and line.

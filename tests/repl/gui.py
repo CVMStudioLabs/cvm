@@ -113,6 +113,8 @@ start, end = panel.output.tag_ranges('error')[-2:]
 marked = panel.output.get(start, end)
 assert marked.startswith('Error: ') and "Unknown identifier 'print'" in marked
 assert '^^^^^' in marked and panel.output.get('1.0', start).endswith('0\n')
+enter('printf("Hello");')
+assert "Hello\n>>> 42" in enter("42")
 assert enter('puts("Error: ordinary output");').endswith('Error: ordinary output')
 assert panel.output.tag_ranges('error')[-1] == end
 assert 'Debug next' in enter(':debug')

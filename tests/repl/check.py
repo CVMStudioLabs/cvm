@@ -153,3 +153,26 @@ if case == 'draft':
     assert not result.returncode and result.stdout.endswith('42\n'), result
     result = script('basic', 'FUNCTION inc(n)\n:help\nRETURN n+1\nEND FUNCTION\ninc(41)\n')
     assert not result.returncode and result.stdout.endswith('42\n'), result
+
+if case == 'values':
+    import tempfile
+    import subprocess
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder)/'numeric.c'
+        result = script('c', f'double x=1.5;\nx+1.2\nx++\nx\n4294967295u\n-3\n:export {path}\n')
+        expected = '2.7\n1.5\n2.5\n4294967295\n-3\n'
+        assert not result.returncode and result.stdout.startswith(expected), result
+        image = path.with_suffix('.cvm')
+        subprocess.run([tools/'cvmcc', path, '-lguest', '-o', image], check=True)
+        assert subprocess.check_output([tools/'cvm', image], text=True) == expected
+
+if case == 'faults':
+    for lang in ('basic', 'c'):
+        result = script(lang, '1/0\n:details\n42\n')
+        assert result.stderr == 'Error: Division by zero\n' and result.returncode, result
+        assert 'trapped app=' in result.stdout and result.stdout.endswith('42\n'), result
+
+if case == 'definition':
+    result = script('basic', 'FUNCTION inc(n)\nRETURN n+1\nEND FUNCTION\n'*2+'inc(41)\n')
+    assert 'in submission 1:1' in result.stderr and 'replcell' not in result.stderr, result
+    assert result.stdout == '42\n', result

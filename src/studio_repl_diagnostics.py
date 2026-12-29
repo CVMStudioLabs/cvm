@@ -65,7 +65,7 @@ def input_column(compiled, line, column):
     return None
 
 
-def render(error, origin, text, tokens, file=None, first=1):
+def render(error, origin, text, tokens, file, first, origins):
     """Avoid exposing generated paths, headers, prologues or recovery cascades."""
     source, start = origin
     lines = text.split('\n')
@@ -75,6 +75,14 @@ def render(error, origin, text, tokens, file=None, first=1):
     messages = []
     fallback = ''
     for diagnostic in str(error).splitlines():
+        note = re.fullmatch(r'(.+?):(\d+):(\d+): note: (.*)', diagnostic)
+        if note and note[1] in origins:
+            cell, base, length = origins[note[1]]
+            line = int(note[2]) - base + 1
+            where = f'{cell}:{line}' if 1 <= line <= length else str(cell)
+            if messages:
+                messages[-1] += f'\nNote: {note[4]} in submission {where}'
+            continue
         message = diagnostic
         path, row, column = source, start, None
         site = re.fullmatch(r'(.+?):(\d+):(\d+): error: (.*)', diagnostic)

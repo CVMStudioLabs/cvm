@@ -17,7 +17,7 @@ from studio_repl_debug import CellDebug
 
 HELP = (':history  :vars  :type NAME  :load FILE  :export FILE\n'
         ':debug  :break CELL:LINE  :where  :step  :next  :continue  :locals\n'
-        ':board  :cancel  :reset  :quit\n')
+        ':board  :details  :cancel  :reset  :quit\n')
 
 
 class SessionError(Exception):
@@ -96,6 +96,7 @@ class Session(CellDebug):
         self.units = []
         self.previous = []
         self.broken = False
+        self.details = ''
 
     def close(self):
         if self.port and not self.peer.closed:
@@ -147,7 +148,7 @@ class Session(CellDebug):
         try:
             return self.run_cell(text.strip())
         except ToolError as exc:
-            raise Diagnostic(render(exc, self.origin, text, self.tokens, file, first)) from exc
+            raise Diagnostic(render(exc, self.origin, text, self.tokens, file, first, self.origins)) from exc
         finally:
             self.tokens = b''
 
@@ -189,8 +190,7 @@ class Session(CellDebug):
         except MonitorError:
             self.broken = self.peer.closed
             raise
-        if self.journal.language == 'basic':
-            self.units.append(self.pending_unit)
+        self.units.append(self.pending_unit)
         self.names = names
         self.journal.commit(text)
         self.prefix, self.layout = prefix, layout
@@ -228,7 +228,15 @@ class Session(CellDebug):
         if self.paused:
             return result + self.location()
         if not status.startswith('halted') or 'dropped=0 ' not in status:
-            raise SessionError(result + status)
+            self.details = status
+            cause = status.split(maxsplit=6)
+            reason = cause[6].strip() if len(cause) > 6 else ''
+            if 'dropped=0 ' not in status:
+                reason = 'Console output was dropped'
+            reason = reason or 'Execution stopped unexpectedly'
+            error = SessionError(reason[0].upper() + reason[1:])
+            error.output = result
+            raise error
         return result
 
     def export(self):
@@ -236,7 +244,7 @@ class Session(CellDebug):
         if self.journal.language == 'c':
             names, parts, calls = {}, ['#include <stdio.h>'], []
             for index, text in enumerate(self.journal.cells, 1):
-                definition, body = studio_repl_c.split(text, names)
+                definition, body = studio_repl_c.split(text, names, self.units[index-1])
                 if definition:
                     parts.append(definition)
                 if body:
@@ -252,6 +260,8 @@ class Session(CellDebug):
         arg = arg.strip()
         if verb in (':debug', ':break', ':where', ':step', ':next', ':continue', ':locals'):
             return self.debug_command(verb, arg)
+        if verb == ':details':
+            return (self.details or 'No runtime fault recorded') + '\n'
         if verb == ':help':
             return HELP
         if verb == ':reset':
@@ -293,7 +303,7 @@ class Session(CellDebug):
             except (SessionError, MonitorError) as exc:
                 self.journal.draft.clear()
                 error = SessionError(str(exc) if isinstance(exc, Diagnostic) else f'{path}:{n}: {exc}')
-                error.output = ''.join(result)
+                error.output = ''.join(result) + getattr(exc, 'output', '')
                 raise error from exc
             return ''.join(result)
         raise SessionError('Unknown command or missing argument. Try :help')
