@@ -427,6 +427,12 @@ if(UNIX AND NOT CMAKE_CROSSCOMPILING)
       "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/fixed/reference.py" ${group})
   endforeach()
 
+  foreach(work recursion calls registers)
+    cvm_optional_test(python benchmark.vm.${work} 120 "vm;benchmark"
+      "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/benchmarks/compare_vm.py"
+      --workload ${work} --trials 1)
+  endforeach()
+
   foreach(work addition multiply divide lerp sensor math circular growth vector)
     cvm_optional_test(python numeric.${work} 120 "vm;benchmark"
       "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/benchmarks/compare_numeric.py" --workload ${work} --trials 1)

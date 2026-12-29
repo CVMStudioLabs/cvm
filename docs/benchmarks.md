@@ -32,6 +32,41 @@ The host compiler's own flags separately control how the interpreter is built.
 | [array](../benchmarks/array.c) | 250,000 updates and reads of a 256-word circular buffer | 3908553713 |
 | [widths](../benchmarks/widths.c) | 150,000 volatile byte and signed short store/load pairs | 4240633616 |
 | [recursion](../benchmarks/recursion.c) | Recursive Fibonacci of 28, including frame allocation | 317811 |
+| [registers](../benchmarks/registers.c) | 250,000 multiply-add steps with a changing multiplier | 474782400 |
+| [calls](../benchmarks/calls.c) | 20,000 recursive sums of 1 through 16 | 2720000 |
+
+## Comparing two interpreter builds
+
+Before changing the interpreter, build the baseline in Release mode. Save
+a copy of its runner outside the build tree. After changing the interpreter,
+rebuild with the same host compiler and flags. From the project root run
+the following commands, keeping the same shell open.
+
+```sh
+cmake --build build --target benchmark
+saved=$(mktemp -d)
+cp bin/cvmbench "$saved/baseline"
+# Apply the interpreter changes here, then rebuild.
+cmake --build build --target benchmark
+python3 benchmarks/compare_vm.py --baseline "$saved/baseline"
+python3 benchmarks/compare_vm.py --baseline "$saved/baseline" --workload recursion --trials 10
+```
+
+The optional Python script compiles each guest once per level and runs
+both executables on that same image. Use a baseline that supports the
+current bytecode format. Each executable checks the full result. The
+script rejects differences in image size, executed instructions or peak
+register, stack and frame usage. Six trials alternate which executable
+runs first. The report compares the two medians of five-run medians.
+Positive time saved means the candidate took less CPU time. Repeat small
+differences on a quiet machine. Timing is never a CTest pass criterion.
+
+The normal shell suite and comparison read [the same workload list](../benchmarks/workloads.txt).
+The Python language comparison retains its original four programs.
+On a native Unix test build with Python, run
+`ctest --test-dir build -R '^benchmark[.]vm[.]' --output-on-failure`
+to exercise the register loop, recursive sums and Fibonacci at all
+three guest optimization levels.
 
 ## Reading the results
 

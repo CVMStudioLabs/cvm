@@ -1,0 +1,6 @@
+arithmetic 3544800801
+array 3908553713
+widths 4240633616
+recursion 317811
+registers 474782400
+calls 2720000
