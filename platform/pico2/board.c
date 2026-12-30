@@ -81,6 +81,13 @@ static int console_stream(void *ctx, const Word *args, Word *result) {
   return 0;
 }
 
+/** Stop the guest only. BASIC bounds failures use abort() through CVM_EXIT. */
+static int guest_exit(void *ctx, const Word *args, Word *result) {
+  (void)ctx;
+  *result = args[0];
+  return CVM_NATIVE_HALT;
+}
+
 void board_init(void) {
   static const CvmPin led[] = {{CVM_LED_USER, CVM_GPIO_TOGGLE, 25, 0},
                                {CVM_LED_USER, CVM_GPIO_GET, 25, 0}};
@@ -89,6 +96,8 @@ void board_init(void) {
   static const CvmI2c bus = {NULL, write_byte, read_byte};
   io_init();
   cvm_hal_init(&hal);
+  hal.services[CVM_EXIT].call = guest_exit;
+  hal.services[CVM_EXIT].arity = 1;
   hal.services[CVM_FILE].call = console_stream;
   hal.services[CVM_FILE].arity = 4;
   cvm_hal_board(&hal, &board);

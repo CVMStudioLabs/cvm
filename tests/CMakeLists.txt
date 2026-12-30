@@ -400,7 +400,7 @@ if(NOT CMAKE_CROSSCOMPILING)
     cvm_optional_test(python ci.${case} 15 "ci"
       "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/ci_policy.py" ${case})
   endforeach()
-  foreach(case updates firmware metadata dmg icons baseline header tag packages stable prerelease)
+  foreach(case updates firmware processor metadata dmg icons baseline header tag packages stable prerelease)
     cvm_optional_test(python release.${case} 0 ""
       "${Python3_EXECUTABLE}" -B
       "${CMAKE_CURRENT_SOURCE_DIR}/release_checks.py" Release.test_${case})
@@ -432,6 +432,11 @@ if(UNIX AND NOT CMAKE_CROSSCOMPILING)
   foreach(group arithmetic scaling geometry integer_powers functions angles parity)
     cvm_optional_test(python fixed.reference.${group} 60 "vm;fixed;reference"
       "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/fixed/reference.py" ${group})
+  endforeach()
+
+  foreach(case protocol errors wrappers)
+    cvm_optional_test(python benchmark.pico2.${case} 60 "vm;benchmark"
+      "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/pico_benchmark.py" BoardBenchmark.test_${case})
   endforeach()
 
   foreach(work arithmetic registers array matrix widths branches gcd calls nested recursion)
@@ -520,7 +525,7 @@ if(UNIX AND NOT CMAKE_CROSSCOMPILING)
     target_compile_definitions(pico_peer PRIVATE CVM_PICO2)
     target_link_libraries(pico_peer PRIVATE cvm_monitor cvm_core cvm_hal)
   endif()
-  foreach(scenario blink thermometer oled_check missing debug reconnect reject source old cells)
+  foreach(scenario blink thermometer oled_check missing debug reconnect reject source old cells checked bounds)
     cvm_optional_test(python monitor.usb.${scenario} 20 monitor
       "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/monitor/usb.py" $<TARGET_FILE:pico_peer> "${bin_dir}" ${scenario})
   endforeach()

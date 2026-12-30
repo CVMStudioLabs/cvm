@@ -337,8 +337,10 @@ submit `DIM x = 42` in BASIC or `int x = 42;` in C, then `:debug`,
 A physical non-wireless Pico 2 passed C and BASIC Blink, C source debugging,
 and both Interactive sessions (paused globals, error recovery and reconnect)
 over Linux USB. The pre-existing 284-byte Arm-installed Blink retained its
-autorun flag and verified after switching to Hazard3. This check does not
-qualify I²C, interrupted flash writes, multicore operation or performance.
+autorun flag and verified after switching to Hazard3. On reconnecting power
+without BOOTSEL, the LED blinked twice. The board again reported Hazard3
+and Blink verified. See [hardware benchmarks](benchmarks.md#physical-pico-2).
+This check does not qualify I²C, interrupted flash writes or multicore operation.
 
 ## Build the RISC-V monitor
 
@@ -662,7 +664,11 @@ compiles as C90. The SDK owns startup, USB and interrupt handlers.
   verifies and installs it in flash. LOAD and XMODEM are hosted only.
 - Guest RAM is 128 KiB with 2048 registers and 256 frames. A slice
   executes at most 256 instructions. Delays yield to USB. The HAL exposes
-  GP25, timers, fixed and floating point and I²C0 at 100 kHz. Transfers
+  GP25, timers, fixed and floating point and I²C0 at 100 kHz.
+  The guest exit service halts only the application. BASIC array bounds
+  checks need this service even when every index is valid. If an older
+  board rejects an array program with `unbound native function`, update
+  the monitor before running it again. I²C transfers
   allow 0x48, 0x3c and 0x3d with a 25 ms timeout per bus phase. DEVICES
   lists capabilities without polling the bus. There is no desktop file
   access, direct guest MMIO, or second core here.

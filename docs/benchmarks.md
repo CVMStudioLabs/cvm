@@ -41,6 +41,40 @@ The host compiler's own flags separately control how the interpreter is built.
 | [blockcopy](../benchmarks/blockcopy.c) | 20,000 structure assignments of 1 KiB each | 199990000 |
 | [blockfill](../benchmarks/blockfill.c) | 20,000 zero initializations of a 1 KiB local array | 200010000 |
 
+## Physical Pico 2
+
+Use the [matching monitor and Studio tools](pico2.md#choose-a-processor).
+Build the desktop tools and guest library first. Close Studio and terminals
+using the serial port. Stop active applications, save any Interactive work
+and leave the board connected normally. The runner replaces the RAM image,
+leaving installed applications and the startup selection alone. Use the
+actual serial port and the CPU reported by `info`.
+
+```sh
+bin/cvmctl --port /dev/ttyACM0 info
+python3 benchmarks/pico2.py --port /dev/ttyACM0 --cpu Hazard3 --workload gcd --level 2
+python3 benchmarks/pico2.py --port /dev/ttyACM0 --cpu Hazard3 > build/hazard3.txt
+```
+
+For Arm, install the Cortex-M33 monitor, confirm the port and repeat with
+`--cpu Cortex-M33` and a different output filename. Match image SHA-256
+values, monitor sources, board clock and build settings before comparing.
+Use `--workload` or `--level` repeatedly to select cases. The default runs
+all twelve C and ten BASIC workloads at O2 and O0. Level 1 is optional.
+Allow several minutes. The first run of each image warms up the board.
+The median excludes that run and uses three more runs by default
+(`--trials N`). The report includes every sample in milliseconds.
+
+The [runner](../benchmarks/pico2.py) wraps the existing guest entry point
+with two board clock reads. The interval includes the function call,
+monitor scheduling and USB servicing during execution. It excludes
+compilation, image upload, output formatting and the host's wait to read
+the result. The host polls every 50 ms. Each trial stages a fresh RAM
+image and checks the full unsigned 32-bit result, halt state, output and
+dropped bytes. The directory listing must match before and after the run.
+Timing uses millisecond resolution and measures the resident VM at work.
+Desktop process CPU times and simulator virtual time use different clocks.
+
 ## Comparing two interpreter builds
 
 Before changing the interpreter, build the baseline in Release mode. Save
@@ -162,7 +196,7 @@ and peak resource counts.
 For a size check, Clang 22.1 with `-Os -ffreestanding -std=c89` compiled
 the continuous interpreter object for Cortex-M33 Thumb and RV32IMAC.
 The text column from `size` grew by 156 and 86 bytes respectively.
-These are object sizes. Timing on a physical Pico 2 remains unmeasured.
+These are object sizes. See [physical board measurements](#physical-pico-2) for the resident VM.
 
 ## Comparing with Python
 

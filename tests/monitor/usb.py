@@ -38,6 +38,19 @@ try:
                         "missing": b"sensor unavailable\n" * 5,
                         "oled_check": b"OLED pattern sent\n"}
             assert result.stdout == expected[case], result
+        elif case in ("checked", "bounds"):
+            src = Path(__file__).with_name(case + ".bas")
+            cmd = [sys.executable, tools / "cvmctl", "--port", port]
+            for level in ("-O0", "-O2"):
+                subprocess.run([tools / "cvmcc", "--basic-pico2", level, src, "-lguest",
+                                "-o", path], check=True)
+                run = subprocess.run(cmd + ["try", path], capture_output=True, check=True)
+                if case == "checked":
+                    assert not run.stdout and b"result=42 " in run.stderr, run
+                else:
+                    assert run.stdout == b"BASIC array index out of bounds\n", run
+                    assert b"result=1 " in run.stderr, run
+                assert subprocess.check_output(cmd + ["list"]) == b"END\n"
         elif case == "cells":
             from studio_repl import Session
             with Client(tools, None, port=port) as client:
