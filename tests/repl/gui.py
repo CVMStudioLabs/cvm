@@ -43,6 +43,17 @@ assert not panel.inspector.frame.winfo_manager()
 assert panel.inspector.local_button in panel.hidden
 panel.fit_toolbar(1400)
 assert panel.inspector.frame.winfo_manager() and not panel.hidden
+panel.inspector.toggle_variables()
+panel.inspector.locals.set('\n'.join(f'reading{i} = {i}' for i in range(15)))
+root.update()
+split = panel.inspector.panes
+assert len(split.panes()) == 3
+split.sash_place(0, 0, 1)
+root.update()
+assert panel.inspector.source.winfo_height() >= 90 and panel.inspector.lines.winfo_viewable()
+panel.inspector.remember_sizes()
+assert len(app.history['prompt_split_slv']) == 2
+panel.inspector.toggle_variables()
 panel.inspector.show(False, False)
 panel.fit_toolbar()
 app.refresh_menu('View', view)

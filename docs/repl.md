@@ -714,3 +714,11 @@ running, keep the intended name in the replacement declaration. For example,
 repair `int average = total / sampls;` by correcting the spelling of
 `samples`. A bare result or a different name would leave later rows
 without `average`. To abandon the declaration choose Skip explicitly.
+
+### Arranging the inspector
+
+Drag the horizontal dividers between Source, Locals and Variables to
+allocate more space to a view. Studio remembers the proportions separately
+for each combination of visible panels. Locals scrolls independently.
+When Source is visible its pane reserves room for the execution line.
+Use Expand in a small project window to give Interactive more space.
