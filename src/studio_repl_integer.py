@@ -1,4 +1,5 @@
 """Bounded, read-only expression grammar for paused VM words."""
+from difflib import get_close_matches
 import operator
 import re
 
@@ -54,7 +55,13 @@ def inspect_integer(text, values, basic=False, unavailable=()):
     """Parse both sides of short circuits, without evaluating skipped arithmetic."""
     if len(text) > 256 or '++' in text or '--' in text:
         raise ValueError(INVALID)
+    if not basic and text.rstrip().endswith(';'):
+        text = text.rstrip()[:-1]
     tokens = TOKEN.findall(text.lower() if basic else text) + ['', '']
+    if not basic and '=' in tokens:
+        raise ValueError("Paused evaluation is read-only. Use == to compare or Continue before assigning.")
+    if ';' in tokens:
+        raise ValueError("Enter one read-only expression. Only C accepts a trailing semicolon.")
     ranks = BASIC if basic else C
     pos = 0
 
@@ -62,6 +69,8 @@ def inspect_integer(text, values, basic=False, unavailable=()):
         nonlocal pos
         token = tokens[pos]
         pos += 1
+        if token.isidentifier() and token not in ranks and not (basic and token == 'not') and tokens[pos] == '(':
+            raise ValueError('Paused evaluation is read-only. Continue before calling a function.')
         if token == '(':
             left = parse(1, live)
             if tokens[pos] != ')':
@@ -76,6 +85,10 @@ def inspect_integer(text, values, basic=False, unavailable=()):
         elif token in unavailable:
             raise ValueError(f"Global '{token}' needs GWORD1 while paused. "
                              "Continue and enter its name, or see Session → Pico 2 firmware instructions.")
+        elif token.isidentifier():
+            similar = get_close_matches(token, values, n=1)
+            hint = f"Did you mean '{similar[0]}'?" if similar else 'Use :locals to see live names.'
+            raise ValueError(f"Unknown name '{token}' while paused. {hint}")
         elif token and token[0].isdigit():
             if basic and not token.isdecimal():
                 raise ValueError(INVALID)
