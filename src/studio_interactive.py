@@ -1,4 +1,5 @@
 """An independent, lazily started REPL for the Studio output notebook."""
+from pathlib import Path
 import queue
 import re
 import threading
@@ -158,6 +159,9 @@ class Interactive(ttk.Frame):
         self.input.bind('<Control-r>', self.search_history)
         menu.add_command(label='Search history…', command=self.search_history)
         menu.add_separator()
+        menu.add_command(label='Load source file…', command=self.load_source)
+        menu.add_command(label='Debug source file…', command=lambda: self.load_source(True))
+        menu.add_command(label='Resume loaded file', command=lambda: self.file_command(':resume'))
         menu.add_command(label='Discard remaining submissions', command=self.discard_file)
         self.file_actions = ttk.Frame(self)
         self.discard_button = ttk.Button(self.file_actions, text='Discard remaining',
@@ -648,6 +652,33 @@ class Interactive(ttk.Frame):
         self.index = 0
         self.scratch = ''
 
+    def file_command(self, command):
+        if self.busy:
+            return
+        if self.input.get('1.0', 'end-1c').strip():
+            self.write('Clear or submit the current input first.\n', True)
+            return
+        self.input.delete('1.0', 'end')
+        self.input.insert('1.0', command)
+        self.submit()
+
+    def load_source(self, debug=False):
+        if self.busy:
+            return
+        session = self.session
+        if self.batch or (session and (session.loaded or session.file_fault or session.paused
+                                      or session.journal.draft)):
+            self.write('Finish pending work before loading a file.\n', True)
+            return
+        folder = self.app.history.get('prompt_directory')
+        path = filedialog.askopenfilename(
+            parent=self, title=('Debug' if debug else 'Load') + ' trusted prompt source',
+            initialdir=folder if isinstance(folder, str) else '',
+            filetypes=[('Prompt source', '*.txt *.bas *.c'), ('All files', '*')])
+        if path:
+            self.app.history['prompt_directory'] = str(Path(path).parent)
+            self.file_command((':debugfile ' if debug else ':load ') + path)
+
     def discard_file(self):
         if self.busy:
             return
@@ -816,7 +847,7 @@ class Interactive(ttk.Frame):
             self.input.delete('1.0', 'end')
             self.arm_offline(text.strip() == ':debug')
             return True
-        if verb in (':board', ':load'):
+        if verb in (':board', ':load', ':debugfile'):
             return False
         answer = {':history': 'No submissions yet.', ':details': 'No runtime fault recorded',
                   ':vars': 'No declarations yet.', ':type': 'No declarations yet.',
@@ -835,8 +866,13 @@ class Interactive(ttk.Frame):
         if text.strip() in (':reset', ':quit'):
             self.reset()
             return 'break'
-        if text.strip().split()[0] == ':load' and self.batch:
+        loading = text.strip().split()[0] in (':load', ':debugfile')
+        if loading and self.batch:
             self.write('Recover the interrupted paste first.\n', True)
+            return 'break'
+        if loading and 'Hardware' in self.target.get() and not messagebox.askyesno(
+                'Load source on Pico 2?', text + '\nRun trusted source only. Device outputs can change.',
+                parent=self, default='no'):
             return 'break'
         if (text.strip().split()[0] in (':resume', ':retry') and self.session and self.session.port
                 and (self.session.loaded or self.session.file_fault) and not self.session.paused

@@ -129,7 +129,7 @@ ensure a duplicate definition cannot replace the old value.
 | :history | Numbered accepted submissions, retained only in memory |
 | :vars | Show variables and routines with their declarations |
 | :type x | Inspect one declaration. Enter x separately to see its value |
-| :load path | Execute trusted prompt-style source in order, one declaration or statement per input. Include spaces in paths without quotes |
+| :load path | Execute trusted prompt-style source in order, one declaration or statement per input. Quotes around paths are optional |
 | :resume | Run remaining file submissions after finishing the paused submission with :continue |
 | :export path | Write a new standalone source program with an entry point. Existing files are protected |
 | :reset | Release the old session and start empty |
@@ -543,3 +543,15 @@ file rows and retire any failed file attempt. A paused call remains paused.
 Use Continue to finish it. Variables, earlier writes and history remain.
 Save Session first to keep a copy of pending source. The separate `:cancel`
 command clears unfinished keyboard input.
+
+### Choose a prompt file in Studio
+
+**Session → Load source file…** executes trusted prompt submissions in the
+current language and target. Use **Debug source file…** to pause on the first
+executable submission. After Continue, choose **Resume loaded file** for
+the rest. The picker remembers the folder. Opening a saved session is a
+separate operation. Check the selected target before approving USB execution.
+
+The equivalent commands are `:load "path with spaces.txt"` and
+`:debugfile "path with spaces.txt"`. Matching single or double quotes are
+optional. Backslashes in Windows paths are literal.
