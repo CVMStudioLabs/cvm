@@ -341,6 +341,21 @@ for language in ("BASIC", "C"):
         assert review.call_args.args[1][1][1] == "unfinished or faulted"
     assert panel.session.journal.cells == ["6*7", "100+23"] and not panel.session.faults
 
+# A reviewed file remains clean until the source or replay choices change.
+for language in ('C', 'BASIC'):
+    details = dict(original='1/0', diagnostic='Unknown identifier')
+    saved.write_text(json.dumps(dict(format='CVMREPL3', language=language, cells=['6*7'],
+                                     draft=[], input='', held={'1': [['bad', details], ['9', 'unsubmitted']]})))
+    with patch('studio_interactive.Review') as dialog:
+        dialog.return_value.result = [('6*7', ''), ('bad', details), ('9', 'unsubmitted')]
+        reopen(saved, True)
+        with patch('tkinter.messagebox.askyesnocancel') as prompt:
+            assert panel.confirm_exit('switching targets') and not prompt.called
+        dialog.return_value.result = [('6*7', ''), ('changed', details), ('9', '')]
+        reopen(saved, True)
+        with patch('tkinter.messagebox.askyesnocancel', return_value=None) as prompt:
+            assert not panel.confirm_exit('switching targets') and prompt.called
+
 saved.write_text(original)
 reopen(saved, True)
 enter(":cancel")

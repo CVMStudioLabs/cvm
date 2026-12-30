@@ -715,6 +715,10 @@ starts at the beginning and can repeat device writes. The command
 On small displays, resize **Review and replay** or use its vertical scroll
 bar to reach the editor. **OK** and **Cancel** stay outside the scrolling area.
 
+Opening a saved session and confirming its rows unchanged does not require
+another save after a successful replay. Editing, removing or changing which
+rows run will prompt you to save before switching targets or closing.
+
 After an unsuccessful retry, Save Session preserves the editable source,
 its diagnostic and the originally loaded text. Changing targets or closing
 Studio checks for unsaved corrections. Open the saved session and select
