@@ -12,7 +12,7 @@ COMPARE = {'=': operator.eq, '==': operator.eq, '!=': operator.ne, '<>': operato
            '>': operator.gt, '<': operator.lt, '>=': operator.ge, '<=': operator.le}
 BINARY = {'+': operator.add, '-': operator.sub, '*': operator.mul, '&': operator.and_,
           '|': operator.or_, '^': operator.xor}
-TOKEN = re.compile(r'0[xX][\da-fA-F]+[uU]?|\d+[uU]?|[a-zA-Z_]\w*|<<|>>|<=|>=|<>|==|!=|&&|\|\||\S')
+TOKEN = re.compile(r'(?:0[xX][\da-fA-F]+|\d+)(?:[uU][lL]?|[lL][uU]?)?|[a-zA-Z_]\w*|<<|>>|<=|>=|<>|==|!=|&&|\|\||\S')
 INVALID = 'Enter a short read-only integer expression using :locals. Calls and assignments are unavailable.'
 
 
@@ -76,12 +76,13 @@ def inspect_integer(text, values, basic=False):
         elif token and token[0].isdigit():
             if basic and not token.isdecimal():
                 raise ValueError(INVALID)
-            digits = token.rstrip('uU')
+            digits = token.rstrip('uUlL')
             base = 16 if digits.lower().startswith('0x') else 8 if not basic and digits.startswith('0') else 10
             n = int(digits, base)
             if n > MASK:
                 raise ValueError('Expected a 32-bit word.')
-            left = word(n, digits != token or (base != 10 and n >= 2**31))
+            # Match gen.c eval() for all C bases. BASIC literals stay signed.
+            left = word(n, not basic and (n >= 2**31 or "u" in token.lower()))
         else:
             raise ValueError(INVALID)
         while ranks.get(tokens[pos], 0) >= minimum:

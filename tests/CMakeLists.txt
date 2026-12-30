@@ -544,7 +544,7 @@ if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux" AND NOT CMAKE_CROSSCOMPILING)
 endif()
 
 if(NOT CMAKE_CROSSCOMPILING)
-  foreach(case values faults definition draft readback-c readback-basic journal span tokens link basic recovery c duplicate export-basic export-c history sim-c sim-basic debug-basic debug-c
+  foreach(case integer-c integer-basic values faults definition draft readback-c readback-basic journal span tokens link basic recovery c duplicate export-basic export-c history sim-c sim-basic debug-basic debug-c
                diagnostic-c-single diagnostic-c-multi diagnostic-c-load diagnostic-c-syntax
                diagnostic-basic-single diagnostic-basic-multi diagnostic-basic-load diagnostic-basic-syntax)
     cvm_optional_test(python repl.${case} 45 "vm;repl"
