@@ -1923,6 +1923,13 @@ the request armed. Choose **Cancel debug** to disarm it. Use **:step**,
 board programs first. Disconnect Interactive before using project Run or Debug
 on that USB port. See [the RAM session walkthrough](repl.md).
 
+Choose **Session → Debug source file…** to load trusted prompt submissions.
+Use **Continue** to finish the current call, then **Review file…** to check
+the pending lines. **Resume file** runs the rest. After a runtime fault
+check any device effects before choosing **Retry** or **Skip**. Choose
+**Discard remaining** to keep the session without executing more lines.
+See [file recovery](repl.md#recovering-a-loaded-file-after-a-runtime-fault).
+
 Interactive has its own **Session** menu for opening and saving sessions,
 exporting programs and saving the transcript. Review the selected target
 before replaying source. The simulator shows the LED and virtual clock.
