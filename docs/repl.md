@@ -645,3 +645,10 @@ When a correction fails, **Edit and retry…** reopens your latest text and
 its diagnostic. **Restore original** copies the original file submission
 back into the editor. You can still edit or cancel before running it.
 A compiler rejection does not change the last executable attempt.
+
+For an initializer that already reserved storage, use a matching declaration
+or a direct assignment to the same variable. For example, use
+`average = total / samples;` in C or `average = total / samples` in BASIC.
+A bare result like `42` would leave the variable unchanged. The editor
+keeps such a correction open. To intentionally do something else, skip the
+initializer and submit the new code separately.

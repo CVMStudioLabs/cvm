@@ -174,6 +174,10 @@ if case.startswith('debug-'):
         zero = 'int zero = 0;' if lang == 'c' else 'DIM zero = 0'
         path.write_text(zero+'\n'+declaration+'\nanswer * 2\n')
         correction = declaration.replace('zero', '2')
+        for wrong in ['42', correction.replace('answer', 'other'), 'answer == 21']:
+            result = script(lang, f':load {path}\n:retry {wrong}\n:pending\n:retry {correction}\n:resume\n')
+            assert 'leave answer unchanged' in result.stderr, result
+            assert 'Pending' in result.stdout and result.stdout.endswith('42\n'), result
         for target in ('desktop', 'sim'):
             result = script(lang, f':load {path}\n:retry\n:retry {correction}\n:resume\nanswer\n',
                             '--target', target)

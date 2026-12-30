@@ -55,6 +55,7 @@ class RetryEditor(simpledialog.Dialog):
             cells = paste_cells(self.session.journal.language.upper(), self.editor.get('1.0', 'end-1c'))
             if len(cells) != 1:
                 raise SessionError('Enter one complete submission.')
+            self.session.check_replacement(cells[0])
         except SessionError as error:
             messagebox.showerror('Edit and retry', str(error), parent=self)
             return False
