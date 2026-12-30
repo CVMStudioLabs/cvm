@@ -132,7 +132,55 @@ class Interactive(ttk.Frame):
         self.output.pack(fill='both', expand=True)
         self.write('Try 6 * 7 or choose Examples. Enter submits, Shift+Enter adds a line.\n'
                    'Use :help for commands or Help for a walkthrough.\n')
+        self.more = ttk.Menubutton(bar, text='More', width=-1)
+        self.overflow = tk.Menu(self.more, tearoff=False, postcommand=self.fill_more)
+        self.more.configure(menu=self.overflow)
+        self.labels = [w for w in bar.winfo_children() if isinstance(w, ttk.Label)]
+        self.bind('<Configure>', lambda e: self.fit_toolbar())
         self.bind('<Destroy>', self.dispose)
+
+    def fill_more(self):
+        menu = self.overflow
+        menu.delete(0, 'end')
+        for button in self.hidden:
+            options = dict(label=button.cget('text'), state=button.cget('state'))
+            if isinstance(button, ttk.Menubutton):
+                menu.add_cascade(menu=button.cget('menu'), **options)
+            else:
+                menu.add_command(command=button.invoke, **options)
+
+    def fit_toolbar(self, width=None):
+        """Reserve the selectors and overflow before allocating optional actions."""
+        width = width or self.winfo_width()
+        if width <= 1:
+            return
+        usb = 'Hardware' in self.target.get()
+        first = [self.send, self.file_button, self.example_button, self.reset_button,
+                 self.help_button] + ([self.setup] if usb else [])
+        inspector = self.inspector
+        second = ([self.connection] if usb else []) + [self.expand_button, self.led, self.device,
+                  *inspector.buttons.values(), inspector.toggle, inspector.local_button]
+        self.hidden = []
+        for widget in [*self.labels, *self.selectors, *first, *second, self.more]:
+            widget.pack_forget()
+        space = width - sum(w.winfo_reqwidth() for w in self.selectors) - self.more.winfo_reqwidth()
+        labels = space > sum(w.winfo_reqwidth() for w in self.labels + first) + 16
+        for label, box in zip(self.labels, self.selectors):
+            if labels:
+                label.pack(side='left', padx=4)
+                space -= label.winfo_reqwidth()+8
+            box.pack(side='left')
+        for row, available in ((first, space), (second, width)):
+            for widget in row:
+                size = widget.winfo_reqwidth()
+                if size <= available:
+                    widget.pack(side='left')
+                    available -= size
+                elif not isinstance(widget, ttk.Label):
+                    self.hidden.append(widget)
+        if self.hidden:
+            self.more.pack(side='right')
+        inspector.fit(width)
 
     def examples(self):
         """Offer one editable submission per action, never a batch of device writes."""
@@ -288,6 +336,9 @@ class Interactive(ttk.Frame):
         self.device.configure(text=label)
         self.led.configure(text='●' if 'GP25 HIGH' in label else '○' if 'GP25 LOW' in label else '',
                            foreground=self.app.theme['accent'] if 'HIGH' in label else self.app.theme['muted'])
+
+        if hasattr(self, 'more'):
+            self.fit_toolbar()
 
     def can_export(self):
         if self.session.faults:

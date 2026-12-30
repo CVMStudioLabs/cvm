@@ -1939,3 +1939,8 @@ for the selected language and target. Review it and press Enter to execute.
 To keep an experiment, finish the prompt input and choose **Session →
 Create project from session…**. You can also open an unsaved source file
 or copy the generated program. See [conversion and hardware precautions](repl.md#from-an-experiment-to-a-program).
+
+In a narrow Interactive pane, open **More** for actions that no longer
+fit. The menu uses the same enabled states as the full toolbar. Source
+and Locals collapse when resizing would crowd the transcript. Widen the
+pane to restore them or use Expand and choose the desired view.
