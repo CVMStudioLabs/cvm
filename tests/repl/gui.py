@@ -460,7 +460,18 @@ for lang in ('BASIC', 'C'):
     source.write_text(zero+'\n'+init+'\nanswer * 2\n')
     assert 'Division by zero' in enter(':load '+str(source))
     enter(':retry')
-    enter(':retry '+init.replace('zero', '2'))
+    def edit_initializer():
+        dialog = root.grab_current()
+        if dialog is None:
+            root.after(10, edit_initializer)
+            return
+        dialog.editor.delete('1.0', 'end')
+        dialog.editor.insert('1.0', init.replace('zero', '2'))
+        dialog.ok()
+    assert 'zero' in panel.session.file_error.lower()
+    root.after(50, edit_initializer)
+    panel.queue_buttons['edit'].invoke()
+    settle()
     assert enter(':resume').endswith('42')
     recovered = Path(home.name)/'recovered.cvmrepl'
     with patch('tkinter.filedialog.asksaveasfilename', return_value=str(recovered)):

@@ -164,6 +164,7 @@ class Session(CellDebug):
         self.file_completed = []
         self.file_stop = None
         self.file_fault = None
+        self.file_error = ''
         self.faults = set()
         self.superseded = set()
         self.held = {}
@@ -328,6 +329,7 @@ class Session(CellDebug):
             reason = reason or 'Execution stopped unexpectedly'
             if self.file_stop:
                 self.file_fault = self.file_stop
+                self.file_error = reason
                 self.file_stop = None
                 reason += '. File stopped. Review with :pending, then :retry or :skip.'
             error = SessionError(reason[0].upper() + reason[1:])
@@ -472,8 +474,9 @@ class Session(CellDebug):
             cell = replacement or cell
             try:
                 result = self.submit(self.retry_source(number, cell), self.loaded_path, line)
-            except Exception:
+            except Exception as exc:
                 if len(self.journal.cells) > before and not self.broken:
+                    self.file_error = str(exc)
                     if number in self.bindings and before + 1 not in self.bindings:
                         self.bindings[before + 1] = self.bindings[number]
                     self.retire(number)
@@ -539,6 +542,7 @@ class Session(CellDebug):
                     # outside the journal so retry never repeats prior writes.
                     number = before + 1 if len(self.journal.cells) > before else None
                     self.file_fault = (number, cell, first)
+                    self.file_error = message
                     self.loaded = self.loaded[count:]
                     message += '\nFile stopped. Use :pending, :retry or :skip.'
                 else:
