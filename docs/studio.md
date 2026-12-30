@@ -1924,6 +1924,11 @@ board programs first. Disconnect Interactive before using project Run or Debug
 on that USB port. See [the RAM session walkthrough](repl.md).
 
 Choose **Session → Debug source file…** to load trusted prompt submissions.
+If Studio detects existing declarations, choose **Cancel** to keep working,
+**Start fresh and load** to clear the session after the save prompt, or
+**Load into current session** to keep existing state. In the last case,
+earlier lines can run before a duplicate stops the file.
+
 Use **Continue** to finish the current call, then **Review file…** to check
 the pending lines. **Resume file** runs the rest. After a compiler error or runtime fault,
 check any device effects. **Repeat failed row…** previews the failed submission before repeating it.
@@ -1931,7 +1936,15 @@ check any device effects. **Repeat failed row…** previews the failed submissio
 one submission without repeating successful rows. **Skip** leaves it out.
 If a correction fails, reopen **Edit and retry…** to revise the last edit
 or choose **Restore original**. Use `:history` to review rejected attempts.
+In Studio 0.1.16, saving a rejected correction preserves it as an inactive
+draft. Sessions with these drafts use CVMREPL3. Save a separate copy if you
+also use an older Studio. Keep the original variable name in a corrected
+declaration so the following lines can use it.
+
 Open [Variables](repl.md#variables-panel) for persistent integer values.
+While paused, inspect parameters in **Locals** and signatures in **Functions**.
+Drag the dividers to resize the panes. Right-click a variable to copy its
+name, type or value.
 On USB check `:board` for GVALUE1 between submissions and GWORD1 at a pause.
 
 When [replaying a saved session](repl.md#resume-or-replay), check the row
