@@ -158,6 +158,8 @@ class Interactive(ttk.Frame):
         self.input.bind('<Tab>', self.complete_command)
         self.input.bind('<Control-r>', self.search_history)
         menu.add_command(label='Search history…', command=self.search_history)
+        menu.add_command(label='Pico 2 firmware instructions…',
+                         command=lambda: studio_help.manual(app, 'repl', 'physical-pico-2'))
         menu.add_separator()
         menu.add_command(label='Load source file…', command=self.load_source)
         menu.add_command(label='Debug source file…', command=lambda: self.load_source(True))

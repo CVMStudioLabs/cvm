@@ -92,6 +92,12 @@ info = board_summary('CVM 0.1.8 pico2 Cortex-M33 DBG1 CELL1', 'COM3')
 assert all(key in info for key in ('Cortex-M33', 'Compatible', '0.1.8', 'RAM only', 'COM3'))
 assert 'Update monitor UF2' in board_summary('CVM 0.1.9 pico2 DBG1', 'COM3')
 assert 'unknown' in board_summary('', 'COM3')
+assert 'Local variables and parameters: available' in info and 'monitor update required' in info
+assert 'Paused global variables: available' in board_summary('CVM 1 pico2 DBG1 CELL1 GWORD1', 'COM3')
+assert 'Interactive execution: unavailable' in board_summary('CVM 1 DBG1', 'COM3')
+with patch('studio_help.manual') as manual:
+    panel.nametowidget(panel.file_button.cget('menu')).invoke('Pico 2 firmware instructions…')
+    manual.assert_called_once_with(app, 'repl', 'physical-pico-2')
 with patch('studio_monitor.connect') as setup:
     panel.setup.invoke()
     setup.assert_called_once_with(app)

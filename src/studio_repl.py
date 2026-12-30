@@ -508,7 +508,10 @@ class Session(CellDebug):
         verb, _, arg = line.strip().partition(' ')
         arg = arg.strip()
         if verb in (':debug', ':break', ':where', ':hex', ':step', ':next', ':out', ':until', ':continue', ':locals'):
-            return self.debug_command(verb, arg)
+            try:
+                return self.debug_command(verb, arg)
+            except ValueError as error:
+                raise SessionError(str(error)) from error
         if verb == ':details':
             return (self.details or 'No runtime fault recorded') + '\n'
         if verb == ':help':

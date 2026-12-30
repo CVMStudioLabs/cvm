@@ -21,8 +21,13 @@ def board_summary(info, port):
     cpu = 'Cortex-M33' if 'Cortex-M33' in fields else 'unknown processor'
     compatibility = 'Compatible (CELL1)' if 'CELL1' in fields else 'Update monitor UF2 for CELL1'
     debug = 'available' if 'DBG1' in fields and 'CELL1' in fields else 'unavailable'
+    execution = 'RAM only' if 'CELL1' in fields else 'unavailable'
+    globals_status = ('available' if debug == 'available' and 'GWORD1' in fields
+                      else 'monitor update required (GWORD1 and debugger support)')
     return (f'{board} · {cpu} · USB {port}\nMonitor {version} · {compatibility}\n'
-            f'Interactive debugging: {debug} · Interactive execution: RAM only')
+            f'Interactive debugging: {debug} · Interactive execution: {execution}\n'
+            f'Local variables and parameters: {debug}\n'
+            f'Paused global variables: {globals_status}')
 
 
 def permission_hint(port):

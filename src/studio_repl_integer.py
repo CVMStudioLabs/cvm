@@ -50,7 +50,7 @@ def combine(a, op, b):
     return word(q if op == '/' else a - q*b, unsigned)
 
 
-def inspect_integer(text, values, basic=False):
+def inspect_integer(text, values, basic=False, unavailable=()):
     """Parse both sides of short circuits, without evaluating skipped arithmetic."""
     if len(text) > 256 or '++' in text or '--' in text:
         raise ValueError(INVALID)
@@ -73,6 +73,9 @@ def inspect_integer(text, values, basic=False):
                     word({'+': v, '-': -v, '~': ~v}[token], isinstance(v, Unsigned)))
         elif token in values:
             left = values[token]
+        elif token in unavailable:
+            raise ValueError(f"Global '{token}' needs GWORD1 while paused. "
+                             "Continue and enter its name, or see Session → Pico 2 firmware instructions.")
         elif token and token[0].isdigit():
             if basic and not token.isdecimal():
                 raise ValueError(INVALID)
