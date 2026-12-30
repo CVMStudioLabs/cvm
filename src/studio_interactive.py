@@ -321,7 +321,7 @@ class Interactive(ttk.Frame):
         self.cancel_input.pack_forget()
         draft = [self.cancel_input] if self.session and self.session.journal.draft else []
         second = draft + ([self.connection] if usb else []) + [self.expand_button, self.led, self.device,
-                  *inspector.buttons.values(), inspector.toggle, inspector.local_button, inspector.variable_button]
+                  *inspector.buttons.values(), inspector.toggle, inspector.local_button, inspector.variable_button, inspector.function_button]
         self.hidden = []
         for widget in [*self.labels, *self.selectors, *first, *second, self.more]:
             widget.pack_forget()
@@ -1149,7 +1149,7 @@ class Interactive(ttk.Frame):
             try:
                 pc, _ = self.session.position()
                 current = self.session.locations.get(pc)
-                values = self.session.command(':locals')
+                values = self.session.frame_summary()
             except Exception as exc:
                 values = str(exc)
         state = ''

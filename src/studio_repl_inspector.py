@@ -17,6 +17,7 @@ class Inspector:
         self.local_button = ttk.Button(toolbar, text='Locals', width=-1, command=self.toggle_locals)
         self.local_button.pack(side='left')
         self.variable_button = ttk.Button(toolbar, text='Variables', width=-1, command=self.toggle_variables)
+        self.function_button = ttk.Button(toolbar, text='Functions', width=-1, command=self.toggle_functions)
         self.frame = ttk.Frame(panel)
         self.variable_frame = ttk.Frame(self.frame)
         self.variables = ttk.Treeview(self.variable_frame, columns=('Name', 'Type', 'Value'),
@@ -33,6 +34,13 @@ class Inspector:
         self.panes.pack(fill='both', expand=True)
         self.panes.bind('<ButtonRelease-1>', self.remember_sizes, add='+')
         self.panes.bind('<Map>', lambda event: panel.after_idle(self.restore_sizes))
+        self.function_frame = ttk.Frame(self.panes)
+        self.functions = tk.Text(self.function_frame, width=28, height=4, font=panel.app.mono,
+                                 wrap='char', state='disabled')
+        scroll_functions = ttk.Scrollbar(self.function_frame, command=self.functions.yview)
+        scroll_functions.pack(side='right', fill='y')
+        self.functions.configure(yscrollcommand=scroll_functions.set)
+        self.functions.pack(fill='both', expand=True)
         self.source = ttk.Frame(self.panes)
         self.local_frame = ttk.Frame(self.panes)
         self.heading = ttk.Label(self.source, text='Click a line to toggle a breakpoint')
@@ -81,6 +89,11 @@ class Inspector:
         if history['prompt_variables'] and self.panel.session:
             self.panel.start_request(None, None)
 
+    def toggle_functions(self):
+        history = self.panel.app.history
+        history['prompt_functions'] = not history.get('prompt_functions')
+        self.initial_layout()
+
     def toggle_locals(self):
         self.show(bool(self.lines.winfo_manager()), not bool(self.local_view.winfo_manager()))
 
@@ -94,8 +107,9 @@ class Inspector:
         self.lines.pack_forget()
         self.local_view.pack_forget()
         variables = history.get('prompt_variables') is True
+        functions = history.get('prompt_functions') is True
         self.layout = ''.join(key for key, visible in
-                              [('s', source), ('l', locals_visible), ('v', variables)] if visible)
+                              [('s', source), ('l', locals_visible), ('v', variables), ('f', functions)] if visible)
         if not self.layout:
             self.frame.pack_forget()
             return
@@ -110,6 +124,8 @@ class Inspector:
             self.panes.add(self.local_frame, minsize=44, stretch='always')
         if variables:
             self.panes.add(self.variable_frame, minsize=54, stretch='always')
+        if functions:
+            self.panes.add(self.function_frame, minsize=40, stretch='always')
         self.panel.after_idle(self.restore_sizes)
         self.panel.output.after_idle(self.panel.output.see, 'end')
 
@@ -177,9 +193,15 @@ class Inspector:
     def refresh(self, current=None, values='', rows=()):
         self.variables.delete(*self.variables.get_children())
         for row in rows:
-            self.variables.insert('', 'end', values=row)
+            if row[2] != '—':
+                self.variables.insert('', 'end', values=row)
         self.controls()
         session = self.panel.session
+        signatures = list(session.function_signatures()) if session else []
+        self.functions.configure(state='normal')
+        self.functions.delete('1.0', 'end')
+        self.functions.insert('1.0', 'Functions\n' + ('\n'.join(signatures) or 'No functions yet.'))
+        self.functions.configure(state='disabled')
         self.lines.delete(0, 'end')
         self.sites = []
         self.locals.set('Locals · pause to inspect')

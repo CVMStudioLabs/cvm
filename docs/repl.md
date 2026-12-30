@@ -722,3 +722,11 @@ allocate more space to a view. Studio remembers the proportions separately
 for each combination of visible panels. Locals scrolls independently.
 When Source is visible its pane reserves room for the execution line.
 Use Expand in a small project window to give Interactive more space.
+
+### Functions and call state
+
+**Functions** lists C signatures and BASIC FUNCTION and SUB headers.
+**Variables** contains persistent data. **Locals** shows the parameters
+and locals of the paused call. Use `:locals` for the full text report
+including globals, or `:vars` for all persistent declarations. Buttons
+that do not fit the toolbar are available under More.

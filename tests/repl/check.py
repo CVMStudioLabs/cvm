@@ -356,6 +356,7 @@ if case.startswith('globals-'):
             except MonitorError:
                 pass
             assert 'Globals\nfoo = 21' in session.line(':locals'), session.globals
+            assert 'foo' not in session.frame_summary()
             assert session.line('foo * 2').strip() == '42'
             assert session.line(':hex foo').strip() == '0x00000015'
             invalid = [('fooo', "Did you mean 'foo'"), (':hex zzz', 'Unknown name'),
