@@ -155,6 +155,22 @@ root.update()
 assert root.winfo_containing(table.winfo_rootx() + 8, table.winfo_rooty() + 8) == table
 assert table.get_children() and table.set(table.get_children()[0], 'Value') == '21'
 assert panel.session.journal.cells == ['DIM saved = 21']
+hint = panel.inspector.firmware
+assert not hint.winfo_manager()
+with patch.object(panel.session, 'port', 'COM3'), patch.object(panel.session, 'retained_words', False):
+    panel.inspector.explain_values(panel.session)
+    assert hint.winfo_manager() and 'GVALUE1' in hint.cget('text')
+    with patch('studio_help.manual') as guide:
+        hint.invoke()
+        guide.assert_called_once_with(app, 'repl', 'physical-pico-2')
+    with patch.object(panel.session, 'paused', True):
+        panel.inspector.explain_values(panel.session)
+        assert not hint.winfo_manager()
+        with patch.object(panel.session, 'global_words', False):
+            panel.inspector.explain_values(panel.session)
+            assert 'GWORD1' in hint.cget('text')
+panel.inspector.explain_values(None)
+assert not hint.winfo_manager()
 table.selection_set(table.get_children()[0])
 for field, expected in [('name', 'saved'), ('type', 'INTEGER'), ('value', '21')]:
     panel.inspector.variable_menu.invoke('Copy '+field)
