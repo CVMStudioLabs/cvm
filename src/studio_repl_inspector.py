@@ -185,6 +185,8 @@ class Inspector:
             self.panes.add(self.local_frame, minsize=44, stretch='always')
         if variables:
             self.panes.add(self.variable_frame, minsize=54, stretch='always')
+            # The table is a sibling of the pane manager. Keep it above the sash background.
+            self.variable_frame.lift()
         if functions:
             self.panes.add(self.function_frame, minsize=40, stretch='always')
         self.panel.after_idle(self.restore_sizes)

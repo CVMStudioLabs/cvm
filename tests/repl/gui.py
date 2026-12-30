@@ -151,6 +151,8 @@ assert enter('DIM saved = 21')
 panel.inspector.variable_button.invoke()
 settle()
 table = panel.inspector.variables
+root.update()
+assert root.winfo_containing(table.winfo_rootx() + 8, table.winfo_rooty() + 8) == table
 assert table.get_children() and table.set(table.get_children()[0], 'Value') == '21'
 assert panel.session.journal.cells == ['DIM saved = 21']
 table.selection_set(table.get_children()[0])
