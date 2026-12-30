@@ -137,6 +137,9 @@ whole selected objects. Use `--gc-sections` to retain reachable functions
 and data, and `-Map FILE` to inspect the result. Compile members and link
 with `-g` for source debugging.
 
+In Studio, open a Desktop VM project and choose **Build → Build standalone executable…**.
+See [standalone desktop executables](studio.md#standalone-desktop-executables) for C and BASIC.
+
 For deployment to a compatible host, `--standalone` copies the native runner,
 then appends the image and a 24-byte trailer containing `CVMAPP01`, the
 image length and its FNV-1a checksum in eight hex digits each. This checks

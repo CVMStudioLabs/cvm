@@ -312,6 +312,11 @@ if(NOT CMAKE_CROSSCOMPILING)
       "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/simulation/catalog.py" "${case}")
   endforeach()
 
+  foreach(case c basic multi board protect compile_error pack_error changed)
+    cvm_optional_test(python studio.export.${case} 30 "studio;vm"
+      "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/studio/export.py" "${bin_dir}" ${case})
+  endforeach()
+
   function(studio_project name scenario)
     cvm_optional_test(python studio.${name}.${scenario} 30 "studio;vm"
       "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/studio/projects.py" "${name}" "${scenario}")
