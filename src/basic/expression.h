@@ -120,7 +120,7 @@ static int atom(int depth) {
     cursor = line + col - 1;
     undefined_name(name);
   }
-  return typed(result(LOAD, result(LOCAL, offsets[i], 0), 4), kinds[i]);
+  return typed(read_local(i), kinds[i]);
 }
 static int expression(int precedence, int depth) {
   int a, b, op, rank, swap;
