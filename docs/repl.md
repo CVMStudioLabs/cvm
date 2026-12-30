@@ -402,3 +402,12 @@ Confirm only if repeating the selected rows from scratch is safe, especially
 on USB. Cancel leaves the live session alone. Opening an older session stops
 at the first error and retains the remaining rows for review. Replaying
 without a declaration may require editing dependent rows.
+
+### Paused arithmetic
+
+Use live 32-bit integer locals and parentheses. C supports comparisons
+(`n == 21`), logical and bitwise operators, shifts from 0 to 31, unsigned
+suffixes and hex literals. BASIC supports `n = 21`, `<>`, AND, OR, XOR, NOT
+and MOD. Each operation wraps to a word. Division truncates toward zero.
+Try `:hex -1` for 0xFFFFFFFF. Calls, assignments, increments, pointers
+and floating-point evaluation are unavailable in this read-only view.

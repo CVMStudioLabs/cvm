@@ -33,6 +33,7 @@ Save Transcript saves visible text and output only.
 Debugging
 :debug             Pause on the next submission
 :break CELL:LINE   Toggle a stop, for example :break 1:2. No argument clears all.
+:hex EXPR          Display a paused word in hexadecimal
 :where             Show the paused location
 :locals            Inspect live integer locals, then try an expression like n * 2
 :step              Step into a call
@@ -341,7 +342,7 @@ class Session(CellDebug):
     def command(self, line):
         verb, _, arg = line.strip().partition(' ')
         arg = arg.strip()
-        if verb in (':debug', ':break', ':where', ':step', ':next', ':out', ':until', ':continue', ':locals'):
+        if verb in (':debug', ':break', ':where', ':hex', ':step', ':next', ':out', ':until', ':continue', ':locals'):
             return self.debug_command(verb, arg)
         if verb == ':details':
             return (self.details or 'No runtime fault recorded') + '\n'
