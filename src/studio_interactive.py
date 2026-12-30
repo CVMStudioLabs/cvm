@@ -7,6 +7,7 @@ from tkinter import simpledialog, ttk, messagebox, filedialog
 
 import studio_help
 import studio_repl_files as files
+from studio_repl_review import Review
 from studio_repl_inspector import Inspector
 
 from studio_repl import COMMANDS, HELP, Session, SessionError, paste_cells
@@ -70,6 +71,7 @@ class Interactive(ttk.Frame):
         self.file_button.configure(menu=menu)
         self.file_button.pack(side='left')
         menu.add_command(label='Open Session…', command=self.open_session)
+        menu.add_command(label='Review and replay…', command=self.review)
         menu.add_command(label='Save Session…', command=self.save_session)
         menu.add_command(label='Reopen last session for this target', command=self.reopen_last)
         menu.add_command(label='Paste and Run…', command=self.paste_run)
@@ -287,6 +289,13 @@ class Interactive(ttk.Frame):
         self.led.configure(text='●' if 'GP25 HIGH' in label else '○' if 'GP25 LOW' in label else '',
                            foreground=self.app.theme['accent'] if 'HIGH' in label else self.app.theme['muted'])
 
+    def can_export(self):
+        if self.session.faults:
+            self.write('Faulted or unfinished submission. Use Session → Review and replay before export.\n', True)
+            return False
+        return not self.session.held or messagebox.askyesno(
+            'Incomplete program', 'Exclude inactive submissions from the program?', parent=self, default='no')
+
     def program(self, action):
         """Convert accepted code only. Neither conversion nor copying runs it."""
         from pathlib import Path
@@ -302,6 +311,8 @@ class Interactive(ttk.Frame):
             self.write('Finish debugging and submit or clear pending input first.\n', True)
             return
         suffix = '.bas' if self.language.get() == 'BASIC' else '.c'
+        if not self.can_export():
+            return
         source = self.session.export()
         target = self.target.get()
         board, usb = WORKSPACE_TARGETS[target], target == USB_TARGET
@@ -339,6 +350,8 @@ class Interactive(ttk.Frame):
         if not transcript and (not self.session or not self.session.journal.cells):
             self.write('Enter code before exporting a program.\n', error=True)
             return
+        if not transcript and not self.can_export():
+            return
         suffix = '.txt' if transcript else ('.bas' if self.language.get() == 'BASIC' else '.c')
         path = filedialog.asksaveasfilename(parent=self, defaultextension=suffix,
                                             title='Save transcript' if transcript else 'Export program')
@@ -371,7 +384,24 @@ class Interactive(ttk.Frame):
         except (OSError, ValueError, RecursionError) as exc:
             messagebox.showerror('Open Interactive session', str(exc), parent=self)
             return
+        self.replay(path, data)
+
+    def review(self):
+        if self.busy or not self.session:
+            return
+        language, cells, draft, unsent, faults, held = self.snapshot()
+        self.replay(None, dict(language=language, cells=cells, draft=draft,
+                               input=unsent, faults=faults, held=held))
+
+    def replay(self, path, data):
         target = self.target.get()
+        data['edited'] = not path or bool(data.get('faults') or data.get('held'))
+        if data['edited']:
+            rows = files.review_rows(data['cells'], data.get('faults', ()), data.get('held', {}))
+            reviewed = Review(self, rows).result
+            if reviewed is None:
+                return
+            data['cells'], data['held'] = files.partition(reviewed)
         if not messagebox.askyesno('Replay trusted source?',
                 f"Run {len(data['cells'])} {data['language']} submissions on {target}?\n"
                 'Only open files you trust. This replaces the current session and repeats '
@@ -392,8 +422,9 @@ class Interactive(ttk.Frame):
         self.input.insert('1.0', data['input'])
         self.input.edit_reset()
         self.highlight()
-        self.write(f'Opening {path} on {target}\n')
-        self.session_paths[self.selection] = path
+        self.write(f"Opening {path or 'reviewed session'} on {target}\n")
+        if path:
+            self.session_paths[self.selection] = path
         self.start_request(data, port)
 
     def hardware_port(self):
@@ -408,7 +439,10 @@ class Interactive(ttk.Frame):
         cells = list(journal.cells) if journal else []
         draft = list(journal.draft) if journal else []
         unsent = self.input.get('1.0', 'end-1c')
-        return self.language.get(), cells, draft, unsent
+        from copy import deepcopy
+        return (self.language.get(), cells, draft, unsent,
+                sorted(self.session.faults) if journal else [],
+                deepcopy(self.session.held) if journal else {})
 
     def save_session(self):
         if self.busy:
@@ -630,10 +664,24 @@ class Interactive(ttk.Frame):
                         break
                 answer = ''.join(output)
             elif isinstance(text, dict):
-                for cell in text['cells']:
+                session = self.session
+                session.journal.draft.extend(text['draft'])
+                rows = files.review_rows(text['cells'], (), text.get('held', {}))
+                for i, (cell, reason) in enumerate(rows):
+                    if reason:
+                        session.hold(cell, reason)
+                        continue
                     output.append('>>> ' + cell + '\n')
-                    output.append(self.session.submit(cell))
-                self.session.journal.draft.extend(text['draft'])
+                    count = len(session.journal.cells)
+                    try:
+                        output.append(session.submit(cell))
+                    except Exception:
+                        if len(session.journal.cells) == count and not session.broken:
+                            session.hold(cell, 'rejected')
+                        for later, reason in rows[i+1:]:
+                            session.hold(later, reason or 'unsubmitted')
+                        output.append('Replay stopped. Remaining source kept for Review and replay.\n')
+                        raise
                 answer = ''.join(output) + 'Session restored.\n'
             else:
                 answer = self.session.line(text)
@@ -657,7 +705,7 @@ class Interactive(ttk.Frame):
                 values = self.session.command(':locals')
             except Exception as exc:
                 values = str(exc)
-        self.responses.put((answer, diagnostic, isinstance(text, dict), board, current, values, submitted))
+        self.responses.put((answer, diagnostic, (('edited' if text['edited'] else 'original') if isinstance(text, dict) else None), board, current, values, submitted))
         if self.closed and self.session:
             self.session.close()
 
@@ -678,7 +726,7 @@ class Interactive(ttk.Frame):
         if replay and self.session:
             self.history = list(self.session.journal.cells)
             self.index = len(self.history)
-            if not diagnostic:
+            if not diagnostic and replay == "original":
                 self.saved = self.snapshot()
         self.write(answer)
         if diagnostic:

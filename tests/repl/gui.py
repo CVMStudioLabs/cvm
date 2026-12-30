@@ -213,6 +213,25 @@ for transcript in (True, False):
     with patch('tkinter.filedialog.asksaveasfilename', return_value=str(dest)):
         panel.save_copy(transcript)
     assert ('>>> q' if transcript else 'SUB main') in dest.read_text()
+original = saved.read_text()
+# Legacy replay stops without losing later source or the draft.
+for language in ("BASIC", "C"):
+    saved.write_text(json.dumps(dict(format="CVMREPL1", language=language, cells=["6*7", "1/0", "100+23"], draft=[], input="")))
+    reopen(saved, True)
+    assert panel.session.faults == {2} and panel.session.held == {"2": [["100+23", "unsubmitted"]]}
+    assert not panel.can_export()
+    with patch("tkinter.filedialog.asksaveasfilename", return_value=str(saved)):
+        assert panel.save_session()
+    with patch("studio_interactive.Review") as review:
+        review.return_value.result = [("6*7", ""), ("1/0", "skipped"), ("100+23", "")]
+        reopen(saved, True)
+        assert review.call_args.args[1][1][1] == "unfinished or faulted"
+    assert panel.session.journal.cells == ["6*7", "100+23"] and not panel.session.faults
+
+saved.write_text(original)
+reopen(saved, True)
+enter(":cancel")
+enter("q")
 saved.write_text('{"format":"CVMREPL1","language":"C","cells":[":reset"],"draft":[],"input":""}')
 before = panel.session
 with patch('tkinter.messagebox.showerror') as error:

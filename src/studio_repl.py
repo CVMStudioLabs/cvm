@@ -145,6 +145,8 @@ class Session(CellDebug):
         self.layout = (b"", b"", b"")
         self.names = {}
         self.units = []
+        self.faults = set()
+        self.held = {}
         self.previous = []
         self.broken = False
         self.details = ''
@@ -240,10 +242,13 @@ class Session(CellDebug):
             self.peer.upload(image, ram=True, cell=self.prefix, pause=debug)
         except MonitorError:
             self.broken = self.peer.closed
+            if self.broken:
+                self.hold(text, "uncertain")
             raise
         self.units.append(self.pending_unit)
         self.names = names
         self.journal.commit(text)
+        self.faults.add(len(self.journal.cells))
         self.prefix, self.layout = prefix, layout
         old, self.previous = self.previous, [candidate]
         if old:
@@ -288,10 +293,16 @@ class Session(CellDebug):
             error = SessionError(reason[0].upper() + reason[1:])
             error.output = result
             raise error
+        self.faults.discard(len(self.journal.cells))
         return result
+
+    def hold(self, text, reason):
+        self.held.setdefault(str(len(self.journal.cells)), []).append([text, reason])
 
     def export(self):
         """Turn accepted cells into ordinary source without executing them."""
+        if self.faults:
+            raise SessionError('Faulted or unfinished source. Review and replay or reset before export.')
         from textwrap import indent
         prefix = 'example_step_'
         while any(prefix in cell.lower() for cell in self.journal.cells):
@@ -348,7 +359,7 @@ class Session(CellDebug):
                         + self.peer.request('DEVICES') + '\n')
             return 'Desktop VM · local execution, no board connected\n'
         if verb == ':history':
-            matches = (f'{i}  {s}\n' for i, s in enumerate(self.journal.cells, 1)
+            matches = (f'{i}  {s}' + (' [unfinished or faulted]' if i in self.faults else '') + '\n' for i, s in enumerate(self.journal.cells, 1)
                        if arg.casefold() in s.casefold())
             return ''.join(matches) or ('No matching submissions.\n' if arg else 'No submissions yet.\n')
         if verb == ':vars':
