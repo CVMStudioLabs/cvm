@@ -121,6 +121,9 @@ def paste_cells(language, source):
     return journal.cells
 
 
+BASIC_VARIABLE = re.compile(r'(?i)(?:dim|global)\s+(\w+)(?:\s+as\s+integer)?(?:\s*=\s*(.+))?')
+
+
 class Session(CellDebug):
     """Compile one new unit per submission. Never execute the journal."""
 
@@ -154,6 +157,8 @@ class Session(CellDebug):
         self.layout = (b"", b"", b"")
         self.names = {}
         self.units = []
+        # A VM upload can commit storage even when its initializer traps.
+        self.bindings = {}
         self.loaded = []
         self.file_completed = []
         self.file_stop = None
@@ -184,7 +189,7 @@ class Session(CellDebug):
 
     def basic(self, text, entry, names):
         """Promote only prompt-level integers, keeping routine locals local."""
-        declaration = re.fullmatch(r'(?i)(?:dim|global)\s+(\w+)(?:\s+as\s+integer)?(?:\s*=\s*(.+))?', text)
+        declaration = BASIC_VARIABLE.fullmatch(text)
         assignment = re.match(r'(?i)^(?:let\s+)?([a-z_]\w*)\s*=', text)
         definition = re.match(r'(?i)^(function|sub)\s+(\w+)', text)
         count = sum(v == 'INTEGER' for v in names.values())
@@ -265,6 +270,9 @@ class Session(CellDebug):
             if self.broken:
                 self.hold(text, "uncertain")
             raise
+        for name in names.keys() - self.names.keys():
+            if names[name] == 'INTEGER' or names[name].startswith('extern '):
+                self.bindings[len(self.units) + 1] = (name, names[name])
         self.units.append(self.pending_unit)
         self.names = names
         self.journal.commit(text)
@@ -420,6 +428,26 @@ class Session(CellDebug):
         rows = [f'{state} {self.loaded_path}:{line}  {cell}' for state, line, cell in self.file_rows()]
         return '\n'.join(rows or ['No pending file submissions.']) + '\n'
 
+    def retry_source(self, number, source):
+        """Reuse storage only for a matching, already committed declaration."""
+        binding = self.bindings.get(number)
+        if not binding:
+            return source
+        name, kind = binding
+        if self.journal.language == 'basic':
+            match = BASIC_VARIABLE.fullmatch(source)
+            if match and match[1].lower() == name:
+                return name + ' = ' + (match[2] or '0')
+        else:
+            names = {}
+            try:
+                _, body = studio_repl_c.split(source, names)
+            except ValueError as exc:
+                raise SessionError(str(exc)) from exc
+            if names.get(name) == kind and body:
+                return body
+        return source
+
     def recover_file(self, retry, replacement):
         """Resolve one attempt. Never implicitly execute the next row."""
         if not self.file_fault or self.paused or self.broken:
@@ -429,9 +457,11 @@ class Session(CellDebug):
             before = len(self.journal.cells)
             cell = replacement or cell
             try:
-                result = self.submit(cell, self.loaded_path, line)
+                result = self.submit(self.retry_source(number, cell), self.loaded_path, line)
             except Exception:
                 if len(self.journal.cells) > before and not self.broken:
+                    if number in self.bindings and before + 1 not in self.bindings:
+                        self.bindings[before + 1] = self.bindings[number]
                     self.retire(number)
                     self.file_fault = (before + 1, cell, line)
                 raise

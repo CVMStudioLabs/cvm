@@ -592,3 +592,12 @@ failure without running the following line. Check earlier effects first.
 On USB, review the port, source and any replacement before choosing
 **Retry on hardware** or **Resume on hardware**. Cancel leaves the queue
 intact. If an output is in an unexpected state, inspect it before resuming.
+
+### Correct a failed initializer
+
+A variable can already have storage when its initializer fails. In a loaded
+file, use `:retry int answer = 42 / 2;` in C or `:retry DIM answer = 42 / 2`
+in BASIC. Keep the original name and type. The retry assigns the existing
+variable once. Other declarations still follow normal duplicate checks.
+Check the value with `answer`, then use `:resume`. Retry does not undo
+earlier writes, including any made by the failed initializer.
