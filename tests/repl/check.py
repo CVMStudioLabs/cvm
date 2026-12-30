@@ -101,7 +101,9 @@ if case.startswith('export-'):
                     assert False
                 except repl.SessionError as exc:
                     assert 'Division by zero' in str(exc)
-                session.command(correction)
+                notice = session.command(correction)
+                if correction == ':skip':
+                    assert 'answer = 0 (retained)' in notice, notice
                 assert session.command(':resume').strip() == value
                 for flat in (False, True):
                     dest.write_text(session.export(flat))
@@ -303,8 +305,23 @@ if case.startswith('globals-'):
         session = repl.Session(language, target)
         try:
             session.line('int foo = 21;' if language == 'c' else 'DIM foo = 21')
+            assert session.retained_value('foo') == 21
+            session.retained_words = False
+            assert session.retained_value('foo') is None
+            session.retained_words = True
+            for offset in (0, 15, 17, session.prefix, 4294967295):
+                try:
+                    session.peer.request('GVALUE', offset)
+                    assert False, offset
+                except MonitorError:
+                    pass
             session.line(':debug')
             session.line('foo*2')
+            try:
+                session.peer.request('GVALUE', 16)
+                assert False
+            except MonitorError:
+                pass
             assert 'Globals\nfoo = 21' in session.line(':locals'), session.globals
             assert session.line('foo * 2').strip() == '42'
             assert session.line(':hex foo').strip() == '0x00000015'
