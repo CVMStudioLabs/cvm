@@ -421,3 +421,13 @@ Cancel to keep the queue. At a breakpoint, finish debugging first. Only
 the unsubmitted tail remains after a successful pause. Previously executed
 rows are never automatically rerun. Hardware execution requires confirmation.
 Save Session keeps pending source inactive for later review.
+
+### Hardware connection
+
+Selecting Pico 2 (Hardware) leaves USB disconnected. Help, history,
+declaration queries, fault details and unknown commands do not open a port.
+Connect or submit `:board` to negotiate the monitor. Busy means a request
+is underway. Connected identifies the selected port as of the last request.
+Disconnected after a transport failure requires releasing the old session.
+Monitor incompatible means the firmware lacks CELL1. Use USB setup to
+obtain a compatible UF2 after backing up your board.
