@@ -665,12 +665,14 @@ class Interactive(ttk.Frame):
 
     def replay(self, path, data):
         target = self.target.get()
-        data['edited'] = not path or bool(data.get('faults') or data.get('held'))
-        if data['edited']:
+        data['edited'] = not path
+        if not path or data.get('faults') or data.get('held'):
             rows = files.review_rows(data['cells'], data.get('faults', ()), data.get('held', {}))
             reviewed = Review(self, rows).result
             if reviewed is None:
                 return
+            # Opening the dialog alone does not change the saved source.
+            data['edited'] = not path or reviewed != rows
             data['cells'], data['held'] = files.partition(reviewed)
         port = self.session.port if self.session else None
         if target == 'Pico 2 (Hardware)' and not port:
