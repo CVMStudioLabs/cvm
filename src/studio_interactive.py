@@ -24,9 +24,10 @@ class RetryEditor(simpledialog.Dialog):
     def body(self, parent):
         from tkinter.scrolledtext import ScrolledText
         _, source, line = self.session.file_fault
+        source, error = self.session.file_edit or (source, self.session.file_error)
         ttk.Label(parent, text=f'{self.session.loaded_path} · line {line}', wraplength=510).pack(anchor='w')
         self.diagnostic = ScrolledText(parent, height=4, width=60, wrap='word')
-        self.diagnostic.insert('1.0', self.session.file_error)
+        self.diagnostic.insert('1.0', error)
         self.diagnostic.configure(state='disabled')
         self.diagnostic.pack(fill='x')
         self.editor = ScrolledText(parent, height=8, width=60, wrap='none', undo=True)
@@ -39,8 +40,15 @@ class RetryEditor(simpledialog.Dialog):
         bar = ttk.Frame(self)
         bar.pack(fill='x')
         ttk.Button(bar, text='Retry', command=self.ok).pack(side='left')
+        ttk.Button(bar, text='Restore original', command=self.restore).pack(side='left')
         ttk.Button(bar, text='Cancel', command=self.cancel).pack(side='right')
         self.bind('<Escape>', self.cancel)
+
+    def restore(self):
+        """Restore the file text without committing a retry."""
+        self.editor.delete('1.0', 'end')
+        self.editor.insert('1.0', self.session.file_original)
+        self.editor.focus_set()
 
     def validate(self):
         try:

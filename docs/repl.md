@@ -640,3 +640,8 @@ abandoned the file work. An intermediate retry that faulted again can be
 they never ran in the VM. These labels describe the live session. Save
 Transcript for an audit trail. Save Session keeps active source and drafts.
 When only the failed row remains, discard confirms the session is preserved.
+
+When a correction fails, **Edit and retry…** reopens your latest text and
+its diagnostic. **Restore original** copies the original file submission
+back into the editor. You can still edit or cancel before running it.
+A compiler rejection does not change the last executable attempt.
