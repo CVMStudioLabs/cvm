@@ -13,7 +13,8 @@ Select BASIC or C and **Desktop VM**. Try these steps in a fresh session.
 
 3. Submit **Function · define**. Click **Debug next** and submit
    **Function · call**. Use **Step into** until you reach the return
-   statement. Locals shows n = 21. Click **Continue** for 42.
+   statement. Locals shows n = 21. Enter `n * 2` while paused for a
+   read-only preview of 42, then click **Continue** to finish the call.
 
 4. Choose **Session → Save Session** before switching targets if you
    want to keep your work. Switching starts a new session.
@@ -28,7 +29,8 @@ Select BASIC or C and **Desktop VM**. Try these steps in a fresh session.
    Click **Disconnect** to release it. These steps use RAM only.
 
 The top editor toolbar controls files and projects. Use the buttons inside
-Interactive to work with the prompt. Choose **Show editor** for split view
+Interactive to work with the prompt. Choose **Welcome** to return to the
+launcher. With a document open, choose **Show editor** for split view
 and **Expand** to focus on Interactive.
 
 ## Session contract
