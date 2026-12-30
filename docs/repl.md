@@ -509,3 +509,14 @@ Insert keeps the original clipboard text without running it. For a C
 statement followed by a bare expression choose Run separately. Single
 functions, incomplete blocks and edits inside existing text use normal
 paste. Physical execution still requires confirmation.
+
+### Connection and submission status
+
+On a disconnected hardware target, Debug next and Cancel debug work
+locally. Connect explicitly or submit code when ready to open USB.
+Reset or changing targets clears an offline request. A queued request
+is pending until compilation or execution starts. The status line
+distinguishes completion, rejection, faults and interruption. In live
+`:history`, a paused row reads **[paused]** until it finishes. Successful
+rows are unmarked. Saved sessions cannot restore a running stack, so an
+unfinished row remains excluded on replay.

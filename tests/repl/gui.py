@@ -103,6 +103,15 @@ with patch('studio_monitor.execution_port') as usb:
         panel.send.invoke()
         assert expected in panel.output.get('end-3l', 'end') and not usb.called
     assert panel.device.cget('text') == 'Disconnected'
+    panel.input.insert('1.0', ':debug')
+    panel.send.invoke()
+    assert panel.offline_debug and not usb.called
+    panel.inspector.buttons[':debug'].invoke()
+    assert not panel.offline_debug and not usb.called
+    panel.inspector.buttons[':debug'].invoke()
+    panel.input.insert('1.0', ':debug cancel')
+    panel.send.invoke()
+    assert not panel.offline_debug and not usb.called
 assert panel.session is None
 panel.input.insert('1.0', ':his')
 assert panel.complete_command() == 'break'
@@ -174,6 +183,7 @@ assert panel.inspector.buttons[':debug'].cget('text') == 'Cancel debug'
 assert 'cancelled' in enter(':debug cancel') and not panel.session.pause_next
 enter(':debug')
 assert 'Paused at' in enter('6*7')
+assert enter(':history').endswith('[paused]')
 assert enter(':continue').endswith('42')
 with patch('studio_interactive.messagebox.askyesno', return_value=True):
     panel.reset_button.invoke()
@@ -425,6 +435,8 @@ for lang in ('BASIC', 'C'):
         preview.return_value.result = ['6*7', '1/0', '100+23']
         panel.paste_run()
         settle()
+        assert 'Faulted' in panel.prompt.get()
+        assert '[faulted]' in enter(':history')
         assert panel.snapshot()[4:] == ([2], {'2': [['100+23', 'unsubmitted']]})
         preview.return_value.result = ['1/1', '100+23']
         panel.paste_run(True)
