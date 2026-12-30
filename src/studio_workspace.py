@@ -115,6 +115,8 @@ def remember(app):
         for key in ('prompt_expanded', 'prompt_source', 'prompt_locals'):
             if isinstance(app.history.get(key), bool):
                 state[key] = app.history[key]
+        if isinstance(app.history.get('prompt_directory'), str):
+            state['prompt_directory'] = app.history['prompt_directory']
         state['hide_debug_hint'] = app.history.get('hide_debug_hint') is True
         state['project_language'] = app.history.get('project_language', 'C')
         if app.session:

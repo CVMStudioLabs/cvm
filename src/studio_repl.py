@@ -25,7 +25,8 @@ HELP = """Session
 :quit              Exit the CLI or reset the Studio prompt
 
 Files
-:load FILE         Execute trusted source on this target
+:load FILE         Execute trusted source on this target (quotes optional)
+:debugfile FILE    Load and pause on the first executable submission
 :discard           Drop pending file work and keep the session
 :pending           Review a failed file submission and remaining source
 :retry [SOURCE]    Retry only the failed file submission, optionally corrected
@@ -431,7 +432,7 @@ class Session(CellDebug):
         self.file_fault = None
         return result
 
-    def load_file(self, path):
+    def load_file(self, path, debug=False):
         if self.file_fault:
             raise SessionError('Resolve the file fault with :retry or :skip first.')
         if self.paused or self.loaded:
@@ -450,7 +451,15 @@ class Session(CellDebug):
         if journal.draft:
             raise SessionError(f'{path}:{n}: Incomplete source')
         self.loaded, self.loaded_path = items, path
-        return self.run_loaded()
+        if not debug:
+            return self.run_loaded()
+        was_armed = self.pause_next
+        self.pause_next = True
+        try:
+            return self.run_loaded()
+        finally:
+            if not was_armed:
+                self.pause_next = False
 
     def run_loaded(self):
         result = []
@@ -532,8 +541,10 @@ class Session(CellDebug):
             with Path(arg).expanduser().open('x', encoding='utf-8') as out:
                 out.write(source)
             return 'Saved ' + arg + '\n'
-        if verb == ':load' and arg:
-            return self.load_file(Path(arg).expanduser())
+        if verb in (':load', ':debugfile') and arg:
+            if len(arg) >= 2 and arg[0] in ('"', "'") and arg[-1] == arg[0]:
+                arg = arg[1:-1]
+            return self.load_file(Path(arg).expanduser(), verb == ':debugfile')
         if verb == ':discard' and not arg:
             if not self.loaded and not self.file_fault:
                 return 'No pending file submissions.\n'

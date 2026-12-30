@@ -445,8 +445,10 @@ for lang in ('BASIC', 'C'):
         assert 'superseded' in enter(':history') and '1/0' not in panel.session.export()
     source = Path(home.name)/'two rows.txt'
     source.write_text('2+3\n12345\n')
-    enter(':debug')
-    enter(':load '+str(source))
+    with patch('tkinter.filedialog.askopenfilename', return_value=str(source)):
+        panel.load_source(debug=True)
+        settle()
+    assert panel.session.paused and app.history['prompt_directory'] == home.name
     assert panel.discard_button.winfo_viewable()
     with patch('tkinter.messagebox.askyesno', return_value=False):
         panel.discard_button.invoke()
@@ -456,6 +458,10 @@ for lang in ('BASIC', 'C'):
         settle()
     assert not panel.session.loaded and panel.session.paused
     assert enter(':continue').endswith('5')
+    assert enter(':load "' + str(source) + '"').endswith('12345')
+    with patch('tkinter.filedialog.askopenfilename', return_value='') as picker:
+        panel.load_source()
+        assert picker.call_args.kwargs['initialdir'] == home.name
 with patch('tkinter.messagebox.askyesno', return_value=True):
     panel.reset()
 choose(1, 'Pico 2 (Simulator)')
