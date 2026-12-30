@@ -34,6 +34,8 @@ The host compiler's own flags separately control how the interpreter is built.
 | [recursion](../benchmarks/recursion.c) | Recursive Fibonacci of 28, including frame allocation | 317811 |
 | [registers](../benchmarks/registers.c) | 250,000 multiply-add steps with a changing multiplier | 474782400 |
 | [calls](../benchmarks/calls.c) | 20,000 recursive sums of 1 through 16 | 2720000 |
+| [branches](../benchmarks/branches.c) | 250,000 three-way range decisions | 987154 |
+| [gcd](../benchmarks/gcd.c) | 40,000 variable-length Euclidean remainder loops | 428602 |
 | [blockcopy](../benchmarks/blockcopy.c) | 20,000 structure assignments of 1 KiB each | 199990000 |
 | [blockfill](../benchmarks/blockfill.c) | 20,000 zero initializations of a 1 KiB local array | 200010000 |
 
@@ -64,7 +66,7 @@ Positive time saved means the candidate took less CPU time. Repeat small
 differences on a quiet machine. Timing is never a CTest pass criterion.
 
 The normal shell suite and comparison read [the same workload list](../benchmarks/workloads.txt).
-The Python language comparison retains its original four programs.
+The language comparison uses all entries except the two block operations.
 On a native Unix test build with Python, run
 `ctest --test-dir build -R '^benchmark[.]vm[.]' --output-on-failure`
 to exercise the register loop, recursive sums, Fibonacci and both block workloads at all
@@ -162,25 +164,79 @@ These are object sizes. Timing on a physical Pico 2 remains unmeasured.
 
 ## Comparing with Python
 
-The [comparison script](../benchmarks/compare_python.py) builds each guest
-at `-O2` and checks its full return word against the same expected value as
-the Python function. After building the tools and `cvmbench`, you can also
-run `python3 benchmarks/compare_python.py` directly from the project root.
+The [language comparison](../benchmarks/compare_python.py) runs C and
+BASIC on the same hosted VM, alongside Python on the host. Use the
+`benchmark-python` target above for the complete suite. For a quick check
+after building the tools, runner and guest library, use the following.
 
-Each Python group discards two warmups and takes the median of five calls
-timed with `process_time_ns()`. Each CVM group invokes the runner described
-above. The script rotates the order of the variants across five groups and
-reports the median of the five group medians. A Python/CVM ratio above 1
-means CVM took less CPU time. A ratio of 2 means it took half as long.
+```sh
+python3 benchmarks/compare_python.py --workload array --trials 1
+ctest --test-dir build -R '^benchmark[.]languages[.]' --output-on-failure
+```
 
-Python integers can grow beyond 32 bits. The arithmetic loop masks every
-step. The ordinary array and widths loops mask the final sum, while the
-`_wrap` variants mask the running sum every iteration. Python uses a list
-for the buffer and computes the byte and short values with integer
-operations. The C widths workload also performs volatile memory accesses.
-These differences matter when interpreting a small timing gap.
+Eight independent CTests check every mode without performance thresholds.
+The compiler builds each guest image once in a temporary directory. Every
+execution must return the same 32-bit result from
+[workloads.txt](../benchmarks/workloads.txt), including warmups and Python
+with assertions disabled. Block copy and fill remain VM-specific tests.
 
-## Sample measurements
+| Mode | Meaning |
+| --- | --- |
+| C and BASIC `-O0` | Guest optimization disabled |
+| C and BASIC `-O1` | Shared intermediate code optimizations |
+| C `-O2` | Also promote eligible local variables to registers |
+| BASIC `-O2` | Currently the same optimization path as BASIC `-O1` |
+| Python normal and `-O` | Separate interpreter processes ignoring PYTHONOPTIMIZE. Python `-O` disables assertions and changes `__debug__`. Neither affects these kernels. |
+
+Keep the host VM build constant. To study native compiler flags separately,
+use the two-interpreter procedure above. These results describe the host
+machine and do not predict Pico 2 timings.
+
+Each trial rotates execution order. The default is five trials. Each Python
+worker discards two warmups and reports the median of five timed calls using
+`process_time_ns()`. Each guest uses the runner described above. Process
+launch and compilation are outside the timers. The report gives the median
+of those medians in milliseconds. Read the other columns as follows.
+
+- `base/x` divides the same language variant's unoptimized time by this
+  row's time. A value of 2 means this row took half the baseline CPU time.
+- `Python/x` uses ordinary unwrapped Python as the reference for each
+  workload. A ratio above 1 means this row was faster. A zero timer
+  reading makes the affected ratio unavailable.
+- `same_image` identifies an earlier optimization level that produced
+  identical bytes in this language. Treat any timing difference as noise.
+
+Both multiply-add sequences mask Python results to 32 bits on each step.
+For array and widths, Python masks the final sum and `Py_wrap` masks each
+update. BASIC uses MOD for nonnegative indexing and narrowing. Its array
+accesses include bounds checks from the guest library, linked as built in
+every mode. C uses bit masks and volatile narrow stores in widths. BASIC
+and Python reproduce those values with integer arithmetic. The workloads
+check equivalent results while retaining these language-specific costs.
+
+### Sample language comparison
+
+One Linux Release run on a Ryzen 9 5900X with GCC 15.3 and CPython
+3.14.8 gave these CPU times in milliseconds over five trials. The last
+two columns use the default Python kernel for each workload.
+
+| Workload | C O0 | C O1 | C O2 | BASIC O0 | BASIC O1 | BASIC O2 | Python | Python -O |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| arithmetic | 30.18 | 18.97 | 6.19 | 48.56 | 40.91 | 41.11 | 30.35 | 29.91 |
+| registers | 16.13 | 13.33 | 3.99 | 25.61 | 23.77 | 24.45 | 15.62 | 14.60 |
+| array | 29.34 | 21.59 | 11.44 | 77.67 | 67.90 | 67.55 | 16.81 | 17.52 |
+| widths | 20.75 | 15.69 | 9.93 | 21.91 | 19.54 | 19.51 | 7.86 | 7.73 |
+| branches | 32.17 | 18.72 | 8.23 | 39.89 | 33.48 | 33.75 | 14.60 | 14.82 |
+| gcd | 24.57 | 22.34 | 5.94 | 27.14 | 25.60 | 27.04 | 9.22 | 8.85 |
+| calls | 22.84 | 15.54 | 7.06 | 23.96 | 20.28 | 20.22 | 8.64 | 8.89 |
+| recursion | 74.24 | 42.69 | 17.79 | 68.83 | 55.38 | 56.01 | 29.02 | 28.88 |
+
+BASIC O1 and O2 images matched byte for byte in all eight cases.
+The arithmetic and recursion results make local variable promotion
+worth investigating in BASIC. These timings alone cannot isolate the
+costs of loop translation, variable access and runtime checks.
+
+## Historical C and Python measurements at guest -O2
 
 On an x86-64 Ryzen 9 5900X with GCC 14.2.0, CMake Release and CPython 3.13.5,
 the comparison produced these median CPU times in milliseconds.

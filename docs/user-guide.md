@@ -222,7 +222,7 @@ view and remote sessions with `bin/cvmagent`.
 bin/cvmcc -O2 examples/primes.c -o build/primes.cvm
 bin/cvm --profile build/primes.cvm 2> build/primes.profile
 make benchmark
-make benchmark-python  # optional Python 3 comparison
+make benchmark-python  # compare C, BASIC and Python 3 at each optimization level
 ```
 
 Use `--profile-pc` for instruction-index counts. The [benchmark suite](benchmarks.md)

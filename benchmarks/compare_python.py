@@ -1,8 +1,10 @@
 """Compare checked CVM and Python workloads using process CPU time."""
 
+import argparse
 import statistics
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -58,12 +60,57 @@ def recursion():
     return fib(28)
 
 
-WORKLOADS = [
-    ("arithmetic", 3544800801, [arithmetic]),
-    ("array", 3908553713, [array, array_wrap]),
-    ("widths", 4240633616, [widths, widths_wrap]),
-    ("recursion", 317811, [recursion]),
-]
+def registers():
+    x = 1
+    for i in range(1, 250001):
+        x = (x * i + i) & 0xFFFFFFFF
+    return x
+
+
+def sum_chain(n):
+    return 0 if not n else n + sum_chain(n - 1)
+
+
+def calls():
+    total = 0
+    for i in range(20000):
+        total += sum_chain(16)
+    return total
+
+
+def gcd():
+    total = 0
+    for i in range(1, 40001):
+        a, b = 65535, i
+        while b:
+            r = a % b
+            a = b
+            b = r
+        total += a
+    return total
+
+
+def branches():
+    sample = 1
+    total = 0
+    for i in range(250000):
+        sample = sample * 17 % 65521
+        if sample < 20000:
+            total += 1
+        elif sample < 40000:
+            total += 3
+        else:
+            total += 7
+    return total
+
+
+HERE = Path(__file__).resolve().parent
+BIN = HERE.parent / "bin"
+EXPECTED = dict(line.split() for line in (HERE / "workloads.txt").read_text().splitlines())
+WORKLOADS = {fn.__name__: fn for fn in
+             (arithmetic, registers, array, widths, branches, gcd, calls, recursion)}
+WRAPPED = {"array": array_wrap, "widths": widths_wrap}
+LEVELS = ("-O0", "-O1", "-O2")
 
 
 def python_time(fn, expected):
@@ -79,34 +126,63 @@ def python_time(fn, expected):
     return statistics.median(times)
 
 
+def commands(name, directory, identical):
+    """Build once per language and level. Time only execution in each child."""
+    for language, suffix in (("C", "c"), ("BASIC", "bas")):
+        source = HERE / f"{name}.{suffix}"
+        libraries = ["-lguest"] if suffix == "bas" and name == "array" else []
+        seen = {}
+        for level in LEVELS:
+            image = directory / f"{name}-{suffix}{level}.cvm"
+            subprocess.run([BIN / "cvmcc", level, source, *libraries, "-o", image], check=True)
+            first = seen.setdefault(image.read_bytes(), level)
+            if first != level:
+                identical[language, level] = first
+            yield (language, level), [BIN / "cvmbench", image, EXPECTED[name]]
+    # Ignore PYTHONOPTIMIZE so normal and -O runs remain distinct.
+    for variant in (["Python", "Py_wrap"] if name in WRAPPED else ["Python"]):
+        for mode, flags in (("normal", []), ("-O", ["-O"])):
+            yield (variant, mode), [sys.executable, "-E", *flags, Path(__file__).resolve(),
+                                    "--workload", name, "--worker", variant]
+
+
+def compare(name, directory, trials):
+    identical = {}
+    jobs = list(commands(name, directory, identical))
+    samples = {key: [] for key, _ in jobs}
+    for _ in range(trials):
+        for key, command in jobs:
+            fields = subprocess.check_output(command, text=True).split()
+            samples[key].append(float(fields[0]))
+        jobs = jobs[1:] + jobs[:1]
+    times = {key: statistics.median(values) for key, values in samples.items()}
+    for (language, mode), ms in times.items():
+        guest = mode in LEVELS
+        baseline = times[language, "-O0" if guest else "normal"]
+        reference = times["Python", "normal"]
+        gain = f"{baseline/ms:.2f}" if ms and baseline else "n/a"
+        ratio = f"{reference/ms:.2f}" if ms and reference else "n/a"
+        same = identical.get((language, mode), "")
+        print(f"{name:12} {language:8} {mode:6} {ms:10.3f} {gain:>9} {ratio:>10} {same:>10}".rstrip(), flush=True)
+
+
 def run():
-    directory = Path("build/benchmarks")
-    directory.mkdir(parents=True, exist_ok=True)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--workload", choices=WORKLOADS)
+    parser.add_argument("--trials", type=int, default=5)
+    parser.add_argument("--worker", choices=("Python", "Py_wrap"), help=argparse.SUPPRESS)
+    args = parser.parse_args()
+    if args.trials < 1:
+        parser.error("trials must be positive")
+    if args.worker:
+        functions = WRAPPED if args.worker == "Py_wrap" else WORKLOADS
+        print(python_time(functions[args.workload], int(EXPECTED[args.workload])))
+        return
     print(sys.version)
-    print(f"{'workload':12} {'variant':12} {'CVM_ms':>9} {'Python_ms':>10} {'Python/CVM':>11}")
-    for name, expected, functions in WORKLOADS:
-        image = directory / (name + "-O2.cvm")
-        subprocess.run(
-            ["bin/cvmcc", "-O2", "benchmarks/" + name + ".c", "-o", image],
-            check=True,
-        )
-        samples = {fn: [] for fn in [None] + functions}
-        order = list(samples)
-        for _ in range(5):
-            for fn in order:
-                if fn is None:
-                    output = subprocess.check_output(["bin/cvmbench", image, str(expected)])
-                    ms = float(output.split()[0])
-                else:
-                    ms = python_time(fn, expected)
-                samples[fn].append(ms)
-            order = order[1:] + order[:1]
-        base = statistics.median(samples[None])
-        if not base:
-            raise RuntimeError("CVM workload too short for the host timer")
-        for fn in functions:
-            ms = statistics.median(samples[fn])
-            print(f"{name:12} {fn.__name__:12} {base:9.3f} {ms:10.3f} {ms/base:11.2f}", flush=True)
+    print("workload     language mode      CPU_ms    base/x   Python/x same_image")
+    with tempfile.TemporaryDirectory() as directory:
+        for name in ([args.workload] if args.workload else WORKLOADS):
+            compare(name, Path(directory), args.trials)
 
 
 if __name__ == "__main__":

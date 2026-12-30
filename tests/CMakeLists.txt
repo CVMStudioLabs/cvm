@@ -429,6 +429,12 @@ if(UNIX AND NOT CMAKE_CROSSCOMPILING)
       "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/fixed/reference.py" ${group})
   endforeach()
 
+  foreach(work arithmetic registers array widths branches gcd calls recursion)
+    cvm_optional_test(python benchmark.languages.${work} 120 "vm;benchmark"
+      "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/benchmarks/compare_python.py"
+      --workload ${work} --trials 1)
+  endforeach()
+
   foreach(work recursion calls registers blockcopy blockfill)
     cvm_optional_test(python benchmark.vm.${work} 120 "vm;benchmark"
       "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/benchmarks/compare_vm.py"
