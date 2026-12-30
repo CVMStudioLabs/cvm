@@ -16,7 +16,18 @@ class Inspector:
         self.toggle.pack(side='left', padx=2)
         self.local_button = ttk.Button(toolbar, text='Locals', width=-1, command=self.toggle_locals)
         self.local_button.pack(side='left')
+        self.variable_button = ttk.Button(toolbar, text='Variables', width=-1, command=self.toggle_variables)
         self.frame = ttk.Frame(panel)
+        self.variable_frame = ttk.Frame(self.frame)
+        self.variables = ttk.Treeview(self.variable_frame, columns=('Name', 'Type', 'Value'),
+                                      show='headings', height=4, selectmode='browse')
+        for title, width in [('Name', 92), ('Type', 76), ('Value', 100)]:
+            self.variables.heading(title, text=title)
+            self.variables.column(title, width=width, minwidth=48)
+        scroll_values = ttk.Scrollbar(self.variable_frame, command=self.variables.yview)
+        self.variables.configure(yscrollcommand=scroll_values.set)
+        scroll_values.pack(side='right', fill='y')
+        self.variables.pack(fill='both', expand=True)
         self.heading = ttk.Label(self.frame, text='Click a line to toggle a breakpoint')
         self.locals = tk.StringVar()
         self.local_view = ttk.Label(self.frame, textvariable=self.locals, justify='left', wraplength=240)
@@ -51,6 +62,13 @@ class Inspector:
     def visibility(self):
         self.show(not bool(self.lines.winfo_manager()), bool(self.local_view.winfo_manager()))
 
+    def toggle_variables(self):
+        history = self.panel.app.history
+        history['prompt_variables'] = not history.get('prompt_variables')
+        self.initial_layout()
+        if history['prompt_variables'] and self.panel.session:
+            self.panel.start_request(None, None)
+
     def toggle_locals(self):
         self.show(bool(self.lines.winfo_manager()), not bool(self.local_view.winfo_manager()))
 
@@ -61,11 +79,14 @@ class Inspector:
         history['prompt_locals'] = locals_visible
         for child in self.frame.pack_slaves():
             child.pack_forget()
-        if not source and not locals_visible:
+        variables = history.get('prompt_variables') is True
+        if not source and not locals_visible and not variables:
             self.frame.pack_forget()
             return
         if not self.frame.winfo_manager():
             self.frame.pack(side='right', fill='y', before=self.panel.output_scroll)
+        if variables:
+            self.variable_frame.pack(side='bottom', fill='both', expand=not source)
         if locals_visible:
             self.local_view.pack(side='bottom', anchor='w')
         if source:
@@ -106,6 +127,7 @@ class Inspector:
 
     def controls(self):
         session = self.panel.session
+        self.variable_button.configure(state='disabled' if self.panel.busy else 'normal')
         paused = bool(session and session.paused)
         armed = session.pause_next if session else self.panel.offline_debug
         self.buttons[":debug"].configure(text="Cancel debug" if armed else "Debug next")
@@ -113,7 +135,10 @@ class Inspector:
             enabled = not self.panel.busy and (not paused if command == ':debug' else paused)
             button.configure(state='normal' if enabled else 'disabled')
 
-    def refresh(self, current=None, values=''):
+    def refresh(self, current=None, values='', rows=()):
+        self.variables.delete(*self.variables.get_children())
+        for row in rows:
+            self.variables.insert('', 'end', values=row)
         self.controls()
         session = self.panel.session
         self.lines.delete(0, 'end')
@@ -122,7 +147,7 @@ class Inspector:
         if not session:
             return
         if session.paused:
-            if not self.frame.winfo_manager() and not getattr(self, "collapsed", False):
+            if not self.lines.winfo_manager() and not self.local_view.winfo_manager() and not getattr(self, "collapsed", False):
                 self.show()
                 self.fit(self.panel.winfo_width())
             self.panel.prompt.set('Paused · inspect a local or expression, step or Continue')

@@ -318,7 +318,7 @@ class Interactive(ttk.Frame):
         self.cancel_input.pack_forget()
         draft = [self.cancel_input] if self.session and self.session.journal.draft else []
         second = draft + ([self.connection] if usb else []) + [self.expand_button, self.led, self.device,
-                  *inspector.buttons.values(), inspector.toggle, inspector.local_button]
+                  *inspector.buttons.values(), inspector.toggle, inspector.local_button, inspector.variable_button]
         self.hidden = []
         for widget in [*self.labels, *self.selectors, *first, *second, self.more]:
             widget.pack_forget()
@@ -1063,6 +1063,7 @@ class Interactive(ttk.Frame):
         self.inspector.controls()
         for widget in [*self.selectors, self.input, self.reset_button, self.file_button, self.send]:
             widget.configure(state='disabled')
+        self.read_variables = self.app.history.get("prompt_variables") is True
         threading.Thread(target=self.execute, args=(self.language.get().lower(), target, text, port),
                          daemon=True).start()
         self.after(20, self.receive)
@@ -1116,7 +1117,7 @@ class Interactive(ttk.Frame):
                         raise
                 answer = ''.join(output) + 'Session restored.\n'
             else:
-                answer = self.session.line(text)
+                answer = self.session.line(text) if text is not None else ""
         except Exception as exc:
             answer = ''.join(output) + (exc.output if isinstance(exc, SessionError) else '')
             diagnostic = 'Error: ' + str(exc) + '\n'
@@ -1150,13 +1151,14 @@ class Interactive(ttk.Frame):
                 state = 'Rejected · check the transcript'
             elif count > before_request:
                 state = 'Completed · ready'
-        self.responses.put((state, answer, diagnostic, (('edited' if text['edited'] else 'original') if isinstance(text, dict) else None), board, current, values, submitted))
+        rows = list(self.session.variable_rows()) if self.session and self.read_variables else []
+        self.responses.put((state, answer, diagnostic, (('edited' if text['edited'] else 'original') if isinstance(text, dict) else None), board, current, values, submitted, rows))
         if self.closed and self.session:
             self.session.close()
 
     def receive(self):
         try:
-            state, answer, diagnostic, replay, board, current, values, submitted = self.responses.get_nowait()
+            state, answer, diagnostic, replay, board, current, values, submitted, rows = self.responses.get_nowait()
         except queue.Empty:
             if self.session and self.session.phase:
                 self.prompt.set(self.session.phase)
@@ -1169,7 +1171,7 @@ class Interactive(ttk.Frame):
             self.usb_status = ('Monitor incompatible' if 'Update monitor UF2 for CELL1' in diagnostic
                                else 'Disconnected')
         self.show_target(board)
-        self.inspector.refresh(current, values)
+        self.inspector.refresh(current, values, rows)
         self.fit_toolbar()
         if self.batch and (submitted or not self.session):
             if submitted:
