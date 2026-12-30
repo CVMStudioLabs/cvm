@@ -2,6 +2,8 @@
 import tkinter as tk
 from tkinter import ttk
 
+import studio_help
+
 
 class Inspector:
     def __init__(self, panel, toolbar):
@@ -33,6 +35,8 @@ class Inspector:
         across = ttk.Scrollbar(self.variable_frame, orient='horizontal', command=self.variables.xview)
         self.variables.configure(xscrollcommand=across.set)
         across.pack(side='bottom', fill='x')
+        self.firmware = ttk.Button(self.variable_frame, command=lambda: studio_help.manual(
+            panel.app, 'repl', 'physical-pico-2'))
         self.variables.pack(fill='both', expand=True)
         self.variable_menu = tk.Menu(self.variables, tearoff=False)
         for field in ('Name', 'Type', 'Value'):
@@ -263,6 +267,24 @@ class Inspector:
             enabled = not self.panel.busy and (not paused if command == ':debug' else paused)
             button.configure(state='normal' if enabled else 'disabled')
 
+    def explain_values(self, session):
+        """Use negotiated capabilities, never an unavailable value or version string."""
+        missing = ''
+        if session and session.port:
+            if session.paused and not session.global_words:
+                missing = 'GWORD1'
+            elif not session.paused and not session.retained_words:
+                missing = 'GVALUE1'
+        if missing:
+            self.firmware.configure(text=f'No {missing} · Firmware help…')
+            self.firmware.pack(fill='x', before=self.variables)
+        else:
+            self.firmware.pack_forget()
+        if self.variable_frame.winfo_manager():
+            minimum = 54 + (self.firmware.winfo_reqheight() if missing else 0)
+            if int(self.panes.panecget(self.variable_frame, 'minsize')) != minimum:
+                self.panes.paneconfigure(self.variable_frame, minsize=minimum)
+
     def refresh(self, current=None, values='', rows=()):
         self.hide_tip()
         selected = self.variables.selection()
@@ -275,6 +297,7 @@ class Inspector:
                     self.variables.selection_set(item)
         self.controls()
         session = self.panel.session
+        self.explain_values(session)
         signatures = list(session.function_signatures()) if session else []
         self.functions.configure(state='normal')
         self.functions.delete('1.0', 'end')

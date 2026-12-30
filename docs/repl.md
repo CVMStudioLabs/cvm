@@ -751,6 +751,12 @@ and locals of the paused call. Use `:locals` for the full text report
 including globals, or `:vars` for all persistent declarations. Buttons
 that do not fit the toolbar are available under More.
 
+On a physical Pico 2 the Variables pane offers **Firmware help…** when
+the monitor lacks the read capability needed now. GWORD1 is used while
+paused and GVALUE1 between submissions. Continue and enter the variable
+name at the prompt to read it on an older compatible monitor. Opening
+help does not change the board. An unavailable value does not mean zero.
+
 Resize Variables columns by dragging their header boundaries. Scroll
 horizontally for wide columns or hold the pointer over a cell for its
 full text. Right-click a row (Control-click on macOS) to copy its name,
