@@ -38,6 +38,16 @@ with tempfile.TemporaryDirectory(prefix='mixed languages ') as folder:
         invoke('cvmcc', '-mcvm1' if case == 'legacy' else '-mcvm2', source, '-o', image)
         assert image.read_bytes()[:4] == (b'CVM1' if case == 'legacy' else b'CVM2')
         invoke('cvm', image)
+    elif case == 'indexing':
+        # Valid compact accesses should never enter the bounds helper.
+        path = root/'benchmarks/matrix.bas'
+        # The distributed guest archive is CVM2. Inspect legacy object references.
+        legacy = invoke('cvmbasic', '-mcvm1', '-O2', path)
+        assert legacy.count(' cvm_b_index') == 6, legacy
+        for level, frames in [('-O1', 1), ('-O2', 0)]:
+            invoke('cvmcc', '-mcvm2', level, path, '-lguest', '-o', image)
+            stats = invoke('cvmbench', image, '480960000').split()
+            assert int(stats[-1]) == frames, stats
     elif case == 'promotion':
         # Check actual elimination of frame traffic without timing thresholds.
         path = root/'benchmarks/arithmetic.bas'

@@ -11,6 +11,7 @@ static void finish(void) {
     emit(RET, result(IMM, 0, 0), 0, 0, NULL, 0);
     row = saved;
   }
+  finish_bounds();
   if (debug) {
     char record[40];
     for (value = 0; value < variables; ++value) {

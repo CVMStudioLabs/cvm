@@ -22,6 +22,7 @@ with tempfile.TemporaryDirectory() as tmp:
         run = subprocess.run([tools/'cvm', *flags, image], cwd=tmp, input='77\n', text=True, capture_output=True, timeout=5)
         if src.stem.startswith("trap_"):
             assert run.returncode and "index out of bounds" in run.stdout, run
+            assert "unexpected side effect" not in run.stdout, run
             continue
         assert not run.returncode and run.stdout == src.with_suffix('.txt').read_text(), run
         if src.stem == 'inspect' and flag == '-g':
