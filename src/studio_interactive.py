@@ -820,8 +820,8 @@ class Interactive(ttk.Frame):
         if text.strip().split()[0] == ':load' and self.batch:
             self.write('Recover the interrupted paste first.\n', True)
             return 'break'
-        if (text.strip() == ':resume' and self.session and self.session.port
-                and self.session.loaded and not self.session.paused
+        if (text.strip().split()[0] in (':resume', ':retry') and self.session and self.session.port
+                and (self.session.loaded or self.session.file_fault) and not self.session.paused
                 and not messagebox.askyesno('Resume file on hardware?',
                     'Run remaining submissions? This can change device outputs.', parent=self, default='no')):
             return 'break'
@@ -971,7 +971,9 @@ class Interactive(ttk.Frame):
                 diagnostic += 'Session → Recover paste to edit, retry or skip the first remaining row.\n'
         if self.session and self.session.loaded and not self.session.paused:
             self.prompt.set(f'{len(self.session.loaded)} remaining · :resume to run the rest of the file')
-        if state.startswith(('Interrupted', 'Faulted')):
+        if self.session and self.session.file_fault:
+            self.prompt.set('File fault · :pending · :retry · :skip')
+        elif state.startswith(('Interrupted', 'Faulted')):
             self.prompt.set(state)
         if submitted:
             self.history.extend(submitted)

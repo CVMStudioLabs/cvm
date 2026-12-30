@@ -521,3 +521,16 @@ distinguishes completion, rejection, faults and interruption. In live
 `:history`, a paused row reads **[paused]** until it finishes. Successful
 rows are unmarked. Saved sessions cannot restore a running stack, so an
 unfinished row remains excluded on replay.
+
+### Recovering a loaded file after a runtime fault
+
+If a file faults during loading or stepping, `:resume` stays blocked. Use
+`:pending` to check the failed line and remaining source. Inspect the device
+before proceeding. A retry can repeat writes made before the fault.
+
+- `:retry` reruns just the failed submission. Use `:retry 6*7` to replace it.
+- `:skip` retires the failed submission without running code.
+- Check the result before entering `:resume` for the remaining lines.
+
+History keeps retired attempts. Neither action rolls back VM or device state.
+Compilation errors still use Review and replay.
