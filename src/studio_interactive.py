@@ -7,7 +7,7 @@ from tkinter import simpledialog, ttk, messagebox, filedialog
 
 import studio_help
 import studio_repl_files as files
-from studio_repl_review import Review
+from studio_repl_review import Review, ProgramPreview
 from studio_repl_inspector import Inspector
 
 from studio_repl import COMMANDS, HELP, Session, SessionError, paste_cells
@@ -102,8 +102,8 @@ class Interactive(ttk.Frame):
         menu.add_separator()
         for label, action in [('Open as source file', 'file'), ('Create project from session…', 'project'),
                               ('Copy as runnable program', 'copy')]:
-            menu.add_command(label=label, command=lambda a=action: self.program(a))
-        menu.add_command(label='Export Program…', command=lambda: self.save_copy(False))
+            menu.add_command(label=label, command=lambda a=action: self.program(a, preview=True))
+        menu.add_command(label='Export Program…', command=lambda: self.save_copy(False, preview=True))
         menu.add_command(label='Save Transcript…', command=lambda: self.save_copy(True))
         self.example_button = ttk.Menubutton(bar, text='Examples', width=-1)
         self.example_choices = tk.Menu(self.example_button, tearoff=False, postcommand=self.example_menu)
@@ -376,7 +376,7 @@ class Interactive(ttk.Frame):
         return not self.session.held or messagebox.askyesno(
             'Incomplete program', 'Exclude inactive submissions from the program?', parent=self, default='no')
 
-    def program(self, action):
+    def program(self, action, preview=False):
         """Convert accepted code only. Neither conversion nor copying runs it."""
         from pathlib import Path
         from studio_settings import WORKSPACE_TARGETS, USB_TARGET
@@ -393,7 +393,9 @@ class Interactive(ttk.Frame):
         suffix = '.bas' if self.language.get() == 'BASIC' else '.c'
         if not self.can_export():
             return
-        source = self.session.export()
+        source = ProgramPreview(self).result if preview else self.session.export()
+        if source is None:
+            return
         target = self.target.get()
         board, usb = WORKSPACE_TARGETS[target], target == USB_TARGET
         app = self.app
@@ -424,7 +426,7 @@ class Interactive(ttk.Frame):
             messagebox.showerror('Interactive program', str(exc), parent=self)
 
 
-    def save_copy(self, transcript):
+    def save_copy(self, transcript, preview=False):
         if self.busy:
             return
         if not transcript and (not self.session or not self.session.journal.cells):
@@ -432,13 +434,16 @@ class Interactive(ttk.Frame):
             return
         if not transcript and not self.can_export():
             return
+        if not transcript:
+            source = ProgramPreview(self).result if preview else self.session.export()
+            if source is None:
+                return
         suffix = '.txt' if transcript else ('.bas' if self.language.get() == 'BASIC' else '.c')
         path = filedialog.asksaveasfilename(parent=self, defaultextension=suffix,
                                             title='Save transcript' if transcript else 'Export program')
         if path:
             try:
-                files.save_text(path, self.output.get('1.0', 'end-1c') if transcript else
-                                self.session.export())
+                files.save_text(path, self.output.get('1.0', 'end-1c') if transcript else source)
             except (OSError, ValueError) as exc:
                 messagebox.showerror('Interactive', str(exc), parent=self)
                 return

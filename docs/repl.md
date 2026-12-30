@@ -440,3 +440,14 @@ including any device calls. Existing breakpoints remain independent.
 Choose **Cancel debug** or enter `:debug cancel` to disarm. The status
 line distinguishes compiling, executing, paused and faulted requests.
 Short operations can finish before the next display refresh.
+
+## From experiments to a program
+
+In Session, choose Copy as runnable program, Export Program, Open as source
+file or Create project. In Preview program click rows to exclude experiments.
+The default keeps one helper per executable submission. **Combine statements
+in main** places their bodies in C `main` or BASIC `SUB main`, retaining
+file-scope variables and functions. This changes the scope of early returns
+and can change macro visibility. Keep prerequisites selected. Preview does
+not compile or execute code. Build before running, especially on hardware.
+The CLI `:export` retains the helper form.

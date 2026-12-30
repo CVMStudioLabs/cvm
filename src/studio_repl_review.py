@@ -67,3 +67,44 @@ class Review(simpledialog.Dialog):
 
     def apply(self):
         self.result = self.rows
+
+
+class ProgramPreview(simpledialog.Dialog):
+    """Generate source from a selection without mutating the session."""
+    def __init__(self, parent):
+        self.session = parent.session
+        super().__init__(parent, 'Preview program')
+
+    def body(self, parent):
+        from tkinter.scrolledtext import ScrolledText
+        ttk.Label(parent, text='Click to include or exclude. Keep dependencies and build before running.').pack()
+        self.selected = tk.Listbox(parent, selectmode='multiple', height=6, exportselection=False)
+        self.selected.pack(fill='x')
+        for i, cell in enumerate(self.session.journal.cells, 1):
+            self.selected.insert('end', f'{i}  {cell[:60]}')
+        self.selected.selection_set(0, 'end')
+        self.selected.bind('<<ListboxSelect>>', self.update_source)
+        self.flat = tk.BooleanVar()
+        for title, value in [('Keep submission helpers', False), ('Combine statements in main', True)]:
+            ttk.Radiobutton(parent, text=title, variable=self.flat, value=value,
+                            command=self.update_source).pack(anchor='w')
+        self.source = ScrolledText(parent, height=12, width=66, wrap='none')
+        self.source.pack(fill='both', expand=True)
+        self.update_source()
+        return self.selected
+
+    def update_source(self, event=None):
+        self.source.configure(state='normal')
+        self.source.delete('1.0', 'end')
+        self.source.insert('1.0', self.session.export(self.flat.get(), set(self.selected.curselection())))
+        self.source.configure(state='disabled')
+
+    def validate(self):
+        if not self.selected.curselection():
+            messagebox.showerror('Preview', 'Include at least one submission.', parent=self)
+            return False
+        return True
+
+    def apply(self):
+        self.update_source()
+        self.result = self.source.get('1.0', 'end-1c')
