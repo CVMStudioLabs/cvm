@@ -534,3 +534,12 @@ before proceeding. A retry can repeat writes made before the fault.
 
 History keeps retired attempts. Neither action rolls back VM or device state.
 Compilation errors still use Review and replay.
+
+### Keep the session and abandon a file
+
+Choose **Session → Discard remaining submissions** or **Discard remaining**
+and confirm. The command `:discard` acts immediately. Both remove unexecuted
+file rows and retire any failed file attempt. A paused call remains paused.
+Use Continue to finish it. Variables, earlier writes and history remain.
+Save Session first to keep a copy of pending source. The separate `:cancel`
+command clears unfinished keyboard input.

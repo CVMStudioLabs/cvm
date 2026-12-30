@@ -127,6 +127,12 @@ if case.startswith('debug-'):
             result = script(lang, start + ':retry\n:skip\n:resume\n')
             assert 'Skipped failed' in result.stdout and result.stdout.endswith('12345\n'), result
 
+        for first in ('6*7', '1/0'):
+            path.write_text(first+'\n12345\n')
+            result = script(lang, f'21\n:debug\n:load {path}\n:continue\n:discard\n:resume\n:history\n')
+            assert 'Discarded 1' in result.stdout and '12345' not in result.stdout, result
+            assert '1  21' in result.stdout and 'No pending file' in result.stderr, result
+
 if case.startswith('diagnostic-'):
     _, language, kind = case.split('-')
     c = language == 'c'

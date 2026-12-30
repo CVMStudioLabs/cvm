@@ -157,6 +157,12 @@ class Interactive(ttk.Frame):
         self.input.bind('<Tab>', self.complete_command)
         self.input.bind('<Control-r>', self.search_history)
         menu.add_command(label='Search history…', command=self.search_history)
+        menu.add_separator()
+        menu.add_command(label='Discard remaining submissions', command=self.discard_file)
+        self.file_actions = ttk.Frame(self)
+        self.discard_button = ttk.Button(self.file_actions, text='Discard remaining',
+                                         command=self.discard_file)
+        self.discard_button.pack(side='right')
         self.input.bind('<Shift-Return>', lambda e: None)
         for key, step in [('Up', -1), ('Down', 1)]:
             self.input.bind('<'+key+'>', lambda e, s=step: self.navigate(s))
@@ -631,6 +637,7 @@ class Interactive(ttk.Frame):
             self.session = None
         self.offline_debug = False
         self.saved = None
+        self.file_actions.pack_forget()
         self.prompt.set('Ready')
         self.show_target()
         self.inspector.refresh()
@@ -640,6 +647,17 @@ class Interactive(ttk.Frame):
         self.history.clear()
         self.index = 0
         self.scratch = ''
+
+    def discard_file(self):
+        if self.busy:
+            return
+        if not self.session or not (self.session.loaded or self.session.file_fault):
+            self.write('No pending file submissions.\n')
+            return
+        if messagebox.askyesno('Discard remaining submissions?',
+                              'Keep the current session and earlier effects. Discard pending file work?',
+                              parent=self, default='no'):
+            self.inspector.send(':discard')
 
     def reset(self):
         if self.busy:
@@ -969,6 +987,10 @@ class Interactive(ttk.Frame):
                 self.batch = self.batch[len(submitted)-int(bool(diagnostic)):]
             if self.batch:
                 diagnostic += 'Session → Recover paste to edit, retry or skip the first remaining row.\n'
+        if self.session and (self.session.loaded or self.session.file_fault):
+            self.file_actions.pack(side='bottom', fill='x', before=self.input)
+        else:
+            self.file_actions.pack_forget()
         if self.session and self.session.loaded and not self.session.paused:
             self.prompt.set(f'{len(self.session.loaded)} remaining · :resume to run the rest of the file')
         if self.session and self.session.file_fault:

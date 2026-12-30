@@ -443,6 +443,19 @@ for lang in ('BASIC', 'C'):
         settle()
         assert panel.snapshot()[1] == ['6*7', '1/1', '100+23']
         assert 'superseded' in enter(':history') and '1/0' not in panel.session.export()
+    source = Path(home.name)/'two rows.txt'
+    source.write_text('2+3\n12345\n')
+    enter(':debug')
+    enter(':load '+str(source))
+    assert panel.discard_button.winfo_viewable()
+    with patch('tkinter.messagebox.askyesno', return_value=False):
+        panel.discard_button.invoke()
+    assert panel.session.loaded
+    with patch('tkinter.messagebox.askyesno', return_value=True):
+        panel.discard_button.invoke()
+        settle()
+    assert not panel.session.loaded and panel.session.paused
+    assert enter(':continue').endswith('5')
 with patch('tkinter.messagebox.askyesno', return_value=True):
     panel.reset()
 choose(1, 'Pico 2 (Simulator)')
