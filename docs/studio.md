@@ -1891,7 +1891,8 @@ to read the full path and condition without shrinking the table.
 
 From Welcome, click **Interactive** or choose **View → Output → Interactive**.
 Neither route requires a file or project.
-Welcome opens the expanded Interactive workspace. Choose **Show editor** for split view. The prompt
+When launched from Welcome, use **Welcome** to return without creating a
+file. With a document open, use **Expand** and **Show editor**. The prompt
 is independent of projects, editor contents, Run and Debug. Choose BASIC
 or C in the panel. **Desktop VM** runs on this computer, **Pico 2 (Simulator)**
 uses simulated devices and **Pico 2 (Hardware)** uses the USB board.
@@ -1900,24 +1901,25 @@ line, or Up and Down to recall input. Try PRINT 6*7 in BASIC. The answer
 appears above the prompt. Use :help for commands or :export followed by
 a new file path to keep the work.
 
-Change language or target between commands. If prompted, choose **No** to
-keep working or **Yes** to end the session and release its target. Switching
-keeps the transcript and unsent text but clears variables, functions,
-unfinished submissions and command history.
+Change language or target between commands. If prompted, choose **Yes**
+to save the current session and drafts, **No** to discard them or **Cancel**
+to stay. Switching keeps the transcript and clears the input, variables,
+functions, unfinished submissions and recall history. Returning to a target
+never replays code automatically.
 
 Interactive highlights C and BASIC errors using the theme's error color.
 Single commands omit line numbers. Multiline errors count from the start
 of your input, and **:load** errors use the original file and line.
 See [Reading diagnostics](repl.md#reading-diagnostics) for examples.
 
-Closing Studio discards interactive state. See the [interactive guide](repl.md).
+Studio offers to save changed source before closing. VM memory is temporary. See the [interactive guide](repl.md).
 
 Type **:debug** before a submission to step at the prompt. Use **:step**,
 **:next**, **:locals**, **:where** and **:continue** there. For example,
 **:break 1:2** targets line two of the first accepted submission.
 
 **Pico 2 (Hardware)** in Interactive requires CELL1 firmware. Stop other
-board programs first. Reset Interactive before using project Run or Debug
+board programs first. Disconnect Interactive before using project Run or Debug
 on that USB port. See [the RAM session walkthrough](repl.md).
 
 Interactive has its own **Session** menu for opening and saving sessions,
