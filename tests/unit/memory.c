@@ -121,3 +121,64 @@ CASE(copy_null_source) { return bad_block(COPY, 16, 0, 1); }
 CASE(copy_null_dest) { return bad_block(COPY, 0, 16, 1); }
 CASE(copy_source_outside) { return bad_block(COPY, 16, 65, 0); }
 CASE(fill_outside) { return bad_block(FILL, 65, 1, 0); }
+CASE(copy_invalid_self) { return bad_block(COPY, 63, 63, 2); }
+CASE(copy_abutting_end) {
+  memcpy(memory + 50, "abcdefg", 7);
+  ENTER4();
+  IMM_R(0, 57);
+  IMM_R(1, 50);
+  IMM_R(2, 7);
+  emit(COPY, 0, 1, 2);
+  RET_R(2);
+  RESULT(7);
+  CHECK(memcmp(memory + 50, "abcdefgabcdefg", 14) == 0);
+  return 0;
+}
+CASE(fill_zero_end) {
+  ENTER4();
+  IMM_R(0, 64);
+  IMM_R(1, 255);
+  IMM_R(2, 0);
+  emit(FILL, 0, 1, 2);
+  RET_R(2);
+  RESULT(0);
+  CHECK(memory[63] == 0xa5);
+  return 0;
+}
+CASE(fill_exact_end) {
+  ENTER4();
+  IMM_R(0, 31);
+  IMM_R(1, 0x1234);
+  IMM_R(2, 33);
+  emit(FILL, 0, 1, 2);
+  RET_R(2);
+  RESULT(33);
+  CHECK(memory[30] == 0xa5);
+  CHECK(memcmp(memory + 31, "444444444444444444444444444444444", 33) == 0);
+  return 0;
+}
+
+/** Compare every valid pair of ranges in the fixture's 48 writable bytes. */
+CASE(copy_ranges) {
+  unsigned char expected[48];
+  Word n, dst, src, i;
+  for (n = 0; n <= 48; ++n) {
+    for (src = 0; src <= 48 - n; ++src) {
+      for (dst = 0; dst <= 48 - n; ++dst) {
+        reset();
+        for (i = 0; i < 48; ++i)
+          memory[16 + i] = expected[i] = (unsigned char)i;
+        memmove(expected + dst, expected + src, n);
+        ENTER4();
+        IMM_R(0, dst + 16);
+        IMM_R(1, src + 16);
+        IMM_R(2, n);
+        emit(COPY, 0, 1, 2);
+        RET_R(2);
+        RESULT(n);
+        CHECK(memcmp(memory + 16, expected, sizeof expected) == 0);
+      }
+    }
+  }
+  return 0;
+}
