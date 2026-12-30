@@ -20,10 +20,17 @@ Release and development builds lack publisher signatures and Apple notarization.
 | Linux x86-64 | [Run the AppImage](docs/install.md#linux) | tar.gz archive |
 | macOS Apple silicon | [Drag from DMG](docs/install.md#macos) | ZIP |
 
+**New in Studio 0.1.17.** All six packages include both resident monitors
+for the non-wireless Pico 2. Choose **Help → Connect your Pico 2… →
+Firmware processor** to save Arm Cortex-M33 (default) or RISC-V Hazard3.
+[Install and check the selected monitor](docs/pico2.md#choose-a-processor)
+or [compare the recorded timings](docs/benchmarks.md#physical-pico-2).
+Desktop C and BASIC projects can also [export a standalone executable](docs/studio.md#standalone-desktop-executables).
+
 **[Try Interactive C and BASIC](docs/repl.md#first-session)**. Choose
 **Interactive** on Welcome, select **Desktop VM**, enter `6 * 7` and press
 Enter. Try **Examples** to explore functions, debugging and the simulated
-LED. In Studio 0.1.16 choose **Session → Debug source file…** to pause
+LED. Choose **Session → Debug source file…** to pause
 in a trusted prompt file. **Review file…** shows what ran and what remains.
 After a compiler error or runtime fault, choose
 [Edit and retry…](docs/repl.md#edit-a-failed-file-submission) to correct
