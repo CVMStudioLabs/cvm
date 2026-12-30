@@ -169,6 +169,7 @@ class Session(CellDebug):
         self.file_fault = None
         self.file_error = ''
         self.file_edit = None
+        self.retry_paused = False
         self.faults = set()
         self.superseded = {}
         self.rejected_history = {}
@@ -333,6 +334,7 @@ class Session(CellDebug):
                 reason = 'Console output was dropped'
             reason = reason or 'Execution stopped unexpectedly'
             if self.file_stop:
+                self.retry_paused = False
                 self.file_fault = self.file_stop
                 self.file_edit = None
                 self.file_error = reason
@@ -342,7 +344,10 @@ class Session(CellDebug):
             error.output = result
             raise error
         if self.file_stop:
-            _, cell, line = self.file_stop
+            number, cell, line = self.file_stop
+            if self.retry_paused:
+                result = self.correction_notice(number) + result
+                self.retry_paused = False
             self.file_completed.append(('Completed', line, cell))
         self.file_stop = None
         self.faults.discard(len(self.journal.cells))
@@ -513,6 +518,22 @@ class Session(CellDebug):
                                f'Edit the original initializer or use {example}. '
                                'To abandon it, skip first and submit other code separately.')
 
+    def correction_notice(self, number):
+        """Report completion without evaluating the assignment a second time."""
+        lines = ['Correction accepted.']
+        if number in self.bindings:
+            name = self.bindings[number][0]
+            value = self.retained_value(name)
+            if value is not None:
+                lines.append(f'{name} = {value}')
+        count = len(self.loaded)
+        if count:
+            noun = 'submission' if count == 1 else 'submissions'
+            lines.append(f'{count} {noun} remaining. Choose Resume file or enter :resume.')
+        else:
+            lines.append('File complete.')
+        return '\n'.join(lines) + '\n'
+
     def recover_file(self, retry, replacement):
         """Resolve one attempt. Never implicitly execute the next row."""
         if not self.file_fault or self.paused or self.broken:
@@ -534,9 +555,13 @@ class Session(CellDebug):
                     self.retire_file('superseded')
                     self.file_fault = (before + 1, cell, line)
                 raise
+            if number in self.bindings:
+                self.bindings.setdefault(before + 1, self.bindings[number])
             if self.paused:
+                self.retry_paused = True
                 self.file_stop = (before + 1, cell, line)
             else:
+                result = self.correction_notice(before + 1) + result
                 self.file_completed.append(('Completed', line, cell))
         else:
             self.file_completed.append(('Skipped', line, cell))

@@ -104,6 +104,8 @@ if case.startswith('export-'):
                 notice = session.command(correction)
                 if correction == ':skip':
                     assert 'answer = 0 (retained)' in notice, notice
+                else:
+                    assert 'Correction accepted.\nanswer = 21\n1 submission remaining.' in notice, notice
                 assert session.command(':resume').strip() == value
                 for flat in (False, True):
                     dest.write_text(session.export(flat))
@@ -191,6 +193,8 @@ if case.startswith('debug-'):
             for command, state in [(':skip','skipped'), (':discard','discarded'), (':retry 42','replaced')]:
                 result = script(lang, f':load {path}\n{command}\n:history\n')
                 assert state+']' in result.stdout and failed in result.stdout, result
+                if command == ':retry 42':
+                    assert 'File complete.' in result.stdout, result
                 if command == ':discard':
                     assert 'No remaining submissions. Session preserved.' in result.stdout, result
                     assert 'Discarded 0' not in result.stdout, result

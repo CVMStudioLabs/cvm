@@ -658,3 +658,9 @@ leaves earlier effects intact and reports the retained integer when the
 monitor supports GVALUE1. On older boards, enter the variable name at the
 normal prompt to inspect it. Decide whether to assign a value before
 resuming. Skip never runs the next line automatically.
+
+After a successful retry the transcript says **Correction accepted**.
+For a repaired initializer it shows the integer value when readable.
+Check the remaining count before choosing **Resume file** or typing
+`:resume`. **File complete** means there are no more queued submissions.
+If the debugger stops mid-retry, finish that call before expecting confirmation.
