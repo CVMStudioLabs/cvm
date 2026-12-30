@@ -1969,7 +1969,7 @@ check any device effects. **Repeat failed row…** previews the failed submissio
 one submission without repeating successful rows. **Skip** leaves it out.
 If a correction fails, reopen **Edit and retry…** to revise the last edit
 or choose **Restore original**. Use `:history` to review rejected attempts.
-In Studio 0.1.16, saving a rejected correction preserves it as an inactive
+Starting in Studio 0.1.16, saving a rejected correction preserves it as an inactive
 draft. Sessions with these drafts use CVMREPL3. Save a separate copy if you
 also use an older Studio. Keep the original variable name in a corrected
 declaration so the following lines can use it.

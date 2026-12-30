@@ -77,8 +77,10 @@ USB commands and **Pico 2 (Hardware)** target. No project conversion or
 permanent processor selection is required. The simulator models peripherals
 and guest behavior, not native processor timing.
 
-Studio through v0.1.16 ships Arm only and rejects Hazard3 over USB. For
-RISC-V use a build with **Firmware processor** and its matching UF2.
+Starting with v0.1.17, all six Studio packages include both monitors.
+Upgrade Studio before switching to Hazard3. Versions through v0.1.16
+ship Arm only and reject Hazard3 over USB. Updating Studio leaves the
+running firmware unchanged. You can keep using a compatible Arm monitor.
 To switch back, save and install the Arm image with the same steps.
 The selector chooses a file. **Test connection** reports the running CPU.
 

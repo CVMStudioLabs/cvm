@@ -65,7 +65,9 @@ image hash and verifies the medians. Check the intended CPUs yourself.
 
 ### Record a new Arm and Hazard3 pair
 
-Studio v0.1.16 ships only the Arm monitor. For the original article use
+Studio v0.1.17 includes both monitors. Use the matching source checkout
+for the Python benchmark scripts and desktop tools. The saved timings
+come from earlier builds. For the original article use
 [the tested source](https://github.com/CVMStudioLabs/cvm/tree/bed3f2becee060431f5ad52adc5209750a7952de)
 for both builds and run the comparator from a newer checkout. For a new
 comparison use one current revision throughout. Record the revision,
