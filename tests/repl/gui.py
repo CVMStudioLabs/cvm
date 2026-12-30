@@ -153,6 +153,17 @@ settle()
 table = panel.inspector.variables
 assert table.get_children() and table.set(table.get_children()[0], 'Value') == '21'
 assert panel.session.journal.cells == ['DIM saved = 21']
+table.selection_set(table.get_children()[0])
+for field, expected in [('name', 'saved'), ('type', 'INTEGER'), ('value', '21')]:
+    panel.inspector.variable_menu.invoke('Copy '+field)
+    assert table.clipboard_get() == expected
+table.column('Name', width=400)
+root.update()
+assert table.xview()[1] < 1
+table.column('Name', width=108)
+panel.inspector.show_tip('long_variable_identifier', 20, 20)
+assert panel.inspector.tip.winfo_exists()
+panel.inspector.hide_tip()
 panel.inspector.variable_button.invoke()
 assert enter('PRINT saved*2').endswith('42')
 assert enter(':history DIM').endswith('1  DIM saved = 21')
