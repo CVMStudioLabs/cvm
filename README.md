@@ -23,8 +23,9 @@ Release and development builds lack publisher signatures and Apple notarization.
 **[Try Interactive C and BASIC](docs/repl.md#first-session)**. Choose
 **Interactive** on Welcome, select **Desktop VM**, enter `6 * 7` and press
 Enter. Try **Examples** to explore functions, debugging and the simulated
-LED. With Studio 0.1.10, use **Session → Paste and Run…** to review
-several submissions together. Keep your experiment with **Session →
+LED. Studio 0.1.11 lets you edit pasted submissions, [recover after a
+fault](docs/repl.md#recovering-a-session) and preview a program before
+choosing which experiments to keep. Keep your experiment with **Session →
 Create project from session…**. For the physical Pico 2, use a monitor with `CELL1` support, included
 in Studio 0.1.9 and later.
 
