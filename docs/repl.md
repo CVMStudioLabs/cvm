@@ -735,3 +735,13 @@ Resize Variables columns by dragging their header boundaries. Scroll
 horizontally for wide columns or hold the pointer over a cell for its
 full text. Right-click a row (Control-click on macOS) to copy its name,
 type or displayed value. These actions never submit a VM expression.
+
+### Loading the same file again
+
+Names persist until reset. Studio checks recognizable C and BASIC
+declarations against the current session before running a loaded file.
+**Start fresh and load** offers to save changed work first. **Load into
+current session** keeps existing names and can execute earlier lines
+before a conflict stops the file. **Cancel** leaves everything in place.
+Assignments to existing names are allowed. The check also covers Debug
+source file. Physical loads still require USB approval.

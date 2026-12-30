@@ -581,6 +581,26 @@ for lang in ('BASIC', 'C'):
         panel.open_session(str(recovered))
         settle()
     assert enter('answer * 2').endswith('42')
+    source.write_text('7*7\n'+zero+'\nzero\n')
+    previous = panel.session
+    count = len(previous.journal.cells)
+    with patch('studio_interactive.LoadConflict') as conflict:
+        conflict.return_value.result = None
+        panel.file_command(':load '+str(source))
+        assert conflict.call_args.args[1] == ['zero']
+        assert len(previous.journal.cells) == count and not panel.busy
+        conflict.return_value.result = 'fresh'
+        with patch.object(panel.target, 'get', return_value='Pico 2 (Hardware)'), \
+                patch('tkinter.messagebox.askyesno', return_value=False) as usb:
+            panel.file_command(':debugfile '+str(source))
+            assert usb.called and panel.session is previous and not panel.busy
+        with patch('tkinter.messagebox.askyesnocancel', return_value=None):
+            panel.file_command(':load '+str(source))
+            assert panel.session is previous
+        with patch('tkinter.messagebox.askyesnocancel', return_value=False):
+            panel.file_command(':load '+str(source))
+            settle()
+        assert panel.session is not previous and panel.session.journal.cells == ['7*7', zero, 'zero']
     source.write_text('2+3\n12345\n')
     with patch('tkinter.filedialog.askopenfilename', return_value=str(source)):
         panel.load_source(debug=True)

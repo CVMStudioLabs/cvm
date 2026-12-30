@@ -626,11 +626,28 @@ class Session(CellDebug):
         self.file_fault = None
         return result
 
-    def load_file(self, path, debug=False):
-        if self.file_fault:
-            raise SessionError('Resolve the file fault with :retry or :skip first.')
-        if self.paused or self.loaded:
-            raise SessionError('Finish the current call or file with :continue and :resume first.')
+    def file_conflicts(self, items):
+        """Report declarations already present before running any file rows."""
+        conflicts = set()
+        for cell, _ in items:
+            text = cell.strip()
+            if self.journal.language == 'basic':
+                match = BASIC_VARIABLE.fullmatch(text) or re.match(r'(?i)^(function|sub)\s+(\w+)', text)
+                if match:
+                    name = match[1] if match.re is BASIC_VARIABLE else match[2]
+                    if name.lower() in self.names:
+                        conflicts.add(name.lower())
+            elif not text.startswith('#'):
+                names = {}
+                try:
+                    studio_repl_c.split(text, names)
+                except ValueError:
+                    continue
+                conflicts.update(names.keys() & self.names.keys())
+        return sorted(conflicts)
+
+    def read_source(self, path):
+        """Read and validate once so a dialog always approves this exact source."""
         if path.stat().st_size > 131072:
             raise SessionError('Source exceeds 128 KiB')
         journal = Journal(self.journal.language)
@@ -644,6 +661,15 @@ class Session(CellDebug):
                 items.append((cell, n-cell.count('\n')))
         if journal.draft:
             raise SessionError(f'{path}:{n}: Incomplete source')
+        return items
+
+    def load_file(self, path, debug=False, items=None):
+        if self.file_fault:
+            raise SessionError('Resolve the file fault with :retry or :skip first.')
+        if self.paused or self.loaded:
+            raise SessionError('Finish the current call or file with :continue and :resume first.')
+        if items is None:
+            items = self.read_source(path)
         self.file_completed.clear()
         self.loaded, self.loaded_path = items, path
         if not debug:

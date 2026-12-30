@@ -1,5 +1,6 @@
 """An independent, lazily started REPL for the Studio output notebook."""
 from pathlib import Path
+from dataclasses import dataclass
 import queue
 import re
 import threading
@@ -12,6 +13,38 @@ from studio_repl_review import Review, ProgramPreview
 from studio_repl_inspector import Inspector
 
 from studio_repl import COMMANDS, HELP, Session, SessionError, paste_cells
+
+
+@dataclass
+class PreparedLoad:
+    path: Path
+    debug: bool
+    items: list
+
+
+class LoadConflict(simpledialog.Dialog):
+    def __init__(self, panel, names):
+        self.names = names
+        super().__init__(panel, 'Declarations already in this session')
+
+    def body(self, parent):
+        summary = ', '.join(self.names[:10]) + (' …' if len(self.names) > 10 else '')
+        ttk.Label(parent, text=f'Already declared: {summary}\n'
+                  'A fresh session clears existing variables and breakpoints. Loading into '
+                  'this session can run earlier lines before a duplicate stops the file.',
+                  wraplength=440).pack()
+
+    def buttonbox(self):
+        bar = ttk.Frame(self)
+        bar.pack(fill='x')
+        for label, result in [('Start fresh and load', 'fresh'), ('Load into current session', 'current')]:
+            ttk.Button(bar, text=label, command=lambda r=result: self.choose(r)).pack(side='left')
+        ttk.Button(bar, text='Cancel', command=self.cancel).pack(side='right')
+        self.bind('<Escape>', self.cancel)
+
+    def choose(self, result):
+        self.result = result
+        self.cancel()
 
 
 class RetryEditor(simpledialog.Dialog):
@@ -1024,6 +1057,28 @@ class Interactive(ttk.Frame):
         if loading and self.batch:
             self.write('Recover the interrupted paste first.\n', True)
             return 'break'
+        prepared = None
+        fresh = False
+        session = self.session
+        if loading and session and session.names and not (
+                session.loaded or session.paused or session.file_fault or session.journal.draft):
+            verb, _, arg = text.strip().partition(' ')
+            arg = arg.strip()
+            if len(arg) >= 2 and arg[0] in ('"', "'") and arg[-1] == arg[0]:
+                arg = arg[1:-1]
+            if arg:
+                try:
+                    path = Path(arg).expanduser()
+                    prepared = PreparedLoad(path, verb == ':debugfile', session.read_source(path))
+                except (OSError, ValueError, SessionError, RuntimeError) as error:
+                    self.write('Error: ' + str(error) + '\n', True)
+                    return 'break'
+                conflicts = session.file_conflicts(prepared.items)
+                if conflicts:
+                    choice = LoadConflict(self, conflicts).result
+                    if not choice:
+                        return 'break'
+                    fresh = choice == 'fresh'
         if loading and 'Hardware' in self.target.get() and not messagebox.askyesno(
                 'Load source on Pico 2?', text + '\nRun trusted source only. Device outputs can change.',
                 parent=self, default='no'):
@@ -1057,6 +1112,14 @@ class Interactive(ttk.Frame):
             port = self.hardware_port()
             if not port:
                 return 'break'
+        if fresh:
+            # Do not save the pending load command as a user draft.
+            self.input.delete('1.0', 'end')
+            if not self.confirm_exit('starting a fresh session'):
+                self.input.insert('1.0', text)
+                return 'break'
+            port = session.port
+            self.end_session()
         self.inspection = text if self.session and self.session.paused and not text.lstrip().startswith(':') else ''
         self.history.append(text)
         self.index = len(self.history)
@@ -1064,7 +1127,7 @@ class Interactive(ttk.Frame):
         self.input.edit_reset()
         self.input.configure(height=2)
         self.write(('... ' if self.session and self.session.journal.draft else '>>> ') + text + '\n')
-        self.start_request(text, port)
+        self.start_request(prepared or text, port)
         return 'break'
 
     def start_request(self, text, port):
@@ -1094,7 +1157,9 @@ class Interactive(ttk.Frame):
                 if self.offline_debug:
                     self.session.pause_next = True
                     self.offline_debug = False
-            if isinstance(text, list):
+            if isinstance(text, PreparedLoad):
+                answer = self.session.load_file(text.path, text.debug, text.items)
+            elif isinstance(text, list):
                 if self.session.loaded:
                     raise SessionError('Finish the paused file with :resume first.')
                 for index, cell in self.session.execution_queue(text):
