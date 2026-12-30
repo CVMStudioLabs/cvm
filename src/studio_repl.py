@@ -147,6 +147,7 @@ class Session(CellDebug):
         self.names = {}
         self.units = []
         self.faults = set()
+        self.superseded = set()
         self.held = {}
         self.previous = []
         self.broken = False
@@ -310,6 +311,12 @@ class Session(CellDebug):
     def hold(self, text, reason):
         self.held.setdefault(str(len(self.journal.cells)), []).append([text, reason])
 
+    def retire(self, number):
+        """Keep the VM numbering and transcript, omit this attempt from programs."""
+        if number in self.faults:
+            self.faults.remove(number)
+            self.superseded.add(number)
+
     def export(self, flat=False, selected=None):
         """Turn accepted cells into ordinary source without executing them."""
         if self.faults:
@@ -317,6 +324,7 @@ class Session(CellDebug):
         from textwrap import indent
         if selected is None:
             selected = set(range(len(self.units)))
+        selected = selected.difference(i-1 for i in self.superseded)
         prefix = 'example_step_'
         while any(prefix in cell.lower() for cell in self.journal.cells):
             prefix = '_' + prefix
@@ -387,7 +395,8 @@ class Session(CellDebug):
                         + self.peer.request('DEVICES') + '\n')
             return 'Desktop VM · local execution, no board connected\n'
         if verb == ':history':
-            matches = (f'{i}  {s}' + (' [unfinished or faulted]' if i in self.faults else '') + '\n' for i, s in enumerate(self.journal.cells, 1)
+            matches = (f'{i}  {s}' + (' [unfinished or faulted]' if i in self.faults else
+                                    ' [superseded]' if i in self.superseded else '') + '\n' for i, s in enumerate(self.journal.cells, 1)
                        if arg.casefold() in s.casefold())
             return ''.join(matches) or ('No matching submissions.\n' if arg else 'No submissions yet.\n')
         if verb == ':vars':

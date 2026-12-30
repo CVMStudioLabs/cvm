@@ -374,7 +374,23 @@ for bad in ('1\n:reset', 'int f(int n) {', '1\n'*101):
         assert False
     except SessionError:
         pass
-choose(0, 'C', True)
+for lang in ('BASIC', 'C'):
+    with patch('tkinter.messagebox.askyesno', return_value=True):
+        panel.reset()
+    if panel.language.get() != lang:
+        choose(0, lang)
+    with patch.object(panel, 'clipboard_get', return_value='6*7\n1/0\n100+23'), patch('studio_interactive.PastePreview') as preview:
+        preview.return_value.result = ['6*7', '1/0', '100+23']
+        panel.paste_run()
+        settle()
+        assert panel.snapshot()[4:] == ([2], {'2': [['100+23', 'unsubmitted']]})
+        preview.return_value.result = ['1/1', '100+23']
+        panel.paste_run(True)
+        settle()
+        assert panel.snapshot()[1] == ['6*7', '1/1', '100+23']
+        assert 'superseded' in enter(':history') and '1/0' not in panel.session.export()
+with patch('tkinter.messagebox.askyesno', return_value=True):
+    panel.reset()
 choose(1, 'Pico 2 (Simulator)')
 block = '#include <hal/board.h>\ngpio_toggle(CVM_LED_GREEN);\ngpio_get(CVM_LED_GREEN)'
 with patch.object(panel, 'clipboard_get', return_value=block), patch('studio_interactive.PastePreview') as preview:

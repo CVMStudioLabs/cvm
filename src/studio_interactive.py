@@ -71,6 +71,7 @@ class Interactive(ttk.Frame):
         self.usb_status = 'Disconnected'
         self.session_paths = {}
         self.batch = []
+        self.batch_fault = None
         self.history = []
         self.index = 0
         self.scratch = ''
@@ -524,13 +525,22 @@ class Interactive(ttk.Frame):
         cells = list(journal.cells) if journal else []
         draft = list(journal.draft) if journal else []
         unsent = self.input.get('1.0', 'end-1c')
-        from copy import deepcopy
-        held = deepcopy(self.session.held) if journal else {}
-        if self.batch:
-            held.setdefault(str(len(cells)), []).extend([[cell, 'unsubmitted'] for cell in self.batch])
-        return (self.language.get(), cells, draft, unsent,
-                sorted(self.session.faults) if journal else [],
-                held)
+        faults, held = [], {}
+        if journal:
+            cells = []
+            for i in range(len(journal.cells)+1):
+                inactive = self.session.held.get(str(i), [])
+                if inactive:
+                    held.setdefault(str(len(cells)), []).extend(row[:] for row in inactive)
+                if i < len(journal.cells) and i+1 not in self.session.superseded:
+                    cells.append(journal.cells[i])
+                    if i+1 in self.session.faults:
+                        faults.append(len(cells))
+        # Uploaded faults already have a VM identity. Only save the remaining tail.
+        pending = self.batch[1:] if self.batch_fault else self.batch
+        if pending:
+            held.setdefault(str(len(cells)), []).extend([[cell, 'unsubmitted'] for cell in pending])
+        return self.language.get(), cells, draft, unsent, faults, held
 
     def save_session(self):
         if self.busy:
@@ -603,6 +613,7 @@ class Interactive(ttk.Frame):
         self.show_target()
         self.inspector.refresh()
         self.batch.clear()
+        self.batch_fault = None
         self.history.clear()
         self.index = 0
         self.scratch = ''
@@ -700,6 +711,9 @@ class Interactive(ttk.Frame):
         cells = PastePreview(self, cells, retry).result
         if cells is None:
             return
+        if retry and self.batch_fault and self.session and not self.session.broken:
+            self.session.retire(self.batch_fault)
+            self.batch_fault = None
         if not cells:
             self.batch.clear()
             return
@@ -783,7 +797,13 @@ class Interactive(ttk.Frame):
             if isinstance(text, list):
                 for index, cell in enumerate(text):
                     output.append('>>> ' + cell + '\n')
-                    output.append(self.session.submit(cell))
+                    before = len(self.session.journal.cells)
+                    try:
+                        output.append(self.session.submit(cell))
+                    except Exception:
+                        if len(self.session.journal.cells) > before or self.session.broken:
+                            self.batch_fault = before + 1
+                        raise
                     if self.session.paused:
                         output.append(f'Batch stopped at breakpoint. {len(text)-index-1} unsubmitted.\n')
                         break

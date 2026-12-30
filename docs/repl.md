@@ -455,3 +455,11 @@ file-scope variables and functions. This changes the scope of early returns
 and can change macro visibility. Keep prerequisites selected. Preview does
 not compile or execute code. Build before running, especially on hardware.
 The CLI `:export` retains the helper form.
+
+### Correcting a stopped paste
+
+Save Session records a faulted submission once, followed by the inactive
+tail. Confirming Retry or Skip retires the failed attempt from the program.
+Its live number remains visible in `:history` as superseded. Save Transcript
+to retain the original attempts. Session files and program previews contain
+the revised source. Previous effects, including writes, cannot be rolled back.
