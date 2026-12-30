@@ -749,6 +749,12 @@ type or displayed value. These actions never submit a VM expression.
 
 ### Loading the same file again
 
+Before loading or debugging a file, Studio and the command line reject
+repeated prompt declarations within it. The error identifies both lines.
+Correct the file and load it again. No earlier rows have run. This check
+covers recognized variables and routines, with BASIC names matched without
+regard to case. It does not predict every compiler or runtime error.
+
 Names persist until reset. Studio checks recognizable C and BASIC
 declarations against the current session before running a loaded file.
 **Start fresh and load** offers to save changed work first. **Load into

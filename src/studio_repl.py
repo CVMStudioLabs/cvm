@@ -644,42 +644,47 @@ class Session(CellDebug):
         self.file_fault = None
         return result
 
-    def file_conflicts(self, items):
-        """Report declarations already present before running any file rows."""
-        conflicts = set()
-        for cell, _ in items:
-            text = cell.strip()
-            if self.journal.language == 'basic':
-                match = BASIC_VARIABLE.fullmatch(text) or re.match(r'(?i)^(function|sub)\s+(\w+)', text)
-                if match:
-                    name = match[1] if match.re is BASIC_VARIABLE else match[2]
-                    if name.lower() in self.names:
-                        conflicts.add(name.lower())
-            elif not text.startswith('#'):
-                names = {}
-                try:
-                    studio_repl_c.split(text, names)
-                except ValueError:
-                    continue
-                conflicts.update(names.keys() & self.names.keys())
-        return sorted(conflicts)
+    @staticmethod
+    def file_declarations(language, text):
+        """Recognize prompt declarations without compiling or running a row."""
+        if language == 'basic':
+            match = BASIC_VARIABLE.fullmatch(text)
+            if match:
+                return [match[1].lower()]
+            routine = re.match(r'(?i)^(?:function|sub)\s+(\w+)', text)
+            return [routine[1].lower()] if routine else []
+        names = {}
+        if not text.startswith('#'):
+            try:
+                studio_repl_c.split(text, names)
+            except ValueError:
+                pass  # The compiler reports malformed rows during file recovery.
+        return names
 
-    def read_source(self, path):
-        """Read and validate once so a dialog always approves this exact source."""
+    @staticmethod
+    def prepare_source(path, language):
+        """Freeze a file and reject internal conflicts before USB or execution."""
         if path.stat().st_size > 131072:
             raise SessionError('Source exceeds 128 KiB')
-        journal = Journal(self.journal.language)
+        journal = Journal(language)
         pending = basic_pending if journal.language == 'basic' else studio_repl_c.pending
         items = []
+        declarations = {}
         for n, line in enumerate(path.read_text(encoding='utf-8-sig').splitlines(), 1):
             if line.lstrip().startswith(':'):
                 raise SessionError(f'{path}:{n}: Commands are not allowed in source files')
             cell = journal.feed(line, pending)
             if cell is not None and cell.strip():
-                items.append((cell, n-cell.count('\n')))
+                first = n - cell.count('\n')
+                for name in Session.file_declarations(language, cell.strip()):
+                    if name in declarations:
+                        raise SessionError(f'{path}:{first}: Duplicate declaration {name} '
+                                           f'(first on line {declarations[name]}). No rows ran.')
+                    declarations[name] = first
+                items.append((cell, first))
         if journal.draft:
             raise SessionError(f'{path}:{n}: Incomplete source')
-        return items
+        return items, declarations
 
     def load_file(self, path, debug=False, items=None):
         if self.file_fault:
@@ -687,7 +692,7 @@ class Session(CellDebug):
         if self.paused or self.loaded:
             raise SessionError('Finish the current call or file with :continue and :resume first.')
         if items is None:
-            items = self.read_source(path)
+            items, _ = self.prepare_source(path, self.journal.language)
         self.file_completed.clear()
         self.loaded, self.loaded_path = items, path
         if not debug:

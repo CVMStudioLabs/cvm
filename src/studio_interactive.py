@@ -1067,8 +1067,8 @@ class Interactive(ttk.Frame):
         prepared = None
         fresh = False
         session = self.session
-        if loading and session and session.names and not (
-                session.loaded or session.paused or session.file_fault or session.journal.draft):
+        if loading and not (session and (
+                session.loaded or session.paused or session.file_fault or session.journal.draft)):
             verb, _, arg = text.strip().partition(' ')
             arg = arg.strip()
             if len(arg) >= 2 and arg[0] in ('"', "'") and arg[-1] == arg[0]:
@@ -1076,11 +1076,12 @@ class Interactive(ttk.Frame):
             if arg:
                 try:
                     path = Path(arg).expanduser()
-                    prepared = PreparedLoad(path, verb == ':debugfile', session.read_source(path))
+                    items, declarations = Session.prepare_source(path, self.language.get().lower())
+                    prepared = PreparedLoad(path, verb == ':debugfile', items)
                 except (OSError, ValueError, SessionError, RuntimeError) as error:
                     self.write('Error: ' + str(error) + '\n', True)
                     return 'break'
-                conflicts = session.file_conflicts(prepared.items)
+                conflicts = sorted(declarations.keys() & session.names.keys()) if session else []
                 if conflicts:
                     choice = LoadConflict(self, conflicts).result
                     if not choice:

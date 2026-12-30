@@ -176,6 +176,12 @@ if case.startswith('debug-'):
 
         declaration = 'int answer = 42 / zero;' if lang == 'c' else 'DIM answer = 42 / zero'
         zero = 'int zero = 0;' if lang == 'c' else 'DIM zero = 0'
+        duplicate = zero.upper() if lang == 'basic' else zero
+        path.write_text('12345\n'+zero+'\n'+duplicate+'\n')
+        for verb in (':load', ':debugfile'):
+            result = script(lang, f'{verb} {path}\n')
+            assert '12345' not in result.stdout and 'first on line 2' in result.stderr, result
+            assert ':3: Duplicate declaration zero' in result.stderr, result
         path.write_text(zero+'\n'+declaration+'\nanswer * 2\n')
         correction = declaration.replace('zero', '2')
         for wrong in ['42', correction.replace('answer', 'other'), 'answer == 21']:

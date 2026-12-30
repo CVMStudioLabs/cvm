@@ -613,6 +613,13 @@ for lang in ('BASIC', 'C'):
     source.write_text('7*7\n'+zero+'\nzero\n')
     previous = panel.session
     count = len(previous.journal.cells)
+    source.write_text('7*7\n'+zero+'\n'+zero+'\n')
+    with patch.object(panel.target, 'get', return_value='Pico 2 (Hardware)'), patch(
+            'tkinter.messagebox.askyesno') as usb:
+        panel.file_command(':debugfile '+str(source))
+        assert not usb.called and not panel.busy and len(previous.journal.cells) == count
+        assert 'No rows ran' in panel.output.get('end-4l', 'end')
+    source.write_text('7*7\n'+zero+'\nzero\n')
     with patch('studio_interactive.LoadConflict') as conflict:
         conflict.return_value.result = None
         panel.file_command(':load '+str(source))
