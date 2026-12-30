@@ -43,22 +43,59 @@ The host compiler's own flags separately control how the interpreter is built.
 
 ## Physical Pico 2
 
-Use the [matching monitor and Studio tools](pico2.md#choose-a-processor).
-Build the desktop tools and guest library first. Close Studio and terminals
-using the serial port. Stop active applications, save any Interactive work
-and leave the board connected normally. The runner replaces the RAM image,
-leaving installed applications and the startup selection alone. Use the
-actual serial port and the CPU reported by `info`.
+### Compare the saved runs without hardware
+
+From the repository root in a checkout containing the [Hazard3 update](https://github.com/CVMStudioLabs/cvm/commit/18722207406a41661aebb1574daf83fbf58180ff),
+run the following with Python 3. No board, SDK or compiled tools are needed.
+
+```sh
+python3 benchmarks/compare_pico2.py benchmarks/results/hazard3-before.txt benchmarks/results/hazard3-after.txt
+```
+
+These are **two Hazard3 firmware builds**. Expect 22 rows, including
+7,672 to 5,610 ms for each recursion case (+26.9% time saved).
+The [article's combined table](https://cvmstudio.org/assets/pico2-o2.txt)
+instead pairs Arm with the original Hazard3 build. It is for reading
+or importing into a spreadsheet. The comparator needs two unedited
+runner logs, each beginning with a CVM monitor identity line followed
+by the column names, optimization level per row, samples and guest hashes.
+Keep the two logs separate. A positive percentage means the second run
+took less time. The comparator matches workload, language, level and
+image hash and verifies the medians. Check the intended CPUs yourself.
+
+### Record a new Arm and Hazard3 pair
+
+Studio v0.1.16 ships only the Arm monitor. For the original article use
+[the tested source](https://github.com/CVMStudioLabs/cvm/tree/bed3f2becee060431f5ad52adc5209750a7952de)
+for both builds and run the comparator from a newer checkout. For a new
+comparison use one current revision throughout. Record the revision,
+toolchains, clock and build configuration alongside the logs.
+
+Build the desktop tools, guest library and [both monitors](pico2.md#choose-a-processor).
+Back up the board before replacing firmware. Install Hazard3 first.
+Save Interactive work, stop active applications and close Studio and
+serial terminals. The runner replaces the RAM image and leaves installed
+applications and the startup selection alone. Run from the source root.
+Substitute your port and use fresh filenames to preserve previous runs.
+Check that `info` reports Hazard3 before timing.
 
 ```sh
 bin/cvmctl --port /dev/ttyACM0 info
-python3 benchmarks/pico2.py --port /dev/ttyACM0 --cpu Hazard3 --workload gcd --level 2
-python3 benchmarks/pico2.py --port /dev/ttyACM0 --cpu Hazard3 > build/hazard3.txt
+python3 benchmarks/pico2.py --port /dev/ttyACM0 --cpu Hazard3 --level 2 > hazard3-o2.txt
 ```
 
-For Arm, install the Cortex-M33 monitor, confirm the port and repeat with
-`--cpu Cortex-M33` and a different output filename. Match image SHA-256
-values, monitor sources, board clock and build settings before comparing.
+Install the Cortex-M33 monitor. Recheck the port after reconnecting,
+stop any startup application and confirm Cortex-M33. Compare only after
+both commands that capture logs have completed successfully.
+
+```sh
+bin/cvmctl --port /dev/ttyACM0 info
+python3 benchmarks/pico2.py --port /dev/ttyACM0 --cpu Cortex-M33 --level 2 > arm-o2.txt
+python3 benchmarks/compare_pico2.py arm-o2.txt hazard3-o2.txt
+```
+
+Here a positive percentage favors Hazard3. For a short check, add
+`--workload gcd` to **both** capture commands.
 Use `--workload` or `--level` repeatedly to select cases. The default runs
 all twelve C and ten BASIC workloads at O2 and O0. Level 1 is optional.
 Allow several minutes. The first run of each image warms up the board.
@@ -98,24 +135,12 @@ to memset. The rest of the firmware can use the routine normally.
 
 The paired runs use SDK 2.2.0 and Raspberry Pi RISC-V GCC 16.1.0 with a
 Release monitor. The baseline is commit `bed3f2b`. Each guest was built
-at O2, staged in RAM and checked on every run. Compare the complete
-[before](../benchmarks/results/hazard3-before.txt) and
-[after](../benchmarks/results/hazard3-after.txt) logs offline.
-
-```sh
-python3 benchmarks/compare_pico2.py benchmarks/results/hazard3-before.txt benchmarks/results/hazard3-after.txt
-```
-
-For a repeat, capture the following command in each firmware configuration
-using different log filenames. Use the same guest toolchain for both.
-The comparator matches rows by workload, language and optimization level,
-checks the reported medians and rejects mismatched images. Positive time
-saved means the second run took less time. Hardware timing is informational.
-
-```sh
-python3 benchmarks/pico2.py --port /dev/ttyACM0 --cpu Hazard3 --level 2 > build/after.txt
-python3 benchmarks/compare_pico2.py build/before.txt build/after.txt
-```
+at O2, staged in RAM and checked on every run. The [original log](../benchmarks/results/hazard3-before.txt)
+and [updated log](../benchmarks/results/hazard3-after.txt) are the inputs
+to the [offline comparison](#compare-the-saved-runs-without-hardware).
+To repeat that experiment, use the Hazard3 capture command with each
+firmware revision and a different filename for each. Keep the guest
+toolchain fixed and pass the older log first. Hardware timing is informational.
 
 | Workload | Language | Before (ms) | After (ms) | Time saved |
 |---|---|---:|---:|---:|
