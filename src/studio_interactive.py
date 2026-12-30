@@ -618,8 +618,11 @@ class Interactive(ttk.Frame):
                 inactive = self.session.held.get(str(i), [])
                 if inactive:
                     held.setdefault(str(len(cells)), []).extend(row[:] for row in inactive)
-                if i < len(journal.cells) and i+1 not in self.session.superseded:
-                    cells.append(journal.cells[i])
+                if i < len(journal.cells):
+                    source = self.session.active_source(i+1)
+                    if source is None:
+                        continue
+                    cells.append(source)
                     if i+1 in self.session.faults:
                         faults.append(len(cells))
         # Uploaded faults already have a VM identity. Only save the remaining tail.

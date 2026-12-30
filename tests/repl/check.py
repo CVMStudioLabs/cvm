@@ -88,6 +88,29 @@ if case.startswith('export-'):
             assert subprocess.check_output([tools/"cvm", image], text=True) == expected
         finally:
             session.close()
+        zero = 'int zero = 0;' if language == 'c' else 'DIM zero = 0'
+        init = 'int answer = 42 / zero;' if language == 'c' else 'DIM answer = 42 / zero'
+        src = Path(directory)/'fault.txt'
+        src.write_text(zero+'\n'+init+'\nanswer * 2\n')
+        for correction, value in [(':retry answer = 21'+(';' if language == 'c' else ''), '42'),
+                                  (':skip', '0')]:
+            session = repl.Session(language)
+            try:
+                try:
+                    session.load_file(src)
+                    assert False
+                except repl.SessionError as exc:
+                    assert 'Division by zero' in str(exc)
+                session.command(correction)
+                assert session.command(':resume').strip() == value
+                for flat in (False, True):
+                    dest.write_text(session.export(flat))
+                    assert '42 / zero' not in dest.read_text()
+                    subprocess.run([tools/'cvmcc', dest, '-lguest', '-o', image], check=True)
+                    assert subprocess.check_output([tools/'cvm', image], text=True).strip() == value
+            finally:
+                session.close()
+
 if case == 'history':
     result = script('basic', 'DIM x = 3\n:type X\n:history\n:reset\n:vars\n')
     assert result.stdout == 'INTEGER\n1  DIM x = 3\nSession reset\nNo declarations yet.\n', result
