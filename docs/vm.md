@@ -27,7 +27,11 @@ Operand validation follows each instruction's encoding. For instance,
 CALL reads its target from a checked register, while CALLD and CALL1
 carry a literal instruction index. LOAD and STORE check the address
 register before checking the access width. COPY and FILL validate the
-registers and destination range before writing any bytes. The continuous,
+registers and destination range before writing any bytes. COPY also checks the
+entire source, even for a self-copy. The interpreter takes the byte count,
+addresses and fill byte from the registers once. It copies a rightward
+overlap from the end so that each source byte survives until read.
+A block operation remains a single debugger step. The continuous,
 profiling and stepping interpreters share these checks.
 
 A host can also register native functions and address ranges for scalar

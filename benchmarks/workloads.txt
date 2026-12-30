@@ -4,3 +4,5 @@ widths 4240633616
 recursion 317811
 registers 474782400
 calls 2720000
+blockcopy 199990000
+blockfill 200010000

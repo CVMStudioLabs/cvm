@@ -358,26 +358,43 @@ static const char *execute(CvmState *state) {
       }
       break;
     }
-    case COPY:
+    case COPY: {
+      unsigned char *dst;
+      const unsigned char *src;
+      Word length;
       CHECK(b);
       CHECK(c);
-      RANGE(R(a), R(c));
-      RANGE(R(b), R(c));
-      if (R(a) < R(b)) {
-        for (i = 0; i < R(c); i++)
-          mem[R(a) + i] = mem[R(b) + i];
+      length = R(c);
+      RANGE(R(a), length);
+      RANGE(R(b), length);
+      dst = mem + R(a);
+      src = mem + R(b);
+      /* Cache the operands so byte stores cannot force register reloads.
+         Copy backwards only for a rightward overlap. */
+      if (dst == src)
+        break;
+      if (dst > src && dst < src + length) {
+        for (i = length; i > 0; i--)
+          dst[i - 1] = src[i - 1];
       } else {
-        for (i = R(c); i > 0; i--)
-          mem[R(a) + i - 1] = mem[R(b) + i - 1];
+        for (i = 0; i < length; i++)
+          dst[i] = src[i];
       }
       break;
-    case FILL:
+    }
+    case FILL: {
+      unsigned char *dst;
+      Word length;
       CHECK(b);
       CHECK(c);
-      RANGE(R(a), R(c));
-      for (i = 0; i < R(c); i++)
-        mem[R(a) + i] = (unsigned char)R(b);
+      value = R(b);
+      length = R(c);
+      RANGE(R(a), length);
+      dst = mem + R(a);
+      for (i = 0; i < length; i++)
+        dst[i] = (unsigned char)value;
       break;
+    }
     case JMP:
       pc = a;
       break;

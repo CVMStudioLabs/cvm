@@ -34,6 +34,8 @@ The host compiler's own flags separately control how the interpreter is built.
 | [recursion](../benchmarks/recursion.c) | Recursive Fibonacci of 28, including frame allocation | 317811 |
 | [registers](../benchmarks/registers.c) | 250,000 multiply-add steps with a changing multiplier | 474782400 |
 | [calls](../benchmarks/calls.c) | 20,000 recursive sums of 1 through 16 | 2720000 |
+| [blockcopy](../benchmarks/blockcopy.c) | 20,000 structure assignments of 1 KiB each | 199990000 |
+| [blockfill](../benchmarks/blockfill.c) | 20,000 zero initializations of a 1 KiB local array | 200010000 |
 
 ## Comparing two interpreter builds
 
@@ -65,7 +67,7 @@ The normal shell suite and comparison read [the same workload list](../benchmark
 The Python language comparison retains its original four programs.
 On a native Unix test build with Python, run
 `ctest --test-dir build -R '^benchmark[.]vm[.]' --output-on-failure`
-to exercise the register loop, recursive sums and Fibonacci at all
+to exercise the register loop, recursive sums, Fibonacci and both block workloads at all
 three guest optimization levels.
 
 ## Reading the results
@@ -98,6 +100,28 @@ The second command returns 115, the low byte of 317811. See the
 [profiler reference](vm.md#profiling). Use instruction counts and
 memory peaks for repeatable comparisons. Timing varies by processor, compiler,
 cache and system load. A lower register count alone need not reduce CPU time.
+
+## Block memory measurements
+
+Compare against the v0.1.16 runner using the two-build procedure above.
+Each workload processes 20,000 blocks of 1,024 bytes. The copy exercises
+structure assignment. The fill reads the first element before overwriting
+it, so a missed zero initialization changes the result. These timings
+include guest loop and verification work.
+
+On Linux x86-64, Ryzen 9 5900X, GCC 15.3 Release, six alternating trials
+pinned to one CPU gave these medians for guest `-O2`:
+
+| Workload | v0.1.16 | Cached operands | CPU time saved |
+| --- | ---: | ---: | ---: |
+| blockcopy | 15.793 ms | 5.595 ms | 64.6% |
+| blockfill | 13.418 ms | 1.240 ms | 90.8% |
+
+At guest `-O0` and `-O1`, copy saved 59.6% and 61.4%, and fill saved
+79.9% and 85.9%. Across all three levels the six earlier workloads
+ranged from 2.1% slower to 0.7% faster. All profiles matched. Expect the
+largest benefit in programs with substantial structure copies or array
+initialization. No physical board timings were collected.
 
 ## Interpreter dispatch measurements
 
