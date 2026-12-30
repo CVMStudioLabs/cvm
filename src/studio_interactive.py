@@ -129,6 +129,8 @@ class Interactive(ttk.Frame):
         self.device.pack(side='left')
         self.show_target()
         self.inspector = Inspector(self, info)
+        self.cancel_input = ttk.Button(info, text='Cancel input', width=-1,
+                                       command=lambda: self.inspector.send(':cancel'))
         self.app.logs.bind('<<NotebookTabChanged>>', lambda e:
                            self.restore() if self.app.logs.select() != str(self) else None, add='+')
         self.prompt = tk.StringVar(value='Ready')
@@ -183,7 +185,9 @@ class Interactive(ttk.Frame):
         first = [self.send, self.file_button, self.example_button, self.reset_button,
                  self.help_button] + ([self.setup] if usb else [])
         inspector = self.inspector
-        second = ([self.connection] if usb else []) + [self.expand_button, self.led, self.device,
+        self.cancel_input.pack_forget()
+        draft = [self.cancel_input] if self.session and self.session.journal.draft else []
+        second = draft + ([self.connection] if usb else []) + [self.expand_button, self.led, self.device,
                   *inspector.buttons.values(), inspector.toggle, inspector.local_button]
         self.hidden = []
         for widget in [*self.labels, *self.selectors, *first, *second, self.more]:
@@ -617,6 +621,7 @@ class Interactive(ttk.Frame):
         self.prompt.set('Ready')
         self.show_target()
         self.inspector.refresh()
+        self.fit_toolbar()
         self.batch.clear()
         self.batch_fault = None
         self.history.clear()

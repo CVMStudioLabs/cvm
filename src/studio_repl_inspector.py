@@ -126,7 +126,8 @@ class Inspector:
                 values = 'No live integers. Step past entry.'
             self.locals.set('Locals\n' + values.strip())
         elif session.pause_next:
-            self.panel.prompt.set('Debug next · enter a submission')
+            self.panel.prompt.set('Continue block · :cancel for input · :debug cancel to disarm'
+                                  if session.journal.draft else 'Debug next · enter a submission')
         for cell, source in enumerate(session.journal.cells, 1):
             for row, line in enumerate(source.splitlines(), 1):
                 site = (cell, row)

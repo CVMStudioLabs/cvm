@@ -379,6 +379,23 @@ for lang in ('BASIC', 'C'):
         panel.reset()
     if panel.language.get() != lang:
         choose(0, lang)
+    header = 'FUNCTION bar(a)' if lang == 'BASIC' else 'int bar(int a)'
+    enter(':debug')
+    enter(header)
+    assert panel.cancel_input.winfo_manager() and ':debug cancel' in panel.prompt.get()
+    panel.inspector.buttons[':debug'].invoke()
+    settle()
+    assert not panel.session.pause_next and panel.session.journal.draft == [header]
+    panel.cancel_input.invoke()
+    settle()
+    assert not panel.session.journal.draft and enter('42').endswith('42')
+    enter(':debug')
+    enter(header)
+    enter(':cancel')
+    assert panel.session.pause_next
+    enter(':debug cancel')
+    with patch('tkinter.messagebox.askyesno', return_value=True):
+        panel.reset()
     with patch.object(panel, 'clipboard_get', return_value='6*7\n1/0\n100+23'), patch('studio_interactive.PastePreview') as preview:
         preview.return_value.result = ['6*7', '1/0', '100+23']
         panel.paste_run()
