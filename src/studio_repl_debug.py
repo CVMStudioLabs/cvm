@@ -68,6 +68,11 @@ class CellDebug:
 
     def debug_command(self, verb, arg):
         if verb == ':debug':
+            if arg == 'cancel':
+                self.pause_next = False
+                return 'Debug request cancelled\n'
+            if arg:
+                return 'Use :debug or :debug cancel\n'
             if self.paused:
                 return 'Already paused. Use :continue first.\n'
             self.pause_next = True

@@ -31,7 +31,7 @@ Studio Session → Save Session retains source and drafts for confirmed replay.
 Save Transcript saves visible text and output only.
 
 Debugging
-:debug             Pause on the next submission
+:debug             Pause on the next executable submission. Use :debug cancel to disarm.
 :break CELL:LINE   Toggle a stop, for example :break 1:2. No argument clears all.
 :hex EXPR          Display a paused word in hexadecimal
 :where             Show the paused location
@@ -150,6 +150,7 @@ class Session(CellDebug):
         self.held = {}
         self.previous = []
         self.broken = False
+        self.phase = ''
         self.details = ''
 
     def close(self):
@@ -174,6 +175,7 @@ class Session(CellDebug):
         assignment = re.match(r'(?i)^(?:let\s+)?([a-z_]\w*)\s*=', text)
         definition = re.match(r'(?i)^(function|sub)\s+(\w+)', text)
         count = sum(v == 'INTEGER' for v in names.values())
+        self.declaration = bool(declaration or definition)
         body, routine = text, ''
         if declaration:
             name = declaration[1].lower()
@@ -200,10 +202,12 @@ class Session(CellDebug):
     def submit(self, text, file=None, first=1):
         self.tokens = b''
         try:
+            self.phase = 'Compiling…'
             return self.run_cell(text.strip())
         except ToolError as exc:
             raise Diagnostic(render(exc, self.origin, text, self.tokens, file, first, self.origins)) from exc
         finally:
+            self.phase = ''
             self.tokens = b''
 
     def run_cell(self, text):
@@ -239,7 +243,9 @@ class Session(CellDebug):
         if not all(new.startswith(old) for new, old in zip(layout, self.layout)):
             raise SessionError('Link changed the committed layout. Export and reset.')
         try:
-            debug = self.pause_next or bool(self.breakpoints)
+            self.phase = 'Executing…'
+            armed = self.pause_next and not self.declaration
+            debug = armed or bool(self.breakpoints)
             self.peer.upload(image, ram=True, cell=self.prefix, pause=debug)
         except MonitorError:
             self.broken = self.peer.closed
@@ -259,12 +265,16 @@ class Session(CellDebug):
         self.symbols(self.path/(entry+'.cvmd'))
         if debug:
             self.paused = True
-            if self.pause_next:
+            if armed:
                 self.pause_next = False
                 pc, _ = self.position()
                 return self.location() if pc in self.locations else self.advance(':step')
-            return self.debug_command(':continue', '')
-        return self.finish()
+            result = self.debug_command(':continue', '')
+        else:
+            result = self.finish()
+        if self.pause_next:
+            result += 'Declaration installed. Debug next still armed for executable code.\n'
+        return result
 
     def finish(self):
         end = time.monotonic() + 5

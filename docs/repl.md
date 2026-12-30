@@ -431,3 +431,12 @@ is underway. Connected identifies the selected port as of the last request.
 Disconnected after a transport failure requires releasing the old session.
 Monitor incompatible means the firmware lacks CELL1. Use USB setup to
 obtain a compatible UF2 after backing up your board.
+
+### Arming a stop
+
+**Debug next** or `:debug` waits for executable input. Function definitions,
+headers and explicit declarations leave it armed. Initializers still run,
+including any device calls. Existing breakpoints remain independent.
+Choose **Cancel debug** or enter `:debug cancel` to disarm. The status
+line distinguishes compiling, executing, paused and faulted requests.
+Short operations can finish before the next display refresh.

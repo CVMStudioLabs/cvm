@@ -168,6 +168,11 @@ assert "Hello\n>>> 42" in enter("42")
 assert enter('puts("Error: ordinary output");').endswith('Error: ordinary output')
 assert panel.output.tag_ranges('error')[-1] == end
 assert 'Debug next' in enter(':debug')
+assert 'still armed' in enter('int value_for_debug = 7;')
+assert 'still armed' in enter('int helper(void) { return 42; }')
+assert panel.inspector.buttons[':debug'].cget('text') == 'Cancel debug'
+assert 'cancelled' in enter(':debug cancel') and not panel.session.pause_next
+enter(':debug')
 assert 'Paused at' in enter('6*7')
 assert enter(':continue').endswith('42')
 with patch('studio_interactive.messagebox.askyesno', return_value=True):
@@ -299,6 +304,8 @@ enter(':out')
 if panel.session.paused:
     enter(':continue')
 inspect.buttons[':debug'].invoke()
+settle()
+assert 'still armed' in enter('DIM unused = 12')
 settle()
 enter('twice(21)')
 for i in range(2):
