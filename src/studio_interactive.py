@@ -77,7 +77,7 @@ class FileReview(simpledialog.Dialog):
         view.pack(fill='both', expand=True)
         focus = None
         for state, line, source in session.file_rows():
-            if focus is None and state in ('Paused', 'Failed', 'Pending'):
+            if focus is None and state in ('Paused', 'Failed', 'Rejected', 'Pending'):
                 focus = view.index('end-1c')
             view.insert('end', f'{state} · line {line}\n{source}\n\n')
         if self.action.startswith(':retry '):

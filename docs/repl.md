@@ -630,3 +630,13 @@ Cancel clears a bare `:resume` or `:retry` so the Session menu works
 immediately. A replacement from the editor or a typed retry with source
 remains in the prompt. Edit it and press Enter to review again, or clear
 the input before using menu actions. Cancellation leaves queued rows intact.
+
+### Reading file recovery history
+
+Use `:history` after recovery. A **replaced** attempt has a new submission,
+**skipped** means you passed over that row, and **discarded** means you
+abandoned the file work. An intermediate retry that faulted again can be
+**superseded**. Rejected file lines use the file name and line because
+they never ran in the VM. These labels describe the live session. Save
+Transcript for an audit trail. Save Session keeps active source and drafts.
+When only the failed row remains, discard confirms the session is preserved.
