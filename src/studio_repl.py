@@ -336,7 +336,6 @@ class Session(CellDebug):
             if self.file_stop:
                 self.retry_paused = False
                 self.file_fault = self.file_stop
-                self.file_edit = None
                 self.file_error = reason
                 self.file_stop = None
                 reason += '. File stopped. Review with :pending, then :retry or :skip.'
@@ -610,7 +609,9 @@ class Session(CellDebug):
                 result = self.submit(self.retry_source(number, cell), self.loaded_path, line)
             except Exception as exc:
                 if not self.broken and isinstance(exc, SessionError):
-                    self.file_edit = (cell, str(exc))
+                    # A bare repeat is an execution attempt, not a new edit.
+                    if replacement:
+                        self.file_edit = (cell, str(exc))
                     if len(self.journal.cells) == before:
                         self.record_rejection(cell, line, 'retry')
                 if len(self.journal.cells) > before and not self.broken:
@@ -623,6 +624,8 @@ class Session(CellDebug):
             if number in self.bindings:
                 self.bindings.setdefault(before + 1, self.bindings[number])
             if self.paused:
+                if replacement:
+                    self.file_edit = None
                 self.retry_paused = True
                 self.file_stop = (before + 1, cell, line)
             else:
@@ -706,6 +709,7 @@ class Session(CellDebug):
             try:
                 result.append(self.submit(cell, self.loaded_path, first))
                 if self.paused:
+                    self.file_edit = None
                     self.file_stop = (before + 1, cell, first)
                     self.file_original = cell
                 else:

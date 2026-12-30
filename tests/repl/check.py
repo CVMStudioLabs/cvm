@@ -188,6 +188,23 @@ if case.startswith('debug-'):
             assert result.stderr.count('Division by zero') == 2, result
             assert result.stdout.endswith('42\n21\n'), result
 
+        session = repl.Session(lang)
+        try:
+            runtime = declaration.replace('zero', '(zero + 0)')
+            typo = declaration.replace('zero', 'misspelled')
+            for cmd in (':load '+str(path), ':retry '+runtime, ':retry '+typo, ':retry'):
+                try:
+                    session.command(cmd)
+                    assert False, cmd
+                except repl.SessionError:
+                    pass
+            assert session.file_fault[1] == runtime
+            assert session.file_edit[0] == typo and 'misspelled' in session.file_edit[1]
+            assert session.file_original == declaration
+            assert typo in session.command(':pending')
+        finally:
+            session.close()
+
         path.write_text(declaration.replace('zero', 'misspelled')+'\nanswer * 2\n')
         for wrong in ('42', correction.replace('answer', 'other')):
             result = script(lang, f':load {path}\n:retry {wrong}\n:pending\n:retry {correction}\n:resume\n')
