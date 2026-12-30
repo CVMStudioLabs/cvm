@@ -12,10 +12,12 @@ class CellDebug:
         self.breakpoints = set()
         self.origins = {}
         self.variables = []
+        self.globals = {}
 
     def symbols(self, path):
         self.locations.clear()
         self.variables.clear()
+        self.globals.clear()
         integers, active = {}, {}
         for line in path.read_text(encoding='utf-8', errors='replace').splitlines():
             fields = line.split()
@@ -31,8 +33,11 @@ class CellDebug:
                         self.locations[pc] = (cell, row)
             elif kind == 'T' and fields[4:6] == ['i', '4']:
                 integers[unit, fields[3]] = fields[6] == '1'
+            elif kind == 'V' and fields[4] == 'g' and (unit, fields[5]) in integers:
+                if fields[7] in self.names:
+                    self.globals[fields[7]] = fields[3], integers[unit, fields[5]]
             elif kind == 'V' and fields[4] in ('l', 'p') and (unit, fields[5]) in integers:
-                record = [pc, None, fields[7], fields[3], integers[unit, fields[5]]]
+                record = [pc, None, fields[7], fields[3], integers[unit, fields[5]], fields[4]]
                 self.variables.append(record)
                 active[unit, fields[6]] = record
             elif kind == 'E' and (unit, fields[3]) in active:
@@ -50,14 +55,24 @@ class CellDebug:
         text = self.journal.cells[cell-1].splitlines()[row-1]
         return f'Paused at {cell}:{row} (depth {depth})  {text.strip()}\n'
 
-    def locals_dict(self):
+    def live_values(self):
+        """Read guest words only at a stop. Nearer bindings shadow globals."""
         pc, _ = self.position()
-        values = {}
-        for start, end, name, offset, unsigned in self.variables:
+        groups = {'Globals': {}, 'Parameters': {}, 'Locals': {}}
+        if self.global_words:
+            for name, (offset, unsigned) in self.globals.items():
+                raw = int(self.peer.request('GWORD', offset))
+                groups['Globals'][name] = word(raw, unsigned)
+        for start, end, name, offset, unsigned, scope in self.variables:
             if start + 1 < pc and end and pc < end:
                 raw = int(self.peer.request('LOCAL', offset))
-                values[name] = word(raw, unsigned)
-        return values
+                group = 'Parameters' if scope == 'p' else 'Locals'
+                groups[group][name] = word(raw, unsigned)
+        return groups
+
+    def locals_dict(self):
+        return {name: value for group in self.live_values().values()
+                for name, value in group.items()}
 
     def evaluate(self, text):
         values = self.locals_dict()
@@ -101,7 +116,14 @@ class CellDebug:
         if verb == ':where':
             return self.location()
         if verb == ':locals':
-            return ''.join(f'{name} = {value}\n' for name, value in self.locals_dict().items()) or 'No live integer locals\n'
+            lines = []
+            for group, entries in reversed(list(self.live_values().items())):
+                if entries:
+                    lines.append(group)
+                    lines.extend(f'{name} = {value}' for name, value in entries.items())
+            if self.globals and not self.global_words:
+                lines.append('Globals require a GWORD1 monitor.')
+            return '\n'.join(lines or ['No live integer locals']) + '\n'
         if verb == ':continue':
             return self.resume(self.breakpoints)
         return self.advance(verb)

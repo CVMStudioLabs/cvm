@@ -124,7 +124,7 @@ class Inspector:
             self.panel.prompt.set('Paused · inspect a local or expression, step or Continue')
             if values.startswith('No live'):
                 values = 'No live integers. Step past entry.'
-            self.locals.set('Locals\n' + values.strip())
+            self.locals.set(values.strip())
         elif session.pause_next:
             self.panel.prompt.set('Continue block · :cancel for input · :debug cancel to disarm'
                                   if session.journal.draft else 'Debug next · enter a submission')

@@ -221,3 +221,33 @@ if case in ('integer-c', 'integer-basic'):
             assert observed == actual, (language, expr, observed, actual)
     finally:
         session.close()
+
+if case.startswith('globals-'):
+    from studio_monitor_client import MonitorError
+    language = case.split('-')[1]
+    for target in ('desktop', 'sim'):
+        session = repl.Session(language, target)
+        try:
+            session.line('int foo = 21;' if language == 'c' else 'DIM foo = 21')
+            session.line(':debug')
+            session.line('foo*2')
+            assert 'Globals\nfoo = 21' in session.line(':locals'), session.globals
+            assert session.line('foo * 2').strip() == '42'
+            assert session.line(':hex foo').strip() == '0x00000015'
+            for offset in (0, 15, 17, session.prefix, 4294967295):
+                try:
+                    session.peer.request('GWORD', offset)
+                    assert False, offset
+                except MonitorError:
+                    pass
+            session.global_words = False
+            assert 'GWORD1' in session.line(':locals')
+            session.global_words = True
+            session.line(':continue')
+            try:
+                session.peer.request('GWORD', 16)
+                assert False
+            except MonitorError:
+                pass
+        finally:
+            session.close()
