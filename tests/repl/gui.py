@@ -258,8 +258,12 @@ assert 'Paused at 3:2' in enter('twice(21)')
 assert 'n = 21' in inspect.locals.get()
 assert 'Paused' in panel.prompt.get() and inspect.lines.curselection() == (site,)
 assert enter('N * 2').endswith('42')
-assert 'read-only' in enter('n = 7')
-assert panel.input.get('1.0', 'end-1c') == 'n = 7'
+assert enter('n = 7').endswith('0')
+assert enter('n = 21').endswith('1')
+assert enter(':hex n').endswith('0x00000015')
+assert enter('n + 2147483647').endswith('-2147483628')
+assert 'read-only' in enter('n()')
+assert panel.input.get('1.0', 'end-1c') == 'n()'
 panel.input.delete('1.0', 'end')
 assert enter('n').endswith('21')
 panel.input.insert('1.0', 'q')
@@ -403,3 +407,18 @@ app.session.execute('run')
 assert '42' in app.session.console
 root.destroy()
 assert panel.session.peer.closed
+
+from studio_repl_integer import inspect_integer as inspect_word, Unsigned
+for basic in (False, True):
+    assert inspect_word("21+2147483647", {}, basic) == -2147483628
+    assert inspect_word("n=21 AND NOT n<>21" if basic else "n==21 && !(n!=21)", {"n":21}, basic) == 1
+assert inspect_word("0xffffffffU >> 31", {}) == 1
+assert inspect_word("n > -1", {"n": Unsigned(1)}) == 0
+assert inspect_word("1 || 1/0", {}) == 1
+assert inspect_word("~0 & (1<<4)", {}) == 16
+for invalid in ("n++", "n=2", "n()", "1<<32"):
+    try:
+        inspect_word(invalid, {"n": 1})
+        assert False
+    except ValueError:
+        pass

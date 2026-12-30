@@ -1,41 +1,6 @@
 """Map verified cell PCs back to numbered user submissions."""
-import ast
 import time
-
-
-def inspect_integer(text, values):
-    """Evaluate a small, bounded expression tree without running guest code."""
-    def visit(node):
-        if isinstance(node, ast.Name) and node.id in values:
-            return values[node.id]
-        if isinstance(node, ast.Constant) and type(node.value) is int:
-            return node.value
-        if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
-            value = visit(node.operand)
-            return -value if isinstance(node.op, ast.USub) else value
-        if isinstance(node, ast.BinOp):
-            left, right = visit(node.left), visit(node.right)
-            if isinstance(node.op, ast.Add):
-                return left + right
-            if isinstance(node.op, ast.Sub):
-                return left - right
-            if isinstance(node.op, ast.Mult):
-                return left * right
-            if isinstance(node.op, (ast.Div, ast.Mod)):
-                if not right:
-                    raise ValueError('Division by zero')
-                quotient = abs(left) // abs(right)
-                if (left < 0) != (right < 0):
-                    quotient = -quotient
-                return quotient if isinstance(node.op, ast.Div) else left - quotient * right
-        raise ValueError('Use live integer locals and arithmetic only. Try :locals.')
-
-    if len(text) > 256 or '++' in text or '--' in text:
-        raise ValueError('Enter a short read-only expression.')
-    try:
-        return visit(ast.parse(text, mode='eval').body)
-    except SyntaxError as error:
-        raise ValueError('Enter a read-only expression or use :continue.') from error
+from studio_repl_integer import inspect_integer, word
 
 
 class CellDebug:
@@ -51,7 +16,7 @@ class CellDebug:
     def symbols(self, path):
         self.locations.clear()
         self.variables.clear()
-        integers, active = set(), {}
+        integers, active = {}, {}
         for line in path.read_text(encoding='utf-8', errors='replace').splitlines():
             fields = line.split()
             if len(fields) < 4 or not fields[0].isdigit():
@@ -65,9 +30,9 @@ class CellDebug:
                     if 1 <= row <= length:
                         self.locations[pc] = (cell, row)
             elif kind == 'T' and fields[4:6] == ['i', '4']:
-                integers.add((unit, fields[3]))
+                integers[unit, fields[3]] = fields[6] == '1'
             elif kind == 'V' and fields[4] in ('l', 'p') and (unit, fields[5]) in integers:
-                record = [pc, None, fields[7], fields[3]]
+                record = [pc, None, fields[7], fields[3], integers[unit, fields[5]]]
                 self.variables.append(record)
                 active[unit, fields[6]] = record
             elif kind == 'E' and (unit, fields[3]) in active:
@@ -88,10 +53,10 @@ class CellDebug:
     def locals_dict(self):
         pc, _ = self.position()
         values = {}
-        for start, end, name, offset in self.variables:
+        for start, end, name, offset, unsigned in self.variables:
             if start + 1 < pc and end and pc < end:
-                word = int(self.peer.request('LOCAL', offset))
-                values[name] = word if word < 2**31 else word - 2**32
+                raw = int(self.peer.request('LOCAL', offset))
+                values[name] = word(raw, unsigned)
         return values
 
     def evaluate(self, text):
@@ -99,7 +64,7 @@ class CellDebug:
         if self.journal.language == 'basic':
             text = text.lower()
             values = {key.lower(): value for key, value in values.items()}
-        return str(inspect_integer(text, values)) + '\n'
+        return str(inspect_integer(text, values, self.journal.language == 'basic')) + '\n'
 
     def debug_command(self, verb, arg):
         if verb == ':debug':
@@ -126,6 +91,8 @@ class CellDebug:
                 return self.resume(self.breakpoints | {site})
         if not self.paused:
             return 'No paused cell\n'
+        if verb == ':hex':
+            return f'0x{int(self.evaluate(arg)) & 0xffffffff:08X}\n'
         if verb == ':where':
             return self.location()
         if verb == ':locals':
