@@ -188,6 +188,26 @@ if case.startswith('debug-'):
             assert result.stderr.count('Division by zero') == 2, result
             assert result.stdout.endswith('42\n21\n'), result
 
+        path.write_text('missing_name\n12345\n')
+        session = repl.Session(lang)
+        try:
+            for command in (':load '+str(path), ':retry typo_one', ':retry typo_two'):
+                try:
+                    session.command(command)
+                    assert False
+                except repl.SessionError:
+                    pass
+            assert 'typo_two' in session.command(':pending')
+            assert 'missing_name [rejected, pending]' in session.command(':history')
+            session.command(':retry 42')
+            assert session.command(':resume').strip() == '12345'
+            history = session.command(':history')
+            assert history.index('missing_name') < history.index('typo_one') < history.index('typo_two') < history.index('1  42')
+            assert session.command(':history typo').count('[rejected, retry]') == 2
+            assert 'typo' not in session.export() and len(session.journal.cells) == 2
+        finally:
+            session.close()
+
         for failed in ('1 / 0', 'missing_name'):
             path.write_text(failed+'\n')
             for command, state in [(':skip','skipped'), (':discard','discarded'), (':retry 42','replaced')]:

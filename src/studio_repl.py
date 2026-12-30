@@ -18,7 +18,7 @@ from studio_repl_integer import word
 
 HELP = """Session
 :help              Show commands. In Studio press Tab after a colon prefix.
-:history [TEXT]    Find accepted submissions, for example :history twice
+:history [TEXT]    Find submissions and file attempts, for example :history twice
 :vars              List declarations and readable integer values
 :type NAME         Inspect a declaration, for example :type value
 :cancel            Discard unfinished input without disarming Debug next
@@ -362,11 +362,16 @@ class Session(CellDebug):
             self.faults.remove(number)
             self.superseded[number] = reason
 
+    def record_rejection(self, source, line, reason):
+        """Keep a transcript-only row at its chronological VM boundary."""
+        row = [self.loaded_path, line, source, reason]
+        self.rejected_history.setdefault(len(self.journal.cells), []).append(row)
+        return row
+
     def retire_file(self, reason):
-        number, source, line = self.file_fault
+        number = self.file_fault[0]
         if number is None:
-            self.rejected_history.setdefault(self.rejection_position, []).append(
-                (self.loaded_path, line, source, reason))
+            self.original_rejection[3] = reason
         else:
             self.retire(number, reason)
 
@@ -456,6 +461,8 @@ class Session(CellDebug):
             if row:
                 _, cell, line = row
                 yield 'Rejected' if row[0] is None else state, line, cell
+        if self.file_fault and self.file_edit and self.file_edit[0] != self.file_fault[1]:
+            yield 'Latest rejected edit', self.file_fault[2], self.file_edit[0]
         for cell, line in self.loaded:
             yield 'Pending', line, cell
 
@@ -561,6 +568,8 @@ class Session(CellDebug):
             except Exception as exc:
                 if not self.broken and isinstance(exc, SessionError):
                     self.file_edit = (cell, str(exc))
+                    if len(self.journal.cells) == before:
+                        self.record_rejection(cell, line, 'retry')
                 if len(self.journal.cells) > before and not self.broken:
                     self.file_error = str(exc)
                     if number in self.bindings and before + 1 not in self.bindings:
@@ -638,7 +647,8 @@ class Session(CellDebug):
                     # A compiler rejection has no VM identity. Keep its source
                     # outside the journal so retry never repeats prior writes.
                     number = before + 1 if len(self.journal.cells) > before else None
-                    self.rejection_position = before
+                    if number is None:
+                        self.original_rejection = self.record_rejection(cell, first, 'pending')
                     self.file_original = cell
                     self.file_fault = (number, cell, first)
                     self.file_edit = None
