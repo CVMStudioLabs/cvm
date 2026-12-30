@@ -133,6 +133,16 @@ if case.startswith('debug-'):
             assert 'Discarded 1' in result.stdout and '12345' not in result.stdout, result
             assert '1  21' in result.stdout and 'No pending file' in result.stderr, result
 
+        declaration = 'int answer = 42 / zero;' if lang == 'c' else 'DIM answer = 42 / zero'
+        zero = 'int zero = 0;' if lang == 'c' else 'DIM zero = 0'
+        path.write_text(zero+'\n'+declaration+'\nanswer * 2\n')
+        correction = declaration.replace('zero', '2')
+        for target in ('desktop', 'sim'):
+            result = script(lang, f':load {path}\n:retry\n:retry {correction}\n:resume\nanswer\n',
+                            '--target', target)
+            assert result.stderr.count('Division by zero') == 2, result
+            assert result.stdout.endswith('42\n21\n'), result
+
 if case.startswith('diagnostic-'):
     _, language, kind = case.split('-')
     c = language == 'c'
