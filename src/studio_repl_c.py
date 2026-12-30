@@ -45,6 +45,7 @@ def split(text, names, spec=None):
 def compile_cell(session, text, entry, names):
     header = '\n'.join(['#include <stdio.h>', *names.values()])
     definition, body = split(text, names)
+    session.declaration = bool(definition) or text.startswith("#")
     source = session.path/(entry+'.c')
     if text.startswith('#'):
         definition = text

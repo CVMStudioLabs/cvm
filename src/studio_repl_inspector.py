@@ -76,6 +76,8 @@ class Inspector:
 
     def send(self, command):
         panel = self.panel
+        if command == ":debug" and panel.session and panel.session.pause_next:
+            command = ":debug cancel"
         if panel.busy:
             return
         port = None
@@ -102,6 +104,7 @@ class Inspector:
     def controls(self):
         session = self.panel.session
         paused = bool(session and session.paused)
+        self.buttons[":debug"].configure(text="Cancel debug" if session and session.pause_next else "Debug next")
         for command, button in self.buttons.items():
             enabled = not self.panel.busy and (not paused if command == ':debug' else paused)
             button.configure(state='normal' if enabled else 'disabled')

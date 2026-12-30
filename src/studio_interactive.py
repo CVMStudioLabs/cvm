@@ -714,7 +714,7 @@ class Interactive(ttk.Frame):
         verb = text.strip().split()[0]
         if self.session or 'Hardware' not in self.target.get() or not verb.startswith(':'):
             return False
-        if verb in (':board', ':load', ':debug'):
+        if verb in (':board', ':load') or text.strip() == ':debug':
             return False
         answer = {':history': 'No submissions yet.', ':details': 'No runtime fault recorded',
                   ':vars': 'No declarations yet.', ':type': 'No declarations yet.',
@@ -757,7 +757,7 @@ class Interactive(ttk.Frame):
     def start_request(self, text, port):
         target = {'Desktop VM': 'desktop', 'Pico 2 (Simulator)': 'sim',
                   'Pico 2 (Hardware)': 'usb'}[self.target.get()]
-        self.prompt.set('Working…')
+        self.prompt.set('Connecting…' if port else 'Executing…')
         self.busy = True
         if target == 'usb':
             self.show_target()
@@ -833,6 +833,8 @@ class Interactive(ttk.Frame):
         try:
             answer, diagnostic, replay, board, current, values, submitted = self.responses.get_nowait()
         except queue.Empty:
+            if self.session and self.session.phase:
+                self.prompt.set(self.session.phase)
             self.after(20, self.receive)
             return
         self.busy = False
@@ -843,11 +845,15 @@ class Interactive(ttk.Frame):
                                else 'Disconnected')
         self.show_target(board)
         self.inspector.refresh(current, values)
+        self.fit_toolbar()
         if self.batch and (submitted or not self.session):
             if submitted:
                 self.batch = self.batch[len(submitted)-int(bool(diagnostic)):]
             if self.batch:
                 diagnostic += 'Session → Recover paste to edit, retry or skip the first remaining row.\n'
+        if diagnostic and self.session and not self.session.paused and (
+                self.session.broken or len(self.session.journal.cells) in self.session.faults):
+            self.prompt.set('Faulted · :details or Session → Review and replay')
         if submitted:
             self.history.extend(submitted)
             self.index = len(self.history)
