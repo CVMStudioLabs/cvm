@@ -166,7 +166,8 @@ class Session(CellDebug):
         self.file_fault = None
         self.file_error = ''
         self.faults = set()
-        self.superseded = set()
+        self.superseded = {}
+        self.rejected_history = {}
         self.held = {}
         self.previous = []
         self.broken = False
@@ -345,11 +346,19 @@ class Session(CellDebug):
     def hold(self, text, reason):
         self.held.setdefault(str(len(self.journal.cells)), []).append([text, reason])
 
-    def retire(self, number):
+    def retire(self, number, reason="superseded"):
         """Keep the VM numbering and transcript, omit this attempt from programs."""
         if number in self.faults:
             self.faults.remove(number)
-            self.superseded.add(number)
+            self.superseded[number] = reason
+
+    def retire_file(self, reason):
+        number, source, line = self.file_fault
+        if number is None:
+            self.rejected_history.setdefault(self.rejection_position, []).append(
+                (self.loaded_path, line, source, reason))
+        else:
+            self.retire(number, reason)
 
     def active_source(self, number):
         """Keep a retired binding at its original position without its failed code."""
@@ -479,7 +488,7 @@ class Session(CellDebug):
                     self.file_error = str(exc)
                     if number in self.bindings and before + 1 not in self.bindings:
                         self.bindings[before + 1] = self.bindings[number]
-                    self.retire(number)
+                    self.retire_file('superseded')
                     self.file_fault = (before + 1, cell, line)
                 raise
             if self.paused:
@@ -489,7 +498,7 @@ class Session(CellDebug):
         else:
             self.file_completed.append(('Skipped', line, cell))
             result = 'Skipped failed submission. Earlier effects remain.\n'
-        self.retire(number)
+        self.retire_file('replaced' if retry else 'skipped')
         self.file_fault = None
         return result
 
@@ -541,6 +550,7 @@ class Session(CellDebug):
                     # A compiler rejection has no VM identity. Keep its source
                     # outside the journal so retry never repeats prior writes.
                     number = before + 1 if len(self.journal.cells) > before else None
+                    self.rejection_position = before
                     self.file_fault = (number, cell, first)
                     self.file_error = message
                     self.loaded = self.loaded[count:]
@@ -561,7 +571,7 @@ class Session(CellDebug):
 
     def history_state(self, number):
         if number in self.superseded:
-            return ' [superseded]'
+            return f' [{self.superseded[number]}]'
         if number not in self.faults:
             return ''
         if number == len(self.journal.cells):
@@ -570,6 +580,18 @@ class Session(CellDebug):
             if self.paused:
                 return ' [paused]'
         return ' [faulted]'
+
+    def history_lines(self, query):
+        """Rejected file rows have a location, never a debugger cell number."""
+        query = query.casefold()
+        for index in range(len(self.journal.cells) + 1):
+            if index:
+                source = self.journal.cells[index-1]
+                if query in source.casefold():
+                    yield f'{index}  {source}{self.history_state(index)}\n'
+            for path, line, source, reason in self.rejected_history.get(index, ()):
+                if query in source.casefold():
+                    yield f'{path}:{line}  {source} [rejected, {reason}]\n'
 
     def command(self, line):
         verb, _, arg = line.strip().partition(' ')
@@ -595,9 +617,7 @@ class Session(CellDebug):
                         + self.peer.request('DEVICES') + '\n')
             return 'Desktop VM · local execution, no board connected\n'
         if verb == ':history':
-            matches = (f'{i}  {s}{self.history_state(i)}\n'
-                       for i, s in enumerate(self.journal.cells, 1)
-                       if arg.casefold() in s.casefold())
+            matches = self.history_lines(arg)
             return ''.join(matches) or ('No matching submissions.\n' if arg else 'No submissions yet.\n')
         if verb == ':vars':
             return ''.join(f'{n}  {t}\n' for n, t in self.names.items() if not n.startswith('#')) or 'No declarations yet.\n'
@@ -621,10 +641,13 @@ class Session(CellDebug):
             count = len(self.loaded)
             self.loaded.clear()
             self.file_stop = None
+            notice = ''
             if self.file_fault:
-                self.retire(self.file_fault[0])
+                notice = ('Rejected' if self.file_fault[0] is None else 'Failed') + ' submission discarded. '
+                self.retire_file('discarded')
                 self.file_fault = None
-            return f'Discarded {count} unsubmitted. Earlier effects remain.\n'
+            remaining = (f'Discarded {count} unsubmitted.' if count else 'No remaining submissions.')
+            return notice + remaining + ' Session preserved. Earlier effects remain.\n'
         if verb == ':pending' and not arg:
             return self.pending_source()
         if verb == ':retry' or (verb == ':skip' and not arg):

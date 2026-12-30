@@ -180,6 +180,15 @@ if case.startswith('debug-'):
             assert result.stderr.count('Division by zero') == 2, result
             assert result.stdout.endswith('42\n21\n'), result
 
+        for failed in ('1 / 0', 'missing_name'):
+            path.write_text(failed+'\n')
+            for command, state in [(':skip','skipped'), (':discard','discarded'), (':retry 42','replaced')]:
+                result = script(lang, f':load {path}\n{command}\n:history\n')
+                assert state+']' in result.stdout and failed in result.stdout, result
+                if command == ':discard':
+                    assert 'No remaining submissions. Session preserved.' in result.stdout, result
+                    assert 'Discarded 0' not in result.stdout, result
+
 if case.startswith('diagnostic-'):
     _, language, kind = case.split('-')
     c = language == 'c'
