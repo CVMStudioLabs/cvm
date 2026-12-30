@@ -481,7 +481,7 @@ Use `:debug`, then `:load path` to pause in a trusted file. Like a paste,
 loading stops at a breakpoint. Use `:continue` to finish that submission.
 Use `:resume` to run the remaining file submissions in order. Studio asks
 before resuming on USB. File contents are held in memory with original
-line numbers. Save Session keeps the unexecuted tail inactive. After a file
+line numbers. Save Session keeps the unexecuted tail inactive. After a compilation
 error use Review and replay to inspect rejected and unsubmitted rows.
 Reset discards pending work.
 

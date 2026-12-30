@@ -23,12 +23,13 @@ Release and development builds lack publisher signatures and Apple notarization.
 **[Try Interactive C and BASIC](docs/repl.md#first-session)**. Choose
 **Interactive** on Welcome, select **Desktop VM**, enter `6 * 7` and press
 Enter. Try **Examples** to explore functions, debugging and the simulated
-LED. Studio 0.1.12 lets you review a multi-command paste, pause in a
-[loaded file](docs/repl.md), inspect persistent integer variables and
-resume the remaining commands. Keep your experiment with **Session →
+LED. In Studio 0.1.13 choose **Session → Debug source file…** to pause
+in a trusted prompt file. **Review file…** shows what ran and what remains.
+After a [runtime fault](docs/repl.md#recovering-a-loaded-file-after-a-runtime-fault),
+retry or skip the failed submission before resuming. Keep your experiment with **Session →
 Create project from session…**. On a physical Pico 2, Interactive needs
 `CELL1`. Reading globals while paused also needs `GWORD1`, included in
-the 0.1.12 monitor. Check capabilities with `:board`.
+monitors bundled since 0.1.12. Check capabilities with `:board`.
 
 **[Run Blink on a physical Pico 2](docs/studio.md#blink-on-a-physical-pico-2)**.
 Studio 0.1.1 and later include the monitor in every desktop package. Choose
