@@ -78,6 +78,7 @@ class Interactive(ttk.Frame):
         self.opened = self.standalone = False
         self.expanded = None
         self.saved = None
+        self.offline_debug = False
         self.usb_status = 'Disconnected'
         self.session_paths = {}
         self.batch = []
@@ -628,6 +629,7 @@ class Interactive(ttk.Frame):
         if self.session:
             self.session.close()
             self.session = None
+        self.offline_debug = False
         self.saved = None
         self.prompt.set('Ready')
         self.show_target()
@@ -732,6 +734,9 @@ class Interactive(ttk.Frame):
     def paste_run(self, retry=False, source=None):
         if self.busy:
             return
+        if self.offline_debug:
+            self.write('Cancel debug or submit a single expression first.\n', True)
+            return
         if self.session and self.session.loaded:
             self.write("Finish the loaded file with :resume first.\n", True)
             return
@@ -775,12 +780,25 @@ class Interactive(ttk.Frame):
         self.batch = cells
         self.start_request(cells, port)
 
+    def arm_offline(self, armed):
+        """Record intent locally. Connecting can reset guest RAM."""
+        self.offline_debug = armed
+        self.inspector.controls()
+        self.fit_toolbar()
+        self.prompt.set('Debug next · disconnected' if armed else 'Ready · disconnected')
+        self.write('Debug next armed · USB opens on connection or submission.\n'
+                   if armed else 'Debug request cancelled.\n')
+
     def offline(self, text):
         """Resolve session queries without creating a serial connection."""
         verb = text.strip().split()[0]
         if self.session or 'Hardware' not in self.target.get() or not verb.startswith(':'):
             return False
-        if verb in (':board', ':load') or text.strip() == ':debug':
+        if text.strip() in (':debug', ':debug cancel'):
+            self.input.delete('1.0', 'end')
+            self.arm_offline(text.strip() == ':debug')
+            return True
+        if verb in (':board', ':load'):
             return False
         answer = {':history': 'No submissions yet.', ':details': 'No runtime fault recorded',
                   ':vars': 'No declarations yet.', ':type': 'No declarations yet.',
@@ -831,7 +849,7 @@ class Interactive(ttk.Frame):
     def start_request(self, text, port):
         target = {'Desktop VM': 'desktop', 'Pico 2 (Simulator)': 'sim',
                   'Pico 2 (Hardware)': 'usb'}[self.target.get()]
-        self.prompt.set('Connecting…' if port else 'Executing…')
+        self.prompt.set('Connecting…' if port else 'Pending…')
         self.busy = True
         if target == 'usb':
             self.show_target()
@@ -846,9 +864,14 @@ class Interactive(ttk.Frame):
         diagnostic = ''
         output = []
         index = -1
+        before_request = len(self.session.journal.cells) if self.session else 0
+        was_paused = bool(self.session and self.session.paused)
         try:
             if not self.session:
                 self.session = Session(language, target, port)
+                if self.offline_debug:
+                    self.session.pause_next = True
+                    self.offline_debug = False
             if isinstance(text, list):
                 if self.session.loaded:
                     raise SessionError('Finish the paused file with :resume first.')
@@ -907,13 +930,26 @@ class Interactive(ttk.Frame):
                 values = self.session.command(':locals')
             except Exception as exc:
                 values = str(exc)
-        self.responses.put((answer, diagnostic, (('edited' if text['edited'] else 'original') if isinstance(text, dict) else None), board, current, values, submitted))
+        state = ''
+        if self.session:
+            count = len(self.session.journal.cells)
+            if self.session.broken or self.session.peer.closed:
+                state = 'Interrupted · save your work and reconnect or reset'
+            elif self.session.paused:
+                state = 'Paused'
+            elif diagnostic and count in self.session.faults and (count > before_request or was_paused):
+                state = 'Faulted · :details or Session → Review and replay'
+            elif diagnostic:
+                state = 'Rejected · check the transcript'
+            elif count > before_request:
+                state = 'Completed · ready'
+        self.responses.put((state, answer, diagnostic, (('edited' if text['edited'] else 'original') if isinstance(text, dict) else None), board, current, values, submitted))
         if self.closed and self.session:
             self.session.close()
 
     def receive(self):
         try:
-            answer, diagnostic, replay, board, current, values, submitted = self.responses.get_nowait()
+            state, answer, diagnostic, replay, board, current, values, submitted = self.responses.get_nowait()
         except queue.Empty:
             if self.session and self.session.phase:
                 self.prompt.set(self.session.phase)
@@ -921,7 +957,7 @@ class Interactive(ttk.Frame):
             return
         self.busy = False
         self.prompt.set('Continue block · :cancel to discard' if self.session and
-                        self.session.journal.draft else 'Ready')
+                        self.session.journal.draft else state or 'Ready')
         if 'Hardware' in self.target.get():
             self.usb_status = ('Monitor incompatible' if 'Update monitor UF2 for CELL1' in diagnostic
                                else 'Disconnected')
@@ -935,9 +971,8 @@ class Interactive(ttk.Frame):
                 diagnostic += 'Session → Recover paste to edit, retry or skip the first remaining row.\n'
         if self.session and self.session.loaded and not self.session.paused:
             self.prompt.set(f'{len(self.session.loaded)} remaining · :resume to run the rest of the file')
-        if diagnostic and self.session and not self.session.paused and (
-                self.session.broken or len(self.session.journal.cells) in self.session.faults):
-            self.prompt.set('Faulted · :details or Session → Review and replay')
+        if state.startswith(('Interrupted', 'Faulted')):
+            self.prompt.set(state)
         if submitted:
             self.history.extend(submitted)
             self.index = len(self.history)

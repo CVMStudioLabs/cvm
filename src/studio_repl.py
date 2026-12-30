@@ -431,6 +431,18 @@ class Session(CellDebug):
             result.append(f'{len(self.loaded)} remaining. Finish the call, then use :resume.\n')
         return ''.join(result)
 
+    def history_state(self, number):
+        if number in self.superseded:
+            return ' [superseded]'
+        if number not in self.faults:
+            return ''
+        if number == len(self.journal.cells):
+            if self.broken or self.peer.closed:
+                return ' [interrupted]'
+            if self.paused:
+                return ' [paused]'
+        return ' [faulted]'
+
     def command(self, line):
         verb, _, arg = line.strip().partition(' ')
         arg = arg.strip()
@@ -452,8 +464,8 @@ class Session(CellDebug):
                         + self.peer.request('DEVICES') + '\n')
             return 'Desktop VM · local execution, no board connected\n'
         if verb == ':history':
-            matches = (f'{i}  {s}' + (' [unfinished or faulted]' if i in self.faults else
-                                    ' [superseded]' if i in self.superseded else '') + '\n' for i, s in enumerate(self.journal.cells, 1)
+            matches = (f'{i}  {s}{self.history_state(i)}\n'
+                       for i, s in enumerate(self.journal.cells, 1)
                        if arg.casefold() in s.casefold())
             return ''.join(matches) or ('No matching submissions.\n' if arg else 'No submissions yet.\n')
         if verb == ':vars':

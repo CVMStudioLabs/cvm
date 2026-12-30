@@ -76,10 +76,13 @@ class Inspector:
 
     def send(self, command):
         panel = self.panel
-        if command == ":debug" and panel.session and panel.session.pause_next:
-            command = ":debug cancel"
         if panel.busy:
             return
+        if command == ':debug' and not panel.session and panel.target.get() == 'Pico 2 (Hardware)':
+            panel.arm_offline(not panel.offline_debug)
+            return
+        if command == ":debug" and panel.session and panel.session.pause_next:
+            command = ":debug cancel"
         port = None
         if not panel.session and panel.target.get() == 'Pico 2 (Hardware)':
             port = panel.hardware_port()
@@ -104,7 +107,8 @@ class Inspector:
     def controls(self):
         session = self.panel.session
         paused = bool(session and session.paused)
-        self.buttons[":debug"].configure(text="Cancel debug" if session and session.pause_next else "Debug next")
+        armed = session.pause_next if session else self.panel.offline_debug
+        self.buttons[":debug"].configure(text="Cancel debug" if armed else "Debug next")
         for command, button in self.buttons.items():
             enabled = not self.panel.busy and (not paused if command == ':debug' else paused)
             button.configure(state='normal' if enabled else 'disabled')
