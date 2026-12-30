@@ -14,6 +14,46 @@ from studio_repl_inspector import Inspector
 from studio_repl import COMMANDS, HELP, Session, SessionError, paste_cells
 
 
+class RetryEditor(simpledialog.Dialog):
+    """Edit one file submission. The normal USB review still follows."""
+
+    def __init__(self, panel):
+        self.session = panel.session
+        super().__init__(panel, 'Edit and retry · ' + panel.language.get() + ' · ' + panel.target.get())
+
+    def body(self, parent):
+        from tkinter.scrolledtext import ScrolledText
+        _, source, line = self.session.file_fault
+        ttk.Label(parent, text=f'{self.session.loaded_path} · line {line}', wraplength=510).pack(anchor='w')
+        self.diagnostic = ScrolledText(parent, height=4, width=60, wrap='word')
+        self.diagnostic.insert('1.0', self.session.file_error)
+        self.diagnostic.configure(state='disabled')
+        self.diagnostic.pack(fill='x')
+        self.editor = ScrolledText(parent, height=8, width=60, wrap='none', undo=True)
+        self.editor.insert('1.0', source)
+        self.editor.pack(fill='both', expand=True)
+        self.editor.mark_set('insert', '1.0')
+        return self.editor
+
+    def buttonbox(self):
+        bar = ttk.Frame(self)
+        bar.pack(fill='x')
+        ttk.Button(bar, text='Retry', command=self.ok).pack(side='left')
+        ttk.Button(bar, text='Cancel', command=self.cancel).pack(side='right')
+        self.bind('<Escape>', self.cancel)
+
+    def validate(self):
+        try:
+            cells = paste_cells(self.session.journal.language.upper(), self.editor.get('1.0', 'end-1c'))
+            if len(cells) != 1:
+                raise SessionError('Enter one complete submission.')
+        except SessionError as error:
+            messagebox.showerror('Edit and retry', str(error), parent=self)
+            return False
+        self.result = cells[0]
+        return True
+
+
 class FileReview(simpledialog.Dialog):
     """Show the in-memory source that will actually run, even if the file changed."""
 
@@ -213,10 +253,12 @@ class Interactive(ttk.Frame):
         menu.add_command(label='Debug source file…', command=lambda: self.load_source(True))
         menu.add_command(label='Resume loaded file', command=lambda: self.file_command(':resume'))
         menu.add_command(label='Discard remaining submissions', command=self.discard_file)
+        menu.add_command(label='Edit and retry…', command=self.edit_retry)
         menu.add_command(label='Review pending file…', command=self.review_file)
         self.file_actions = ttk.Frame(self)
         ttk.Button(self.file_actions, text='Review file…', command=self.review_file).pack(side='left')
-        self.queue_buttons = {}
+        self.queue_buttons = {'edit': ttk.Button(self.file_actions, text='Edit and retry…',
+                                                 command=self.edit_retry, width=-1)}
         for label, command in [('Retry', ':retry'), ('Skip', ':skip'), ('Resume file', ':resume')]:
             button = ttk.Button(self.file_actions, text=label, width=-1,
                                 command=lambda c=command: self.file_command(c))
@@ -717,6 +759,19 @@ class Interactive(ttk.Frame):
         self.index = 0
         self.scratch = ''
 
+    def edit_retry(self):
+        if self.busy:
+            return
+        if not self.session or not self.session.file_fault or self.session.paused or self.session.broken:
+            self.write('No editable file error. Check :pending.\n')
+            return
+        if self.input.get('1.0', 'end-1c').strip():
+            self.write('Clear or submit the current input first.\n', True)
+            return
+        source = RetryEditor(self).result
+        if source:
+            self.file_command(':retry ' + source)
+
     def review_file(self):
         if self.busy:
             return
@@ -1103,7 +1158,7 @@ class Interactive(ttk.Frame):
             button.pack_forget()
         if self.session and (self.session.loaded or self.session.file_fault or self.session.file_stop):
             if not self.session.paused and not self.session.broken:
-                actions = (':retry', ':skip') if self.session.file_fault else (':resume',)
+                actions = ('edit', ':retry', ':skip') if self.session.file_fault else (':resume',)
                 for command in actions:
                     self.queue_buttons[command].pack(side='left')
             self.discard_button.configure(state='normal' if self.session.loaded or self.session.file_fault

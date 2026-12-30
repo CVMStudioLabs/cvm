@@ -613,3 +613,13 @@ declaration without its failed initializer. Successful corrections follow it
 in order. Keep the declaration selected when later lines use the variable.
 A skipped initializer leaves fresh storage zero-initialized on replay.
 Sessions save source, so changes to a live device are never rolled back.
+
+### Edit a failed file submission
+
+Click **Edit and retry…** beside the input or in **Session**. Check the
+language, target, file, line and error above the editor. Edit one complete
+submission, including any lines of a function or block. Enter adds a line.
+Cancel leaves the original error and pending rows intact. Retry runs only
+the edited submission after any USB confirmation. Review the result before
+choosing Resume file. The separate **Retry** button repeats the original
+attempt unchanged.
