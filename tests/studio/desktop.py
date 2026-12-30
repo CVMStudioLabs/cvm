@@ -154,6 +154,13 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     assert app.welcome.winfo_ismapped() and not app.layout.winfo_ismapped()
     assert not app.sim.winfo_viewable() and not app.logs.winfo_viewable()
     from tkinter import ttk
+    examples = root.nametowidget(app.menus['File'].entrycget('Open examples', 'menu'))
+    for category, language, prefix in [('Displays', 'C', ''), ('BASIC', 'BASIC', 'basic-')]:
+        group = root.nametowidget(examples.entrycget(category, 'menu'))
+        for key, title in [('graphics', 'OLED graphics'), ('readout', 'OLED sample readings')]:
+            with patch.object(app, 'example') as open_example:
+                group.invoke(f'{prefix}{key}    {title} in {language}')
+                open_example.assert_called_once_with(prefix + key)
     start_panel = app.welcome.history.master.winfo_children()[0]
     from cvmproject import SOURCES
     actions = [b for b in start_panel.winfo_children() if isinstance(b, ttk.Button)]
