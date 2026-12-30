@@ -9,7 +9,7 @@ import studio_help
 import studio_repl_files as files
 from studio_repl_inspector import Inspector
 
-from studio_repl import HELP, Session, SessionError, paste_cells
+from studio_repl import COMMANDS, HELP, Session, SessionError, paste_cells
 
 
 class PastePreview(simpledialog.Dialog):
@@ -110,6 +110,9 @@ class Interactive(ttk.Frame):
         self.input.tag_configure('keyword', foreground=app.theme['accent'])
         self.input.bind('<KeyRelease>', self.highlight)
         self.input.bind('<Return>', self.submit)
+        self.input.bind('<Tab>', self.complete_command)
+        self.input.bind('<Control-r>', self.search_history)
+        menu.add_command(label='Search history…', command=self.search_history)
         self.input.bind('<Shift-Return>', lambda e: None)
         for key, step in [('Up', -1), ('Down', 1)]:
             self.input.bind('<'+key+'>', lambda e, s=step: self.navigate(s))
@@ -459,6 +462,31 @@ class Interactive(ttk.Frame):
                  r'\b(int|float|double|unsigned|char|void|if|else|return|for|while|long)\b')
         for m in re.finditer(words, self.input.get('1.0', 'end-1c')):
             self.input.tag_add('keyword', f'1.0+{m.start()}c', f'1.0+{m.end()}c')
+
+    def complete_command(self, event=None):
+        import os
+        prefix = self.input.get('1.0', 'end-1c')
+        if not re.fullmatch(':[a-z]*', prefix):
+            return None
+        matches = [command for command in COMMANDS if command.startswith(prefix)]
+        if len(matches) > 1:
+            self.write('  '.join(matches) + '\n')
+        if matches:
+            self.input.replace('1.0', 'end-1c', os.path.commonprefix(matches))
+            self.input.mark_set('insert', 'end-1c')
+        else:
+            self.write('No matching command. Try :help.\n')
+        return 'break'
+
+    def search_history(self, event=None):
+        if not self.busy:
+            query = simpledialog.askstring('Search history', 'Find accepted submissions:', parent=self)
+            if query is not None:
+                if self.session:
+                    self.write(self.session.command(':history ' + query))
+                else:
+                    self.write('No submissions yet.\n')
+        return 'break'
 
     def navigate(self, step):
         # Leave ordinary cursor movement to Tk inside a multiline entry.

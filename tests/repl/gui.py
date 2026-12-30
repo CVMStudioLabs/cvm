@@ -87,9 +87,19 @@ with patch('studio_monitor.connect') as setup:
 with patch('studio_monitor.execution_port') as usb:
     assert ':board' in enter(':help') and not usb.called
 assert panel.session is None
+panel.input.insert('1.0', ':his')
+assert panel.complete_command() == 'break'
+assert panel.input.get('1.0','end-1c') == ':history'
+panel.input.delete('1.0','end')
+with patch('tkinter.simpledialog.askstring', return_value='foo'):
+    panel.search_history()
+assert panel.session is None and 'No submissions yet.' in panel.output.get('1.0','end')
 choose(1, 'Desktop VM')
+assert enter(':vars').endswith('No declarations yet.')
 assert enter('DIM saved = 21')
 assert enter('PRINT saved*2').endswith('42')
+assert enter(':history DIM').endswith('1  DIM saved = 21')
+assert enter(':history zzzz').endswith('No matching submissions.')
 first = panel.session
 panel.input.insert('1.0', 'PRINT 98')
 panel.recall(-1)
