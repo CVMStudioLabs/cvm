@@ -1929,7 +1929,15 @@ the pending lines. **Resume file** runs the rest. After a compiler error or runt
 check any device effects. **Retry** repeats the original submission.
 [Edit and retry…](repl.md#edit-a-failed-file-submission) lets you correct
 one submission without repeating successful rows. **Skip** leaves it out.
-Use `:history` to review your decisions. If you correct a failed variable
+If a correction fails, reopen **Edit and retry…** to revise the last edit
+or choose **Restore original**. Use `:history` to review rejected attempts.
+Open [Variables](repl.md#variables-panel) for persistent integer values.
+On USB check `:board` for GVALUE1 between submissions and GWORD1 at a pause.
+
+When [replaying a saved session](repl.md#resume-or-replay), check the row
+counts. **Include remaining** selects unsubmitted rows and leaves rejected
+and skipped rows inactive. Confirm the port before replaying on hardware.
+If you correct a failed variable
 initializer, keep its declaration when saving or exporting the session. Choose
 **Discard remaining** to keep the session without executing more lines.
 See [file recovery](repl.md#recovering-a-loaded-file-after-a-runtime-fault).
