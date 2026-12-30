@@ -357,6 +357,8 @@ class Session(CellDebug):
 
     def export(self, flat=False, selected=None):
         """Turn accepted cells into ordinary source without executing them."""
+        if self.file_fault:
+            raise SessionError('Resolve the file error before export. Use :retry, :skip or :discard.')
         if self.loaded:
             raise SessionError('Use :resume before exporting.')
         if self.faults:
@@ -432,7 +434,7 @@ class Session(CellDebug):
         for state, row in [('Paused', self.file_stop), ('Failed', self.file_fault)]:
             if row:
                 _, cell, line = row
-                yield state, line, cell
+                yield 'Rejected' if row[0] is None else state, line, cell
         for cell, line in self.loaded:
             yield 'Pending', line, cell
 
@@ -531,18 +533,20 @@ class Session(CellDebug):
                 else:
                     self.file_completed.append(('Completed', first, cell))
             except Exception as exc:
-                if len(self.journal.cells) > before and not self.broken:
-                    self.file_fault = (before + 1, cell, first)
-                    self.loaded = self.loaded[count:]
-                    error = SessionError(f'{self.loaded_path}:{first}: {exc}. File stopped. Use :pending, :retry or :skip.')
-                    error.output = ''.join(result) + getattr(exc, 'output', '')
-                    raise error from exc
-                if len(self.journal.cells) == before and not self.broken:
-                    self.hold(cell, 'rejected')
-                for source, _ in self.loaded[count:]:
-                    self.hold(source, 'unsubmitted')
-                self.loaded = []
                 message = str(exc) if isinstance(exc, Diagnostic) else f'{self.loaded_path}:{first}: {exc}'
+                if not self.broken and isinstance(exc, SessionError):
+                    # A compiler rejection has no VM identity. Keep its source
+                    # outside the journal so retry never repeats prior writes.
+                    number = before + 1 if len(self.journal.cells) > before else None
+                    self.file_fault = (number, cell, first)
+                    self.loaded = self.loaded[count:]
+                    message += '\nFile stopped. Use :pending, :retry or :skip.'
+                else:
+                    if not self.broken and len(self.journal.cells) == before:
+                        self.hold(cell, 'rejected')
+                    for source, _ in self.loaded[count:]:
+                        self.hold(source, 'unsubmitted')
+                    self.loaded = []
                 error = SessionError(message)
                 error.output = ''.join(result) + getattr(exc, 'output', '')
                 raise error from exc

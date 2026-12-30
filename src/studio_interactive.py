@@ -451,6 +451,9 @@ class Interactive(ttk.Frame):
             self.fit_toolbar()
 
     def can_export(self):
+        if self.session.file_fault:
+            self.write('Resolve the file error before exporting. Use :retry, :skip or :discard.\n', True)
+            return False
         if self.session.loaded:
             self.write('Use :resume to finish the loaded file before export.\n', True)
             return False
@@ -627,6 +630,8 @@ class Interactive(ttk.Frame):
                         faults.append(len(cells))
         # Uploaded faults already have a VM identity. Only save the remaining tail.
         pending = self.batch[1:] if self.batch_fault else self.batch
+        if journal and self.session.file_fault and self.session.file_fault[0] is None:
+            held.setdefault(str(len(cells)), []).append([self.session.file_fault[1], 'rejected'])
         if journal and self.session.loaded:
             pending = [cell for cell, _ in self.session.loaded] + pending
         if pending:
@@ -1109,7 +1114,8 @@ class Interactive(ttk.Frame):
         if self.session and self.session.loaded and not self.session.paused:
             self.prompt.set(f'{len(self.session.loaded)} remaining · :resume to run the rest of the file')
         if self.session and self.session.file_fault:
-            self.prompt.set('File fault · :pending · :retry · :skip')
+            status = 'File rejected' if self.session.file_fault[0] is None else 'File fault'
+            self.prompt.set(status + ' · :pending · :retry · :skip')
         elif state.startswith(('Interrupted', 'Faulted')):
             self.prompt.set(state)
         if submitted:

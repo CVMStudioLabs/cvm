@@ -125,6 +125,20 @@ if case.startswith('sim-'):
     if language == 'basic':
         assert result.stdout.count('time=250 ms writes=1') == 2 and '\n250\n' in result.stdout
 
+    import tempfile
+    with tempfile.TemporaryDirectory() as directory:
+        source = Path(directory)/'led.txt'
+        toggle = ('#include <hal/board.h>\ngpio_toggle(CVM_LED_GREEN);' if language == 'c'
+                  else 'GPIO_TOGGLE LED_GREEN')
+        read = 'gpio_get(CVM_LED_GREEN)' if language == 'c' else 'PRINT GPIO_GET(LED_GREEN)'
+        source.write_text(toggle+'\nmissing_name\n'+read+'\n')
+        for action in (':retry 6*7', ':skip'):
+            result = script(language, f':load {source}\n:pending\n:resume\n{action}\n:resume\n:board\n',
+                            '--target', 'sim')
+            assert 'Rejected ' in result.stdout and 'Pending ' in result.stdout, result
+            assert 'File stopped' in result.stderr and '1\nGP25 HIGH' in result.stdout, result
+            assert result.stdout.endswith('writes=1\n'), result
+
 if case.startswith('debug-'):
     lang = case[6:]
     src = 'debug.c' if lang == 'c' else 'debug.bas'
