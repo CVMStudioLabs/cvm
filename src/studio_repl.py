@@ -521,14 +521,31 @@ class Session(CellDebug):
                 return binding[0]
         return None
 
+    def declaration_name(self, source):
+        """Recognize a prompt declaration even before the compiler accepts it."""
+        source = source.strip()
+        if self.journal.language == 'basic':
+            match = BASIC_VARIABLE.fullmatch(source)
+            return match[1].lower() if match else None
+        names = {}
+        try:
+            studio_repl_c.split(source, names)
+        except ValueError:
+            return None
+        return next((n for n, kind in names.items() if kind.startswith('extern ')), None)
+
     def check_replacement(self, source):
-        """Require an explicit destination for a committed initializer."""
+        """Protect both intended and already committed destinations."""
         if not self.file_fault or not source:
             return
         binding = self.bindings.get(self.file_fault[0])
         if not binding:
+            intended = self.declaration_name(self.file_original)
+            if intended and intended not in self.names and self.declaration_name(source) != intended:
+                raise SessionError(f'This line needs to declare {intended}. '
+                                   'Correct the declaration or skip it explicitly.')
             return
-        name, kind = binding
+        name = binding[0]
         basic = self.journal.language == 'basic'
         body = self.retry_source(self.file_fault[0], source.strip())
         assignment = (r'(?i)(?:let\s+)?' if basic else '') + re.escape(name) + r'\s*=(?!=)'
