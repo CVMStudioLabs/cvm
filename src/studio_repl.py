@@ -36,7 +36,7 @@ Debugging
 :break CELL:LINE   Toggle a stop, for example :break 1:2. No argument clears all.
 :hex EXPR          Display a paused word in hexadecimal
 :where             Show the paused location
-:locals            Inspect live integer locals, then try an expression like n * 2
+:locals            Inspect integer locals, parameters and globals
 :step              Step into a call
 :next              Step over a call
 :out               Step out of the current function
@@ -130,9 +130,11 @@ class Session(CellDebug):
         self.temp = tempfile.TemporaryDirectory(prefix='cvm-repl-')
         self.path = Path(self.temp.name)
         self.peer = Client(self.tools, self.path/'volatile', desktop=target == 'desktop', port=port)
+        self.global_words = not port
         if port:
             try:
                 info = self.peer.request('INFO')
+                self.global_words = 'GWORD1' in info.split()
                 if 'CELL1' not in info.split():
                     raise SessionError(board_summary(info, port) +
                                        '\nBack up the board. In Studio choose USB setup → Save monitor UF2…')

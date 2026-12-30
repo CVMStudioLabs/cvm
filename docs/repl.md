@@ -489,3 +489,13 @@ While entering a block, **Cancel input** (`:cancel`) discards the submitted
 draft lines. A pending debug request stays armed. **Cancel debug**
 (`:debug cancel`) disarms the request and leaves the block intact. Use
 both to abandon both operations. Look under More in a compact pane.
+
+### Inspect persistent variables
+
+Enter `DIM foo = 21` in BASIC or `int foo = 21;` in C. Enter `:debug`
+and `foo * 2`. At the stop use `:locals`, `foo` or `:hex foo`. The Locals
+view separates 32-bit integer locals, parameters and globals. The nearest
+live name wins in expressions. Physical boards require **GWORD1** in
+`:board` capabilities for global reads. With an older monitor continue
+and evaluate the variable at the normal prompt. Back up the board before
+replacing firmware. Desktop and simulator use the bundled monitor.

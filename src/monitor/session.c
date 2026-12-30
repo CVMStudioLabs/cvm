@@ -133,6 +133,15 @@ const char *control(int n, char **v) {
     return NULL;
   }
 #endif
+  /* Only retained guest data words, never stack, code or native addresses. */
+  if (n == 2 && IS("GWORD") && paused && retained >= 20 &&
+      number(v[1], &value) && value >= 16 && !(value & 3) &&
+      value <= retained - 4) {
+    const unsigned char *p = vm.memory + value;
+    Word w = p[0] | ((Word)p[1] << 8) | ((Word)p[2] << 16) | ((Word)p[3] << 24);
+    sprintf(response, "%lu", (unsigned long)w);
+    return NULL;
+  }
   if (n == 2 && IS("LOCAL") && paused && retained && !state.entering &&
       number(v[1], &value) && value >= 4 && state.sp >= retained &&
       value <= state.sp - retained) {

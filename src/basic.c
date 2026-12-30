@@ -128,8 +128,11 @@ int main(int argc, char **argv) {
     puts("G T 1 i 4 0 0\nG T 2 t 4 0 0\nG T 3 q 4 0 0\nG T 4 r 4 0 0");
   if (imported > globals)
     fail("missing session globals");
-  for (i = imported < 0 ? 0 : imported; i < globals; i++)
+  for (i = imported < 0 ? 0 : imported; i < globals; i++) {
     printf(imported < 0 ? "D .shared%d 4\n" : "D __shared%d 4\n", i);
+    if (debug && imported >= 0)
+      printf("G D __shared%d g 1 %d %s\n", i, i + 1, global_names[i]);
+  }
   write_text();
   return cvm_ir_write(stdout, first, debug);
 }

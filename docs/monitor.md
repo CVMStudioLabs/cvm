@@ -209,3 +209,12 @@ LOCAL offset reads one little-endian word at the given positive byte
 distance below SP in the paused interactive stack. REGS provides depth
 and PC. On USB use sequenced MON1 requests so a duplicate acknowledgement
 does not execute a second entry. No new flash layout or guest opcode is used.
+
+### GWORD1 persistent inspection
+
+INFO advertises GWORD1 when **GWORD offset** is available. During a paused
+CELL1 session this reads an aligned little-endian word from the retained
+guest data region at a byte offset of at least 16. The complete word must
+fit below the retained boundary. The result is unsigned decimal. Running
+sessions, stack offsets, header offsets and misaligned words are rejected.
+Older CELL1 monitors retain local inspection and stepping.
