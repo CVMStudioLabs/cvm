@@ -310,23 +310,29 @@ class Session(CellDebug):
     def hold(self, text, reason):
         self.held.setdefault(str(len(self.journal.cells)), []).append([text, reason])
 
-    def export(self):
+    def export(self, flat=False, selected=None):
         """Turn accepted cells into ordinary source without executing them."""
         if self.faults:
             raise SessionError('Faulted or unfinished source. Review and replay or reset before export.')
         from textwrap import indent
+        if selected is None:
+            selected = set(range(len(self.units)))
         prefix = 'example_step_'
         while any(prefix in cell.lower() for cell in self.journal.cells):
             prefix = '_' + prefix
         if self.journal.language == 'c':
             names, parts, calls = {}, ['#include <stdio.h>'], []
             for index, text in enumerate(self.journal.cells, 1):
+                if index-1 not in selected:
+                    continue
                 definition, body = studio_repl_c.split(text, names, self.units[index-1])
                 if text.startswith('#'):
                     parts.append(text)
                 if definition:
                     parts.append(definition)
-                if body:
+                if body and flat:
+                    calls.append(indent(body, '    '))
+                elif body:
                     name = f'{prefix}{index}'
                     parts.append(f'/** Run Interactive submission {index}. */\n'
                                  f'static int {name}(void)\n{{\n{indent(body, "    ")}\n    return 0;\n}}')
@@ -334,14 +340,25 @@ class Session(CellDebug):
             main = ['/** Run the examples in submission order. */', 'int main(void)', '{',
                     *calls, '    return 0;', '}', '']
             return '\n\n'.join([*parts, '\n'.join(main)])
-        globals_ = ['GLOBAL '+n for n, t in self.names.items() if t == 'INTEGER']
+        globals_ = []
+        for i, cell in enumerate(self.journal.cells):
+            if i in selected:
+                m = re.match(r'(?i)^(?:(?:dim|global|let)\s+)?([a-z_]\w*)', cell)
+                if m and self.names.get(m[1].lower()) == 'INTEGER':
+                    name = 'GLOBAL ' + m[1].lower()
+                    if name not in globals_:
+                        globals_.append(name)
         calls, routines = [], []
         for index, unit in enumerate(self.units, 1):
+            if index-1 not in selected:
+                continue
             routine, _, body = unit.partition(f'\nSUB replcell{index}()\n')
             if routine:
                 routines.append(routine)
             body = body.removesuffix('\nEND SUB\n')
-            if body.strip():
+            if body.strip() and flat:
+                calls.append(indent(body, '    '))
+            elif body.strip():
                 name = f'{prefix}{index}'
                 calls.append(f'    CALL {name}()')
                 routines.append(f"' Interactive submission {index}\nSUB {name}()\n"

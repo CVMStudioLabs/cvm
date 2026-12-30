@@ -411,6 +411,8 @@ panel.expand_button.invoke()
 panel.expand_button.invoke()
 root.update()
 assert panel.output.yview()[1] > .99
+flat = panel.session.export(True, {0,1,2})
+assert "example_step_" not in flat and "gpio_toggle" in flat and "42" not in flat
 panel.program('copy')
 source = panel.clipboard_get()
 assert '#include <hal/board.h>' in source and 'replcell' not in source
@@ -430,8 +432,14 @@ app.session.execute('build')
 choose(0, 'BASIC', True)
 choose(1, 'Desktop VM')
 enter('PRINT 42')
-with patch.object(app, 'choose_project_folder', return_value=str(Path(home.name)/'answer')):
-    panel.program('project')
+assert 'PRINT 42' in panel.session.export(True)
+enter('DIM score = 21')
+enter('PRINT score*2')
+flat = panel.session.export(True, {1, 2})
+assert 'GLOBAL score' in flat and 'example_step_' not in flat and 'PRINT 42' not in flat
+with patch.object(app, 'choose_project_folder', return_value=str(Path(home.name)/'answer')), patch('studio_interactive.ProgramPreview') as preview:
+    preview.return_value.result = flat
+    panel.program('project', preview=True)
     root.update()
 assert app.session.project and app.session.plan.desktop
 assert app.session.buffers[0].path.name == 'main.bas'

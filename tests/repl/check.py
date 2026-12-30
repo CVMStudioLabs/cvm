@@ -79,6 +79,15 @@ if case.startswith('export-'):
         image = dest.with_suffix('.cvm')
         subprocess.run([tools/'cvmcc', dest, '-lguest', '-o', image], check=True)
         assert subprocess.check_output([tools/'cvm', image], text=True) == result.stdout.split('Saved ')[0]
+        session = repl.Session(language)
+        try:
+            expected = session.command(":load " + str(src))
+            dest.write_text(session.export(flat=True))
+            assert "example_step_" not in dest.read_text()
+            subprocess.run([tools/"cvmcc", dest, "-lguest", "-o", image], check=True)
+            assert subprocess.check_output([tools/"cvm", image], text=True) == expected
+        finally:
+            session.close()
 if case == 'history':
     result = script('basic', 'DIM x = 3\n:type X\n:history\n:reset\n:vars\n')
     assert result.stdout == 'INTEGER\n1  DIM x = 3\nSession reset\nNo declarations yet.\n', result
