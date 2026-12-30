@@ -38,6 +38,26 @@ with tempfile.TemporaryDirectory(prefix='mixed languages ') as folder:
         invoke('cvmcc', '-mcvm1' if case == 'legacy' else '-mcvm2', source, '-o', image)
         assert image.read_bytes()[:4] == (b'CVM1' if case == 'legacy' else b'CVM2')
         invoke('cvm', image)
+    elif case == 'direct_calls':
+        path = root/'tests/basic/fixtures/direct_calls.bas'
+        for target, level in [('-mcvm1', '-O2'), ('-mcvm2', '-O0'),
+                              ('-mcvm2', '-O1'), ('-mcvm2', '-O2')]:
+            invoke('cvmcc', target, level, path, '-o', image)
+            profile = invoke('cvm', '--profile', image)
+            counts = {}
+            for line in profile.splitlines():
+                if line.startswith('opcode '):
+                    _, op, count = line.split()
+                    counts[op] = int(count)
+            if target == '-mcvm2' and level == '-O2':
+                assert counts['CALL1'] == counts['CALLD'] == counts['PUSH'] == 2, profile
+                assert not counts.get('CALL'), profile
+            else:
+                assert counts['CALL'] == counts['PUSH'] == 4, profile
+        for args in ('', '1', '1,2'):
+            source.write_text(f'FUNCTION main()\n RETURN missing({args})\nEND FUNCTION\n')
+            message = invoke('cvmcc', '-O2', source, '-o', image, success=False)
+            assert str(source)+':2:9:' in message, message
     elif case == 'indexing':
         # Valid compact accesses should never enter the bounds helper.
         path = root/'benchmarks/matrix.bas'

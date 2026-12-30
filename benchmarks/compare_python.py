@@ -89,6 +89,25 @@ def calls():
     return total
 
 
+def bias():
+    return 3
+
+
+def twice(x):
+    return x * 2
+
+
+def combine(x, y):
+    return x + y
+
+
+def nested():
+    total = 0
+    for i in range(30000):
+        total += combine(twice(i), bias())
+    return total
+
+
 def gcd():
     total = 0
     for i in range(1, 40001):
@@ -119,7 +138,7 @@ HERE = Path(__file__).resolve().parent
 BIN = HERE.parent / "bin"
 EXPECTED = dict(line.split() for line in (HERE / "workloads.txt").read_text().splitlines())
 WORKLOADS = {fn.__name__: fn for fn in
-             (arithmetic, registers, array, matrix, widths, branches, gcd, calls, recursion)}
+             (arithmetic, registers, array, matrix, widths, branches, gcd, calls, nested, recursion)}
 WRAPPED = {"array": array_wrap, "widths": widths_wrap}
 LEVELS = ("-O0", "-O1", "-O2")
 
