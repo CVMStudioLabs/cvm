@@ -1925,8 +1925,12 @@ on that USB port. See [the RAM session walkthrough](repl.md).
 
 Choose **Session → Debug source file…** to load trusted prompt submissions.
 Use **Continue** to finish the current call, then **Review file…** to check
-the pending lines. **Resume file** runs the rest. After a runtime fault
-check any device effects before choosing **Retry** or **Skip**. Choose
+the pending lines. **Resume file** runs the rest. After a compiler error or runtime fault,
+check any device effects. **Retry** repeats the original submission.
+[Edit and retry…](repl.md#edit-a-failed-file-submission) lets you correct
+one submission without repeating successful rows. **Skip** leaves it out.
+Use `:history` to review your decisions. If you correct a failed variable
+initializer, keep its declaration when saving or exporting the session. Choose
 **Discard remaining** to keep the session without executing more lines.
 See [file recovery](repl.md#recovering-a-loaded-file-after-a-runtime-fault).
 
