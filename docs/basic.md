@@ -165,7 +165,12 @@ commas (tabs). A trailing separator suppresses the newline. Link -lguest.
 DIM a(2,3) AS INTEGER allocates three rows of four zeroed words in
 the current frame. The upper bound is inclusive. Use a(1,2) = 42 and
 PRINT a(1,2). Up to four dimensions and 32768 elements are accepted.
-Each access checks all indices. A violation stops the guest.
+Each access checks all indices. A violation stops the guest. With compact
+CVM2 and -O2, one unsigned branch per dimension rejects negative and
+out-of-range indices before the next expression runs. Valid accesses
+avoid guest calls. A shared failure block invokes the guest bounds
+diagnostic, so keep linking -lguest. Debug builds, -O1 and legacy CVM1
+objects retain the per-dimension helper calls.
 
 ## Numbers
 

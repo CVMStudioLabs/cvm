@@ -429,7 +429,7 @@ if(UNIX AND NOT CMAKE_CROSSCOMPILING)
       "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/fixed/reference.py" ${group})
   endforeach()
 
-  foreach(work arithmetic registers array widths branches gcd calls recursion)
+  foreach(work arithmetic registers array matrix widths branches gcd calls recursion)
     cvm_optional_test(python benchmark.languages.${work} 120 "vm;benchmark"
       "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/benchmarks/compare_python.py"
       --workload ${work} --trials 1)
@@ -461,7 +461,7 @@ if(UNIX AND NOT CMAKE_CROSSCOMPILING)
     cvm_optional_test(python basic.program.${case} 40 "vm;basic"
       "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/basic/check.py" "${source}")
   endforeach()
-  foreach(case debug release optimized promotion step legacy compact location name overflow nesting trailing missing)
+  foreach(case debug release optimized promotion indexing step legacy compact location name overflow nesting trailing missing)
     cvm_optional_test(python basic.${case} 30 "vm;basic"
       "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/basic.py" ${case})
   endforeach()

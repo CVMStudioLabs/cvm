@@ -120,3 +120,13 @@ static int global_address(int i) {
   sprintf(buf, imported < 0 ? ".shared%d" : "__shared%d", i);
   return address_of(buf, 0);
 }
+
+static int serial;
+/** Allocate a unique local destination within this object. */
+static int label_id(void) { return ++serial; }
+static Record *branch(int op, int r, int id) {
+  char dest[32];
+  sprintf(dest, ".basic%d", id);
+  return emit(op, r, 0, 0, dest, 0);
+}
+static void mark(int id) { branch(LABEL, 0, id); }

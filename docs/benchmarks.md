@@ -30,6 +30,7 @@ The host compiler's own flags separately control how the interpreter is built.
 | --- | --- | ---: |
 | [arithmetic](../benchmarks/arithmetic.c) | 500,000 unsigned multiply/add steps | 3544800801 |
 | [array](../benchmarks/array.c) | 250,000 updates and reads of a 256-word circular buffer | 3908553713 |
+| [matrix](../benchmarks/matrix.c) | 500 passes of 16 by 16 row-major updates | 480960000 |
 | [widths](../benchmarks/widths.c) | 150,000 volatile byte and signed short store/load pairs | 4240633616 |
 | [recursion](../benchmarks/recursion.c) | Recursive Fibonacci of 28, including frame allocation | 317811 |
 | [registers](../benchmarks/registers.c) | 250,000 multiply-add steps with a changing multiplier | 474782400 |
@@ -174,7 +175,7 @@ python3 benchmarks/compare_python.py --workload array --trials 1
 ctest --test-dir build -R '^benchmark[.]languages[.]' --output-on-failure
 ```
 
-Eight independent CTests check every mode without performance thresholds.
+Nine independent CTests check every mode without performance thresholds.
 The compiler builds each guest image once in a temporary directory. Every
 execution must return the same 32-bit result from
 [workloads.txt](../benchmarks/workloads.txt), including warmups and Python
@@ -209,12 +210,29 @@ of those medians in milliseconds. Read the other columns as follows.
 Both multiply-add sequences mask Python results to 32 bits on each step.
 For array and widths, Python masks the final sum and `Py_wrap` masks each
 update. BASIC uses MOD for nonnegative indexing and narrowing. Its array
-accesses include bounds checks from the guest library, linked as built in
-every mode. C uses bit masks and volatile narrow stores in widths. BASIC
+accesses check each dimension. The guest library supplies the failure
+diagnostic in every mode. C uses bit masks and volatile narrow stores in widths. BASIC
 and Python reproduce those values with integer arithmetic. The workloads
 check equivalent results while retaining these language-specific costs.
 
-### Sample language comparison
+### Checked BASIC array indexing
+
+Run `python3 benchmarks/compare_python.py --workload matrix` for nested
+loops or choose `array` for a circular buffer. The matrix sums the updated
+values of all 256 cells after each pass. Each pass adds the row and column
+numbers, giving 3840 × (1 + ... + 500) = 480960000.
+
+On a Linux Ryzen 9 5900X Release build, alternating old and new -O2
+images for five groups on the same VM gave these medians. Valid accesses
+now use BGEUI and take zero helper frames. The shared failure path still
+links the guest library. Register counts rose slightly across the branches.
+
+| Workload | Before ms | After ms | Before instructions | After instructions | Peak registers |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Array | 37.18 | 18.32 | 12,500,012 | 6,750,013 | 10 → 12 |
+| Matrix | 31.12 | 13.27 | 10,427,513 | 4,795,513 | 14 → 18 |
+
+### Sample language comparison before the array optimization
 
 One Linux Release run on a Ryzen 9 5900X with GCC 15.3 and CPython
 3.14.8 gave these CPU times in milliseconds over five trials. The last

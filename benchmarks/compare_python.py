@@ -34,6 +34,17 @@ def array_wrap():
     return x
 
 
+def matrix():
+    cells = [[0] * 16 for _ in range(16)]
+    total = 0
+    for _ in range(500):
+        for row in range(16):
+            for col in range(16):
+                cells[row][col] += row + col
+                total += cells[row][col]
+    return total
+
+
 def widths():
     total = 0
     for i in range(150000):
@@ -108,7 +119,7 @@ HERE = Path(__file__).resolve().parent
 BIN = HERE.parent / "bin"
 EXPECTED = dict(line.split() for line in (HERE / "workloads.txt").read_text().splitlines())
 WORKLOADS = {fn.__name__: fn for fn in
-             (arithmetic, registers, array, widths, branches, gcd, calls, recursion)}
+             (arithmetic, registers, array, matrix, widths, branches, gcd, calls, recursion)}
 WRAPPED = {"array": array_wrap, "widths": widths_wrap}
 LEVELS = ("-O0", "-O1", "-O2")
 
@@ -130,7 +141,7 @@ def commands(name, directory, identical):
     """Build once per language and level. Time only execution in each child."""
     for language, suffix in (("C", "c"), ("BASIC", "bas")):
         source = HERE / f"{name}.{suffix}"
-        libraries = ["-lguest"] if suffix == "bas" and name == "array" else []
+        libraries = ["-lguest"] if suffix == "bas" and name in ("array", "matrix") else []
         seen = {}
         for level in LEVELS:
             image = directory / f"{name}-{suffix}{level}.cvm"

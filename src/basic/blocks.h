@@ -5,15 +5,6 @@ typedef struct {
   int opening, start, again, index, step, kind, done, other, value, seen;
 } Block;
 static Block blocks[64];
-static int serial;
-/** Allocate a unique local destination within this object. */
-static int label_id(void) { return ++serial; }
-static void branch(int op, int r, int id) {
-  char dest[32];
-  sprintf(dest, ".basic%d", id);
-  emit(op, r, 0, 0, dest, 0);
-}
-static void mark(int id) { branch(LABEL, 0, id); }
 static void jump(int id) { branch(JMP, 0, id); }
 /** Attribute a synthetic jump over an unselected arm to its predecessor. */
 static void skip_arm(int id) {
