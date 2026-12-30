@@ -115,6 +115,10 @@ def remember(app):
         for key in ('prompt_expanded', 'prompt_source', 'prompt_locals', 'prompt_variables'):
             if isinstance(app.history.get(key), bool):
                 state[key] = app.history[key]
+        for layout in ('sl', 'sv', 'lv', 'slv'):
+            key = 'prompt_split_' + layout
+            if isinstance(app.history.get(key), list):
+                state[key] = app.history[key]
         if isinstance(app.history.get('prompt_directory'), str):
             state['prompt_directory'] = app.history['prompt_directory']
         state['hide_debug_hint'] = app.history.get('hide_debug_hint') is True

@@ -28,14 +28,26 @@ class Inspector:
         self.variables.configure(yscrollcommand=scroll_values.set)
         scroll_values.pack(side='right', fill='y')
         self.variables.pack(fill='both', expand=True)
-        self.heading = ttk.Label(self.frame, text='Click a line to toggle a breakpoint')
+        self.panes = tk.PanedWindow(self.frame, orient='vertical', sashwidth=6,
+                                    relief='flat', borderwidth=0, opaqueresize=True)
+        self.panes.pack(fill='both', expand=True)
+        self.panes.bind('<ButtonRelease-1>', self.remember_sizes, add='+')
+        self.panes.bind('<Map>', lambda event: panel.after_idle(self.restore_sizes))
+        self.source = ttk.Frame(self.panes)
+        self.local_frame = ttk.Frame(self.panes)
+        self.heading = ttk.Label(self.source, text='Click a line to toggle a breakpoint')
         self.locals = tk.StringVar()
-        self.local_view = ttk.Label(self.frame, textvariable=self.locals, justify='left', wraplength=240)
+        self.local_view = tk.Text(self.local_frame, width=26, height=4, state='disabled',
+                                  font=panel.app.mono, wrap='char')
+        local_scroll = ttk.Scrollbar(self.local_frame, command=self.local_view.yview)
+        local_scroll.pack(side='right', fill='y')
+        self.local_view.configure(yscrollcommand=local_scroll.set)
+        self.locals.trace_add('write', self.update_locals)
         theme = panel.app.theme
-        self.lines = tk.Listbox(self.frame, width=32, height=4, font=panel.app.mono,
+        self.lines = tk.Listbox(self.source, width=32, height=4, font=panel.app.mono,
                                 exportselection=False, bg=theme['panel'], fg=theme['text'],
                                 selectbackground=theme['selection'], selectforeground=theme['text'])
-        self.scroll = scroll = ttk.Scrollbar(self.frame, command=self.lines.yview)
+        self.scroll = scroll = ttk.Scrollbar(self.source, command=self.lines.yview)
         self.lines.configure(yscrollcommand=scroll.set)
         scroll.pack(side='right', fill='y')
         self.lines.pack(fill='both', expand=True)
@@ -77,23 +89,50 @@ class Inspector:
         history = self.panel.app.history
         history['prompt_source'] = source
         history['prompt_locals'] = locals_visible
-        for child in self.frame.pack_slaves():
-            child.pack_forget()
+        for child in self.panes.panes():
+            self.panes.forget(child)
+        self.lines.pack_forget()
+        self.local_view.pack_forget()
         variables = history.get('prompt_variables') is True
-        if not source and not locals_visible and not variables:
+        self.layout = ''.join(key for key, visible in
+                              [('s', source), ('l', locals_visible), ('v', variables)] if visible)
+        if not self.layout:
             self.frame.pack_forget()
             return
         if not self.frame.winfo_manager():
             self.frame.pack(side='right', fill='y', before=self.panel.output_scroll)
-        if variables:
-            self.variable_frame.pack(side='bottom', fill='both', expand=not source)
-        if locals_visible:
-            self.local_view.pack(side='bottom', anchor='w')
         if source:
-            self.heading.pack(anchor='w')
-            self.scroll.pack(side='right', fill='y')
+            self.heading.pack(anchor='w', before=self.scroll)
             self.lines.pack(fill='both', expand=True)
+            self.panes.add(self.source, minsize=90, stretch='always')
+        if locals_visible:
+            self.local_view.pack(fill='both', expand=True)
+            self.panes.add(self.local_frame, minsize=44, stretch='always')
+        if variables:
+            self.panes.add(self.variable_frame, minsize=54, stretch='always')
+        self.panel.after_idle(self.restore_sizes)
         self.panel.output.after_idle(self.panel.output.see, 'end')
+
+    def update_locals(self, *_):
+        self.local_view.configure(state='normal')
+        self.local_view.delete('1.0', 'end')
+        self.local_view.insert('1.0', self.locals.get())
+        self.local_view.configure(state='disabled')
+
+    def remember_sizes(self, event=None):
+        """Keep proportional divider positions for each combination of panes."""
+        height = self.panes.winfo_height()
+        if height > 1 and len(self.layout) > 1:
+            self.panel.app.history['prompt_split_' + self.layout] = [
+                self.panes.sash_coord(i)[1] / height for i in range(len(self.layout) - 1)]
+
+    def restore_sizes(self):
+        sizes = self.panel.app.history.get('prompt_split_' + self.layout)
+        height = self.panes.winfo_height()
+        if (height > 1 and isinstance(sizes, list) and len(sizes) == len(self.layout) - 1
+                and all(type(y) in (int, float) and 0 < y < 1 for y in sizes)):
+            for i, y in enumerate(sizes):
+                self.panes.sash_place(i, 0, int(y * height))
 
     def send(self, command):
         panel = self.panel
