@@ -27,7 +27,8 @@ def board_summary(info, port):
     return (f'{board} · {cpu} · USB {port}\nMonitor {version} · {compatibility}\n'
             f'Interactive debugging: {debug} · Interactive execution: {execution}\n'
             f'Local variables and parameters: {debug}\n'
-            f'Paused global variables: {globals_status}')
+            f'Paused global variables: {globals_status}\n'
+            'Retained values: ' + ('available' if 'GVALUE1' in fields else 'unavailable (requires GVALUE1)'))
 
 
 def permission_hint(port):

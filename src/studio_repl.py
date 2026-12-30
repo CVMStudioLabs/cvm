@@ -19,7 +19,7 @@ from studio_repl_integer import word
 HELP = """Session
 :help              Show commands. In Studio press Tab after a colon prefix.
 :history [TEXT]    Find accepted submissions, for example :history twice
-:vars              List declarations
+:vars              List declarations and readable integer values
 :type NAME         Inspect a declaration, for example :type value
 :cancel            Discard unfinished input without disarming Debug next
 :reset             Start over and clear the session
@@ -486,13 +486,26 @@ class Session(CellDebug):
     def retained_value(self, name):
         """Inspect one known integer without evaluating a prompt submission."""
         supported = self.global_words if self.paused else self.retained_words
-        if self.broken or not supported or name not in self.globals:
+        if self.broken or self.peer.closed or not supported or name not in self.globals:
             return None
         offset, unsigned = self.globals[name]
         try:
             return word(int(self.peer.request('GWORD' if self.paused else 'GVALUE', offset)), unsigned)
         except (MonitorError, ValueError, OSError):
             return None
+
+    def variable_rows(self):
+        """Return display rows without adding cells or evaluating expressions."""
+        for name, declaration in self.names.items():
+            if name.startswith('#'):
+                continue
+            scalar = declaration == 'INTEGER' or declaration.startswith('extern ')
+            kind = declaration
+            if declaration.startswith('extern '):
+                kind = re.sub(r'\b' + re.escape(name) + r'\b(?=\s*(?:\[|;))', '',
+                              declaration.removeprefix('extern ')).rstrip(';').strip()
+            value = self.retained_value(name) if scalar else None
+            yield name, kind, str(value) if value is not None else ('unavailable' if scalar else '—')
 
     def failed_name(self):
         if self.file_fault:
@@ -697,7 +710,10 @@ class Session(CellDebug):
             matches = self.history_lines(arg)
             return ''.join(matches) or ('No matching submissions.\n' if arg else 'No submissions yet.\n')
         if verb == ':vars':
-            return ''.join(f'{n}  {t}\n' for n, t in self.names.items() if not n.startswith('#')) or 'No declarations yet.\n'
+            rows = list(self.variable_rows())
+            if not rows:
+                return 'No declarations yet.\n'
+            return 'Name  Type  Value\n' + ''.join(f'{n}  {t}  {v}\n' for n, t, v in rows)
         if verb == ':type':
             name = arg.lower() if self.journal.language == 'basic' else arg
             if name not in self.names:

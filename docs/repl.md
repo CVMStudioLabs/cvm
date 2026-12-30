@@ -664,3 +664,17 @@ For a repaired initializer it shows the integer value when readable.
 Check the remaining count before choosing **Resume file** or typing
 `:resume`. **File complete** means there are no more queued submissions.
 If the debugger stops mid-retry, finish that call before expecting confirmation.
+
+### Variables panel
+
+Choose **Variables** beside Source and Locals (or under **More**) to
+keep persistent names, types and values visible between submissions. Studio
+remembers panel visibility. Use `:vars` for a text snapshot. Locals still
+shows the current call when paused. Reading values does not add submissions
+or execute expressions. Only 32-bit integer symbols with debug information
+have a numeric value. A dash marks a non-variable declaration.
+
+On USB check `:board`. GVALUE1 provides stopped values and GWORD1 provides
+paused ones. **Unavailable** means no safe read was possible, never an
+assumed zero. You can still evaluate a name at the normal prompt on a
+CELL1 board. This runs a new submission.

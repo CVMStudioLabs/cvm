@@ -112,7 +112,7 @@ def remember(app):
     try:
         state = dict(app.window.snapshot(), panes=app.panes.choices, paths=list(map(str, app.paths)),
                      recent_files=list(map(str, app.file_paths)))
-        for key in ('prompt_expanded', 'prompt_source', 'prompt_locals'):
+        for key in ('prompt_expanded', 'prompt_source', 'prompt_locals', 'prompt_variables'):
             if isinstance(app.history.get(key), bool):
                 state[key] = app.history[key]
         if isinstance(app.history.get('prompt_directory'), str):

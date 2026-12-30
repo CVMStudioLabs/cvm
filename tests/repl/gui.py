@@ -61,6 +61,14 @@ def choose(index, value, confirm=None):
 
 
 
+def settle():
+    deadline = time.monotonic() + 10
+    while panel.busy:
+        root.update()
+        time.sleep(.01)
+        assert time.monotonic() < deadline
+    root.update()
+
 def enter(text):
     panel.input.insert('1.0', text)
     panel.send.invoke()
@@ -129,6 +137,12 @@ assert panel.session is None and 'No submissions yet.' in panel.output.get('1.0'
 choose(1, 'Desktop VM')
 assert enter(':vars').endswith('No declarations yet.')
 assert enter('DIM saved = 21')
+panel.inspector.variable_button.invoke()
+settle()
+table = panel.inspector.variables
+assert table.get_children() and table.set(table.get_children()[0], 'Value') == '21'
+assert panel.session.journal.cells == ['DIM saved = 21']
+panel.inspector.variable_button.invoke()
 assert enter('PRINT saved*2').endswith('42')
 assert enter(':history DIM').endswith('1  DIM saved = 21')
 assert enter(':history zzzz').endswith('No matching submissions.')
@@ -280,14 +294,6 @@ before = panel.session
 with patch('tkinter.messagebox.showerror') as error:
     reopen(saved, True)
     assert error.called and panel.session is before
-def settle():
-    deadline = time.monotonic() + 10
-    while panel.busy:
-        root.update()
-        time.sleep(.01)
-        assert time.monotonic() < deadline
-    root.update()
-
 inspect = panel.inspector
 enter('FUNCTION twice(n)\nRETURN n*2\nEND FUNCTION')
 inspect.toggle.invoke()

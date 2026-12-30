@@ -310,8 +310,11 @@ if case.startswith('globals-'):
         try:
             session.line('int foo = 21;' if language == 'c' else 'DIM foo = 21')
             assert session.retained_value('foo') == 21
+            assert session.line(':vars').splitlines()[1].split() == ['foo', 'int' if language == 'c' else 'INTEGER', '21']
+            assert len(session.journal.cells) == 1
             session.retained_words = False
             assert session.retained_value('foo') is None
+            assert 'unavailable' in session.line(':vars')
             session.retained_words = True
             for offset in (0, 15, 17, session.prefix, 4294967295):
                 try:
