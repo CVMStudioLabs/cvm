@@ -158,6 +158,8 @@ catalog entries and examples live under `share/cvm/`.
 
 ## Display contract
 
+Try the [graphics examples in C and BASIC](graphics.md) for a complete buffered frame or sample readings.
+
 The [SSD1306 model](../src/sim/ssd1306.c) accepts `0x3c` or `0x3d` and uses
 eight pages of 128 columns. Each data byte represents eight vertical
 pixels, least significant bit first. A command packet starts with control

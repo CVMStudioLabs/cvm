@@ -809,6 +809,10 @@ column and message. Next and Previous Error update the selection too.
 
 Double-click a Problems row to navigate. Stop cancels the active tool.
 
+## OLED graphics
+
+On Welcome choose **Browse examples** and open **OLED graphics in C** or **OLED graphics in BASIC**. Run on the Pico 2 simulator first. The [graphics guide](graphics.md) covers the fonts, drawing functions, sample readings, wiring and physical display.
+
 ## Blink on a physical Pico 2
 
 **What you need.** Use the non-wireless Raspberry Pi Pico 2 and a Micro-USB

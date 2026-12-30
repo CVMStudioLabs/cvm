@@ -105,9 +105,16 @@ static void statement(void) {
       fail("routine must return an integer");
     emit(RET, value, 0, 0, NULL, 0);
     returned = !depth;
-  } else if (!strcmp(keyword, "call")) {
+  } else if (!strcmp(keyword, "call") ||
+             (*cursor == '(' && graphics_signature(keyword) &&
+              slot(keyword) < 0)) {
     int argv[LIMIT], n = 0;
-    identifier(name);
+    const char *argspec;
+    if (!strcmp(keyword, "call"))
+      identifier(name);
+    else
+      strcpy(name, keyword);
+    argspec = graphics_signature(name);
     need('(');
     if (!take(')')) {
       do {
@@ -117,9 +124,13 @@ static void statement(void) {
       } while (take(','));
       need(')');
     }
-    signature(name, n, 0);
-    arity_record(name, n, col);
-    call(name, col, argv, n);
+    if (argspec)
+      graphics_call(name, argspec, argv, n);
+    else {
+      signature(name, n, 0);
+      arity_record(name, n, col);
+      call(name, col, argv, n);
+    }
   } else if (device_call(keyword)) {
     device_statement(device_call(keyword));
   } else if (!strcmp(keyword, "input")) {

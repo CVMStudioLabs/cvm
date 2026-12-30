@@ -34,6 +34,14 @@ EXAMPLES = {
     'maze': ('Desktop VM: shortest path', 'desktop/maze/project.json'),
 }
 
+OLED_EXAMPLES = {}
+for stem, title in [('graphics', 'OLED graphics'), ('readout', 'OLED sample readings')]:
+    for suffix, prefix, label in [('.c', '', 'C'), ('.bas', 'basic-', 'BASIC')]:
+        example = 'simulation/' + stem + suffix
+        if suffix in SOURCES and (SDK/'examples'/example).is_file():
+            OLED_EXAMPLES[prefix + stem] = (title + ' in ' + label, example)
+EXAMPLES.update(OLED_EXAMPLES)
+
 if '.bas' in SOURCES and (SDK/'examples/basic/project.json').is_file():
     EXAMPLES['basic'] = ('BASIC and C functions', 'basic/project.json')
     if (SDK/'examples/basic/blink.bas').is_file():
@@ -132,7 +140,11 @@ def create(name, folder):
         data['build'] = dict(sources=['counter.c'], headers=['counter.h'])
         for filename in ('counter.c', 'counter.h'):
             shutil.copyfile(source.parent / filename, folder / filename)
-    elif name in ('tmp102', 'emc2101', 'ssd1306', 'basic-temperature'):
+    elif name in OLED_EXAMPLES or name in ('tmp102', 'emc2101', 'ssd1306', 'basic-temperature'):
+        if name == 'readout':
+            data['build'] = dict(libraries=['peripherals', 'guest'])
+        if name in OLED_EXAMPLES:
+            name = 'ssd1306'
         if name == 'basic-temperature':
             name = 'tmp102'
         item = catalog(SDK)[name]

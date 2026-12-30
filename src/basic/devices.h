@@ -53,10 +53,51 @@ static void device_statement(const DeviceCall *p) {
     need(')');
   invoke_device(p, args, n);
 }
+/** Signatures use i for integer and s for a NUL-terminated string. */
+static const char *graphics_signature(const char *name) {
+  static const struct {
+    const char *name, *args;
+  } functions[] = {{"gfx_begin", "i"},
+                   {"gfx_clear", ""},
+                   {"gfx_show", ""},
+                   {"gfx_pixel", "iii"},
+                   {"gfx_line", "iiiii"},
+                   {"gfx_rect", "iiiii"},
+                   {"gfx_fill_rect", "iiiii"},
+                   {"gfx_circle", "iiii"},
+                   {"gfx_fill_circle", "iiii"},
+                   {"gfx_font", "i"},
+                   {"gfx_text", "iisii"},
+                   {"gfx_bitmap", "iiiisi"},
+                   {NULL, NULL}};
+  int i;
+  for (i = 0; functions[i].name; i++)
+    if (!strcmp(name, functions[i].name))
+      return functions[i].args;
+  return NULL;
+}
+
+/** Route statement and expression forms through the same guest ABI. */
+static int graphics_call(char *name, const char *args, int *a, int n) {
+  int i;
+  if (n != (int)strlen(args))
+    fail("wrong graphics argument count");
+  for (i = 0; i < n; i++) {
+    if (args[i] == 's' && types[a[i]] != STRING)
+      fail("expected graphics string argument");
+    if (args[i] == 'i' && types[a[i]] != INTEGER)
+      fail("expected graphics integer argument");
+  }
+  return call(name, 0, a, n);
+}
+
 /** Use the C drivers directly. Keep status separate from a signed sample. */
-static int peripheral(const char *name, int *a, int n) {
+static int peripheral(char *name, int *a, int n) {
   int temp, status, data[4];
   int celsius = !strcmp(name, "tmp102_celsius");
+  const char *args = graphics_signature(name);
+  if (args)
+    return graphics_call(name, args, a, n);
   if (!strcmp(name, "tmp102_read") || !strcmp(name, "tmp102_available") ||
       celsius) {
     if (n)

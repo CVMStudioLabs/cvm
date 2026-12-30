@@ -1,0 +1,93 @@
+"""Compile independent VM guests and compare every simulated SSD1306 pixel."""
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+BIN = ROOT/'bin'
+HERE = Path(__file__).parent
+sys.path.insert(0, str(BIN))
+
+
+def guest(folder, case, address=61):
+    image = folder/'test.cvm'
+    frame = folder/'test.pbm'
+    source = HERE/(case+'.c')
+    args = [BIN/'cvmcc', '-o', image]
+    if case == 'pages':
+        args += [source, ROOT/'libraries/ssd1306/graphics.c']
+    else:
+        args += [source, '-lperipherals']
+    subprocess.run(args, check=True)
+    subprocess.run([BIN/'cvm', '--target', 'sim-pico2', '--ssd1306='+hex(address),
+                    '--capture', frame, image], check=True)
+    data = frame.read_bytes()
+    assert data.startswith(b'P4\n128 64\n') and len(data) == 1034
+    return {(x, y) for y in range(64) for x in range(128)
+            if data[10+16*y+x//8] & (128 >> (x % 8))}
+
+
+def check(case, folder):
+    if case in ('graphics', 'readout'):
+        from studio_session import Session, create
+        studio = Session(create(case, folder/case))
+        assert studio.execute('run') == 'Guest exit 0', studio.build
+        assert not studio.console and not studio.runtime
+        assert '--ssd1306=0x3d' in studio.plan.options
+        assert studio.pixels and '#' in studio.display
+        other = Session(create('basic-'+case, folder/'basic'))
+        assert other.execute('run') == 'Guest exit 0', other.build
+        assert not other.console and other.pixels == studio.pixels
+        return
+    if case == 'editor':
+        from studio_basic import required_devices, completions, SIGNATURES
+        from studio_session import Buffer
+        buf = Buffer(ROOT/'examples/simulation/graphics.bas')
+        assert required_devices([buf]) == {'ssd1306'}
+        assert 'GFX_BITMAP' in completions([buf], 'gfx_bit')
+        assert 'scale' in SIGNATURES['GFX_TEXT']
+        buf.text = 'REM GFX_BEGIN(61)\nPRINT "GFX_TEXT("'
+        assert not required_devices([buf])
+        return
+    if case.startswith('bad_'):
+        p = subprocess.run([BIN/'cvmcc', '-c', HERE/(case+'.bas'), '-o', folder/'bad.cvo'],
+                           text=True, capture_output=True)
+        assert p.returncode and 'graphics ' + case[4:] in p.stderr, p.stderr
+        return
+    if case.startswith('repl_'):
+        lang = case[5:]
+        script = (HERE/(case+'.txt')).read_text()
+        p = subprocess.run([sys.executable, BIN/'cvmrepl', '-l', lang, '--target', 'sim'],
+                           input=script, text=True, capture_output=True, check=True)
+        assert p.stdout.splitlines() == ['0']*5 and not p.stderr, (p.stdout, p.stderr)
+        return
+    pixels = guest(folder, case, 60 if case == 'alternate' else 61)
+    expected = set()
+    if case == 'pixel':
+        expected = {(0, 0), (127, 63), (11, 8)}
+    elif case == 'line':
+        expected = {(3, y) for y in range(5)} | {(x, x) for x in range(9)}
+    elif case == 'rect':
+        expected = {(2, 4), (2, 5), (2, 6), (1, 6), (0, 6), (127, 63)}
+    elif case == 'fill':
+        expected = {(x, y) for x in range(124, 128) for y in range(60, 64)} - {(126, 61)}
+    elif case == 'circle':
+        expected = {(4, 4), (6, 4), (5, 3), (5, 5), (0, 0)}
+    elif case == 'disk':
+        expected = {(x,y) for x in range(3) for y in range(3) if x+y < 4}
+    elif case == 'bitmap':
+        expected = {(0, 7), (8, 7), (1, 8), (7, 8)}
+    elif case == 'text':
+        expected = {(x, y) for x in (4, 5) for y in range(6, 20) if y not in (16, 17)}
+    elif case == 'small':
+        expected = {(x, y) for x in (0, 2) for y in range(1, 5)} | {(1, 0), (1, 2)}
+    elif case == 'alternate':
+        expected = {(4, 5)}
+    else:
+        assert case in ('pages', 'invalid', 'clear', 'defer')
+    assert pixels == expected, (pixels - expected, expected - pixels)
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    check(sys.argv[1], Path(tmp))
