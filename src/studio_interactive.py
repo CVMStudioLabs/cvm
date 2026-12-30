@@ -14,6 +14,54 @@ from studio_repl_inspector import Inspector
 from studio_repl import COMMANDS, HELP, Session, SessionError, paste_cells
 
 
+class FileReview(simpledialog.Dialog):
+    """Show the in-memory source that will actually run, even if the file changed."""
+
+    def __init__(self, panel, action=''):
+        self.session = panel.session
+        self.action = action
+        super().__init__(panel, 'Review file · ' + panel.language.get() + ' · ' + panel.target.get())
+
+    def body(self, parent):
+        session = self.session
+        ttk.Label(parent, text=str(session.loaded_path), wraplength=500).pack(anchor='w')
+        if self.action:
+            warning = ('Retry only the failed submission' if self.action.startswith(':retry')
+                       else 'Run pending submissions')
+            ttk.Label(parent, text=f'{warning} on {session.port}. Device outputs may change.',
+                      wraplength=500).pack(anchor='w')
+        view = tk.Text(parent, width=62, height=14, wrap='word')
+        scroll = ttk.Scrollbar(parent, command=view.yview)
+        view.configure(yscrollcommand=scroll.set)
+        scroll.pack(side='right', fill='y')
+        view.pack(fill='both', expand=True)
+        focus = None
+        for state, line, source in session.file_rows():
+            if focus is None and state in ('Paused', 'Failed', 'Pending'):
+                focus = view.index('end-1c')
+            view.insert('end', f'{state} · line {line}\n{source}\n\n')
+        if self.action.startswith(':retry '):
+            focus = view.index('end-1c')
+            view.insert('end', 'Replacement to run\n' + self.action.partition(' ')[2].strip())
+        view.configure(state='disabled')
+        if focus:
+            view.yview(focus)
+        return view
+
+    def buttonbox(self):
+        box = ttk.Frame(self)
+        box.pack(fill='x')
+        cancel = ttk.Button(box, text='Cancel' if self.action else 'Close', command=self.cancel)
+        cancel.pack(side='right')
+        if self.action:
+            label = 'Retry on hardware' if self.action.startswith(':retry') else 'Resume on hardware'
+            ttk.Button(box, text=label, command=self.ok).pack(side='left')
+        self.bind('<Escape>', self.cancel)
+
+    def apply(self):
+        self.result = True
+
+
 class PastePreview(Review):
     """Edit individual submissions, preserving validated boundaries."""
     INSERT = object()
@@ -165,7 +213,14 @@ class Interactive(ttk.Frame):
         menu.add_command(label='Debug source file…', command=lambda: self.load_source(True))
         menu.add_command(label='Resume loaded file', command=lambda: self.file_command(':resume'))
         menu.add_command(label='Discard remaining submissions', command=self.discard_file)
+        menu.add_command(label='Review pending file…', command=self.review_file)
         self.file_actions = ttk.Frame(self)
+        ttk.Button(self.file_actions, text='Review file…', command=self.review_file).pack(side='left')
+        self.queue_buttons = {}
+        for label, command in [('Retry', ':retry'), ('Skip', ':skip'), ('Resume file', ':resume')]:
+            button = ttk.Button(self.file_actions, text=label, width=-1,
+                                command=lambda c=command: self.file_command(c))
+            self.queue_buttons[command] = button
         self.discard_button = ttk.Button(self.file_actions, text='Discard remaining',
                                          command=self.discard_file)
         self.discard_button.pack(side='right')
@@ -654,6 +709,14 @@ class Interactive(ttk.Frame):
         self.index = 0
         self.scratch = ''
 
+    def review_file(self):
+        if self.busy:
+            return
+        if self.session and (self.session.loaded or self.session.file_stop or self.session.file_fault):
+            FileReview(self)
+        else:
+            self.write('No pending file submissions.\n')
+
     def file_command(self, command):
         if self.busy:
             return
@@ -663,6 +726,8 @@ class Interactive(ttk.Frame):
         self.input.delete('1.0', 'end')
         self.input.insert('1.0', command)
         self.submit()
+        if not self.busy and self.input.get('1.0', 'end-1c') == command:
+            self.input.delete('1.0', 'end')
 
     def load_source(self, debug=False):
         if self.busy:
@@ -770,7 +835,7 @@ class Interactive(ttk.Frame):
             return 'break'
         session = self.session
         if (self.input.get('1.0', 'end-1c') or self.batch or
-                (session and (session.journal.draft or session.paused or session.pause_next or session.loaded))):
+                (session and (session.journal.draft or session.paused or session.pause_next or session.loaded or session.file_fault))):
             return None
         try:
             source = self.clipboard_get()
@@ -788,8 +853,8 @@ class Interactive(ttk.Frame):
         if self.offline_debug:
             self.write('Cancel debug or submit a single expression first.\n', True)
             return
-        if self.session and self.session.loaded:
-            self.write("Finish the loaded file with :resume first.\n", True)
+        if self.session and (self.session.loaded or self.session.file_fault):
+            self.write("Resolve pending file work before pasting.\n", True)
             return
         if self.input.get('1.0', 'end-1c') or (self.session and (
                 self.session.journal.draft or self.session.paused or self.session.pause_next)):
@@ -876,11 +941,12 @@ class Interactive(ttk.Frame):
                 'Load source on Pico 2?', text + '\nRun trusted source only. Device outputs can change.',
                 parent=self, default='no'):
             return 'break'
-        if (text.strip().split()[0] in (':resume', ':retry') and self.session and self.session.port
-                and (self.session.loaded or self.session.file_fault) and not self.session.paused
-                and not messagebox.askyesno('Resume file on hardware?',
-                    'Run remaining submissions? This can change device outputs.', parent=self, default='no')):
-            return 'break'
+        if self.session and self.session.port and not self.session.paused:
+            action = text.strip()
+            retry = action.split()[0] == ':retry' and self.session.file_fault
+            resume = action == ':resume' and self.session.loaded and not self.session.file_fault
+            if (retry or resume) and not FileReview(self, action).result:
+                return 'break'
         if text.strip() != ':help' and self.offline(text):
             return 'break'
         if text.strip() == ':help':
@@ -1025,7 +1091,15 @@ class Interactive(ttk.Frame):
                 self.batch = self.batch[len(submitted)-int(bool(diagnostic)):]
             if self.batch:
                 diagnostic += 'Session → Recover paste to edit, retry or skip the first remaining row.\n'
-        if self.session and (self.session.loaded or self.session.file_fault):
+        for button in self.queue_buttons.values():
+            button.pack_forget()
+        if self.session and (self.session.loaded or self.session.file_fault or self.session.file_stop):
+            if not self.session.paused and not self.session.broken:
+                actions = (':retry', ':skip') if self.session.file_fault else (':resume',)
+                for command in actions:
+                    self.queue_buttons[command].pack(side='left')
+            self.discard_button.configure(state='normal' if self.session.loaded or self.session.file_fault
+                                          else 'disabled')
             self.file_actions.pack(side='bottom', fill='x', before=self.input)
         else:
             self.file_actions.pack_forget()
