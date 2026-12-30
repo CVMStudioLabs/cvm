@@ -11,6 +11,23 @@ TMP102_ERROR TMP102_AVAILABLE TMP102_CELSIUS CVM_I2C_OK CVM_I2C_UNAVAILABLE
 CVM_I2C_ABSENT CVM_I2C_REJECTED CVM_I2C_TIMEOUT CVM_I2C_RANGE
 RIGHT SIN SPI_TRANSFER SQRT STR TMP102_READ UART_WRITE VAL WRITELINE""".split()
 
+GRAPHICS = {
+    'GFX_BEGIN': 'GFX_BEGIN(address)',
+    'GFX_CLEAR': 'GFX_CLEAR()',
+    'GFX_SHOW': 'GFX_SHOW()',
+    'GFX_PIXEL': 'GFX_PIXEL(x, y, color)',
+    'GFX_LINE': 'GFX_LINE(x, y, x2, y2, color)',
+    'GFX_RECT': 'GFX_RECT(x, y, width, height, color)',
+    'GFX_FILL_RECT': 'GFX_FILL_RECT(x, y, width, height, color)',
+    'GFX_CIRCLE': 'GFX_CIRCLE(x, y, radius, color)',
+    'GFX_FILL_CIRCLE': 'GFX_FILL_CIRCLE(x, y, radius, color)',
+    'GFX_FONT': 'GFX_FONT(font)',
+    'GFX_TEXT': 'GFX_TEXT(x, y, text, scale, color)',
+    'GFX_BITMAP': 'GFX_BITMAP(x, y, width, height, hex, color)',
+}
+KEYWORDS.extend(GRAPHICS)
+KEYWORDS.extend(('GFX_ON', 'GFX_OFF', 'GFX_REGULAR', 'GFX_SMALL'))
+
 TOKENS = re.compile(
     r"(?P<comment>'[^\n]*|^[ \t]*REM\b[^\n]*)|"
     r'(?P<string>"(?:[^"\n]|"")*")|'
@@ -73,6 +90,7 @@ SIGNATURES = {
     'I2C_READ': 'I2C_READ(address, register)', 'I2C_WRITE': 'I2C_WRITE address, register, byte',
     'HAL_AVAILABLE': 'HAL_AVAILABLE(service, device)',
 }
+SIGNATURES.update(GRAPHICS)
 for name in 'ABS CDBL CFIX CINT COS EXP LOG SIN SQRT'.split():
     SIGNATURES[name] = name + '(number)'
 for name in 'EOF FILECLOSE'.split():
@@ -91,12 +109,15 @@ def code_only(text):
 
 def required_devices(buffers):
     """Inspect the editor snapshot, ignoring quoted text and comments."""
-    calls = set()
+    devices = set()
     for buf in buffers:
         if buf.path.suffix == '.bas':
-            calls.update(re.findall(r'\b(TMP102_(?:READ|AVAILABLE|CELSIUS)|OLED_(?:PAGE|INIT))\s*\(',
-                                    code_only(buf.text).upper()))
-    return {'ssd1306' if call.startswith('OLED') else 'tmp102' for call in calls}
+            for name in re.findall(r'\b(\w+)\s*\(', code_only(buf.text).upper()):
+                if name in GRAPHICS or name in ('OLED_PAGE', 'OLED_INIT'):
+                    devices.add('ssd1306')
+                elif name in ('TMP102_READ', 'TMP102_AVAILABLE', 'TMP102_CELSIUS'):
+                    devices.add('tmp102')
+    return devices
 
 
 def completions(buffers, prefix):

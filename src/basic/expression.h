@@ -98,6 +98,10 @@ static int atom(int depth) {
       const char *name;
       int value;
     } constants[] = {{"tmp102_error", 32768},
+                     {"gfx_on", 1},
+                     {"gfx_off", 0},
+                     {"gfx_regular", 0},
+                     {"gfx_small", 1},
                      {"cvm_i2c_ok", CVM_I2C_OK},
                      {"cvm_i2c_unavailable", CVM_I2C_UNAVAILABLE},
                      {"cvm_i2c_absent", CVM_I2C_ABSENT},

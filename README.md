@@ -95,6 +95,7 @@ a read-only image with caller-provided memory and optional byte I/O callbacks.
 - [Embedded reference platform](docs/embedded.md) — Raspberry Pi Pico 2, thermometer wiring, proposed memory budget and hardware checks.
 - [Multi-file desktop examples](docs/studio.md#three-multi-file-desktop-examples) — calculate resistor color codes, price a parts order and solve a maze in Studio.
 - [Desktop VM projects](docs/studio.md#desktop-vm-projects) — choose a target and build type, run local programs and [customize the editor](docs/studio.md#appearance).
+- [OLED graphics in C and BASIC](docs/graphics.md) — draw text, shapes and bitmaps on a simulated or physical SSD1306.
 - [Simulation lab](docs/simulation.md) — run `bin/cvmlab show thermometer` after building to replay a sensor disconnect and view the virtual OLED.
 - [Peripheral drivers and simulation](docs/peripherals.md) — run a virtual temperature sensor or add an I²C model.
 - [Studio user manual](docs/studio.md) — [first launch](docs/studio.md#first-launch), [run a single C file](docs/studio.md#try-a-program-without-a-project), [first project](docs/studio.md#your-first-program), [multi-file walkthrough](docs/studio.md#build-and-debug-a-multi-file-project), illustrated [debugging tutorial](docs/studio.md#source-debugging), [shortcuts](docs/studio.md#keyboard-shortcuts) and [index](docs/studio.md#subject-index).

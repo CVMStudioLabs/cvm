@@ -307,6 +307,11 @@ if(NOT CMAKE_CROSSCOMPILING)
 endif()
 
 if(NOT CMAKE_CROSSCOMPILING)
+  foreach(case pages invalid pixel line rect fill circle disk bitmap text small clear defer alternate
+               bad_integer bad_argument bad_string graphics readout editor repl_c repl_basic)
+    cvm_optional_test(python graphics.${case} 30 "graphics;vm;simulation"
+      "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/graphics/check.py" "${case}")
+  endforeach()
   foreach(case examples address model schema catalog_path paths version service pin escape duplicate)
     cvm_optional_test(python catalog.${case} 30 "simulation;catalog"
       "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/simulation/catalog.py" "${case}")

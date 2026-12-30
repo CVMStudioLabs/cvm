@@ -262,6 +262,7 @@ bin/cvmctl --port "$port" try bin/blink.cvm
 ```
 
 ## Display without a sensor
+For text, shapes, bitmaps and the Studio examples, see [OLED graphics in C and BASIC](graphics.md).
 
 Disconnect power. Connect the SSD1306 directly to the breadboard's Qwiic
 adapter. Follow the [Pico 2 wiring table](embedded.md#board-connections)

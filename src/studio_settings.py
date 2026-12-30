@@ -207,6 +207,8 @@ class Settings(tk.Toplevel):
             if buf.path.suffix == '.bas':
                 continue
             headers.update(re.findall(r'^\s*#\s*include\s*[<"]([^>"]+)[>"]', buf.text, re.M))
+        if 'displays/graphics.h' in headers:
+            required.add('ssd1306')
         for key, model in self.models.items():
             if key in required or model['header'] in headers:
                 self.devices[key].set(True)

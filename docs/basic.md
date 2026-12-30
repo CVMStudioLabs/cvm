@@ -428,6 +428,7 @@ syntax. Optional parameters are enclosed in square brackets.
 | MILLIS() | Board clock in milliseconds |
 | OLED_INIT(address) | Initialize display and return status |
 | OLED_PAGE(page,column,bytes) | Send raw pixels and return status |
+| GFX_BEGIN through GFX_SHOW | [Buffered text, shapes and bitmaps](graphics.md) |
 | RAND() | Pseudorandom integer |
 | READLINE$(slot) | Read a bounded line |
 | RIGHT$(text,n) | Last n bytes |
