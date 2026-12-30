@@ -23,6 +23,8 @@ def encode(language, cells, draft, unsent, faults=(), held=None):
     data = dict(format='CVMREPL1', language=language, cells=cells, draft=draft, input=unsent)
     if faults or held:
         data.update(format="CVMREPL2", faults=list(faults), held=held or {})
+    if any(isinstance(reason, dict) for rows in (held or {}).values() for _, reason in rows):
+        data['format'] = 'CVMREPL3'
     text = json.dumps(data, indent=2, ensure_ascii=False) + '\n'
     if len(text.encode('utf-8')) > LIMIT:
         raise ValueError('Session exceeds 1 MiB. Save the transcript instead.')
@@ -36,7 +38,7 @@ def read_session(path):
     if len(raw) > LIMIT:
         raise ValueError('Session exceeds 1 MiB')
     data = json.loads(raw.decode('utf-8'))
-    if not (isinstance(data, dict) and data.get('format') in ('CVMREPL1', 'CVMREPL2') and
+    if not (isinstance(data, dict) and data.get('format') in ('CVMREPL1', 'CVMREPL2', 'CVMREPL3') and
             data.get('language') in ('BASIC', 'C') and isinstance(data.get('input'), str)):
         raise ValueError('Expected a Studio .cvmrepl session')
     for key in ('cells', 'draft'):
@@ -56,9 +58,17 @@ def read_session(path):
             raise ValueError('Invalid inactive position')
         for row in entries:
             if (not isinstance(row, list) or len(row) != 2 or not isinstance(row[0], str)
-                    or row[0].lstrip().startswith(':') or row[1] not in
-                    ('skipped', 'unfinished or faulted', 'unsubmitted', 'rejected', 'uncertain')):
+                    or row[0].lstrip().startswith(':')):
                 raise ValueError('Invalid inactive source')
+            reason = row[1]
+            if isinstance(reason, dict):
+                if (data['format'] != 'CVMREPL3' or set(reason) != {'original', 'diagnostic'}
+                        or not all(isinstance(v, str) for v in reason.values())
+                        or reason['original'].lstrip().startswith(':')):
+                    raise ValueError('Invalid saved correction')
+                inactive.extend(reason.values())
+            elif reason not in ('skipped', 'unfinished or faulted', 'unsubmitted', 'rejected', 'uncertain'):
+                raise ValueError('Invalid inactive reason')
             inactive.append(row[0])
     for item in [*inactive, data['input'], *data['cells'], *data['draft']]:
         item.encode('utf-8')
