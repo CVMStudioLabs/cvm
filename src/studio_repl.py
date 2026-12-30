@@ -26,6 +26,7 @@ HELP = """Session
 
 Files
 :load FILE         Execute trusted source on this target
+:discard           Drop pending file work and keep the session
 :pending           Review a failed file submission and remaining source
 :retry [SOURCE]    Retry only the failed file submission, optionally corrected
 :skip              Skip the failed file submission without running anything
@@ -533,6 +534,16 @@ class Session(CellDebug):
             return 'Saved ' + arg + '\n'
         if verb == ':load' and arg:
             return self.load_file(Path(arg).expanduser())
+        if verb == ':discard' and not arg:
+            if not self.loaded and not self.file_fault:
+                return 'No pending file submissions.\n'
+            count = len(self.loaded)
+            self.loaded.clear()
+            self.file_stop = None
+            if self.file_fault:
+                self.retire(self.file_fault[0])
+                self.file_fault = None
+            return f'Discarded {count} unsubmitted. Earlier effects remain.\n'
         if verb == ':pending' and not arg:
             return self.pending_source()
         if verb == ':retry' or (verb == ':skip' and not arg):
