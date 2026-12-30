@@ -271,6 +271,32 @@ for transcript in (True, False):
         panel.save_copy(transcript)
     assert ('>>> q' if transcript else 'SUB main') in dest.read_text()
 original = saved.read_text()
+# Review only includes unsubmitted rows. It preserves edits and explicit exclusions.
+from studio_repl_review import Review
+def include_tail():
+    dialog = root.grab_current()
+    if dialog is None:
+        root.after(10, include_tail)
+        return
+    dialog.editor.insert('end', '_edited')
+    dialog.include.invoke()
+    dialog.ok()
+
+rows = [('6*7', ''), ('typo', 'rejected'), ('1/0', 'unfinished or faulted'),
+        ('123', 'skipped'), ('42', 'unsubmitted')]
+root.after(30, include_tail)
+review = Review(panel, rows)
+assert review.result == [rows[0], ('typo_edited', 'rejected'), *rows[2:4], ('42', '')]
+assert '2 active · 1 rejected · 0 unsubmitted' in review.summary.get()
+original_session = panel.session
+with patch.object(panel.target, 'get', return_value='Pico 2 (Hardware)'), \
+        patch.object(panel, 'hardware_port', return_value='COM9'), \
+        patch('tkinter.messagebox.askyesno', return_value=False) as confirm:
+    panel.replay(saved, dict(cells=['42'], language='C'))
+    assert confirm.call_args.args[0] == 'Replay on hardware?'
+    assert 'COM9' in confirm.call_args.args[1] and confirm.call_args.kwargs['default'] == 'no'
+    assert panel.session is original_session
+
 # Legacy replay stops without losing later source or the draft.
 for language in ("BASIC", "C"):
     saved.write_text(json.dumps(dict(format="CVMREPL1", language=language, cells=["6*7", "1/0", "100+23"], draft=[], input="")))
