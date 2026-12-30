@@ -256,6 +256,12 @@ if case.startswith('globals-'):
                     pass
             session.global_words = False
             assert 'GWORD1' in session.line(':locals')
+            for query in ('foo', 'foo*2', ':hex foo'):
+                try:
+                    session.line(query)
+                    assert False, query
+                except repl.SessionError as error:
+                    assert 'GWORD1' in str(error) and 'Continue' in str(error), error
             session.global_words = True
             session.line(':continue')
             try:

@@ -234,6 +234,16 @@ check a call across cells, source position, argument and final output.
 
 ## Physical Pico 2
 
+Run `:board` for separate execution, debugging, local and global variable
+status. Older monitors may support stepping and parameters without paused
+global reads. Continue and evaluate the global at the normal prompt.
+
+Open **Session → Pico 2 firmware instructions…** to return here. To update,
+save your work, disconnect and back up your board. Select **USB setup →
+Save monitor UF2…**. Unplug the non-wireless Pico 2, reconnect with BOOTSEL
+held, then release it. Copy `cvmmon-pico2-arm.uf2` to the RP2350 drive.
+After reboot reconnect and verify the new capabilities using `:board`.
+
 Keep a compatible CELL1 monitor or install the [Cortex-M33 monitor](pico2.md).
 Check INFO for CELL1 and, for paused global inspection, GWORD1 (bundled in Studio 0.1.12). Close other programs using the serial port and
 stop any running application. In Studio choose **Pico 2 (Hardware)** in

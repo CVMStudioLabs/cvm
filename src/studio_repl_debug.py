@@ -79,7 +79,9 @@ class CellDebug:
         if self.journal.language == 'basic':
             text = text.lower()
             values = {key.lower(): value for key, value in values.items()}
-        return str(inspect_integer(text, values, self.journal.language == 'basic')) + '\n'
+        basic = self.journal.language == 'basic'
+        unavailable = () if self.global_words else {n.lower() if basic else n for n in self.globals}
+        return str(inspect_integer(text, values, basic, unavailable)) + '\n'
 
     def debug_command(self, verb, arg):
         if verb == ':debug':
