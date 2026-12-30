@@ -730,3 +730,8 @@ Use Expand in a small project window to give Interactive more space.
 and locals of the paused call. Use `:locals` for the full text report
 including globals, or `:vars` for all persistent declarations. Buttons
 that do not fit the toolbar are available under More.
+
+Resize Variables columns by dragging their header boundaries. Scroll
+horizontally for wide columns or hold the pointer over a cell for its
+full text. Right-click a row (Control-click on macOS) to copy its name,
+type or displayed value. These actions never submit a VM expression.

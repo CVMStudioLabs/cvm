@@ -19,16 +19,33 @@ class Inspector:
         self.variable_button = ttk.Button(toolbar, text='Variables', width=-1, command=self.toggle_variables)
         self.function_button = ttk.Button(toolbar, text='Functions', width=-1, command=self.toggle_functions)
         self.frame = ttk.Frame(panel)
-        self.variable_frame = ttk.Frame(self.frame)
+        self.variable_frame = ttk.Frame(self.frame, width=315, height=140)
+        # Growing a column must scroll the table, not squeeze the transcript.
+        self.variable_frame.pack_propagate(False)
         self.variables = ttk.Treeview(self.variable_frame, columns=('Name', 'Type', 'Value'),
                                       show='headings', height=4, selectmode='browse')
-        for title, width in [('Name', 92), ('Type', 76), ('Value', 100)]:
+        for title, width in [('Name', 108), ('Type', 87), ('Value', 100)]:
             self.variables.heading(title, text=title)
-            self.variables.column(title, width=width, minwidth=48)
+            self.variables.column(title, width=width, minwidth=48, stretch=False)
         scroll_values = ttk.Scrollbar(self.variable_frame, command=self.variables.yview)
         self.variables.configure(yscrollcommand=scroll_values.set)
         scroll_values.pack(side='right', fill='y')
+        across = ttk.Scrollbar(self.variable_frame, orient='horizontal', command=self.variables.xview)
+        self.variables.configure(xscrollcommand=across.set)
+        across.pack(side='bottom', fill='x')
         self.variables.pack(fill='both', expand=True)
+        self.variable_menu = tk.Menu(self.variables, tearoff=False)
+        for field in ('Name', 'Type', 'Value'):
+            self.variable_menu.add_command(label='Copy ' + field.lower(),
+                                           command=lambda col=field: self.copy_field(col))
+        self.tip = self.timer = None
+        self.variables.bind('<Button-3>', self.popup)
+        if self.variables.tk.call('tk', 'windowingsystem') == 'aqua':
+            self.variables.bind('<Button-2>', self.popup)
+            self.variables.bind('<Control-Button-1>', self.popup)
+        self.variables.bind('<Motion>', self.hover)
+        for event in ('<Leave>', '<ButtonPress-1>', '<Unmap>', '<MouseWheel>', '<Key>'):
+            self.variables.bind(event, self.hide_tip)
         self.panes = tk.PanedWindow(self.frame, orient='vertical', sashwidth=6,
                                     relief='flat', borderwidth=0, opaqueresize=True)
         self.panes.pack(fill='both', expand=True)
@@ -66,6 +83,50 @@ class Inspector:
         self.refresh()
         # The output scrollbar is created after the inspector.
         self.panel.after_idle(self.initial_layout)
+
+    def copy_field(self, field):
+        selected = self.variables.selection()
+        if selected:
+            self.variables.clipboard_clear()
+            self.variables.clipboard_append(self.variables.set(selected[0], field))
+
+    def popup(self, event):
+        self.hide_tip()
+        item = self.variables.identify_row(event.y)
+        if item:
+            self.variables.selection_set(item)
+            try:
+                self.variable_menu.tk_popup(event.x_root, event.y_root)
+            finally:
+                self.variable_menu.grab_release()
+        return 'break'
+
+    def hide_tip(self, event=None):
+        if self.timer:
+            self.variables.after_cancel(self.timer)
+            self.timer = None
+        if self.tip:
+            self.tip.destroy()
+            self.tip = None
+
+    def hover(self, event):
+        self.hide_tip()
+        table = self.variables
+        item = table.identify_row(event.y)
+        column = table.identify_column(event.x)
+        if item and column in ('#1', '#2', '#3'):
+            text = table.set(item, column)
+            self.timer = table.after(450, self.show_tip, text, event.x_root, event.y_root)
+
+    def show_tip(self, text, x, y):
+        self.timer = None
+        self.tip = tip = tk.Toplevel(self.variables)
+        tip.wm_overrideredirect(True)
+        ttk.Label(tip, text=text, padding=5, wraplength=420, relief='solid').pack()
+        tip.update_idletasks()
+        left = max(0, min(x + 10, tip.winfo_screenwidth() - tip.winfo_reqwidth()))
+        top = y + 18 if y + 18 + tip.winfo_reqheight() < tip.winfo_screenheight() else y - tip.winfo_reqheight()
+        tip.geometry(f'+{left}+{max(0, top)}')
 
     def initial_layout(self):
         history = self.panel.app.history
@@ -191,10 +252,15 @@ class Inspector:
             button.configure(state='normal' if enabled else 'disabled')
 
     def refresh(self, current=None, values='', rows=()):
+        self.hide_tip()
+        selected = self.variables.selection()
+        name = self.variables.set(selected[0], 'Name') if selected else None
         self.variables.delete(*self.variables.get_children())
         for row in rows:
             if row[2] != '—':
-                self.variables.insert('', 'end', values=row)
+                item = self.variables.insert('', 'end', values=row)
+                if name == row[0]:
+                    self.variables.selection_set(item)
         self.controls()
         session = self.panel.session
         signatures = list(session.function_signatures()) if session else []
