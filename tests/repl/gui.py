@@ -470,6 +470,9 @@ for lang in ('BASIC', 'C'):
         assert panel.input.get('1.0', 'end-1c') == corrected
         assert panel.session.file_fault and not panel.busy
         panel.input.delete('1.0', 'end')
+    with patch('tkinter.messagebox.askyesno', return_value=False) as warning:
+        panel.file_command(':skip')
+        assert warning.called and panel.session.file_fault
     typo = init.replace('zero', 'misspelled')
     assert 'misspelled' in enter(':retry '+typo)
     def edit_initializer():

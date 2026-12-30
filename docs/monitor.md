@@ -218,3 +218,11 @@ guest data region at a byte offset of at least 16. The complete word must
 fit below the retained boundary. The result is unsigned decimal. Running
 sessions, stack offsets, header offsets and misaligned words are rejected.
 Older CELL1 monitors retain local inspection and stepping.
+
+### GVALUE1 retained integer inspection
+
+For a completed or trapped CELL, **GVALUE offset** returns one unsigned
+decimal word from retained VM data. The offset must be aligned, at least
+16 and leave four bytes inside the retained prefix. Running, paused,
+reset and ordinary program sessions reject this request. **GWORD** remains
+pause-only. Check INFO for GVALUE1 before using GVALUE on a physical board.

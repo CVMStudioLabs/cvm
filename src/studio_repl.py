@@ -13,6 +13,7 @@ from studio_sdk import locate
 import studio_repl_c
 from studio_repl_diagnostics import ToolError, render
 from studio_repl_debug import CellDebug
+from studio_repl_integer import word
 
 
 HELP = """Session
@@ -138,10 +139,12 @@ class Session(CellDebug):
         self.temp = tempfile.TemporaryDirectory(prefix='cvm-repl-')
         self.path = Path(self.temp.name)
         self.peer = Client(self.tools, self.path/'volatile', desktop=target == 'desktop', port=port)
+        self.retained_words = not port
         self.global_words = not port
         if port:
             try:
                 info = self.peer.request('INFO')
+                self.retained_words = 'GVALUE1' in info.split()
                 self.global_words = 'GWORD1' in info.split()
                 if 'CELL1' not in info.split():
                     raise SessionError(board_summary(info, port) +
@@ -475,6 +478,24 @@ class Session(CellDebug):
                 return body
         return source
 
+    def retained_value(self, name):
+        """Inspect one known integer without evaluating a prompt submission."""
+        supported = self.global_words if self.paused else self.retained_words
+        if self.broken or not supported or name not in self.globals:
+            return None
+        offset, unsigned = self.globals[name]
+        try:
+            return word(int(self.peer.request('GWORD' if self.paused else 'GVALUE', offset)), unsigned)
+        except (MonitorError, ValueError, OSError):
+            return None
+
+    def failed_name(self):
+        if self.file_fault:
+            binding = self.bindings.get(self.file_fault[0])
+            if binding:
+                return binding[0]
+        return None
+
     def check_replacement(self, source):
         """Require an explicit destination for a committed initializer."""
         if not self.file_fault or not source:
@@ -520,6 +541,12 @@ class Session(CellDebug):
         else:
             self.file_completed.append(('Skipped', line, cell))
             result = 'Skipped failed submission. Earlier effects remain.\n'
+            name = self.failed_name()
+            if name:
+                value = self.retained_value(name)
+                result += (f'{name} = {value} (retained). ' if value is not None else
+                           f'{name} remains declared. Value unavailable. ')
+                result += f'Inspect {name} before continuing.\n'
         self.retire_file('replaced' if retry else 'skipped')
         self.file_fault = None
         return result

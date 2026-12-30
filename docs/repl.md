@@ -652,3 +652,9 @@ or a direct assignment to the same variable. For example, use
 A bare result like `42` would leave the variable unchanged. The editor
 keeps such a correction open. To intentionally do something else, skip the
 initializer and submit the new code separately.
+
+Studio asks before skipping an initializer that reserved storage. Skip
+leaves earlier effects intact and reports the retained integer when the
+monitor supports GVALUE1. On older boards, enter the variable name at the
+normal prompt to inspect it. Decide whether to assign a value before
+resuming. Skip never runs the next line automatically.

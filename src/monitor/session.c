@@ -134,7 +134,8 @@ const char *control(int n, char **v) {
   }
 #endif
   /* Only retained guest data words, never stack, code or native addresses. */
-  if (n == 2 && IS("GWORD") && paused && retained >= 20 &&
+  if (n == 2 && ((IS("GWORD") && paused) || (IS("GVALUE") && !active())) &&
+      retained >= 20 &&
       number(v[1], &value) && value >= 16 && !(value & 3) &&
       value <= retained - 4) {
     const unsigned char *p = vm.memory + value;

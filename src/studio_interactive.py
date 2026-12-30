@@ -1014,6 +1014,13 @@ class Interactive(ttk.Frame):
                 'Load source on Pico 2?', text + '\nRun trusted source only. Device outputs can change.',
                 parent=self, default='no'):
             return 'break'
+        if self.session and text.strip() == ':skip' and not self.session.paused:
+            name = self.session.failed_name()
+            if name and not messagebox.askyesno(
+                    'Skip initializer?', f'{name} will keep its current value, which may be zero. '
+                    'Later lines may use it. Skip anyway?', parent=self, default='no'):
+                self.input.delete('1.0', 'end')
+                return 'break'
         if self.session and self.session.port and not self.session.paused:
             action = text.strip()
             retry = action.split()[0] == ':retry' and self.session.file_fault
