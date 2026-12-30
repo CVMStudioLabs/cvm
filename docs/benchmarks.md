@@ -75,6 +75,66 @@ dropped bytes. The directory listing must match before and after the run.
 Timing uses millisecond resolution and measures the resident VM at work.
 Desktop process CPU times and simulator virtual time use different clocks.
 
+### Hazard3 recursion regression
+
+On the same non-wireless Pico 2, optimized Fibonacci(28) took 5,835 ms
+in the initial Hazard3 build. Adding the guest exit service fixed BASIC
+array handling but the resulting firmware took 7,672 ms in both languages.
+The exit service is never invoked during this computation. The linked
+`execute` function moved 30 bytes in flash while its size stayed constant.
+Both builds called newlib `memset` for the register clear in `ENTER`.
+The C workload runs 1,028,475 ENTER instructions including the timing
+wrapper. Even a small per-call cost accumulates.
+
+The Hazard3 build now compiles only `src/core.c` with
+`-fno-tree-loop-distribute-patterns`. GCC keeps the word stores inline.
+The exit service, bounds checks, register initialization, guest ABI and
+debugger are unchanged. The release build still has 292,796 bytes of BSS.
+ELF text grew from 124,388 to 124,484 bytes. This change also affects code
+placement. The measurements establish a remedy for this build, but do
+not isolate the original timing change to one cache or alignment effect.
+The pinned firmware CI checks that the instruction handler has no call
+to memset. The rest of the firmware can use the routine normally.
+
+The paired runs use SDK 2.2.0 and Raspberry Pi RISC-V GCC 16.1.0 with a
+Release monitor. The baseline is commit `bed3f2b`. Each guest was built
+at O2, staged in RAM and checked on every run. Compare the complete
+[before](../benchmarks/results/hazard3-before.txt) and
+[after](../benchmarks/results/hazard3-after.txt) logs offline.
+
+```sh
+python3 benchmarks/compare_pico2.py benchmarks/results/hazard3-before.txt benchmarks/results/hazard3-after.txt
+```
+
+For a repeat, capture the following command in each firmware configuration
+using different log filenames. Use the same guest toolchain for both.
+The comparator matches rows by workload, language and optimization level,
+checks the reported medians and rejects mismatched images. Positive time
+saved means the second run took less time. Hardware timing is informational.
+
+```sh
+python3 benchmarks/pico2.py --port /dev/ttyACM0 --cpu Hazard3 --level 2 > build/after.txt
+python3 benchmarks/compare_pico2.py build/before.txt build/after.txt
+```
+
+| Workload | Language | Before (ms) | After (ms) | Time saved |
+|---|---|---:|---:|---:|
+| arithmetic | C | 2,517 | 2,524 | -0.3% |
+| arithmetic | BASIC | 2,495 | 2,501 | -0.2% |
+| recursion | C | 7,672 | 5,610 | +26.9% |
+| recursion | BASIC | 7,672 | 5,610 | +26.9% |
+| calls | C | 3,092 | 2,409 | +22.1% |
+| calls | BASIC | 3,090 | 2,408 | +22.1% |
+| blockcopy | C | 1,592 | 1,455 | +8.6% |
+| blockfill | C | 942 | 942 | +0.0% |
+| nested | C | 714 | 534 | +25.2% |
+| nested | BASIC | 712 | 533 | +25.1% |
+
+The sum of all 22 medians fell from 64,140 to 58,178 ms (9.3% less
+elapsed time). That sum weights longer tests more heavily. The largest
+relative increase was 0.30% on BASIC branches. Tiny differences
+on one board do not establish a general performance difference.
+
 ## Comparing two interpreter builds
 
 Before changing the interpreter, build the baseline in Release mode. Save

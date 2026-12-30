@@ -7,6 +7,7 @@ from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'benchmarks'))
 import pico2
+from compare_pico2 import compare
 
 
 class BoardBenchmark(unittest.TestCase):
@@ -28,6 +29,23 @@ class BoardBenchmark(unittest.TestCase):
                              ('halted result=16 dropped=0', b'12\n34')]:
             with self.assertRaises(ValueError):
                 pico2.checked_time(status, data, '16')
+
+    def test_comparison(self):
+        header = ('CVM 1.0 pico2 Hazard3 MON1\n'
+                  'workload language level median_ms warmup_ms trials_ms... sha256\n')
+        first = 'calls c 2 10 100 11 9 ' + 'a' * 64 + '\n'
+        second = 'calls bas 2 7 200 7 7 ' + 'b' * 64 + '\n'
+        with tempfile.TemporaryDirectory() as tmp:
+            before, after = Path(tmp)/'before', Path(tmp)/'after'
+            before.write_text(header + first + second)
+            after.write_text(header + second + first.replace('10 100 11 9', '7.5 100 7 8'))
+            self.assertIn('calls c 2 10.0 7.5 +25.0%', compare(before, after))
+            for wrong in ('', first, first + second + first,
+                          first.replace('11 9', '11 6') + second,
+                          first.replace('a' * 64, 'f' * 64) + second):
+                after.write_text(header + wrong)
+                with self.assertRaises(ValueError):
+                    compare(before, after)
 
     def test_wrappers(self):
         with tempfile.TemporaryDirectory() as temp:

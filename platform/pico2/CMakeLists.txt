@@ -39,6 +39,10 @@ target_compile_definitions(${app} PRIVATE CVM_STEP CVM_PICO2 PICO_STACK_SIZE=409
 target_link_libraries(${app} PRIVATE pico_stdlib hardware_i2c hardware_flash)
 if(PICO_PLATFORM STREQUAL "rp2350-riscv")
   target_link_libraries(${app} PRIVATE m)
+  # Keep ENTER's small register clears as word stores. Calling newlib
+  # memset here makes recursive workloads sensitive to flash layout.
+  set_property(SOURCE ${src}/core.c APPEND PROPERTY COMPILE_OPTIONS
+    -fno-tree-loop-distribute-patterns)
 endif()
 set_target_properties(${app} PROPERTIES LINKER_LANGUAGE C)
 set(CMAKE_CXX_IMPLICIT_LINK_LIBRARIES "")

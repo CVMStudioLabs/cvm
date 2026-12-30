@@ -53,6 +53,15 @@ jobs:
           tar -xzf build/riscv.tar.gz -C build/riscv-gcc
           cmake -S platform/pico2 -B build/pico2-riscv -DPICO_PLATFORM=rp2350-riscv -DPICO_SDK_PATH="$PWD/build/sdk" -DPICO_TOOLCHAIN_PATH="$PWD/build/riscv-gcc" -DCMAKE_BUILD_TYPE=Release
           cmake --build build/pico2-riscv --parallel 4
+          # Check the pinned compiler's output without a timing threshold.
+          # Startup can still use memset. The hot instruction handler should not.
+          elf=build/pico2-riscv/cvmmon-pico2-riscv.elf
+          build/riscv-gcc/bin/riscv32-pico-elf-objdump -d --disassemble=execute "$elf" > build/execute.txt
+          grep -q '<execute>:' build/execute.txt
+          if grep -E '<memset(>|[+])' build/execute.txt; then
+            echo "Unexpected memset in the Hazard3 interpreter"
+            exit 1
+          fi
           build/riscv-gcc/bin/riscv32-pico-elf-size build/pico2-riscv/cvmmon-pico2-riscv.elf
           PYTHONPATH=src python3 -c "from studio_firmware import monitor_image; from studio_version import read_version; monitor_image('bin', read_version('.'), 'riscv')"
       - uses: actions/upload-artifact@v7.0.2

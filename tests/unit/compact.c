@@ -65,6 +65,25 @@ CASE(call_alias) {
   OK2(42);
   return 0;
 }
+/** ENTER must preserve the argument but clear both ends of a reused window. */
+CASE(call_reused_window) {
+  cell(ENTER, 2, 0, 0);
+  cell(IMM, 0, 42, 0);
+  cell(CALL1, 1, 6, 0);
+  cell(CALL1, 0, 10, 1);
+  cell(RET, 0, 0, 0);
+  cell(ENTER, 6, 1, 0);
+  cell(IMM, 1, 7, 0);
+  cell(IMM, 5, 9, 0);
+  cell(RET, 0, 0, 0);
+  cell(ENTER, 6, 1, 0);
+  cell(ADD, 0, 0, 1);
+  cell(ADD, 0, 0, 5);
+  cell(RET, 0, 0, 0);
+  OK2(42);
+  CHECK(regs[1] == 42 && regs[8] == 0xa5a5a5a5U);
+  return 0;
+}
 CASE(call_overflow) {
   cell(ENTER, 16, 0, 0);
   cell(CALL1, 0, 1, 0);
