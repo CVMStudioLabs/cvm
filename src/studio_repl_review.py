@@ -80,7 +80,11 @@ class ProgramPreview(simpledialog.Dialog):
         ttk.Label(parent, text='Click to include or exclude. Keep dependencies and build before running.').pack()
         self.selected = tk.Listbox(parent, selectmode='multiple', height=6, exportselection=False)
         self.selected.pack(fill='x')
+        self.indices = []
         for i, cell in enumerate(self.session.journal.cells, 1):
+            if i in self.session.superseded:
+                continue
+            self.indices.append(i-1)
             self.selected.insert('end', f'{i}  {cell[:60]}')
         self.selected.selection_set(0, 'end')
         self.selected.bind('<<ListboxSelect>>', self.update_source)
@@ -96,7 +100,7 @@ class ProgramPreview(simpledialog.Dialog):
     def update_source(self, event=None):
         self.source.configure(state='normal')
         self.source.delete('1.0', 'end')
-        self.source.insert('1.0', self.session.export(self.flat.get(), set(self.selected.curselection())))
+        self.source.insert('1.0', self.session.export(self.flat.get(), {self.indices[i] for i in self.selected.curselection()}))
         self.source.configure(state='disabled')
 
     def validate(self):
