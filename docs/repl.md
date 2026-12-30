@@ -130,6 +130,7 @@ ensure a duplicate definition cannot replace the old value.
 | :vars | Show variables and routines with their declarations |
 | :type x | Inspect one declaration. Enter x separately to see its value |
 | :load path | Execute trusted prompt-style source in order, one declaration or statement per input. Include spaces in paths without quotes |
+| :resume | Run remaining file submissions after finishing the paused submission with :continue |
 | :export path | Write a new standalone source program with an entry point. Existing files are protected |
 | :reset | Release the old session and start empty |
 
@@ -234,7 +235,7 @@ check a call across cells, source position, argument and final output.
 ## Physical Pico 2
 
 Keep a compatible CELL1 monitor or install the [Cortex-M33 monitor](pico2.md).
-Check INFO for CELL1. Close other programs using the serial port and
+Check INFO for CELL1 and, for paused global inspection, GWORD1 (bundled in Studio 0.1.12). Close other programs using the serial port and
 stop any running application. In Studio choose **Pico 2 (Hardware)** in
 Interactive. The first submission opens the port. Alternatively use
 `bin/cvmrepl --port /dev/ttyACM0` or `python bin/cvmrepl --port COM4`,
@@ -409,7 +410,7 @@ without a declaration may require editing dependent rows.
 
 ### Paused arithmetic
 
-Use live 32-bit integer locals and parentheses. C supports comparisons
+Use live 32-bit integer locals, parameters and available globals with parentheses. C supports comparisons
 (`n == 21`), logical and bitwise operators, shifts from 0 to 31, unsigned
 suffixes and hex literals. BASIC supports `n = 21`, `<>`, AND, OR, XOR, NOT
 and MOD. Each operation wraps to a word. Division truncates toward zero.

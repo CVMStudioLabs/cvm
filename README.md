@@ -23,11 +23,12 @@ Release and development builds lack publisher signatures and Apple notarization.
 **[Try Interactive C and BASIC](docs/repl.md#first-session)**. Choose
 **Interactive** on Welcome, select **Desktop VM**, enter `6 * 7` and press
 Enter. Try **Examples** to explore functions, debugging and the simulated
-LED. Studio 0.1.11 lets you edit pasted submissions, [recover after a
-fault](docs/repl.md#recovering-a-session) and preview a program before
-choosing which experiments to keep. Keep your experiment with **Session →
-Create project from session…**. For the physical Pico 2, use a monitor with `CELL1` support, included
-in Studio 0.1.9 and later.
+LED. Studio 0.1.12 lets you review a multi-command paste, pause in a
+[loaded file](docs/repl.md), inspect persistent integer variables and
+resume the remaining commands. Keep your experiment with **Session →
+Create project from session…**. On a physical Pico 2, Interactive needs
+`CELL1`. Reading globals while paused also needs `GWORD1`, included in
+the 0.1.12 monitor. Check capabilities with `:board`.
 
 **[Run Blink on a physical Pico 2](docs/studio.md#blink-on-a-physical-pico-2)**.
 Studio 0.1.1 and later include the monitor in every desktop package. Choose
