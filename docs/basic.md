@@ -116,7 +116,15 @@ limit once, skips an empty range and increments the counter after the
 last iteration. Even at 2147483647 the final increment wraps and exits.
 An explicit STEP keeps the general signed-step code, including zero and
 negative steps. Both CVM1 and CVM2 support promotion. CVM2 also uses its
-direct zero branch. These changes require no new monitor instructions.
+direct zero branch.
+
+For compact CVM2 at -O2, the linker resolves named routine targets
+directly in the call instruction. CALL1 passes one argument from its VM
+register. CALLD handles zero or multiple arguments. Nested arguments
+finish evaluating before the outer call stages its arguments. This
+applies to FUNCTION, SUB and guest library calls. Debug builds, -O1
+and CVM1 retain the original calling sequence. Recursion still consumes
+a frame per call. These changes require no new monitor instructions.
 
 See the [language comparison](benchmarks.md#comparing-with-python) for
 runnable examples and measurements.

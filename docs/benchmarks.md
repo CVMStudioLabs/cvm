@@ -37,6 +37,7 @@ The host compiler's own flags separately control how the interpreter is built.
 | [calls](../benchmarks/calls.c) | 20,000 recursive sums of 1 through 16 | 2720000 |
 | [branches](../benchmarks/branches.c) | 250,000 three-way range decisions | 987154 |
 | [gcd](../benchmarks/gcd.c) | 40,000 variable-length Euclidean remainder loops | 428602 |
+| [nested](../benchmarks/nested.c) | 30,000 calls combining results from two other routines | 900060000 |
 | [blockcopy](../benchmarks/blockcopy.c) | 20,000 structure assignments of 1 KiB each | 199990000 |
 | [blockfill](../benchmarks/blockfill.c) | 20,000 zero initializations of a 1 KiB local array | 200010000 |
 
@@ -175,7 +176,7 @@ python3 benchmarks/compare_python.py --workload array --trials 1
 ctest --test-dir build -R '^benchmark[.]languages[.]' --output-on-failure
 ```
 
-Nine independent CTests check every mode without performance thresholds.
+Ten independent CTests check every mode without performance thresholds.
 The compiler builds each guest image once in a temporary directory. Every
 execution must return the same 32-bit result from
 [workloads.txt](../benchmarks/workloads.txt), including warmups and Python
@@ -232,7 +233,27 @@ links the guest library. Register counts rose slightly across the branches.
 | Array | 37.18 | 18.32 | 12,500,012 | 6,750,013 | 10 → 12 |
 | Matrix | 31.12 | 13.27 | 10,427,513 | 4,795,513 | 14 → 18 |
 
-### Sample language comparison before the array optimization
+### Direct BASIC calls
+
+Run `python3 benchmarks/compare_python.py --workload nested` to measure
+zero-, one- and two-argument calls together. Each iteration computes
+`combine(twice(i), bias())`, giving 2 × i + 3. Compare `calls` for a
+fixed-depth chain and `recursion` for branching Fibonacci. The nested
+arithmetic has no side effects, so the result is independent of C
+argument evaluation order.
+
+Five alternating groups of the original and direct-call BASIC -O2 images
+on the same desktop Release VM gave the following medians. The one-argument
+case avoids both the address load and a separate PUSH. Frame depth stayed
+at 17 for calls, 28 for recursion and one for nested calls.
+
+| Workload | Before ms | After ms | Before instructions | After instructions | Peak registers |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Calls | 9.16 | 7.17 | 3,140,008 | 2,460,008 | 56 → 38 |
+| Recursion | 25.01 | 17.87 | 7,713,429 | 5,656,515 | 114 → 85 |
+| Nested | 1.84 | 1.54 | 660,007 | 540,007 | 9 → 8 |
+
+### Sample language comparison
 
 One Linux Release run on a Ryzen 9 5900X with GCC 15.3 and CPython
 3.14.8 gave these CPU times in milliseconds over five trials. The last
@@ -240,21 +261,22 @@ two columns use the default Python kernel for each workload.
 
 | Workload | C O0 | C O1 | C O2 | BASIC O0 | BASIC O1 | BASIC O2 | Python | Python -O |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| arithmetic | 29.70 | 19.02 | 6.29 | 48.23 | 41.42 | 6.68 | 29.82 | 30.36 |
-| registers | 16.00 | 13.21 | 3.82 | 25.40 | 24.40 | 3.23 | 14.77 | 14.56 |
-| array | 29.07 | 21.46 | 11.59 | 77.85 | 65.64 | 37.38 | 16.90 | 16.67 |
-| widths | 20.81 | 16.00 | 10.34 | 23.37 | 20.65 | 3.68 | 7.85 | 7.96 |
-| branches | 32.38 | 18.75 | 8.25 | 40.03 | 33.73 | 8.25 | 14.82 | 15.27 |
-| gcd | 24.93 | 21.67 | 5.82 | 27.13 | 27.23 | 5.71 | 8.29 | 8.99 |
-| calls | 22.61 | 15.65 | 7.10 | 24.00 | 20.27 | 9.23 | 8.66 | 8.78 |
-| recursion | 75.99 | 42.69 | 17.68 | 69.70 | 59.93 | 24.86 | 29.19 | 28.20 |
+| arithmetic | 30.43 | 19.20 | 6.32 | 49.08 | 42.23 | 6.63 | 31.07 | 31.48 |
+| registers | 16.35 | 13.63 | 3.88 | 25.65 | 24.31 | 3.25 | 15.53 | 14.90 |
+| array | 29.64 | 21.68 | 11.52 | 79.50 | 65.95 | 18.31 | 17.22 | 17.91 |
+| matrix | 18.91 | 15.40 | 6.58 | 53.44 | 49.38 | 13.48 | 7.05 | 7.10 |
+| widths | 20.78 | 16.45 | 9.99 | 22.34 | 19.75 | 3.68 | 7.95 | 8.06 |
+| branches | 32.57 | 19.01 | 8.38 | 40.12 | 33.75 | 8.17 | 15.35 | 15.19 |
+| gcd | 24.51 | 22.36 | 6.15 | 27.46 | 27.37 | 5.81 | 9.34 | 9.32 |
+| calls | 22.94 | 16.04 | 7.31 | 24.46 | 20.56 | 7.46 | 9.10 | 9.10 |
+| nested | 4.55 | 3.61 | 1.51 | 5.79 | 5.43 | 1.47 | 2.29 | 2.35 |
+| recursion | 73.97 | 42.29 | 18.24 | 69.02 | 56.20 | 18.54 | 29.64 | 28.66 |
 
-Before BASIC register promotion, -O1 and -O2 produced identical guest
-images in these tests. In this run BASIC -O2 was faster than -O1 in
-all eight cases. The largest gains came from the multiply-add loops.
-Checked array indexing and repeated calls remained slower than ordinary
-Python. The widths result includes volatile memory access only in C.
-Small differences between repeated runs can reflect host load.
+In this run BASIC -O2 was faster than BASIC -O1 in all ten cases.
+Ordinary Python was faster on the two array tests. The widths result
+includes volatile memory access only in C. The paired measurements above
+isolate the compiler changes in separate runs. Small differences in CPU
+time between runs can reflect host load.
 
 ## Historical C and Python measurements at guest -O2
 

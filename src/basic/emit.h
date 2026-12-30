@@ -28,12 +28,16 @@ static Record *emit(int op, int a, Word b, Word c, const char *label, int col) {
   }
   return r;
 }
-static int result(int op, Word b, Word c) {
+static int new_register(void) {
   if ((unsigned)registers >= MAX_REGS)
     fail("function too large");
   types[registers] = INTEGER;
-  emit(op, registers, b, c, NULL, 0);
   return registers++;
+}
+static int result(int op, Word b, Word c) {
+  int reg = new_register();
+  emit(op, reg, b, c, NULL, 0);
+  return reg;
 }
 static int reserve(int size) {
   if (entry->c < 8)
@@ -94,19 +98,27 @@ static void expose(int index, int parameter) {
   emit(STORE, slots[index], address, 4, NULL, 0);
 }
 static int address_of(const char *name, int col) {
-  if ((unsigned)registers >= MAX_REGS)
-    fail("function too large");
-  types[registers] = INTEGER;
-  emit(IMM, registers, 0, 0, name, col);
-  return registers++;
+  int reg = new_register();
+  emit(IMM, reg, 0, 0, name, col);
+  return reg;
 }
-/** Evaluate all arguments before emitting PUSH so nested calls remain isolated.
+/** Arguments are fully evaluated before staging any PUSH instructions.
+ * Compact release code relocates the call itself, retaining its source
+ * location. CALL1 stages one argument directly from its source register.
  */
 static int call(char *name, int col, int *args, int count) {
-  int i, address = address_of(name, col);
+  int i, reg, direct = compact && level == 2;
+  reg = direct ? new_register() : address_of(name, col);
+  if (direct && count == 1) {
+    emit(CALL1, reg, 0, args[0], name, col);
+    return reg;
+  }
   for (i = 0; i < count; ++i)
     emit(PUSH, args[i], 0, 0, NULL, 0);
-  return result(CALL, address, 0);
+  if (!direct)
+    return result(CALL, reg, 0);
+  emit(CALLD, reg, 0, 0, name, col);
+  return reg;
 }
 /** Keep BASIC signatures out of the guest image and debug map. */
 static void arity_record(const char *name, int count, int col) {
