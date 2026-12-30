@@ -352,6 +352,7 @@ panel.input.delete('1.0','end')
 choose(1, 'Desktop VM')
 enter('42')
 from studio_repl import paste_cells, SessionError
+assert paste_cells("C", "int sum =\n20+22;\nsum") == ["int sum =\n20+22;", "sum"]
 assert len(paste_cells('C', 'int f(int n)\n{\nreturn n;\n}\nf(42)')) == 2
 assert len(paste_cells('BASIC', 'FUNCTION f(n)\nRETURN n\nEND FUNCTION\nf(42)')) == 2
 for bad in ('1\n:reset', 'int f(int n) {', '1\n'*101):
@@ -367,15 +368,22 @@ with patch.object(panel, 'clipboard_get', return_value=block), patch('studio_int
     preview.return_value.result = False
     panel.paste_run()
     assert not panel.session
-    preview.return_value.result = True
+    preview.return_value.result = block.splitlines()
     panel.paste_run()
     settle()
     assert panel.output.get('1.0','end').strip().endswith('1')
     assert len(panel.session.journal.cells) == 3
-with patch.object(panel, 'clipboard_get', return_value='badname\ngpio_toggle(CVM_LED_GREEN);'), patch('studio_interactive.PastePreview'):
+with patch.object(panel, 'clipboard_get', return_value='badname\ngpio_toggle(CVM_LED_GREEN);'), patch('studio_interactive.PastePreview') as preview:
+    preview.return_value.result = ['badname', 'gpio_toggle(CVM_LED_GREEN);']
     panel.paste_run()
     settle()
     assert 'Paste stopped at 1 of 2' in panel.output.get('1.0','end')
+    assert panel.batch == ['badname', 'gpio_toggle(CVM_LED_GREEN);']
+    assert panel.snapshot()[-1]
+    preview.return_value.result = ['42']
+    panel.paste_run(True)
+    settle()
+    assert not panel.batch and panel.session.journal.cells[-1] == '42'
     assert enter('gpio_get(CVM_LED_GREEN)').endswith('1')
 panel.expand_button.invoke()
 app.new_file('.c', blank=True)

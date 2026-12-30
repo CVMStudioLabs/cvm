@@ -13,27 +13,48 @@ from studio_repl_inspector import Inspector
 from studio_repl import COMMANDS, HELP, Session, SessionError, paste_cells
 
 
-class PastePreview(simpledialog.Dialog):
-    """Review all cell boundaries before contacting a device."""
-
-    def __init__(self, panel, cells):
-        self.cells = cells
+class PastePreview(Review):
+    """Edit individual submissions, preserving validated boundaries."""
+    def __init__(self, panel, cells, retry=False):
+        self.language = panel.language.get()
+        self.retry = retry
         self.target = panel.target.get()
-        super().__init__(panel, f'Paste and Run · {panel.language.get()} · {self.target}')
+        super().__init__(panel, [(text, '') for text in cells],
+                         f'Paste and Run · {self.language} · {self.target}')
 
-    def body(self, parent):
-        from tkinter.scrolledtext import ScrolledText
-        warning = ' OK can change physical outputs.' if 'Hardware' in self.target else ''
-        ttk.Label(parent, text=f'OK runs {len(self.cells)} submissions on {self.target}.{warning}').pack()
-        view = ScrolledText(parent, width=65, height=15, wrap='word')
-        view.pack(fill='both', expand=True)
-        for n, cell in enumerate(self.cells, 1):
-            view.insert('end', f'── {n} ──\n{cell}\n')
-        view.configure(state='disabled')
-        return view
+    def buttonbox(self):
+        box = ttk.Frame(self)
+        box.pack(fill='x')
+        if self.retry:
+            ttk.Button(box, text='Skip first', command=self.skip_first).pack(side='left')
+        ttk.Button(box, text='Retry' if self.retry else 'Run', command=self.ok).pack(side='left')
+        ttk.Button(box, text='Cancel', command=self.cancel).pack(side='right')
+        self.bind('<Escape>', self.cancel)
+
+    def skip_first(self):
+        self.store()
+        if self.rows:
+            self.rows.pop(0)
+            self.refresh(0)
+        self.ok()
+
+    def validate(self):
+        if not super().validate():
+            return False
+        cells = [text for text, reason in self.rows if not reason]
+        try:
+            if cells and paste_cells(self.language, '\n'.join(cells)) != [s.strip() for s in cells]:
+                raise SessionError('Keep one complete submission per row.')
+        except SessionError as exc:
+            messagebox.showerror('Review paste', str(exc), parent=self)
+            return False
+        if cells and 'Hardware' in self.target:
+            return messagebox.askyesno('Run on hardware?',
+                f'Run {len(cells)} submissions? Device writes may repeat.', default='no', parent=self)
+        return True
 
     def apply(self):
-        self.result = True
+        self.result = [text for text, reason in self.rows if not reason]
 
 
 class Interactive(ttk.Frame):
@@ -48,6 +69,7 @@ class Interactive(ttk.Frame):
         self.expanded = None
         self.saved = None
         self.session_paths = {}
+        self.batch = []
         self.history = []
         self.index = 0
         self.scratch = ''
@@ -75,6 +97,7 @@ class Interactive(ttk.Frame):
         menu.add_command(label='Save Session…', command=self.save_session)
         menu.add_command(label='Reopen last session for this target', command=self.reopen_last)
         menu.add_command(label='Paste and Run…', command=self.paste_run)
+        menu.add_command(label='Recover paste…', command=lambda: self.paste_run(True))
         menu.add_separator()
         for label, action in [('Open as source file', 'file'), ('Create project from session…', 'project'),
                               ('Copy as runnable program', 'copy')]:
@@ -341,6 +364,9 @@ class Interactive(ttk.Frame):
             self.fit_toolbar()
 
     def can_export(self):
+        if self.batch:
+            self.write('Recover the interrupted paste before export.\n', True)
+            return False
         if self.session.faults:
             self.write('Faulted or unfinished submission. Use Session → Review and replay before export.\n', True)
             return False
@@ -491,9 +517,12 @@ class Interactive(ttk.Frame):
         draft = list(journal.draft) if journal else []
         unsent = self.input.get('1.0', 'end-1c')
         from copy import deepcopy
+        held = deepcopy(self.session.held) if journal else {}
+        if self.batch:
+            held.setdefault(str(len(cells)), []).extend([[cell, 'unsubmitted'] for cell in self.batch])
         return (self.language.get(), cells, draft, unsent,
                 sorted(self.session.faults) if journal else [],
-                deepcopy(self.session.held) if journal else {})
+                held)
 
     def save_session(self):
         if self.busy:
@@ -564,6 +593,7 @@ class Interactive(ttk.Frame):
         self.prompt.set('Ready')
         self.show_target()
         self.inspector.refresh()
+        self.batch.clear()
         self.history.clear()
         self.index = 0
         self.scratch = ''
@@ -640,7 +670,7 @@ class Interactive(ttk.Frame):
             self.highlight()
         return 'break'
 
-    def paste_run(self):
+    def paste_run(self, retry=False):
         if self.busy:
             return
         if self.input.get('1.0', 'end-1c') or (self.session and (
@@ -648,17 +678,31 @@ class Interactive(ttk.Frame):
             self.write('Finish the current input or debug session before Paste and Run.\n', True)
             return
         try:
-            cells = paste_cells(self.language.get(), self.clipboard_get())
+            if retry and not self.batch:
+                self.write('No interrupted paste.\n')
+                return
+            if self.batch and not retry:
+                self.write('Use Session → Recover paste before starting another batch.\n')
+                return
+            cells = self.batch if retry else paste_cells(self.language.get(), self.clipboard_get())
         except (tk.TclError, SessionError, UnicodeError) as error:
             self.write(f'Cannot paste: {error}\n', True)
             return
-        if not PastePreview(self, cells).result:
+        cells = PastePreview(self, cells, retry).result
+        if cells is None:
+            return
+        if not cells:
+            self.batch.clear()
+            return
+        if self.session and self.session.broken:
+            self.write('Connection uncertain. Save and review the session before retrying.\n', True)
             return
         port = None
         if self.target.get() == 'Pico 2 (Hardware)' and not self.session:
             port = self.hardware_port()
             if not port:
                 return
+        self.batch = cells
         self.start_request(cells, port)
 
     def submit(self, event=None):
@@ -771,6 +815,11 @@ class Interactive(ttk.Frame):
                         self.session.journal.draft else 'Ready')
         self.show_target(board)
         self.inspector.refresh(current, values)
+        if self.batch and (submitted or not self.session):
+            if submitted:
+                self.batch = self.batch[len(submitted)-int(bool(diagnostic)):]
+            if self.batch:
+                diagnostic += 'Session → Recover paste to edit, retry or skip the first remaining row.\n'
         if submitted:
             self.history.extend(submitted)
             self.index = len(self.history)

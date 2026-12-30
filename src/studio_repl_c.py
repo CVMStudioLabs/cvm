@@ -9,7 +9,7 @@ def pending(text):
         r'\s*(?:(?:const|static|unsigned|signed|short|long|int|char|double|float|void)\s+)+'
         r'\**\s*[A-Za-z_]\w*\s*\([^;{}]*\)\s*', clean)
     return (signature is not None or '/*' in clean or clean.count('{') > clean.count('}') or
-            clean.count('(') > clean.count(')') or clean.endswith('\\'))
+            clean.count('(') > clean.count(')') or clean.rstrip().endswith(("\\", "=")))
 
 
 def split(text, names, spec=None):

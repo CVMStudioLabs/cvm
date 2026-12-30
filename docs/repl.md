@@ -411,3 +411,13 @@ suffixes and hex literals. BASIC supports `n = 21`, `<>`, AND, OR, XOR, NOT
 and MOD. Each operation wraps to a word. Division truncates toward zero.
 Try `:hex -1` for 0xFFFFFFFF. Calls, assignments, increments, pointers
 and floating-point evaluation are unavailable in this read-only view.
+
+### Interrupted pastes
+
+Edit one submission per row before Run. C initializers may continue after
+a trailing equals sign. After an error choose **Session → Recover paste**.
+The first row is the failed submission. Edit it and Retry, skip it, or
+Cancel to keep the queue. At a breakpoint, finish debugging first. Only
+the unsubmitted tail remains after a successful pause. Previously executed
+rows are never automatically rerun. Hardware execution requires confirmation.
+Save Session keeps pending source inactive for later review.
