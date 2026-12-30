@@ -434,7 +434,7 @@ if(UNIX AND NOT CMAKE_CROSSCOMPILING)
       "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/fixed/reference.py" ${group})
   endforeach()
 
-  foreach(case protocol errors wrappers)
+  foreach(case protocol errors wrappers comparison)
     cvm_optional_test(python benchmark.pico2.${case} 60 "vm;benchmark"
       "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/pico_benchmark.py" BoardBenchmark.test_${case})
   endforeach()

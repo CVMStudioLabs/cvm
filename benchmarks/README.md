@@ -12,3 +12,8 @@ optimization levels.
 
 Use [pico2.py](../docs/benchmarks.md#physical-pico-2) with an explicit
 processor and serial port to time C and BASIC in RAM on a physical Pico 2.
+
+Compare matching Pico 2 logs with
+[compare_pico2.py](../docs/benchmarks.md#hazard3-recursion-regression).
+The recorded Hazard3 runs include warmups, individual trials, medians
+and the bytecode hashes for C and BASIC.
