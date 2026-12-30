@@ -475,6 +475,23 @@ class Session(CellDebug):
                 return body
         return source
 
+    def check_replacement(self, source):
+        """Require an explicit destination for a committed initializer."""
+        if not self.file_fault or not source:
+            return
+        binding = self.bindings.get(self.file_fault[0])
+        if not binding:
+            return
+        name, kind = binding
+        basic = self.journal.language == 'basic'
+        body = self.retry_source(self.file_fault[0], source.strip())
+        assignment = (r'(?i)(?:let\s+)?' if basic else '') + re.escape(name) + r'\s*=(?!=)'
+        if not re.match(assignment, body):
+            example = name + ' = value' + ('' if basic else ';')
+            raise SessionError(f'This replacement may leave {name} unchanged. '
+                               f'Edit the original initializer or use {example}. '
+                               'To abandon it, skip first and submit other code separately.')
+
     def recover_file(self, retry, replacement):
         """Resolve one attempt. Never implicitly execute the next row."""
         if not self.file_fault or self.paused or self.broken:
@@ -484,6 +501,7 @@ class Session(CellDebug):
             before = len(self.journal.cells)
             cell = replacement or cell
             try:
+                self.check_replacement(replacement)
                 result = self.submit(self.retry_source(number, cell), self.loaded_path, line)
             except Exception as exc:
                 if not self.broken and isinstance(exc, SessionError):
