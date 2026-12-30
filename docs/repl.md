@@ -482,3 +482,10 @@ unsigned, even in decimal. Thus `4294967295` displays as 4294967295 and
 BASIC interprets the same decimal words as signed. Run
 `ctest --test-dir build -R 'repl.integer-'` to compare paused evaluation
 with compiled VM output for both languages.
+
+### Cancel input or cancel debug
+
+While entering a block, **Cancel input** (`:cancel`) discards the submitted
+draft lines. A pending debug request stays armed. **Cancel debug**
+(`:debug cancel`) disarms the request and leaves the block intact. Use
+both to abandon both operations. Look under More in a compact pane.

@@ -20,7 +20,7 @@ HELP = """Session
 :history [TEXT]    Find accepted submissions, for example :history twice
 :vars              List declarations
 :type NAME         Inspect a declaration, for example :type value
-:cancel            Discard an unfinished block
+:cancel            Discard unfinished input without disarming Debug next
 :reset             Start over and clear the session
 :quit              Exit the CLI or reset the Studio prompt
 
@@ -484,7 +484,7 @@ class Session(CellDebug):
             self.journal.draft.clear()
             return ''
         if line.lstrip().startswith(':'):
-            if self.journal.draft and line.strip() not in (':help', ':reset', ':history', ':vars'):
+            if self.journal.draft and line.strip() not in (':help', ':reset', ':history', ':vars', ':debug cancel'):
                 raise SessionError('Finish the pending block or use :cancel first.')
             return self.command(line)
         if self.paused:
