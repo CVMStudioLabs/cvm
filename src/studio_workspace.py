@@ -112,10 +112,10 @@ def remember(app):
     try:
         state = dict(app.window.snapshot(), panes=app.panes.choices, paths=list(map(str, app.paths)),
                      recent_files=list(map(str, app.file_paths)))
-        for key in ('prompt_expanded', 'prompt_source', 'prompt_locals', 'prompt_variables'):
+        for key in ('prompt_expanded', 'prompt_source', 'prompt_locals', 'prompt_variables', 'prompt_functions'):
             if isinstance(app.history.get(key), bool):
                 state[key] = app.history[key]
-        for layout in ('sl', 'sv', 'lv', 'slv'):
+        for layout in ('sl', 'sv', 'lv', 'slv', 'sf', 'lf', 'vf', 'slf', 'svf', 'lvf', 'slvf'):
             key = 'prompt_split_' + layout
             if isinstance(app.history.get(key), list):
                 state[key] = app.history[key]

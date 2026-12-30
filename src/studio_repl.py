@@ -514,6 +514,17 @@ class Session(CellDebug):
             value = self.retained_value(name) if scalar else None
             yield name, kind, str(value) if value is not None else ('unavailable' if scalar else '—')
 
+    def function_signatures(self):
+        """List accepted functions and BASIC subroutines without evaluating them."""
+        if self.journal.language == 'basic':
+            for source in self.journal.cells:
+                if re.match(r'(?i)^(function|sub)\s+', source):
+                    yield source.splitlines()[0].strip()
+        else:
+            for name, declaration in self.names.items():
+                if not name.startswith('#') and not declaration.startswith('extern '):
+                    yield ' '.join(declaration.split())
+
     def failed_name(self):
         if self.file_fault:
             binding = self.bindings.get(self.file_fault[0])

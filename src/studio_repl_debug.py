@@ -55,11 +55,11 @@ class CellDebug:
         text = self.journal.cells[cell-1].splitlines()[row-1]
         return f'Paused at {cell}:{row} (depth {depth})  {text.strip()}\n'
 
-    def live_values(self):
+    def live_values(self, include_globals=True):
         """Read guest words only at a stop. Nearer bindings shadow globals."""
         pc, _ = self.position()
         groups = {'Globals': {}, 'Parameters': {}, 'Locals': {}}
-        if self.global_words:
+        if include_globals and self.global_words:
             for name, (offset, unsigned) in self.globals.items():
                 raw = int(self.peer.request('GWORD', offset))
                 groups['Globals'][name] = word(raw, unsigned)
@@ -69,6 +69,16 @@ class CellDebug:
                 group = 'Parameters' if scope == 'p' else 'Locals'
                 groups[group][name] = word(raw, unsigned)
         return groups
+
+    def frame_summary(self):
+        """Report just the active call. The prompt command also includes globals."""
+        groups = self.live_values(include_globals=False)
+        lines = []
+        for label in ('Parameters', 'Locals'):
+            if groups[label]:
+                lines.append(label)
+                lines.extend(f'{name} = {value}' for name, value in groups[label].items())
+        return '\n'.join(lines) or 'No live integer locals'
 
     def locals_dict(self):
         return {name: value for group in self.live_values().values()
