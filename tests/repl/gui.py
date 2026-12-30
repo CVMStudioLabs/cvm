@@ -178,6 +178,11 @@ start, end = panel.output.tag_ranges('error')[-2:]
 marked = panel.output.get(start, end)
 assert marked.startswith('Error: ') and "Unknown identifier 'print'" in marked
 assert '^^^^^' in marked and panel.output.get('1.0', start).endswith('0\n')
+assert 'Rejected ' in enter(':pending')
+assert panel.snapshot()[-1][str(len(panel.session.journal.cells))][0][1] == 'rejected'
+assert not panel.can_export()
+enter(':discard')
+end = panel.output.tag_ranges('error')[-1]
 enter('printf("Hello");')
 assert "Hello\n>>> 42" in enter("42")
 assert enter('puts("Error: ordinary output");').endswith('Error: ordinary output')

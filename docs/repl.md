@@ -482,7 +482,7 @@ loading stops at a breakpoint. Use `:continue` to finish that submission.
 Use `:resume` to run the remaining file submissions in order. Studio asks
 before resuming on USB. File contents are held in memory with original
 line numbers. Save Session keeps the unexecuted tail inactive. After a compilation
-error use Review and replay to inspect rejected and unsubmitted rows.
+error, use `:pending` to inspect rejected and unsubmitted rows.
 Reset discards pending work.
 
 ### Integer literal types
@@ -543,7 +543,11 @@ before proceeding. A retry can repeat writes made before the fault.
 - Check the result before entering `:resume` for the remaining lines.
 
 History keeps retired attempts. Neither action rolls back VM or device state.
-Compilation errors still use Review and replay.
+Compilation errors in a loaded submission also stop the file. A rejected
+line has no VM number. Use `:retry 6*7` to correct it, or `:skip`, then
+`:resume`. Earlier lines are never automatically replayed. Save Session
+retains rejected and unsubmitted lines for later review. A missing file,
+an incomplete block or a broken connection must be resolved separately.
 
 ### Keep the session and abandon a file
 
