@@ -701,6 +701,10 @@ separately and check dependencies. OK leads to confirmation.
 USB replay names the selected port, language and submission count. Choose
 No to leave the current session intact. Replaying can repeat device writes.
 
+If **Repeat failed row…** fails again, **Edit and retry…** still opens
+your last explicit edit with its diagnostic. The failed execution and
+the originally loaded source remain separately visible in `:pending`.
+
 ### Saving a correction in progress
 
 On small displays, resize **Review and replay** or use its vertical scroll
