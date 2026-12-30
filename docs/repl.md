@@ -348,3 +348,14 @@ layout. Studio remembers the expanded preference for editor sessions.
 Use **Source** and **Locals** independently to reclaim horizontal space.
 Opening Interactive from Welcome is always full size and keeps the
 session available when you return to Welcome.
+
+### Checking a physical board
+
+Select Pico 2 (Hardware). **USB setup** opens the connection test and
+monitor installer. **Connect** starts a RAM session and **:board** repeats
+the board, processor, port, monitor version and capabilities. An older
+version with CELL1 can work. A successful serial test by itself does not
+guarantee CELL1. DBG1 indicates debugger support. If CELL1 is missing,
+back up your board, choose **USB setup → Save monitor UF2…**, then follow
+the BOOTSEL instructions in the dialog. Replacing firmware is separate
+from running a submission. Disconnect before testing the port again.

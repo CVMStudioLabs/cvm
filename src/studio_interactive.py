@@ -92,6 +92,7 @@ class Interactive(ttk.Frame):
         self.expand_button = ttk.Button(info, text='Expand', command=self.expand, width=-1)
         self.expand_button.pack(side='right')
         self.connection = ttk.Button(info, command=self.connect, width=-1)
+        self.setup = ttk.Button(bar, text='USB setup', command=self.usb_setup, width=-1)
         self.led = ttk.Label(info)
         self.led.pack(side='left', padx=4)
         self.device = ttk.Label(info)
@@ -240,6 +241,13 @@ class Interactive(ttk.Frame):
             app.center.sashpos(0, position)
         self.expand_button.configure(text='Expand')
 
+    def usb_setup(self):
+        if self.busy or self.session:
+            self.write('Disconnect Interactive before testing the USB port.\n')
+            return
+        import studio_monitor
+        studio_monitor.connect(self.app)
+
     def connect(self):
         if self.busy:
             return
@@ -255,15 +263,19 @@ class Interactive(ttk.Frame):
         usb = self.target.get() == 'Pico 2 (Hardware)'
         if usb:
             self.connection.pack(side='right')
+            self.setup.pack(side='left')
             if self.session:
                 state = 'Disconnected' if self.session.peer.closed else 'Connected'
                 label = f'{state} · {self.session.port}'
                 self.connection.configure(text='Disconnect')
+                if self.session.peer.closed:
+                    label += ' · release to retry'
             else:
                 label = 'Disconnected'
                 self.connection.configure(text='Connect')
         else:
             self.connection.pack_forget()
+            self.setup.pack_forget()
             label = (board or 'GP25 LOW time=0 ms') if 'Simulator' in self.target.get() else 'Local VM'
         self.device.configure(text=label)
         self.led.configure(text='●' if 'GP25 HIGH' in label else '○' if 'GP25 LOW' in label else '',

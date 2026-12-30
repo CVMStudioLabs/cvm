@@ -76,6 +76,14 @@ assert '"language": "BASIC"' in switch_file.read_text()
 assert not panel.input.get('1.0', 'end-1c')
 choose(0, 'BASIC')
 choose(1, 'Pico 2 (Hardware)')
+from studio_monitor_client import board_summary
+info = board_summary('CVM 0.1.8 pico2 Cortex-M33 DBG1 CELL1', 'COM3')
+assert all(key in info for key in ('Cortex-M33', 'Compatible', '0.1.8', 'RAM only', 'COM3'))
+assert 'Update monitor UF2' in board_summary('CVM 0.1.9 pico2 DBG1', 'COM3')
+assert 'unknown' in board_summary('', 'COM3')
+with patch('studio_monitor.connect') as setup:
+    panel.setup.invoke()
+    setup.assert_called_once_with(app)
 with patch('studio_monitor.execution_port') as usb:
     assert ':board' in enter(':help') and not usb.called
 assert panel.session is None
