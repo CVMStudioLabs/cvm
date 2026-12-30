@@ -119,6 +119,14 @@ if case.startswith('debug-'):
         assert '42\n13\n111\n1  6*7\n2  9+4\n3  111' in result.stdout, result
         assert result.stdout.count('\n111\n') == 1
 
+        path.write_text('1 / 0\n12345\n')
+        for start in (f':load {path}\n', f':debug\n:load {path}\n:continue\n'):
+            result = script(lang, start + ':resume\n:pending\n:retry 6*7\n:resume\n')
+            assert 'File stopped' in result.stderr and 'Pending ' in result.stdout, result
+            assert result.stdout.endswith('42\n12345\n') and result.stdout.count('\n12345\n') == 1, result
+            result = script(lang, start + ':retry\n:skip\n:resume\n')
+            assert 'Skipped failed' in result.stdout and result.stdout.endswith('12345\n'), result
+
 if case.startswith('diagnostic-'):
     _, language, kind = case.split('-')
     c = language == 'c'

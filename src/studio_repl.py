@@ -26,6 +26,9 @@ HELP = """Session
 
 Files
 :load FILE         Execute trusted source on this target
+:pending           Review a failed file submission and remaining source
+:retry [SOURCE]    Retry only the failed file submission, optionally corrected
+:skip              Skip the failed file submission without running anything
 :resume            Run remaining file submissions after finishing a paused call
 :export FILE       Write a new runnable program, for example :export demo.c
 Studio Session → Save Session retains source and drafts for confirmed replay.
@@ -150,6 +153,8 @@ class Session(CellDebug):
         self.names = {}
         self.units = []
         self.loaded = []
+        self.file_stop = None
+        self.file_fault = None
         self.faults = set()
         self.superseded = set()
         self.held = {}
@@ -306,9 +311,14 @@ class Session(CellDebug):
             if 'dropped=0 ' not in status:
                 reason = 'Console output was dropped'
             reason = reason or 'Execution stopped unexpectedly'
+            if self.file_stop:
+                self.file_fault = self.file_stop
+                self.file_stop = None
+                reason += '. File stopped. Review with :pending, then :retry or :skip.'
             error = SessionError(reason[0].upper() + reason[1:])
             error.output = result
             raise error
+        self.file_stop = None
         self.faults.discard(len(self.journal.cells))
         return result
 
@@ -389,7 +399,40 @@ class Session(CellDebug):
                 break
             yield index, item
 
+    def pending_source(self):
+        rows = []
+        if self.file_fault:
+            _, cell, line = self.file_fault
+            rows.append(f'Failed {self.loaded_path}:{line}  {cell}')
+        rows.extend(f'Pending {self.loaded_path}:{line}  {cell}' for cell, line in self.loaded)
+        return '\n'.join(rows or ['No pending file submissions.']) + '\n'
+
+    def recover_file(self, retry, replacement):
+        """Resolve one attempt. Never implicitly execute the next row."""
+        if not self.file_fault or self.paused or self.broken:
+            raise SessionError('No recoverable file fault.')
+        number, cell, line = self.file_fault
+        if retry:
+            before = len(self.journal.cells)
+            cell = replacement or cell
+            try:
+                result = self.submit(cell, self.loaded_path, line)
+            except Exception:
+                if len(self.journal.cells) > before and not self.broken:
+                    self.retire(number)
+                    self.file_fault = (before + 1, cell, line)
+                raise
+            if self.paused:
+                self.file_stop = (before + 1, cell, line)
+        else:
+            result = 'Skipped failed submission. Earlier effects remain.\n'
+        self.retire(number)
+        self.file_fault = None
+        return result
+
     def load_file(self, path):
+        if self.file_fault:
+            raise SessionError('Resolve the file fault with :retry or :skip first.')
         if self.paused or self.loaded:
             raise SessionError('Finish the current call or file with :continue and :resume first.')
         if path.stat().st_size > 131072:
@@ -416,7 +459,15 @@ class Session(CellDebug):
             before = len(self.journal.cells)
             try:
                 result.append(self.submit(cell, self.loaded_path, first))
+                if self.paused:
+                    self.file_stop = (before + 1, cell, first)
             except Exception as exc:
+                if len(self.journal.cells) > before and not self.broken:
+                    self.file_fault = (before + 1, cell, first)
+                    self.loaded = self.loaded[count:]
+                    error = SessionError(f'{self.loaded_path}:{first}: {exc}. File stopped. Use :pending, :retry or :skip.')
+                    error.output = ''.join(result) + getattr(exc, 'output', '')
+                    raise error from exc
                 if len(self.journal.cells) == before and not self.broken:
                     self.hold(cell, 'rejected')
                 for source, _ in self.loaded[count:]:
@@ -482,7 +533,13 @@ class Session(CellDebug):
             return 'Saved ' + arg + '\n'
         if verb == ':load' and arg:
             return self.load_file(Path(arg).expanduser())
+        if verb == ':pending' and not arg:
+            return self.pending_source()
+        if verb == ':retry' or (verb == ':skip' and not arg):
+            return self.recover_file(verb == ':retry', arg)
         if verb == ':resume' and not arg:
+            if self.file_fault:
+                raise SessionError('File stopped. Review with :pending, then :retry or :skip.')
             if not self.loaded:
                 raise SessionError('No pending file submissions.')
             return self.run_loaded()
