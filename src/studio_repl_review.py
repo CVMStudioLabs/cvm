@@ -9,7 +9,36 @@ class Review(simpledialog.Dialog):
         self.index = None
         super().__init__(parent, title)
 
-    def body(self, parent):
+    def body(self, outer):
+        """Scroll the review independently of the dialog action buttons."""
+        self.minsize(360, 260)
+        self.viewport = canvas = tk.Canvas(outer, highlightthickness=0)
+        bar = ttk.Scrollbar(outer, command=canvas.yview)
+        bar.pack(side='right', fill='y')
+        canvas.configure(yscrollcommand=bar.set)
+        canvas.pack(fill='both', expand=True)
+        parent = ttk.Frame(canvas)
+        self.populate(parent)
+        parent.update_idletasks()
+        window = canvas.create_window(0, 0, window=parent, anchor='nw')
+        canvas.configure(width=parent.winfo_reqwidth(),
+                         height=min(parent.winfo_reqheight(), self.winfo_screenheight() - 155))
+
+        def fit(event):
+            height = max(event.height, parent.winfo_reqheight())
+            canvas.itemconfigure(window, width=event.width, height=height)
+            canvas.configure(scrollregion=(0, 0, event.width, height))
+
+        canvas.bind('<Configure>', fit)
+        return self.editor
+
+    def buttonbox(self):
+        super().buttonbox()
+        # simpledialog packs the body first. Give actions priority when shrinking.
+        body, actions = self.pack_slaves()
+        actions.pack_configure(side='bottom', before=body)
+
+    def populate(self, parent):
         ttk.Label(parent, text='Only Run rows will execute. Edit a row below, then include it to retry.').pack()
         self.summary = tk.StringVar()
         ttk.Label(parent, textvariable=self.summary).pack(anchor='w')
@@ -33,7 +62,6 @@ class Review(simpledialog.Dialog):
         ttk.Button(parent, text='Skip / Include', command=self.toggle).pack(side='left')
         ttk.Button(parent, text='Remove', command=self.remove).pack(side='left')
         self.refresh(next((i for i, (_, reason) in enumerate(self.rows) if reason), 0))
-        return self.editor
 
     def restore_original(self):
         reason = self.rows[self.index][1]

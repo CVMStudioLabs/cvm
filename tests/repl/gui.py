@@ -556,6 +556,13 @@ for lang in ('BASIC', 'C'):
     def check_draft():
         dialog = root.grab_current()
         assert dialog.editor.get('1.0', 'end-1c') == typo
+        dialog.geometry('540x380')
+        dialog.update_idletasks()
+        actions = dialog.pack_slaves()[0]
+        assert all(w.winfo_viewable() for w in actions.winfo_children())
+        assert dialog.viewport.yview()[1] < 1
+        dialog.viewport.yview_moveto(1)
+        assert dialog.viewport.yview()[1] == 1
         dialog.restore.invoke()
         assert dialog.editor.get('1.0', 'end-1c') == init
         dialog.cancel()
