@@ -59,6 +59,8 @@ class RetryEditor(simpledialog.Dialog):
         _, source, line = self.session.file_fault
         source, error = self.session.file_edit or (source, self.session.file_error)
         ttk.Label(parent, text=f'{self.session.loaded_path} · line {line}', wraplength=510).pack(anchor='w')
+        if self.session.file_edit:
+            ttk.Label(parent, text='Latest failed edit · Restore original returns to the loaded file text.').pack(anchor='w')
         self.diagnostic = ScrolledText(parent, height=4, width=60, wrap='word')
         self.diagnostic.insert('1.0', error)
         self.diagnostic.configure(state='disabled')
@@ -110,7 +112,9 @@ class FileReview(simpledialog.Dialog):
         if self.action:
             warning = ('Retry only the failed submission' if self.action.startswith(':retry')
                        else 'Run pending submissions')
-            ttk.Label(parent, text=f'{warning} on {session.port}. Device outputs may change.',
+            detail = (f'{warning} on {session.port}. Device outputs may change.' if session.port else
+                      'Repeat the failed row below. Choose Cancel to edit instead.')
+            ttk.Label(parent, text=detail,
                       wraplength=500).pack(anchor='w')
         view = tk.Text(parent, width=62, height=14, wrap='word')
         scroll = ttk.Scrollbar(parent, command=view.yview)
@@ -122,9 +126,10 @@ class FileReview(simpledialog.Dialog):
             if focus is None and state in ('Paused', 'Failed', 'Rejected', 'Pending'):
                 focus = view.index('end-1c')
             view.insert('end', f'{state} · line {line}\n{source}\n\n')
-        if self.action == ':retry':
-            focus = view.index('end-1c')
-            view.insert('end', 'Retry unchanged source\n' + session.file_fault[1])
+        if session.file_fault and self.action in ('', ':retry'):
+            if self.action:
+                focus = view.index('end-1c')
+            view.insert('end', session.retry_preview())
         elif self.action.startswith(':retry '):
             focus = view.index('end-1c')
             view.insert('end', 'Replacement to run\n' + self.action.partition(' ')[2].strip())
@@ -140,6 +145,8 @@ class FileReview(simpledialog.Dialog):
         cancel.pack(side='right')
         if self.action:
             label = 'Retry on hardware' if self.action.startswith(':retry') else 'Resume on hardware'
+            if not self.session.port:
+                label = 'Repeat failed row'
             ttk.Button(box, text=label, command=self.ok).pack(side='left')
         self.bind('<Escape>', self.cancel)
 
@@ -304,7 +311,7 @@ class Interactive(ttk.Frame):
         ttk.Button(self.file_actions, text='Review file…', command=self.review_file).pack(side='left')
         self.queue_buttons = {'edit': ttk.Button(self.file_actions, text='Edit and retry…',
                                                  command=self.edit_retry, width=-1)}
-        for label, command in [('Retry', ':retry'), ('Skip', ':skip'), ('Resume file', ':resume')]:
+        for label, command in [('Repeat failed row…', ':retry'), ('Skip', ':skip'), ('Resume file', ':resume')]:
             button = ttk.Button(self.file_actions, text=label, width=-1,
                                 command=lambda c=command: self.file_command(c))
             self.queue_buttons[command] = button
@@ -434,13 +441,13 @@ class Interactive(ttk.Frame):
             self.fit_prompt()
         self.input.focus_set()
 
-    def fit_prompt(self):
+    def fit_prompt(self, minimum=265):
         """Give split mode room for both the editor and the prompt."""
         app = self.app
         app.root.update_idletasks()
         if app.visible(app.lower):
             height = app.center.winfo_height()
-            app.center.sashpos(0, max(90, min(app.center.sashpos(0), height - 265)))
+            app.center.sashpos(0, max(90, min(app.center.sashpos(0), height - minimum)))
         self.after_idle(self.output.see, 'end')
 
     def expand(self):
@@ -1090,11 +1097,12 @@ class Interactive(ttk.Frame):
                     'Later lines may use it. Skip anyway?', parent=self, default='no'):
                 self.input.delete('1.0', 'end')
                 return 'break'
-        if self.session and self.session.port and not self.session.paused:
+        if self.session and not self.session.paused:
             action = text.strip()
             retry = action.split()[0] == ':retry' and self.session.file_fault
             resume = action == ':resume' and self.session.loaded and not self.session.file_fault
-            if (retry or resume) and not FileReview(self, action).result:
+            preview = (retry and action == ':retry') or (self.session.port and (retry or resume))
+            if preview and not FileReview(self, action).result:
                 if action in (':resume', ':retry'):
                     self.input.delete('1.0', 'end')
                     self.input.edit_reset()

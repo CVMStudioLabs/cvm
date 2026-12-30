@@ -1926,7 +1926,7 @@ on that USB port. See [the RAM session walkthrough](repl.md).
 Choose **Session → Debug source file…** to load trusted prompt submissions.
 Use **Continue** to finish the current call, then **Review file…** to check
 the pending lines. **Resume file** runs the rest. After a compiler error or runtime fault,
-check any device effects. **Retry** repeats the original submission.
+check any device effects. **Repeat failed row…** previews the failed submission before repeating it.
 [Edit and retry…](repl.md#edit-a-failed-file-submission) lets you correct
 one submission without repeating successful rows. **Skip** leaves it out.
 If a correction fails, reopen **Edit and retry…** to revise the last edit

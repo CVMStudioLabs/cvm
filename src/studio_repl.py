@@ -30,7 +30,7 @@ Files
 :debugfile FILE    Load and pause on the first executable submission
 :discard           Drop pending file work and keep the session
 :pending           Review a failed file submission and remaining source
-:retry [SOURCE]    Retry only the failed file submission, optionally corrected
+:retry [SOURCE]    Repeat the failed row shown by :pending or supply replacement source
 :skip              Skip the failed file submission without running anything
 :resume            Run remaining file submissions after finishing a paused call
 :export FILE       Write a new runnable program, for example :export demo.c
@@ -466,8 +466,23 @@ class Session(CellDebug):
         for cell, line in self.loaded:
             yield 'Pending', line, cell
 
+    def retry_preview(self):
+        """Distinguish a failed row from both the loaded text and later draft."""
+        if not self.file_fault:
+            return ''
+        source = self.file_fault[1]
+        parts = []
+        if self.file_original != source:
+            parts.extend(['Originally loaded', self.file_original])
+        if self.file_edit and self.file_edit[0] != source:
+            parts.append('Edit and retry opens the latest rejected edit.')
+        parts.extend(['Bare :retry repeats this failed row', source])
+        return '\n'.join(parts)
+
     def pending_source(self):
         rows = [f'{state} {self.loaded_path}:{line}  {cell}' for state, line, cell in self.file_rows()]
+        if self.file_fault:
+            rows.append(self.retry_preview())
         return '\n'.join(rows or ['No pending file submissions.']) + '\n'
 
     def retry_source(self, number, source):

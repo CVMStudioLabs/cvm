@@ -589,7 +589,7 @@ completed, paused, failed, skipped or pending submissions. The command
 loaded in memory, even if you edit the file on disk.
 
 Use **Continue** to finish a paused call. **Resume file** runs remaining
-submissions until another stop. **Retry** repeats only the failed submission.
+submissions until another stop. **Repeat failed row…** previews the failed submission.
 To change it, enter a command such as `:retry 6*7`. **Skip** retires the
 failure without running the following line. Check earlier effects first.
 
@@ -621,8 +621,10 @@ language, target, file, line and error above the editor. Edit one complete
 submission, including any lines of a function or block. Enter adds a line.
 Cancel leaves the original error and pending rows intact. Retry runs only
 the edited submission after any USB confirmation. Review the result before
-choosing Resume file. The separate **Retry** button repeats the original
-attempt unchanged.
+choosing Resume file. **Repeat failed row…** previews what bare `:retry` will execute. Confirm to
+repeat that row or cancel to keep the current edit. The failed row can
+differ from the loaded text after a replacement itself traps. Use
+`:pending` to preview in the CLI, where `:retry` runs immediately.
 
 ### Cancelling a USB review
 
