@@ -705,6 +705,11 @@ If **Repeat failed row…** fails again, **Edit and retry…** still opens
 your last explicit edit with its diagnostic. The failed execution and
 the originally loaded source remain separately visible in `:pending`.
 
+If a restored session has inactive rows, choose **Review and replay…**
+above the input. Check which rows say **Run** before confirming. Replay
+starts at the beginning and can repeat device writes. The command
+`:resume` only continues a live file queue.
+
 ### Saving a correction in progress
 
 On small displays, resize **Review and replay** or use its vertical scroll

@@ -307,6 +307,7 @@ class Interactive(ttk.Frame):
         menu.add_command(label='Discard remaining submissions', command=self.discard_file)
         menu.add_command(label='Edit and retry…', command=self.edit_retry)
         menu.add_command(label='Review pending file…', command=self.review_file)
+        self.review_saved = ttk.Button(self, text='Review and replay…', command=self.review)
         self.file_actions = ttk.Frame(self)
         ttk.Button(self.file_actions, text='Review file…', command=self.review_file).pack(side='left')
         self.queue_buttons = {'edit': ttk.Button(self.file_actions, text='Edit and retry…',
@@ -812,6 +813,7 @@ class Interactive(ttk.Frame):
         self.offline_debug = False
         self.saved = None
         self.file_actions.pack_forget()
+        self.review_saved.pack_forget()
         self.prompt.set('Ready')
         self.show_target()
         self.inspector.refresh()
@@ -1278,6 +1280,15 @@ class Interactive(ttk.Frame):
             self.file_actions.pack(side='bottom', fill='x', before=self.input)
         else:
             self.file_actions.pack_forget()
+        self.review_saved.pack_forget()
+        if self.session and self.session.held and not (
+                self.session.loaded or self.session.file_fault or self.session.file_stop or
+                self.session.paused or self.session.broken or self.batch):
+            self.review_saved.pack(side='bottom', anchor='w', before=self.input)
+            if replay:
+                count = sum(map(len, self.session.held.values()))
+                answer += (f'Inactive saved rows · {count}. Use Review and replay… to select rows. '
+                           'Replay starts from the beginning. :resume only continues a live file.\n')
         if self.session and self.session.loaded and not self.session.paused:
             self.prompt.set(f'{len(self.session.loaded)} remaining · :resume to run the rest of the file')
         if self.session and self.session.file_fault:

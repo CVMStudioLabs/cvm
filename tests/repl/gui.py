@@ -327,6 +327,12 @@ for language in ("BASIC", "C"):
     reopen(saved, True)
     assert panel.session.faults == {2} and panel.session.held == {"2": [["100+23", "unsubmitted"]]}
     assert not panel.can_export()
+    assert panel.review_saved.winfo_manager()
+    assert 'only continues a live file' in enter(':resume')
+    with patch('studio_interactive.Review') as inactive:
+        inactive.return_value.result = None
+        panel.review_saved.invoke()
+        assert inactive.call_args.args[1][-1] == ('100+23', 'unsubmitted')
     with patch("tkinter.filedialog.asksaveasfilename", return_value=str(saved)):
         assert panel.save_session()
     with patch("studio_interactive.Review") as review:
