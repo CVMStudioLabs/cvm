@@ -575,3 +575,20 @@ while inspecting a value, including with `:hex`. BASIC compares with
 `foo = 21`. For an unavailable hardware global, continue and inspect it
 at the normal prompt. At that prompt C expressions still omit the semicolon
 when you want to display a result.
+
+### Review pending file work
+
+Choose **Review file…** beside the prompt or **Session → Review pending
+file…**. The view lists the original file path, source line numbers and
+completed, paused, failed, skipped or pending submissions. The command
+`:pending` displays the same information. Studio uses the source already
+loaded in memory, even if you edit the file on disk.
+
+Use **Continue** to finish a paused call. **Resume file** runs remaining
+submissions until another stop. **Retry** repeats only the failed submission.
+To change it, enter a command such as `:retry 6*7`. **Skip** retires the
+failure without running the following line. Check earlier effects first.
+
+On USB, review the port, source and any replacement before choosing
+**Retry on hardware** or **Resume on hardware**. Cancel leaves the queue
+intact. If an output is in an unexpected state, inspect it before resuming.

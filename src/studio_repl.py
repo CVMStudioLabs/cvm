@@ -155,6 +155,7 @@ class Session(CellDebug):
         self.names = {}
         self.units = []
         self.loaded = []
+        self.file_completed = []
         self.file_stop = None
         self.file_fault = None
         self.faults = set()
@@ -320,6 +321,9 @@ class Session(CellDebug):
             error = SessionError(reason[0].upper() + reason[1:])
             error.output = result
             raise error
+        if self.file_stop:
+            _, cell, line = self.file_stop
+            self.file_completed.append(('Completed', line, cell))
         self.file_stop = None
         self.faults.discard(len(self.journal.cells))
         return result
@@ -401,12 +405,19 @@ class Session(CellDebug):
                 break
             yield index, item
 
+    def file_rows(self):
+        """One ordered view for the transcript and the USB approval window."""
+        if self.file_stop or self.file_fault or self.loaded:
+            yield from self.file_completed
+        for state, row in [('Paused', self.file_stop), ('Failed', self.file_fault)]:
+            if row:
+                _, cell, line = row
+                yield state, line, cell
+        for cell, line in self.loaded:
+            yield 'Pending', line, cell
+
     def pending_source(self):
-        rows = []
-        if self.file_fault:
-            _, cell, line = self.file_fault
-            rows.append(f'Failed {self.loaded_path}:{line}  {cell}')
-        rows.extend(f'Pending {self.loaded_path}:{line}  {cell}' for cell, line in self.loaded)
+        rows = [f'{state} {self.loaded_path}:{line}  {cell}' for state, line, cell in self.file_rows()]
         return '\n'.join(rows or ['No pending file submissions.']) + '\n'
 
     def recover_file(self, retry, replacement):
@@ -426,7 +437,10 @@ class Session(CellDebug):
                 raise
             if self.paused:
                 self.file_stop = (before + 1, cell, line)
+            else:
+                self.file_completed.append(('Completed', line, cell))
         else:
+            self.file_completed.append(('Skipped', line, cell))
             result = 'Skipped failed submission. Earlier effects remain.\n'
         self.retire(number)
         self.file_fault = None
@@ -450,6 +464,7 @@ class Session(CellDebug):
                 items.append((cell, n-cell.count('\n')))
         if journal.draft:
             raise SessionError(f'{path}:{n}: Incomplete source')
+        self.file_completed.clear()
         self.loaded, self.loaded_path = items, path
         if not debug:
             return self.run_loaded()
@@ -471,6 +486,8 @@ class Session(CellDebug):
                 result.append(self.submit(cell, self.loaded_path, first))
                 if self.paused:
                     self.file_stop = (before + 1, cell, first)
+                else:
+                    self.file_completed.append(('Completed', first, cell))
             except Exception as exc:
                 if len(self.journal.cells) > before and not self.broken:
                     self.file_fault = (before + 1, cell, first)

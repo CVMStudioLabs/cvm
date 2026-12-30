@@ -456,6 +456,15 @@ for lang in ('BASIC', 'C'):
         settle()
     assert panel.session.paused and app.history['prompt_directory'] == home.name
     assert panel.discard_button.winfo_viewable()
+    assert list(panel.session.file_rows()) == [('Paused', 1, '2+3'), ('Pending', 2, '12345')]
+    def close_review():
+        window = root.grab_current()
+        if window is None:
+            root.after(10, close_review)
+            return
+        window.cancel()
+    root.after(50, close_review)
+    panel.review_file()
     with patch('tkinter.messagebox.askyesno', return_value=False):
         panel.discard_button.invoke()
     assert panel.session.loaded
@@ -464,6 +473,17 @@ for lang in ('BASIC', 'C'):
         settle()
     assert not panel.session.loaded and panel.session.paused
     assert enter(':continue').endswith('5')
+    enter(':debugfile '+str(source))
+    enter(':continue')
+    assert list(panel.session.file_rows()) == [('Completed', 1, '2+3'), ('Pending', 2, '12345')]
+    with patch.object(panel.session, 'port', 'COM3'), patch('studio_interactive.FileReview') as review:
+        review.return_value.result = None
+        panel.queue_buttons[':resume'].invoke()
+        review.assert_called_once_with(panel, ':resume')
+        assert not panel.busy and panel.session.loaded
+    panel.queue_buttons[':resume'].invoke()
+    settle()
+    assert not panel.session.loaded
     assert enter(':load "' + str(source) + '"').endswith('12345')
     with patch('tkinter.filedialog.askopenfilename', return_value='') as picker:
         panel.load_source()
