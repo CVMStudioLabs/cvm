@@ -68,6 +68,7 @@ class Interactive(ttk.Frame):
         self.opened = self.standalone = False
         self.expanded = None
         self.saved = None
+        self.usb_status = 'Disconnected'
         self.session_paths = {}
         self.batch = []
         self.history = []
@@ -343,14 +344,16 @@ class Interactive(ttk.Frame):
         if usb:
             self.connection.pack(side='right')
             self.setup.pack(side='left')
-            if self.session:
+            if self.busy:
+                label = 'Busy'
+            elif self.session:
                 state = 'Disconnected' if self.session.peer.closed else 'Connected'
                 label = f'{state} · {self.session.port}'
                 self.connection.configure(text='Disconnect')
                 if self.session.peer.closed:
                     label += ' · release to retry'
             else:
-                label = 'Disconnected'
+                label = self.usb_status
                 self.connection.configure(text='Connect')
         else:
             self.connection.pack_forget()
@@ -576,6 +579,7 @@ class Interactive(ttk.Frame):
         self.input.delete('1.0', 'end')
         self.input.edit_reset()
         self.input.configure(height=2)
+        self.usb_status = 'Disconnected'
         self.selection = choice
         self.language.set(choice[0])
         self.target.set(choice[1])
@@ -705,12 +709,31 @@ class Interactive(ttk.Frame):
         self.batch = cells
         self.start_request(cells, port)
 
+    def offline(self, text):
+        """Resolve session queries without creating a serial connection."""
+        verb = text.strip().split()[0]
+        if self.session or 'Hardware' not in self.target.get() or not verb.startswith(':'):
+            return False
+        if verb in (':board', ':load', ':debug'):
+            return False
+        answer = {':history': 'No submissions yet.', ':details': 'No runtime fault recorded',
+                  ':vars': 'No declarations yet.', ':type': 'No declarations yet.',
+                  ':export': 'Enter code before exporting a program.',
+                  ':cancel': 'No pending block.'}.get(verb)
+        if answer is None:
+            answer = 'No active session.' if verb in COMMANDS else 'Unknown command. Try :help.'
+        self.input.delete('1.0', 'end')
+        self.write(f'>>> {text}\n{answer}\n')
+        return True
+
     def submit(self, event=None):
         text = self.input.get('1.0', 'end-1c')
         if self.busy or not text.strip():
             return 'break'
         if text.strip() in (':reset', ':quit'):
             self.reset()
+            return 'break'
+        if text.strip() != ':help' and self.offline(text):
             return 'break'
         if text.strip() == ':help':
             self.input.delete('1.0', 'end')
@@ -736,6 +759,8 @@ class Interactive(ttk.Frame):
                   'Pico 2 (Hardware)': 'usb'}[self.target.get()]
         self.prompt.set('Working…')
         self.busy = True
+        if target == 'usb':
+            self.show_target()
         self.inspector.controls()
         for widget in [*self.selectors, self.input, self.reset_button, self.file_button, self.send]:
             widget.configure(state='disabled')
@@ -813,6 +838,9 @@ class Interactive(ttk.Frame):
         self.busy = False
         self.prompt.set('Continue block · :cancel to discard' if self.session and
                         self.session.journal.draft else 'Ready')
+        if 'Hardware' in self.target.get():
+            self.usb_status = ('Monitor incompatible' if 'Update monitor UF2 for CELL1' in diagnostic
+                               else 'Disconnected')
         self.show_target(board)
         self.inspector.refresh(current, values)
         if self.batch and (submitted or not self.session):

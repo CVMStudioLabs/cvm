@@ -97,6 +97,12 @@ with patch('studio_monitor.connect') as setup:
     setup.assert_called_once_with(app)
 with patch('studio_monitor.execution_port') as usb:
     assert ':board' in enter(':help') and not usb.called
+    for query, expected in [(':vars', 'No declarations'), (':history', 'No submissions'),
+                            (':details', 'No runtime fault'), (':typo', 'Unknown command')]:
+        panel.input.insert('1.0', query)
+        panel.send.invoke()
+        assert expected in panel.output.get('end-3l', 'end') and not usb.called
+    assert panel.device.cget('text') == 'Disconnected'
 assert panel.session is None
 panel.input.insert('1.0', ':his')
 assert panel.complete_command() == 'break'
