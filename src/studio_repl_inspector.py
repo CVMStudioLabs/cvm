@@ -140,13 +140,21 @@ class Inspector:
         elif not narrow and getattr(self, "collapsed", False):
             self.initial_layout()
 
+    def fit_docked(self):
+        """Leave room for the selected panes beside the docked transcript."""
+        if self.layout and self.panel.expanded is None and self.panel.winfo_viewable():
+            minimum = sum(dict(s=90, l=60, v=110, f=55)[key] for key in self.layout)
+            self.panel.fit_prompt(225 + minimum + 6 * (len(self.layout) - 1))
+
     def visibility(self):
         self.show(not bool(self.lines.winfo_manager()), bool(self.local_view.winfo_manager()))
+        self.fit_docked()
 
     def toggle_variables(self):
         history = self.panel.app.history
         history['prompt_variables'] = not history.get('prompt_variables')
         self.initial_layout()
+        self.fit_docked()
         if history['prompt_variables'] and self.panel.session:
             self.panel.start_request(None, None)
 
@@ -154,9 +162,11 @@ class Inspector:
         history = self.panel.app.history
         history['prompt_functions'] = not history.get('prompt_functions')
         self.initial_layout()
+        self.fit_docked()
 
     def toggle_locals(self):
         self.show(bool(self.lines.winfo_manager()), not bool(self.local_view.winfo_manager()))
+        self.fit_docked()
 
     def show(self, source=True, locals_visible=True):
         self.collapsed = False
@@ -278,6 +288,7 @@ class Inspector:
         if session.paused:
             if not self.lines.winfo_manager() and not self.local_view.winfo_manager() and not getattr(self, "collapsed", False):
                 self.show()
+                self.fit_docked()
                 self.fit(self.panel.winfo_width())
             self.panel.prompt.set('Paused · inspect a local or expression, step or Continue')
             if values.startswith('No live'):

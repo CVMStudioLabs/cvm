@@ -441,13 +441,13 @@ class Interactive(ttk.Frame):
             self.fit_prompt()
         self.input.focus_set()
 
-    def fit_prompt(self):
+    def fit_prompt(self, minimum=265):
         """Give split mode room for both the editor and the prompt."""
         app = self.app
         app.root.update_idletasks()
         if app.visible(app.lower):
             height = app.center.winfo_height()
-            app.center.sashpos(0, max(90, min(app.center.sashpos(0), height - 265)))
+            app.center.sashpos(0, max(90, min(app.center.sashpos(0), height - minimum)))
         self.after_idle(self.output.see, 'end')
 
     def expand(self):

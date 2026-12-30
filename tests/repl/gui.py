@@ -688,6 +688,17 @@ app.new_file('.c', blank=True)
 panel.open()
 root.update()
 assert not panel.standalone and len(app.editors) == 1
+# A project can leave only a few lines for the prompt before opening Variables.
+panel.inspector.show(True, True)
+app.center.sashpos(0, app.center.winfo_height() - 265)
+root.update()
+if app.history.get('prompt_variables'):
+    inspect.variable_button.invoke()
+inspect.variable_button.invoke()
+settle()
+assert table.winfo_viewable() and table.winfo_height() > 35
+assert inspect.lines.winfo_viewable()
+inspect.variable_button.invoke()
 panel.inspector.show(False, True)
 assert not inspect.lines.winfo_manager() and inspect.local_view.winfo_manager()
 panel.inspector.show(True, False)
