@@ -291,20 +291,41 @@ class Session(CellDebug):
         return result
 
     def export(self):
-        """Assemble ordinary source without executing any saved statement."""
+        """Turn accepted cells into ordinary source without executing them."""
+        from textwrap import indent
+        prefix = 'example_step_'
+        while any(prefix in cell.lower() for cell in self.journal.cells):
+            prefix = '_' + prefix
         if self.journal.language == 'c':
             names, parts, calls = {}, ['#include <stdio.h>'], []
             for index, text in enumerate(self.journal.cells, 1):
                 definition, body = studio_repl_c.split(text, names, self.units[index-1])
+                if text.startswith('#'):
+                    parts.append(text)
                 if definition:
                     parts.append(definition)
                 if body:
-                    parts.append(f'static int replcell{index}(void) {{\n{body}\nreturn 0;\n}}')
-                    calls.append(f'    replcell{index}();')
-            return '\n'.join(parts + ['int main(void) {', *calls, '    return 0;', '}', ''])
+                    name = f'{prefix}{index}'
+                    parts.append(f'/** Run Interactive submission {index}. */\n'
+                                 f'static int {name}(void)\n{{\n{indent(body, "    ")}\n    return 0;\n}}')
+                    calls.append(f'    {name}();')
+            main = ['/** Run the examples in submission order. */', 'int main(void)', '{',
+                    *calls, '    return 0;', '}', '']
+            return '\n\n'.join([*parts, '\n'.join(main)])
         globals_ = ['GLOBAL '+n for n, t in self.names.items() if t == 'INTEGER']
-        calls = ['CALL replcell%d()' % i for i in range(1, len(self.journal.cells)+1)]
-        return '\n'.join(globals_ + ['SUB main()', *calls, 'END SUB', *self.units, ''])
+        calls, routines = [], []
+        for index, unit in enumerate(self.units, 1):
+            routine, _, body = unit.partition(f'\nSUB replcell{index}()\n')
+            if routine:
+                routines.append(routine)
+            body = body.removesuffix('\nEND SUB\n')
+            if body.strip():
+                name = f'{prefix}{index}'
+                calls.append(f'    CALL {name}()')
+                routines.append(f"' Interactive submission {index}\nSUB {name}()\n"
+                                + indent(body, '    ') + '\nEND SUB')
+        return '\n'.join([*globals_, 'SUB main()', *calls, 'END SUB', '',
+                          '\n\n'.join(routines), ''])
 
     def command(self, line):
         verb, _, arg = line.strip().partition(' ')

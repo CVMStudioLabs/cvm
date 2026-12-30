@@ -1933,3 +1933,7 @@ a numbered line. **Debug next**, **Step into**, **Step over**, and
 Choose **Help → Interactive guide** or the **Help** button in the panel for
 a [first session](repl.md#first-session). **Examples** inserts editable code
 for the selected language and target. Review it and press Enter to execute.
+
+To keep an experiment, finish the prompt input and choose **Session →
+Create project from session…**. You can also open an unsaved source file
+or copy the generated program. See [conversion and hardware precautions](repl.md#from-an-experiment-to-a-program).
