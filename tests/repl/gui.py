@@ -563,6 +563,14 @@ for lang in ('BASIC', 'C'):
         assert dialog.viewport.yview()[1] < 1
         dialog.viewport.yview_moveto(1)
         assert dialog.viewport.yview()[1] == 1
+        dialog.toggle()
+        assert dialog.rows[dialog.index] == (typo, '')
+        assert dialog.restore.instate(['!disabled'])
+        dialog.toggle()
+        assert dialog.rows[dialog.index] == (typo, reason)
+        assert 'misspelled' in dialog.error.get('1.0', 'end')
+        dialog.include_remaining()
+        assert dialog.rows[dialog.index][1] == reason
         dialog.restore.invoke()
         assert dialog.editor.get('1.0', 'end-1c') == init
         dialog.cancel()

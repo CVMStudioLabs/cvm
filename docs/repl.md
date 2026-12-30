@@ -711,7 +711,9 @@ its diagnostic and the originally loaded text. Changing targets or closing
 Studio checks for unsaved corrections. Open the saved session and select
 **correction draft** in Review and replay. Edit or restore the original,
 then use **Skip / Include** to opt in. Include remaining never activates a
-correction draft. Files with these drafts use CVMREPL3. Older formats still
+correction draft. While reviewing, including and excluding a correction
+keeps its diagnostic and **Restore original** available. Removing the row
+deletes that draft from the proposed replay. Files with these drafts use CVMREPL3. Older formats still
 open, and sessions without correction metadata retain the earlier formats.
 
 If a compiler error prevents a recognizable variable declaration from
