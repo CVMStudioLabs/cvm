@@ -23,10 +23,12 @@ Release and development builds lack publisher signatures and Apple notarization.
 **[Try Interactive C and BASIC](docs/repl.md#first-session)**. Choose
 **Interactive** on Welcome, select **Desktop VM**, enter `6 * 7` and press
 Enter. Try **Examples** to explore functions, debugging and the simulated
-LED. In Studio 0.1.13 choose **Session → Debug source file…** to pause
+LED. In Studio 0.1.14 choose **Session → Debug source file…** to pause
 in a trusted prompt file. **Review file…** shows what ran and what remains.
-After a [runtime fault](docs/repl.md#recovering-a-loaded-file-after-a-runtime-fault),
-retry or skip the failed submission before resuming. Keep your experiment with **Session →
+After a compiler error or runtime fault, choose
+[Edit and retry…](docs/repl.md#edit-a-failed-file-submission) to correct
+one submission. Check the result before choosing **Resume file**.
+Keep your experiment with **Session →
 Create project from session…**. On a physical Pico 2, Interactive needs
 `CELL1`. Reading globals while paused also needs `GWORD1`, included in
 monitors bundled since 0.1.12. Check capabilities with `:board`.
