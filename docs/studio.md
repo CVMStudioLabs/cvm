@@ -1914,7 +1914,8 @@ See [Reading diagnostics](repl.md#reading-diagnostics) for examples.
 
 Studio offers to save changed source before closing. VM memory is temporary. See the [interactive guide](repl.md).
 
-Type **:debug** before a submission to step at the prompt. Use **:step**,
+Type **:debug** to pause on the next executable input. Definitions leave
+the request armed. Choose **Cancel debug** to disarm it. Use **:step**,
 **:next**, **:locals**, **:where** and **:continue** there. For example,
 **:break 1:2** targets line two of the first accepted submission.
 
@@ -1926,7 +1927,9 @@ Interactive has its own **Session** menu for opening and saving sessions,
 exporting programs and saving the transcript. Review the selected target
 before replaying source. The simulator shows the LED and virtual clock.
 On hardware use **Connect**, **:board** and **Disconnect** to check
-firmware and release the port. **:help** works without a USB connection.
+firmware and release the port. **:help**, **:history**, **:vars** and **:details** work offline.
+After a fault use [Review and replay](repl.md#recovering-a-session).
+For an interrupted paste choose **Session → Recover paste…**.
 
 Use **Source** in Interactive to toggle a breakpoint by clicking
 a numbered line. **Debug next**, **Step into**, **Step over**, and
@@ -1938,7 +1941,8 @@ for the selected language and target. Review it and press Enter to execute.
 
 To keep an experiment, finish the prompt input and choose **Session →
 Create project from session…**. You can also open an unsaved source file
-or copy the generated program. See [conversion and hardware precautions](repl.md#from-an-experiment-to-a-program).
+or copy the generated program. Preview the source, click rows to exclude
+experiments and choose helpers or a single main body. See [conversion and hardware precautions](repl.md#from-an-experiment-to-a-program).
 
 In a narrow Interactive pane, open **More** for actions that no longer
 fit. The menu uses the same enabled states as the full toolbar. Source

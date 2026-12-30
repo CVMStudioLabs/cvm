@@ -215,13 +215,14 @@ alone to clear all. Multiple active points use bounded single-stepping
 on CELL1 and can be slower over USB. Continue again at a step limit.
 
 While paused type `n` or `n * 2` for a read-only calculation using live
-integer locals, parentheses, +, -, *, / and %. Intermediate results use
-host integers and division truncates toward zero. Assignments and calls
+integer locals. Intermediate results wrap to 32 bits and division truncates
+toward zero. Try `:hex n` or [compare values](#paused-arithmetic). Assignments and calls
 are rejected. Studio keeps rejected expressions in the input for editing.
 Use Out (`:out`) to return to the caller. Shift-click a source line or
 enter `:until 1:2` to run to that line or a regular breakpoint.
 
-In either language use `:debug` before the next input to stop at entry.
+In either language use `:debug` to stop on the next executable submission.
+Use `:debug cancel` to disarm it.
 Use `:step` to step into calls, `:next` to step over, `:where` to repeat
 the current location and `:continue` to resume. These commands also work
 in Studio's Interactive tab. They operate on the prompt's VM independently
@@ -232,7 +233,7 @@ check a call across cells, source position, argument and final output.
 
 ## Physical Pico 2
 
-Install the [Cortex-M33 monitor](pico2.md) built from this revision.
+Keep a compatible CELL1 monitor or install the [Cortex-M33 monitor](pico2.md).
 Check INFO for CELL1. Close other programs using the serial port and
 stop any running application. In Studio choose **Pico 2 (Hardware)** in
 Interactive. The first submission opens the port. Alternatively use
@@ -288,7 +289,8 @@ shows **Continue block**, use `:help` without adding it to your code or
 - **Open Session** restores the language and runs the accepted submissions
   in order on the currently selected target. Review the file and target
   before confirming. Replay can repeat device writes. It stops at the
-  first error and retains earlier effects. Drafts return without execution.
+  first error and retains earlier effects. Use **Review and replay** to
+  inspect unfinished or skipped rows. Drafts return without execution.
 - **Export Program** creates standalone C or BASIC source for the editor.
   It includes an entry point and is unsuitable as input to `:load`.
 - **Save Transcript** copies visible history including errors and output
@@ -338,7 +340,7 @@ These controls operate on the Interactive session only.
 ### Paste and Run
 
 Copy a block and choose **Session → Paste and Run…** with an empty prompt.
-Review the language, target and numbered submissions before pressing OK.
+Review the language, target and numbered submissions before pressing **Run**.
 Use one statement or expression per line. Multiline functions and BASIC
 blocks stay together. Use ordinary Enter to submit a single cell instead.
 Commands, incomplete blocks and pastes over 32 KiB or 100 submissions are
@@ -382,7 +384,9 @@ Finish the current block or paused call and clear unsent text. In Session:
 - **Create project from session…** asks for a new folder and creates a
   Debug project with main.c or main.bas for the selected target.
 
-Conversion never executes code. Review the numbered helpers before Run.
+In **Preview program**, exclude experiments and keep the default helpers
+or choose **Combine statements in main**. Click OK to proceed.
+Conversion never executes code. Review the resulting source before Run.
 Accepted statements, including earlier device writes, run again from
 the beginning. The program does not contain RAM, history commands, local
 breakpoints or a serial port. For hardware disconnect the prompt before
@@ -393,8 +397,8 @@ using the project Run button. Add any local include files separately.
 A compiler rejection does not change the live program. Recall it with Up.
 A runtime fault can leave declarations and device writes in place. Check
 `:history` and `:details`. Unfinished and faulted rows block program export.
-Save Session preserves them in CVMREPL2, which requires a recovery-aware
-Studio. Clean sessions still use CVMREPL1.
+Save Session preserves them in CVMREPL2, which requires Studio 0.1.11
+or later. Clean sessions still use CVMREPL1.
 
 Use **Session → Review and replay**. Faulted or uncertain rows start excluded.
 Edit and include a row to retry, skip it to retain its source, or remove it.
