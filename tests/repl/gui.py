@@ -520,7 +520,10 @@ for lang in ('BASIC', 'C'):
     init = 'int answer = 42 / zero;' if lang == 'C' else 'DIM answer = 42 / zero'
     source.write_text(zero+'\n'+init+'\nanswer * 2\n')
     assert 'Division by zero' in enter(':load '+str(source))
-    enter(':retry')
+    with patch('studio_interactive.FileReview') as review:
+        review.return_value.result = True
+        enter(':retry')
+        review.assert_called_once_with(panel, ':retry')
     with patch.object(panel.session, 'port', 'COM3'), patch('studio_interactive.FileReview') as review:
         review.return_value.result = None
         panel.input.insert('1.0', ':retry')
@@ -556,6 +559,15 @@ for lang in ('BASIC', 'C'):
         dialog.cancel()
     root.after(100, check_draft)
     assert Review(panel, rows).result is None
+    def decline_repeat():
+        dialog = root.grab_current()
+        assert dialog.action == ':retry'
+        dialog.cancel()
+    root.after(100, decline_repeat)
+    panel.queue_buttons[':retry'].invoke()
+    assert panel.session.file_edit[0] == typo and not panel.busy
+    preview = panel.session.pending_source()
+    assert typo in preview and preview.endswith('Bare :retry repeats this failed row\n'+init+'\n')
     def edit_initializer():
         dialog = root.grab_current()
         if dialog is None:
