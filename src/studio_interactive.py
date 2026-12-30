@@ -503,6 +503,7 @@ class Interactive(ttk.Frame):
             port = self.hardware_port()
             if not port:
                 return 'break'
+        self.inspection = text if self.session and self.session.paused and not text.lstrip().startswith(':') else ''
         self.history.append(text)
         self.index = len(self.history)
         self.input.delete('1.0', 'end')
@@ -593,6 +594,11 @@ class Interactive(ttk.Frame):
         self.write(answer)
         if diagnostic:
             self.write(diagnostic, error=True)
+            if getattr(self, 'inspection', '') and not self.input.get('1.0', 'end-1c'):
+                self.input.configure(state='normal')
+                self.input.insert('1.0', self.inspection)
+                self.input.tag_add('sel', '1.0', 'end-1c')
+        self.inspection = ''
         for box in self.selectors:
             box.configure(state='readonly')
         for widget in (self.input, self.send, self.file_button, self.reset_button):

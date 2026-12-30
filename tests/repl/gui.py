@@ -216,17 +216,30 @@ site = inspect.sites.index((3, 2))
 inspect.lines.selection_set(site)
 inspect.lines.event_generate('<ButtonRelease-1>')
 settle()
-assert panel.session.break_at == (3, 2)
+assert panel.session.breakpoints == {(3, 2)}
 assert 'Paused at 3:2' in enter('twice(21)')
 assert 'n = 21' in inspect.locals.get()
 assert 'Paused' in panel.prompt.get() and inspect.lines.curselection() == (site,)
+assert enter('N * 2').endswith('42')
+assert 'read-only' in enter('n = 7')
+assert panel.input.get('1.0', 'end-1c') == 'n = 7'
+panel.input.delete('1.0', 'end')
+assert enter('n').endswith('21')
 panel.input.insert('1.0', 'q')
 inspect.buttons[':continue'].invoke()
 settle()
 assert panel.input.get('1.0', 'end-1c') == 'q'
 assert panel.output.get('1.0','end').strip().endswith('42')
 panel.input.delete('1.0', 'end')
+enter(':break 3:1')
+assert len(panel.session.breakpoints) == 2
+assert 'Paused at 3:1' in enter('twice(7)')
+assert 'Paused at 3:2' in enter(':continue')
 enter(':break')
+assert not panel.session.breakpoints
+enter(':out')
+if panel.session.paused:
+    enter(':continue')
 inspect.buttons[':debug'].invoke()
 settle()
 enter('twice(21)')
@@ -264,6 +277,8 @@ for lang in ('C', 'BASIC'):
     example('Function · define')
     example('Debug · pause on next input')
     assert 'Paused at' in example('Function · call')
+    assert 'Paused' in enter(':until 4:2')
+    assert enter('n + 1').endswith('22')
     assert enter(':continue').endswith('42')
     choose(1, 'Pico 2 (Simulator)', True)
     if lang == 'C':
