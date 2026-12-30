@@ -47,6 +47,15 @@ class BoardBenchmark(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     compare(before, after)
 
+        results = pico2.HERE / 'results'
+        rows = compare(results / 'hazard3-before.txt',
+                       results / 'hazard3-after.txt').splitlines()[1:]
+        self.assertEqual(len(rows), 22)
+        for language in ('c', 'bas'):
+            self.assertIn(f'recursion {language} 2 7672 5610 +26.9%', rows)
+        for column, total in ((3, 64140), (4, 58178)):
+            self.assertEqual(sum(float(row.split()[column]) for row in rows), total)
+
     def test_wrappers(self):
         with tempfile.TemporaryDirectory() as temp:
             cases = list(pico2.compile_cases(Path(temp), pico2.CASES, ['2', '0']))
