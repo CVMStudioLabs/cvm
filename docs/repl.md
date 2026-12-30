@@ -387,3 +387,18 @@ Accepted statements, including earlier device writes, run again from
 the beginning. The program does not contain RAM, history commands, local
 breakpoints or a serial port. For hardware disconnect the prompt before
 using the project Run button. Add any local include files separately.
+
+## Recovering a session
+
+A compiler rejection does not change the live program. Recall it with Up.
+A runtime fault can leave declarations and device writes in place. Check
+`:history` and `:details`. Unfinished and faulted rows block program export.
+Save Session preserves them in CVMREPL2, which requires a recovery-aware
+Studio. Clean sessions still use CVMREPL1.
+
+Use **Session → Review and replay**. Faulted or uncertain rows start excluded.
+Edit and include a row to retry, skip it to retain its source, or remove it.
+Confirm only if repeating the selected rows from scratch is safe, especially
+on USB. Cancel leaves the live session alone. Opening an older session stops
+at the first error and retains the remaining rows for review. Replaying
+without a declaration may require editing dependent rows.
