@@ -10,8 +10,10 @@ buffered writes can run these examples without a firmware update.
 ## Try it in Studio
 
 1. Build the updated SDK and launch its Studio. Choose **Browse examples**
-   on Welcome. Open **OLED graphics in C** or **OLED graphics in BASIC**
-   and choose a new folder for the editable copy.
+   on Welcome. Open **Displays → OLED graphics in C** or
+   **BASIC → OLED graphics in BASIC**. Studio creates a working copy on
+   first use and reopens it on later visits. Use **File → Open examples**
+   to switch examples while editing.
 2. Keep **Pico 2 (Simulator)** selected and press **Run**. Look for a
    framed CVM STUDIO heading, circle, trace and a heart cut out of a
    bright rectangle. **OLED sample readings in C** and **OLED sample

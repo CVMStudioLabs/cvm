@@ -1493,6 +1493,7 @@ Use **Project → New project → Copy an example** to make another independent 
 | Items | Exercise |
 | --- | --- |
 | desktop / resistor / parts / maze | Desktop greeting, input validation, inventory report and route finding. |
+| graphics / readout (Displays) and basic-graphics / basic-readout (BASIC) | Draw an OLED frame or format sample numbers. |
 | thermometer / tmp102 / ssd1306 | Simulated temperature display, TMP102 sensor and OLED. |
 | weather / emc2101 | Feather weather example and EMC2101 sensor. |
 | counter / hello | Multiple translation units and a simulator greeting. |
