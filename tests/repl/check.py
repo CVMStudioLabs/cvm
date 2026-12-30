@@ -110,6 +110,15 @@ if case.startswith('debug-'):
     assert 'Paused at 1:2' in result.stdout and 'n = 21' in result.stdout, result
     assert result.stdout.endswith('42\n'), result
 
+    import tempfile
+    with tempfile.TemporaryDirectory() as directory:
+        path = Path(directory)/'many.txt'
+        path.write_text('6*7\n9+4\n111\n')
+        result = script(lang, f':debug\n:load {path}\n:history\n:continue\n:resume\n:history\n')
+        assert not result.returncode and '2 remaining' in result.stdout, result
+        assert '42\n13\n111\n1  6*7\n2  9+4\n3  111' in result.stdout, result
+        assert result.stdout.count('\n111\n') == 1
+
 if case.startswith('diagnostic-'):
     _, language, kind = case.split('-')
     c = language == 'c'

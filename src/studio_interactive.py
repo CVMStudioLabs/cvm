@@ -368,6 +368,9 @@ class Interactive(ttk.Frame):
             self.fit_toolbar()
 
     def can_export(self):
+        if self.session.loaded:
+            self.write('Use :resume to finish the loaded file before export.\n', True)
+            return False
         if self.batch:
             self.write('Recover the interrupted paste before export.\n', True)
             return False
@@ -538,6 +541,8 @@ class Interactive(ttk.Frame):
                         faults.append(len(cells))
         # Uploaded faults already have a VM identity. Only save the remaining tail.
         pending = self.batch[1:] if self.batch_fault else self.batch
+        if journal and self.session.loaded:
+            pending = [cell for cell, _ in self.session.loaded] + pending
         if pending:
             held.setdefault(str(len(cells)), []).extend([[cell, 'unsubmitted'] for cell in pending])
         return self.language.get(), cells, draft, unsent, faults, held
@@ -693,6 +698,9 @@ class Interactive(ttk.Frame):
     def paste_run(self, retry=False):
         if self.busy:
             return
+        if self.session and self.session.loaded:
+            self.write("Finish the loaded file with :resume first.\n", True)
+            return
         if self.input.get('1.0', 'end-1c') or (self.session and (
                 self.session.journal.draft or self.session.paused or self.session.pause_next)):
             self.write('Finish the current input or debug session before Paste and Run.\n', True)
@@ -752,6 +760,14 @@ class Interactive(ttk.Frame):
         if text.strip() in (':reset', ':quit'):
             self.reset()
             return 'break'
+        if text.strip().split()[0] == ':load' and self.batch:
+            self.write('Recover the interrupted paste first.\n', True)
+            return 'break'
+        if (text.strip() == ':resume' and self.session and self.session.port
+                and self.session.loaded and not self.session.paused
+                and not messagebox.askyesno('Resume file on hardware?',
+                    'Run remaining submissions? This can change device outputs.', parent=self, default='no')):
+            return 'break'
         if text.strip() != ':help' and self.offline(text):
             return 'break'
         if text.strip() == ':help':
@@ -795,7 +811,9 @@ class Interactive(ttk.Frame):
             if not self.session:
                 self.session = Session(language, target, port)
             if isinstance(text, list):
-                for index, cell in enumerate(text):
+                if self.session.loaded:
+                    raise SessionError('Finish the paused file with :resume first.')
+                for index, cell in self.session.execution_queue(text):
                     output.append('>>> ' + cell + '\n')
                     before = len(self.session.journal.cells)
                     try:
@@ -876,6 +894,8 @@ class Interactive(ttk.Frame):
                 self.batch = self.batch[len(submitted)-int(bool(diagnostic)):]
             if self.batch:
                 diagnostic += 'Session → Recover paste to edit, retry or skip the first remaining row.\n'
+        if self.session and self.session.loaded and not self.session.paused:
+            self.prompt.set(f'{len(self.session.loaded)} remaining · :resume to run the rest of the file')
         if diagnostic and self.session and not self.session.paused and (
                 self.session.broken or len(self.session.journal.cells) in self.session.faults):
             self.prompt.set('Faulted · :details or Session → Review and replay')

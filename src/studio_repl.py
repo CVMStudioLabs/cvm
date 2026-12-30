@@ -25,7 +25,8 @@ HELP = """Session
 :quit              Exit the CLI or reset the Studio prompt
 
 Files
-:load FILE         Execute trusted source line by line on this target
+:load FILE         Execute trusted source on this target
+:resume            Run remaining file submissions after finishing a paused call
 :export FILE       Write a new runnable program, for example :export demo.c
 Studio Session → Save Session retains source and drafts for confirmed replay.
 Save Transcript saves visible text and output only.
@@ -146,6 +147,7 @@ class Session(CellDebug):
         self.layout = (b"", b"", b"")
         self.names = {}
         self.units = []
+        self.loaded = []
         self.faults = set()
         self.superseded = set()
         self.held = {}
@@ -319,6 +321,8 @@ class Session(CellDebug):
 
     def export(self, flat=False, selected=None):
         """Turn accepted cells into ordinary source without executing them."""
+        if self.loaded:
+            raise SessionError('Use :resume before exporting.')
         if self.faults:
             raise SessionError('Faulted or unfinished source. Review and replay or reset before export.')
         from textwrap import indent
@@ -374,6 +378,57 @@ class Session(CellDebug):
         return '\n'.join([*globals_, 'SUB main()', *calls, 'END SUB', '',
                           '\n\n'.join(routines), ''])
 
+    def execution_queue(self, items):
+        """Stop at submission boundaries. Never interpret queued code as inspection."""
+        if self.paused:
+            raise SessionError('Finish the paused call with :continue first.')
+        for index, item in enumerate(items):
+            if self.paused:
+                break
+            yield index, item
+
+    def load_file(self, path):
+        if self.paused or self.loaded:
+            raise SessionError('Finish the current call or file with :continue and :resume first.')
+        if path.stat().st_size > 131072:
+            raise SessionError('Source exceeds 128 KiB')
+        journal = Journal(self.journal.language)
+        pending = basic_pending if journal.language == 'basic' else studio_repl_c.pending
+        items = []
+        for n, line in enumerate(path.read_text(encoding='utf-8-sig').splitlines(), 1):
+            if line.lstrip().startswith(':'):
+                raise SessionError(f'{path}:{n}: Commands are not allowed in source files')
+            cell = journal.feed(line, pending)
+            if cell is not None and cell.strip():
+                items.append((cell, n-cell.count('\n')))
+        if journal.draft:
+            raise SessionError(f'{path}:{n}: Incomplete source')
+        self.loaded, self.loaded_path = items, path
+        return self.run_loaded()
+
+    def run_loaded(self):
+        result = []
+        count = 0
+        for index, (cell, first) in self.execution_queue(self.loaded):
+            count = index+1
+            before = len(self.journal.cells)
+            try:
+                result.append(self.submit(cell, self.loaded_path, first))
+            except Exception as exc:
+                if len(self.journal.cells) == before and not self.broken:
+                    self.hold(cell, 'rejected')
+                for source, _ in self.loaded[count:]:
+                    self.hold(source, 'unsubmitted')
+                self.loaded = []
+                message = str(exc) if isinstance(exc, Diagnostic) else f'{self.loaded_path}:{first}: {exc}'
+                error = SessionError(message)
+                error.output = ''.join(result) + getattr(exc, 'output', '')
+                raise error from exc
+        self.loaded = self.loaded[count:]
+        if self.loaded:
+            result.append(f'{len(self.loaded)} remaining. Finish the call, then use :resume.\n')
+        return ''.join(result)
+
     def command(self, line):
         verb, _, arg = line.strip().partition(' ')
         arg = arg.strip()
@@ -412,23 +467,11 @@ class Session(CellDebug):
                 out.write(source)
             return 'Saved ' + arg + '\n'
         if verb == ':load' and arg:
-            path = Path(arg).expanduser()
-            if path.stat().st_size > 131072:
-                raise SessionError('Source exceeds 128 KiB')
-            result = []
-            try:
-                for n, source in enumerate(path.read_text(encoding='utf-8-sig').splitlines(), 1):
-                    if source.lstrip().startswith(':'):
-                        raise SessionError('Commands are not allowed in source files')
-                    result.append(self.line(source, path, n))
-                if self.journal.draft:
-                    raise SessionError('Incomplete source')
-            except (SessionError, MonitorError) as exc:
-                self.journal.draft.clear()
-                error = SessionError(str(exc) if isinstance(exc, Diagnostic) else f'{path}:{n}: {exc}')
-                error.output = ''.join(result) + getattr(exc, 'output', '')
-                raise error from exc
-            return ''.join(result)
+            return self.load_file(Path(arg).expanduser())
+        if verb == ':resume' and not arg:
+            if not self.loaded:
+                raise SessionError('No pending file submissions.')
+            return self.run_loaded()
         raise SessionError('Unknown command or missing argument. Try :help')
 
     def reset(self):
