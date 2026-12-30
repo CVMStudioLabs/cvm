@@ -165,6 +165,7 @@ class Session(CellDebug):
         self.file_stop = None
         self.file_fault = None
         self.file_error = ''
+        self.file_edit = None
         self.faults = set()
         self.superseded = {}
         self.rejected_history = {}
@@ -330,6 +331,7 @@ class Session(CellDebug):
             reason = reason or 'Execution stopped unexpectedly'
             if self.file_stop:
                 self.file_fault = self.file_stop
+                self.file_edit = None
                 self.file_error = reason
                 self.file_stop = None
                 reason += '. File stopped. Review with :pending, then :retry or :skip.'
@@ -484,6 +486,8 @@ class Session(CellDebug):
             try:
                 result = self.submit(self.retry_source(number, cell), self.loaded_path, line)
             except Exception as exc:
+                if not self.broken and isinstance(exc, SessionError):
+                    self.file_edit = (cell, str(exc))
                 if len(self.journal.cells) > before and not self.broken:
                     self.file_error = str(exc)
                     if number in self.bindings and before + 1 not in self.bindings:
@@ -542,6 +546,7 @@ class Session(CellDebug):
                 result.append(self.submit(cell, self.loaded_path, first))
                 if self.paused:
                     self.file_stop = (before + 1, cell, first)
+                    self.file_original = cell
                 else:
                     self.file_completed.append(('Completed', first, cell))
             except Exception as exc:
@@ -551,7 +556,9 @@ class Session(CellDebug):
                     # outside the journal so retry never repeats prior writes.
                     number = before + 1 if len(self.journal.cells) > before else None
                     self.rejection_position = before
+                    self.file_original = cell
                     self.file_fault = (number, cell, first)
+                    self.file_edit = None
                     self.file_error = message
                     self.loaded = self.loaded[count:]
                     message += '\nFile stopped. Use :pending, :retry or :skip.'

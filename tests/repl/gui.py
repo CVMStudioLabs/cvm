@@ -470,11 +470,17 @@ for lang in ('BASIC', 'C'):
         assert panel.input.get('1.0', 'end-1c') == corrected
         assert panel.session.file_fault and not panel.busy
         panel.input.delete('1.0', 'end')
+    typo = init.replace('zero', 'misspelled')
+    assert 'misspelled' in enter(':retry '+typo)
     def edit_initializer():
         dialog = root.grab_current()
         if dialog is None:
             root.after(10, edit_initializer)
             return
+        assert dialog.editor.get('1.0', 'end-1c') == typo
+        assert 'misspelled' in dialog.diagnostic.get('1.0', 'end-1c')
+        dialog.restore()
+        assert dialog.editor.get('1.0', 'end-1c') == init
         dialog.editor.delete('1.0', 'end')
         dialog.editor.insert('1.0', init.replace('zero', '2'))
         dialog.ok()
