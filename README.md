@@ -20,7 +20,13 @@ Release and development builds lack publisher signatures and Apple notarization.
 | Linux x86-64 | [Run the AppImage](docs/install.md#linux) | tar.gz archive |
 | macOS Apple silicon | [Drag from DMG](docs/install.md#macos) | ZIP |
 
-**New in Studio 0.1.17.** All six packages include both resident monitors
+**New in Studio 0.1.18.** Draw text, shapes and bitmaps on a simulated
+or physical SSD1306 OLED in [C and BASIC](docs/graphics.md). From Welcome,
+choose **Browse examples** and open **OLED graphics in C** or **OLED graphics
+in BASIC**. Press **Run** to preview the drawing without hardware. The two
+**OLED sample readings** projects show how to format numbers using sample data.
+
+All six packages include both resident monitors
 for the non-wireless Pico 2. Choose **Help → Connect your Pico 2… →
 Firmware processor** to save Arm Cortex-M33 (default) or RISC-V Hazard3.
 [Install and check the selected monitor](docs/pico2.md#choose-a-processor)
