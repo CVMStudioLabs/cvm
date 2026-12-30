@@ -789,7 +789,8 @@ class Interactive(ttk.Frame):
         self.input.delete('1.0', 'end')
         self.input.insert('1.0', command)
         self.submit()
-        if not self.busy and self.input.get('1.0', 'end-1c') == command:
+        if (not self.busy and not command.startswith(':retry ')
+                and self.input.get('1.0', 'end-1c') == command):
             self.input.delete('1.0', 'end')
 
     def load_source(self, debug=False):
@@ -1009,6 +1010,11 @@ class Interactive(ttk.Frame):
             retry = action.split()[0] == ':retry' and self.session.file_fault
             resume = action == ':resume' and self.session.loaded and not self.session.file_fault
             if (retry or resume) and not FileReview(self, action).result:
+                if action in (':resume', ':retry'):
+                    self.input.delete('1.0', 'end')
+                    self.input.edit_reset()
+                self.write('Cancelled. Pending file unchanged.\n')
+                self.input.focus_set()
                 return 'break'
         if text.strip() != ':help' and self.offline(text):
             return 'break'
