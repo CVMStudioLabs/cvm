@@ -9,3 +9,6 @@ fixed point, HAL fixed point, inline integers, float and double.
 Use [compare_vm.py](../docs/benchmarks.md#comparing-two-interpreter-builds)
 to compare two interpreter builds on identical bytecode at all three
 optimization levels.
+
+Use [pico2.py](../docs/benchmarks.md#physical-pico-2) with an explicit
+processor and serial port to time C and BASIC in RAM on a physical Pico 2.

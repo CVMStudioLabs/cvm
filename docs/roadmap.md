@@ -24,7 +24,7 @@ and [cvmdbg](debugger.md) provides console source debugging. The
 [HAL](hal.md) has Linux simulations and the [debug agent](debug-protocol.md)
 can control a plain VM over a byte stream. The [simulation lab](simulation.md) now supports a virtual Pico 2, sensor,
 display, scheduled inputs and an offline catalog. [CVM Studio](studio.md)
-offers a Tk desktop. The [Pico 2 Cortex-M33 firmware](pico2.md) and USB loader are ready for board qualification.
+offers a Tk desktop. The [Pico 2 Arm and RISC-V firmware](pico2.md) and USB loader are ready for board qualification.
 
 Prioritize the peripheral contract and repeatable headless examples before
 graphical UI work. The graphical workspace can use the same inputs and
@@ -145,7 +145,7 @@ leave the monitor usable. Record which device state survives guest restart.
 
 ### P4 — RISC-V comparison
 
-Build a separate native firmware using Hazard3. Keep the guest compiler,
+The [Hazard3 monitor](pico2.md) runs Blink and supports USB debugging and Interactive on hardware. Full comparison remains open. Keep the guest compiler,
 application bytes, resource limits and HAL contract fixed. Avoid permanent
 board configuration changes. Record the architecture in every test log.
 

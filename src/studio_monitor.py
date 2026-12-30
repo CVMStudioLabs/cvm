@@ -8,7 +8,7 @@ from tkinter import filedialog, messagebox, simpledialog, ttk
 from tkinter.scrolledtext import ScrolledText
 
 from cvmproject import BIN, user_directory
-from studio_monitor_client import Client, MonitorError, fingerprint, board_summary
+from studio_monitor_client import Client, MonitorError, fingerprint, board_summary, processor
 from studio_ports import candidates
 
 
@@ -161,7 +161,7 @@ def connect(app):
             ("1   Prepare a non-wireless Raspberry Pi Pico 2",
              "Test an existing monitor first. For a new install or a CELL1 update, back up board data. "
              "Choose Save monitor UF2… and save it on your computer. Hold BOOTSEL while connecting a Micro-USB data cable. Release it and copy "
-             "cvmmon-pico2-arm.uf2 to RP2350. This replaces existing firmware."),
+             "the saved UF2 to RP2350. This replaces existing firmware."),
             ("2   Test USB",
              "Wait for the drive to disappear. Close serial terminals and device monitors. "
              "Confirm the board’s serial port. On Linux, check serial group access after login."),
@@ -170,25 +170,34 @@ def connect(app):
              "press F6 and Continue. Stop before installing to flash.")):
         ttk.Label(body, text=title, font=("TkDefaultFont", 11, "bold")).pack(anchor="w", pady=5)
         ttk.Label(body, text=text, wraplength=500).pack(anchor="w")
-    result = tk.StringVar(value="Test reads device information only.")
+    choices = {"Arm Cortex-M33": "arm", "RISC-V Hazard3": "riscv"}
+    row = ttk.Frame(body)
+    row.pack(anchor="w", pady=(10, 0))
+    ttk.Label(row, text="Firmware processor  ").pack(side="left")
+    cpu = ttk.Combobox(row, values=tuple(choices), state="readonly", width=20)
+    cpu.current(0)
+    cpu.pack(side="left")
+    result = tk.StringVar(value="Selection affects Save monitor UF2 only. Test connection reads the running processor.")
     ttk.Label(body, textvariable=result, wraplength=500).pack(anchor="w", pady=12)
     actions = ttk.Frame(body)
     actions.pack(anchor="w")
 
     def save_monitor():
         from cvmproject import VERSION
-        from studio_firmware import NAME, monitor_image
+        from studio_firmware import MONITORS, monitor_image
+        arch = choices[cpu.get()]
         try:
-            data = monitor_image(BIN, VERSION)
+            data = monitor_image(BIN, VERSION, arch)
             path = filedialog.asksaveasfilename(parent=win, title="Save monitor to your computer",
-                                              initialfile=NAME, defaultextension=".uf2",
+                                              initialfile=MONITORS[arch][0], defaultextension=".uf2",
                                               filetypes=[("Pico 2 firmware", "*.uf2")])
             if path:
                 with open(path, "wb") as output:
                     output.write(data)
                 result.set("Saved " + path + ". Follow step 1 to copy it to the RP2350 drive.")
         except FileNotFoundError:
-            result.set("Monitor unavailable. Use the packaged Studio release or build the pico2 target.")
+            target = "pico2" if arch == "arm" else "pico2-riscv"
+            result.set(f"Monitor unavailable. Use the packaged Studio release or build the {target} target.")
         except (OSError, ValueError) as exc:
             result.set(str(exc))
 
@@ -373,7 +382,8 @@ class MonitorWindow(tk.Toplevel):
         box.pack(fill="both", expand=True)
         self.ram = tk.BooleanVar(self, bool(port))
         if port:
-            ttk.Label(box, text="Physical Pico 2   ·   Cortex-M33   ·   " + port).pack(anchor="w")
+            self.board_label = ttk.Label(box, text="Physical Pico 2   ·   " + port)
+            self.board_label.pack(anchor="w")
             ttk.Checkbutton(box, variable=self.ram,
                             text="Build into RAM only (uncheck to install in flash)").pack(anchor="w")
         else:
@@ -688,6 +698,8 @@ class MonitorWindow(tk.Toplevel):
                 if self.port:
                     if text.startswith("CVM "):
                         self.info = text
+                    if self.info:
+                        self.board_label.configure(text=f"Physical Pico 2   ·   {processor(self.info)}   ·   {self.port}")
                     self.app.device_snapshot(self.info, directory)
                     if self.app.session and self.app.session.plan and self.app.session.plan.usb:
                         self.app.clock.set("Monitor · " + status.split()[0])

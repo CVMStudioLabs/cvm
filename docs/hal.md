@@ -368,9 +368,9 @@ on representative programs. No heap service numbers are assigned.
    and deferred delivery after a debugger pause. Use deterministic injection.
 5. **Debugger (complete).** Inspect devices and pending events without consuming input.
    Test scripted injection, watchpoints and separation of console streams.
-6. **Pico 2 (planned).** Bind the board drivers on Cortex-M33, measure
+6. **Pico 2 (in progress).** Bind the board drivers on Cortex-M33, measure
    RAM, flash and timing, and compare guest behavior with Linux.
-7. **Portability (planned).** Run the same bytecode on Hazard3 RISC-V.
+7. **Portability (in progress).** Blink and USB debugging work on Hazard3 RISC-V.
    Retain STM32 as an independent MCU family for later testing. See the
    [port and tooling roadmap](roadmap.md).
 

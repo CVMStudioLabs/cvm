@@ -14,7 +14,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'src'))
 from studio_version import read_version
-from studio_firmware import NAME, monitor_image
+from studio_firmware import MONITORS, monitor_image
 
 
 def run(*args):
@@ -46,7 +46,7 @@ def package(sdk, output, runtime, firmware):
     if not (mac or win or runtime):
         raise SystemExit('Pass --runtime with the verified x86_64 AppImage runtime')
     version = read_version(ROOT)
-    image = monitor_image(firmware, version)
+    images = {spec[0]: monitor_image(firmware, version, cpu) for cpu, spec in MONITORS.items()}
     notices = (firmware/'pico2-notices.txt').read_text(encoding='utf-8', errors='replace')
     if not notices.strip():
         raise SystemExit('Missing Pico 2 notices')
@@ -81,7 +81,8 @@ def package(sdk, output, runtime, firmware):
         app = work/'dist'/('CVMStudio.app' if mac else 'CVMStudio')
         dest = app/'Contents/Resources' if mac else app
         shutil.copytree(sdk, dest/'sdk', ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
-        (dest/'sdk/bin'/NAME).write_bytes(image)
+        for filename, image in images.items():
+            (dest/'sdk/bin'/filename).write_bytes(image)
         with (dest/'sdk/share/doc/cvm/notices.md').open('a', encoding='utf-8') as doc:
             doc.write('\n## Pico 2 firmware\n\n' + notices + '\n')
         describe(app, dest/'sdk', version, system, arch)

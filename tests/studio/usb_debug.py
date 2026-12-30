@@ -29,7 +29,7 @@ def invoke(command):
     wait(lambda: app.ready)
 
 
-def check(port, project):
+def check(port, project, physical_cpu=None):
     global app
     app = Desktop(root)
     path = create('blink', Path(home) / 'Pico test')
@@ -74,8 +74,9 @@ def check(port, project):
     assert app.job.port == port and not app.can_inject()
     assert app.board_heading.cget('text') == 'PHYSICAL PICO 2'
     assert app.clock_label.winfo_manager() and not app.advanced_toggle.winfo_manager()
-    assert 'Cortex-M33' in app.board_summary.get() and 'Paused' in app.clock.get()
-    assert 'No applications' in app.board_summary.get()
+    assert (physical_cpu or 'Cortex-M33') in app.board_summary.get() and 'Paused' in app.clock.get()
+    if not physical_cpu:
+        assert 'No applications' in app.board_summary.get()
     invoke('Continue')
     assert editor.text.index('current.first') == '13.0'
     assert 'edge = 0' in app.values.get(0, 'end')
@@ -106,6 +107,8 @@ def check(port, project):
     app.stop()
     wait(lambda: app.job is None)
     assert app.usb_port == port
+    if physical_cpu:
+        return
     with patch('studio_monitor.candidates', return_value={port: 'board-B'}), \
          patch('studio_monitor.simpledialog.askstring', return_value=None) as prompt:
         app.buttons['Run'].invoke()
@@ -145,6 +148,18 @@ with tempfile.TemporaryDirectory() as home, patch.dict(os.environ, HOME=home, AP
                                                        USERPROFILE=home):
     root = tk.Tk()
     root.report_callback_exception = lambda typ, exc, tb: sys.exit(str(exc))
+    if sys.argv[2] == '--physical':
+        port, cpu = sys.argv[3:]
+        if cpu not in ('Cortex-M33', 'Hazard3'):
+            raise SystemExit('Expected Cortex-M33 or Hazard3')
+        with Client(Path(sys.argv[1]), None, port=port) as client:
+            assert client.request('INFO').split()[3] == cpu
+            before = client.request('DIR')
+        check(port, True, cpu)
+        with Client(Path(sys.argv[1]), None, port=port) as client:
+            assert client.request('DIR') == before
+        root.destroy()
+        sys.exit(0)
     master, slave = pty.openpty()
     tty.setraw(slave)
     peer = subprocess.Popen([sys.argv[2]], stdin=master, stdout=master)

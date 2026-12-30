@@ -20,11 +20,13 @@ def run(*command):
 
 def smoke(*command):
     run(*command, '--self-test')
-    name = 'cvmmon-pico2-arm.uf2'
-    saved = home/name
-    run(*command, '--save-pico2', saved)
-    assert saved.read_bytes() == (packages.parent/'firmware/bin'/name).read_bytes()
-    saved.unlink()
+    for cpu in ('arm', 'riscv'):
+        name = f'cvmmon-pico2-{cpu}.uf2'
+        saved = home/name
+        options = [] if cpu == 'arm' else ['--pico2-cpu', cpu]
+        run(*command, '--save-pico2', saved, *options)
+        assert saved.read_bytes() == (packages.parent/'firmware/bin'/name).read_bytes()
+        saved.unlink()
     destination = home/'My Projects'/'First example'
     run(*command, '--new', 'thermometer', destination)
     assert (destination/'project.json').is_file()
