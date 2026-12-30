@@ -460,6 +460,16 @@ for lang in ('BASIC', 'C'):
     source.write_text(zero+'\n'+init+'\nanswer * 2\n')
     assert 'Division by zero' in enter(':load '+str(source))
     enter(':retry')
+    with patch.object(panel.session, 'port', 'COM3'), patch('studio_interactive.FileReview') as review:
+        review.return_value.result = None
+        panel.input.insert('1.0', ':retry')
+        panel.submit()
+        assert not panel.input.get('1.0', 'end-1c') and panel.session.file_fault
+        corrected = ':retry '+init.replace('zero', '2')
+        panel.file_command(corrected)
+        assert panel.input.get('1.0', 'end-1c') == corrected
+        assert panel.session.file_fault and not panel.busy
+        panel.input.delete('1.0', 'end')
     def edit_initializer():
         dialog = root.grab_current()
         if dialog is None:
@@ -511,6 +521,11 @@ for lang in ('BASIC', 'C'):
         review.return_value.result = None
         panel.queue_buttons[':resume'].invoke()
         review.assert_called_once_with(panel, ':resume')
+        panel.input.insert('1.0', ':resume')
+        panel.submit()
+        assert not panel.input.get('1.0', 'end-1c')
+        panel.nametowidget(panel.file_button.cget('menu')).invoke('Resume loaded file')
+        assert review.call_count == 3
         assert not panel.busy and panel.session.loaded
     panel.queue_buttons[':resume'].invoke()
     settle()

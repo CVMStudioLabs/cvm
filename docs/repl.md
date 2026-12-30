@@ -623,3 +623,10 @@ Cancel leaves the original error and pending rows intact. Retry runs only
 the edited submission after any USB confirmation. Review the result before
 choosing Resume file. The separate **Retry** button repeats the original
 attempt unchanged.
+
+### Cancelling a USB review
+
+Cancel clears a bare `:resume` or `:retry` so the Session menu works
+immediately. A replacement from the editor or a typed retry with source
+remains in the prompt. Edit it and press Enter to review again, or clear
+the input before using menu actions. Cancellation leaves queued rows intact.
