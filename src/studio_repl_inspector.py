@@ -40,6 +40,14 @@ class Inspector:
         history = self.panel.app.history
         self.show(history.get('prompt_source') is True, history.get('prompt_locals') is True)
 
+    def fit(self, width):
+        narrow = width < self.frame.winfo_reqwidth() + 310
+        if narrow and self.frame.winfo_manager():
+            self.frame.pack_forget()
+            self.collapsed = True
+        elif not narrow and getattr(self, "collapsed", False):
+            self.initial_layout()
+
     def visibility(self):
         self.show(not bool(self.lines.winfo_manager()), bool(self.local_view.winfo_manager()))
 
@@ -47,6 +55,7 @@ class Inspector:
         self.show(bool(self.lines.winfo_manager()), not bool(self.local_view.winfo_manager()))
 
     def show(self, source=True, locals_visible=True):
+        self.collapsed = False
         history = self.panel.app.history
         history['prompt_source'] = source
         history['prompt_locals'] = locals_visible
@@ -106,8 +115,9 @@ class Inspector:
         if not session:
             return
         if session.paused:
-            if not self.frame.winfo_manager():
+            if not self.frame.winfo_manager() and not getattr(self, "collapsed", False):
                 self.show()
+                self.fit(self.panel.winfo_width())
             self.panel.prompt.set('Paused · inspect a local or expression, step or Continue')
             if values.startswith('No live'):
                 values = 'No live integers. Step past entry.'

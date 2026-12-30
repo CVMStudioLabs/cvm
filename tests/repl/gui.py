@@ -34,6 +34,17 @@ assert not app.editors and app.session is None
 panel.open()
 root.update()
 assert panel.standalone and panel.expand_button.cget('text') == 'Welcome'
+panel.inspector.show()
+root.update()
+panel.fit_toolbar(502)
+panel.fill_more()
+assert panel.more.winfo_manager() and panel.send.winfo_manager()
+assert not panel.inspector.frame.winfo_manager()
+assert panel.inspector.local_button in panel.hidden
+panel.fit_toolbar(1400)
+assert panel.inspector.frame.winfo_manager() and not panel.hidden
+panel.inspector.show(False, False)
+panel.fit_toolbar()
 app.refresh_menu('View', view)
 assert output.entrycget('Console', 'state') == 'disabled'
 
