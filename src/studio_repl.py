@@ -837,6 +837,9 @@ class Session(CellDebug):
             if self.file_fault:
                 raise SessionError('File stopped. Review with :pending, then :retry or :skip.')
             if not self.loaded:
+                if self.held:
+                    raise SessionError('No pending file submissions. :resume only continues a live file. '
+                                       'Use Review and replay… for inactive saved rows.')
                 raise SessionError('No pending file submissions.')
             return self.run_loaded()
         raise SessionError('Unknown command or missing argument. Try :help')
