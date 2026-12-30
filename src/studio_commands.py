@@ -119,6 +119,8 @@ def install(app, primary, mod):
                     enabled = idle and buildable and app.session.plan.usb
                 if item in ('Manage installed applications…', 'Hardware Device Monitor…', 'Pico 2 USB port…'):
                     enabled = idle
+                if item == 'Build standalone executable…':
+                    enabled = idle and project and buildable and app.session.plan.desktop
                 if item == 'Run current file':
                     enabled = idle and source
                 if item.endswith('diagnostic'):

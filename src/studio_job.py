@@ -23,6 +23,7 @@ class Job:
         self.interactive = False
         self.realtime = False
         self.files = False
+        self.export = None
         self.port = None
         self.port_failed = False
         self.sites = {}
@@ -37,8 +38,12 @@ class Job:
         if self.cancelled.is_set():
             raise InterruptedError()
         if "--budget" not in command:
-            self.messages.put(('stage', 'Verifying image…' if '--verify' in command
-                               else 'Compiling and linking…'))
+            stage = 'Compiling and linking…'
+            if '--verify' in command:
+                stage = 'Verifying image…'
+            elif '--pack' in command or command[0] == '/usr/bin/codesign':
+                stage = 'Packaging executable…'
+            self.messages.put(('stage', stage))
             with subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                   stderr=subprocess.PIPE) as child:
                 self.child = child
@@ -243,7 +248,8 @@ class Job:
     def work(self):
         try:
             status = self.session.execute(self.action, self.debug, self.run, self.input_data, self.arguments,
-                                          usb_run=self.usb_run if self.port and self.action == 'run' else None)
+                                          usb_run=self.usb_run if self.port and self.action == 'run' else None,
+                                          export=self.export)
         except Exception as error:
             status = 'Action failed: ' + str(error)
         self.messages.put(('done', 'Stopped' if self.cancelled.is_set() else status))

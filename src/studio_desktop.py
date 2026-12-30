@@ -20,6 +20,7 @@ import studio_workspace as workspace
 import studio_editing as editing
 from studio_editor import Editor
 from studio_job import Job
+from studio_export import Export
 from studio_debug import Inspector
 from studio_code import Code
 from studio_sim import Instruments, PicoIndicator
@@ -316,6 +317,7 @@ class Desktop(FileCommands):
         command(build, 'Build', self.buttons['Build'].invoke, keys['Build'])
         command(build, 'Rebuild', lambda: self.start('rebuild'))
         command(build, 'Clean', lambda: self.start('clean'))
+        command(build, 'Build standalone executable…', lambda: self.start('export'))
         build.add_separator()
         for name in ('Run', 'Stop'):
             command(build, name, self.buttons[name].invoke, keys[name])
@@ -1440,6 +1442,22 @@ class Desktop(FileCommands):
         if self.job or not self.session:
             return
         context = self.session
+        export = None
+        if action == 'export':
+            if not context.project or not context.plan.desktop:
+                return
+            suffix = '.exe' if sys.platform == 'win32' else ''
+            name = filedialog.asksaveasfilename(
+                parent=self.root, title='Build standalone executable · Release',
+                initialdir=context.path.parent, initialfile=Path(context.plan.output).name + suffix,
+                defaultextension=suffix)
+            if not name:
+                return
+            try:
+                export = Export(context, name)
+            except (OSError, ValueError) as error:
+                messagebox.showerror('Cannot export executable', str(error), parent=self.root)
+                return
         if current or not context.project:
             if not self.editors:
                 return
@@ -1483,6 +1501,7 @@ class Desktop(FileCommands):
             self.instruments.begin(context.path)
         self.job = Job(context, action, self.messages, data)
         self.job.port = port
+        self.job.export = export
         self.job.realtime = bool(action == 'run' and not port and not context.plan.desktop
                                  and CAPABILITIES.get('realtime_sim') and self.realtime.get())
         if port:

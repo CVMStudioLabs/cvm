@@ -14,6 +14,8 @@
 #include <errno.h>
 #ifdef _WIN32
 #include <windows.h>
+#include <fcntl.h>
+#include <io.h>
 #else
 #include <time.h>
 #endif
@@ -278,7 +280,14 @@ int main(int argc, char **argv) {
   }
   fclose(f);
   if (pack) {
-    int ok = pack_image(argv[0], image, (size_t)n);
+    int ok;
+#ifdef _WIN32
+    if (_setmode(_fileno(stdout), _O_BINARY) == -1) {
+      free(image);
+      return 125;
+    }
+#endif
+    ok = pack_image(argv[0], image, (size_t)n);
     free(image);
     return ok ? 0 : 125;
   }

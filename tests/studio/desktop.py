@@ -569,6 +569,25 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     prefs.fill(workspace.DEFAULTS)
     prefs.save()
     assert app.prefs['project_directory'] == '~/CVM'
+    # Test the installed runner, including native Windows and macOS packaging.
+    export_label = 'Build standalone executable…'
+    menu = app.menus['Build']
+    for example, expected in [('desktop', 'Hello from the desktop VM!'),
+                              ('basic-desktop', 'Sum of squares = 55')]:
+        app.load(create(example, base/('Export ' + example)))
+        root.update()
+        app.menu_states(True)
+        assert menu.entrycget(export_label, 'state') == 'normal'
+        with patch('studio_desktop.filedialog.asksaveasfilename', return_value=''):
+            menu.invoke(export_label)
+            assert not app.job
+        dest = base/(example + (' export.exe' if sys.platform == 'win32' else ' export'))
+        with patch('studio_desktop.filedialog.asksaveasfilename', return_value=str(dest)):
+            menu.invoke(export_label)
+        wait(lambda: not app.job)
+        assert dest.is_file(), (app.status.get(), app.session.build)
+        assert app.mode.get() == 'Debug'
+        assert subprocess.check_output([dest], cwd=base, text=True, timeout=5).strip() == expected
     app.load(create('desktop', base/'link header'))
     root.update()
     app.build_choices['Build type'].invoke('Release')
@@ -656,6 +675,8 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     app.breakpoints(True)
     assert not any(b.points for b in app.session.buffers)
     app.load(base/'led/project.json')
+    app.menu_states(True)
+    assert menu.entrycget(export_label, 'state') == 'disabled'
     run('run')
     assert 'GP25' in app.clock.get() and 'LED on' in app.led.cget('text')
     assert not app.temp_row.winfo_manager() and not app.oled.winfo_manager()

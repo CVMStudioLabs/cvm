@@ -1,5 +1,5 @@
 """Editor and simulator session. This module also runs without a terminal."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cached_property
 import hashlib
 import json
@@ -564,12 +564,17 @@ class Session(Documents):
             time.monotonic() - started, warnings, errors, len(self.issues))
 
     def execute(self, action, debug=None, run=subprocess.run, input_data=b'', arguments='',
-                usb_run=None):
+                usb_run=None, export=None):
         """Build every time. Only a freshly verified image reaches either runner."""
         self.reset()
         require(self.load() == self.plan, 'Project changed. Reopen before building.')
         require(action != 'debug' or self.plan.debuggable,
                 'Select Debug before starting the debugger')
+        plan = self.plan
+        if action == 'export':
+            require(self.project and plan.desktop and export is not None,
+                    'Select a Desktop VM project and an executable destination.')
+            plan = replace(plan, build_type='Release')
         if action == 'clean':
             self.outputs(clean=True)
             return 'Clean complete'
@@ -579,7 +584,7 @@ class Session(Documents):
             action = 'build'
         self.save()
         started = time.monotonic()
-        self.build = self.plan.build_type + ' build for ' + self.plan.options[1] + '\n'
+        self.build = plan.build_type + ' build for ' + self.plan.options[1] + '\n'
         self.build += 'Sources: ' + ', '.join(p.name for p in self.plan.sources) + '\n'
         if not self.plan.desktop and not self.plan.usb:
             from studio_basic import required_devices
@@ -589,7 +594,7 @@ class Session(Documents):
         with tempfile.TemporaryDirectory(prefix='cvmstudio-') as folder:
             image = Path(folder) / (Path(self.plan.output).name + '.cvm')
             vm = [BIN/'cvm', *self.plan.options]
-            build = self.plan.compile(image)
+            build = plan.compile(image)
             if self.plan.desktop:
                 args = shlex.split(arguments) if action in ('run', 'debug') else []
                 require(len(args) <= 64 and len(arguments.encode()) <= 2048,
@@ -608,6 +613,19 @@ class Session(Documents):
                     return 'Build failed'
             self.resources = dict(line.split() for line in decode(result.stdout).splitlines())
             self.build += 'Verified ' + self.resources['checksum'] + '\n' + decode(result.stdout)
+            if action == 'export':
+                try:
+                    export.publish(image, run)
+                except (OSError, ValueError) as error:
+                    self.build += 'Export error: ' + str(error) + '\n'
+                    self.build_summary(started, failed=True)
+                    return 'Build failed'
+                self.artifact = export.path
+                self.build += ('Standalone executable: ' + str(export.path) +
+                               '\nRun from a terminal on a compatible host with no arguments. '
+                               'Studio input, file access and execution limits are not bundled.\n')
+                self.build_summary(started)
+                return 'Executable built: ' + str(export.path)
             self.build_summary(started)
             if action == 'build':
                 artifact, receipt = self.outputs()

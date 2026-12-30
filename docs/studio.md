@@ -17,7 +17,7 @@ choose a [startup mode](#startup-and-layout).
 5. [Set the project folder and editor preferences](#preferences-and-workspace-restoration)
 6. [Edit, search and recover source](#source-tools)
 7. [Choose a target and configure a build](#targets-and-build-types)
-8. [Build, run and read diagnostics](#building-a-project)
+8. [Build, run and read diagnostics](#building-a-project) or [export a desktop executable](#standalone-desktop-executables)
 9. [Give a program input and arguments](#desktop-console)
 10. [Debug a shopping list](#source-debugging)
 11. [Run Blink on hardware](#blink-on-a-physical-pico-2), [Build a Pico 2 thermometer](#build-a-pico-2-thermometer) and [replay inputs](#record-and-replay-input)
@@ -747,6 +747,34 @@ API. To inspect a signed word, use **Debug → Watches → Add fixed-point watch
 a stop and specify its fractional bit count. See the
 [debugger guide](debugger.md#fixed-point-values).
 
+## Standalone desktop executables
+
+1. Open a C or BASIC project and select **Desktop VM**. For a single file
+   use **Project → Create project from file…** first. Finish any active
+   run or debugging session.
+2. Choose **Build → Build standalone executable…**. Pick a name and
+   destination in the Save dialog. On Windows keep the `.exe` extension.
+3. Studio saves the project sources, compiles a fresh Release image and
+   verifies it before bundling it with the desktop VM. The Build tab
+   shows the destination. Cancel the dialog to leave the project alone.
+4. Open a terminal in the destination directory. If you used the default
+   name, run `./app` on Linux or macOS, or `.\app.exe` in Windows
+   PowerShell. Supply any console input in that terminal.
+
+You can copy just the executable to a compatible computer with the same
+OS and native architecture. Studio and a separate .cvm file are unnecessary.
+The export runs without command-line arguments. The Studio input buffer,
+argument settings, host file permission and run limits are not embedded.
+Programs requiring **Allow host file access** should use the regular VM
+with `--files`. Export only trusted code. Studio does not run it during export.
+
+Your build selector stays unchanged. Normal Build, Run and Debug still
+use their own images. Clean leaves exported executables alone. A failed
+build keeps the last export. If the destination is busy, close the running
+application or choose another name. This is a console executable for the
+current host. macOS uses the system codesign tool for local ad hoc signing.
+Distribution signing and notarization are separate steps.
+
 ## Building a project
 
 In Debug and Release, **Problems** shows the source file, line and byte
@@ -1387,6 +1415,7 @@ this session. Reset window layout restores hidden panels and divider sizes.
 | Command | Use |
 | --- | --- |
 | Check buffers | Run the frontend against unsaved source. |
+| Build standalone executable… | [Export a Desktop VM project](#standalone-desktop-executables) as a single executable. |
 | Build / Rebuild / Clean | Compile and verify, rebuild from scratch or remove recognized artifacts for the selected configuration. |
 | Run / Stop | Run the project or standalone source, or stop the active job. |
 | Install application / Install and run | Review and save a hardware build in flash. |
