@@ -505,8 +505,28 @@ for lang in ('BASIC', 'C'):
     with patch('tkinter.messagebox.askyesno', return_value=False) as warning:
         panel.file_command(':skip')
         assert warning.called and panel.session.file_fault
+    partial = Path(home.name)/'correction.cvmrepl'
+    with patch('tkinter.filedialog.asksaveasfilename', return_value=str(partial)):
+        assert panel.save_session()
     typo = init.replace('zero', 'misspelled')
     assert 'misspelled' in enter(':retry '+typo)
+    with patch('tkinter.messagebox.askyesnocancel', return_value=None) as prompt:
+        assert not panel.confirm_exit('switching targets') and prompt.called
+    with patch('tkinter.filedialog.asksaveasfilename', return_value=str(partial)):
+        assert panel.save_session()
+    from studio_repl_files import read_session, review_rows
+    raw = read_session(partial)
+    rows = review_rows(raw['cells'], raw['faults'], raw['held'])
+    text, reason = next(row for row in rows if isinstance(row[1], dict))
+    assert text == typo and reason['original'] == init and 'misspelled' in reason['diagnostic']
+    def check_draft():
+        dialog = root.grab_current()
+        assert dialog.editor.get('1.0', 'end-1c') == typo
+        dialog.restore.invoke()
+        assert dialog.editor.get('1.0', 'end-1c') == init
+        dialog.cancel()
+    root.after(100, check_draft)
+    assert Review(panel, rows).result is None
     def edit_initializer():
         dialog = root.grab_current()
         if dialog is None:

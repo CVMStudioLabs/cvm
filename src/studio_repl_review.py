@@ -20,6 +20,11 @@ class Review(simpledialog.Dialog):
                 'Review dependencies before running.')).pack(anchor='w')
             self.include = ttk.Button(parent, text='Include remaining', command=self.include_remaining)
             self.include.pack(anchor='w')
+        if any(isinstance(reason, dict) for _, reason in self.rows):
+            self.error = tk.Text(parent, width=64, height=3, wrap='word')
+            self.error.pack(fill='x')
+            self.restore = ttk.Button(parent, text='Restore original', command=self.restore_original)
+            self.restore.pack(anchor='w')
         self.listing = tk.Listbox(parent, exportselection=False, height=9)
         self.listing.pack(fill='both', expand=True)
         self.listing.bind('<<ListboxSelect>>', self.select)
@@ -29,6 +34,11 @@ class Review(simpledialog.Dialog):
         ttk.Button(parent, text='Remove', command=self.remove).pack(side='left')
         self.refresh(next((i for i, (_, reason) in enumerate(self.rows) if reason), 0))
         return self.editor
+
+    def restore_original(self):
+        reason = self.rows[self.index][1]
+        self.editor.delete('1.0', 'end')
+        self.editor.insert('1.0', reason['original'])
 
     def store(self):
         if self.index is not None:
@@ -59,12 +69,22 @@ class Review(simpledialog.Dialog):
         self.editor.delete('1.0', 'end')
         self.index = None
         for i, (text, reason) in enumerate(self.rows):
+            if isinstance(reason, dict):
+                reason = 'correction draft'
             self.listing.insert('end', f"{i+1}  {reason or 'Run'}  {text.strip()[:60]}")
         if self.rows:
             self.index = min(index, len(self.rows)-1)
             self.listing.selection_set(self.index)
             self.listing.see(self.index)
             self.editor.insert('1.0', self.rows[self.index][0])
+        if hasattr(self, 'error'):
+            reason = self.rows[self.index][1] if self.rows else None
+            self.error.configure(state='normal')
+            self.error.delete('1.0', 'end')
+            if isinstance(reason, dict):
+                self.error.insert('1.0', reason['diagnostic'])
+            self.error.configure(state='disabled')
+            self.restore.configure(state='normal' if isinstance(reason, dict) else 'disabled')
         self.editor.edit_reset()
 
     def toggle(self):

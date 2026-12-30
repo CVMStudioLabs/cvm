@@ -673,6 +673,10 @@ class Interactive(ttk.Frame):
         draft = list(journal.draft) if journal else []
         unsent = self.input.get('1.0', 'end-1c')
         faults, held = [], {}
+        correction = None
+        if journal and self.session.file_fault and self.session.file_edit:
+            text, error = self.session.file_edit
+            correction = [text, dict(original=self.session.file_original, diagnostic=error)]
         if journal:
             cells = []
             for i in range(len(journal.cells)+1):
@@ -680,6 +684,9 @@ class Interactive(ttk.Frame):
                 if inactive:
                     held.setdefault(str(len(cells)), []).extend(row[:] for row in inactive)
                 if i < len(journal.cells):
+                    if correction and self.session.file_fault[0] == i+1:
+                        held.setdefault(str(len(cells)), []).append(correction)
+                        continue
                     source = self.session.active_source(i+1)
                     if source is None:
                         continue
@@ -689,7 +696,7 @@ class Interactive(ttk.Frame):
         # Uploaded faults already have a VM identity. Only save the remaining tail.
         pending = self.batch[1:] if self.batch_fault else self.batch
         if journal and self.session.file_fault and self.session.file_fault[0] is None:
-            held.setdefault(str(len(cells)), []).append([self.session.file_fault[1], 'rejected'])
+            held.setdefault(str(len(cells)), []).append(correction or [self.session.file_fault[1], 'rejected'])
         if journal and self.session.loaded:
             pending = [cell for cell, _ in self.session.loaded] + pending
         if pending:

@@ -698,3 +698,13 @@ separately and check dependencies. OK leads to confirmation.
 
 USB replay names the selected port, language and submission count. Choose
 No to leave the current session intact. Replaying can repeat device writes.
+
+### Saving a correction in progress
+
+After an unsuccessful retry, Save Session preserves the editable source,
+its diagnostic and the originally loaded text. Changing targets or closing
+Studio checks for unsaved corrections. Open the saved session and select
+**correction draft** in Review and replay. Edit or restore the original,
+then use **Skip / Include** to opt in. Include remaining never activates a
+correction draft. Files with these drafts use CVMREPL3. Older formats still
+open, and sessions without correction metadata retain the earlier formats.
