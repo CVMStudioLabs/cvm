@@ -29,6 +29,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, parents=[select], allow_abbrev=False)
     parser.add_argument('--capabilities', action='store_true', help='print selected SDK interfaces as JSON')
     parser.add_argument('--version', action='version', version='CVM ' + VERSION)
+    parser.add_argument('--pico2-cpu', choices=('arm', 'riscv'), help='processor for --save-pico2 (default arm)')
     parser.add_argument('--save-pico2', type=Path, metavar='FILE', help='save the bundled monitor to a new UF2 file')
     parser.add_argument('--self-test', action='store_true', help='check bundled Tk, SDK and VM')
     parser.add_argument('project', nargs='?', type=Path, metavar='PATH',
@@ -40,6 +41,8 @@ def main():
         parser.add_argument('--install-user', action='store_true',
                             help='install or update Studio and its applications menu entry for this user')
     args = parser.parse_args()
+    if args.pico2_cpu and not args.save_pico2:
+        parser.error('--pico2-cpu requires --save-pico2')
     if linux_bundle and args.install_user:
         if any((args.sdk, args.project, args.theme, args.new, args.save_pico2,
                 args.self_test, args.capabilities)):
@@ -55,7 +58,7 @@ def main():
         from cvmproject import BIN
         from studio_firmware import monitor_image
         try:
-            data = monitor_image(BIN, VERSION)
+            data = monitor_image(BIN, VERSION, args.pico2_cpu or 'arm')
             with args.save_pico2.open('xb') as dest:
                 dest.write(data)
         except (OSError, ValueError) as exc:
@@ -101,8 +104,9 @@ def main():
         root.withdraw()
         if getattr(sys, 'frozen', False):
             from cvmproject import BIN, SDK
-            from studio_firmware import monitor_image
-            monitor_image(BIN, VERSION)
+            from studio_firmware import MONITORS, monitor_image
+            for cpu in MONITORS:
+                monitor_image(BIN, VERSION, cpu)
             pages = {p.name: p for p in manuals()}
             notices = pages.get('notices.md')
             if 'LICENSE' not in pages or not pages['LICENSE'].read_text(encoding='utf-8').startswith('MIT License'):

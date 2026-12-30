@@ -72,6 +72,27 @@ class Release(unittest.TestCase):
         path.write_bytes(block[:-1])
         self.assertRaises(ValueError, monitor_image, self.root, '1.2.3')
 
+        from studio_firmware import RISCV_NAME
+        rv = self.root/RISCV_NAME
+        rv.write_bytes(block)
+        self.assertRaises(ValueError, monitor_image, self.root, '1.2.3', 'riscv')
+        struct.pack_into('<I', block, 28, 0xe48bff5a)
+        rv.write_bytes(block)
+        self.assertRaises(ValueError, monitor_image, self.root, '1.2.3', 'riscv')
+        block = block.replace(b'Cortex-M33', b'Hazard3\0\0\0')
+        rv.write_bytes(block)
+        self.assertEqual(monitor_image(self.root, '1.2.3', 'riscv'), block)
+        path.write_bytes(block)
+        self.assertRaises(ValueError, monitor_image, self.root, '1.2.3')
+
+    def test_processor(self):
+        from studio_monitor_client import processor, board_summary
+        info = 'CVM 1.2.3 pico2 Hazard3 MON1 DBG1 CELL1'
+        self.assertIn('Hazard3 (RISC-V)', board_summary(info, 'USB'))
+        self.assertEqual(processor(info.replace('Hazard3', 'Cortex-M33')), 'Cortex-M33')
+        for bad in ('', 'CVM', 'CVM 1 pico2 unknown MON1 Hazard3', 'CVM 1 other Hazard3 MON1'):
+            self.assertIsNone(processor(bad))
+
     def test_metadata(self):
         from unittest.mock import patch
         from studio_metadata import describe

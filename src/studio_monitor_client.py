@@ -13,12 +13,20 @@ class MonitorError(Exception):
     """The monitor rejected a request or the transport failed."""
 
 
+def processor(info):
+    """Decode the processor field in the MON1 banner, independent of capabilities."""
+    fields = info.split()
+    if len(fields) >= 5 and fields[0] == 'CVM' and fields[2] == 'pico2':
+        return {'Cortex-M33': 'Cortex-M33', 'Hazard3': 'Hazard3 (RISC-V)'}.get(fields[3])
+    return None
+
+
 def board_summary(info, port):
     """Report negotiated capabilities independently of Studio's version."""
     fields = info.split()
     version = fields[1] if len(fields) > 1 and fields[0] == 'CVM' else 'unknown'
     board = 'Raspberry Pi Pico 2' if 'pico2' in fields else 'Unknown board'
-    cpu = 'Cortex-M33' if 'Cortex-M33' in fields else 'unknown processor'
+    cpu = processor(info) or 'unknown processor'
     compatibility = 'Compatible (CELL1)' if 'CELL1' in fields else 'Update monitor UF2 for CELL1'
     debug = 'available' if 'DBG1' in fields and 'CELL1' in fields else 'unavailable'
     execution = 'RAM only' if 'CELL1' in fields else 'unavailable'
@@ -209,8 +217,8 @@ class Client:
                 self.usb = UsbPort(port, timeout)
                 if self.usb.exchange(b"SYNC\n").rstrip() != b"MON1 READY":
                     raise MonitorError(f"{port} — Unexpected reply. Check the port and install the Pico 2 MON1 monitor UF2 if needed.")
-                if " pico2 Cortex-M33 " not in self.request("INFO"):
-                    raise MonitorError(f"{port} — Incompatible firmware. Select a Pico 2 running the Cortex-M33 monitor UF2.")
+                if not processor(self.request("INFO")):
+                    raise MonitorError(f"{port} — Incompatible firmware. Select a Pico 2 running the Cortex-M33 or Hazard3 monitor UF2.")
             except (OSError, MonitorError) as exc:
                 if self.usb:
                     self.close()

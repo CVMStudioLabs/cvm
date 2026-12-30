@@ -984,7 +984,8 @@ class Desktop(FileCommands):
         version = info.split()[1] if info.startswith('CVM ') and len(info.split()) > 1 else '?'
         apps = ['  ' + row.replace(' autorun', ' B · startup') +
                 ('' if row.endswith(' autorun') else ' B') for row in directory]
-        self.board_summary.set('Cortex-M33 · Monitor ' + version + '\nInstalled (last check)\n' +
+        cpu = studio_monitor.processor(info) or 'Unknown processor'
+        self.board_summary.set(cpu + ' · Monitor ' + version + '\nInstalled (last check)\n' +
                                ('\n'.join(apps) if apps else '  No applications'))
 
     def show_advanced(self):

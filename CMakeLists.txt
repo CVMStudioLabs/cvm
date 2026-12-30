@@ -302,4 +302,13 @@ add_custom_target(pico2
   COMMAND "${CMAKE_COMMAND}" --build "${PROJECT_BINARY_DIR}/pico2" --config Release --parallel 4
   USES_TERMINAL VERBATIM)
 
+set(PICO_RISCV_TOOLCHAIN_PATH "$ENV{PICO_RISCV_TOOLCHAIN_PATH}" CACHE PATH "Pico RISC-V GCC root")
+list(FILTER pico_options EXCLUDE REGEX "^-DPICO_TOOLCHAIN_PATH:")
+add_custom_target(pico2-riscv
+  COMMAND "${CMAKE_COMMAND}" -S "${PROJECT_SOURCE_DIR}/platform/pico2"
+          -B "${PROJECT_BINARY_DIR}/pico2-riscv" -DCMAKE_BUILD_TYPE=Release
+          -DPICO_PLATFORM=rp2350-riscv "-DPICO_TOOLCHAIN_PATH:PATH=${PICO_RISCV_TOOLCHAIN_PATH}" ${pico_options}
+  COMMAND "${CMAKE_COMMAND}" --build "${PROJECT_BINARY_DIR}/pico2-riscv" --config Release --parallel 4
+  USES_TERMINAL VERBATIM)
+
 cvm_summary()

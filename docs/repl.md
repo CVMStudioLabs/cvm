@@ -240,11 +240,11 @@ global reads. Continue and evaluate the global at the normal prompt.
 
 Open **Session → Pico 2 firmware instructions…** to return here. To update,
 save your work, disconnect and back up your board. Select **USB setup →
-Save monitor UF2…**. Unplug the non-wireless Pico 2, reconnect with BOOTSEL
-held, then release it. Copy `cvmmon-pico2-arm.uf2` to the RP2350 drive.
+Firmware processor** and choose Arm Cortex-M33 or RISC-V Hazard3, then **Save monitor UF2…**. Unplug the non-wireless Pico 2, reconnect with BOOTSEL
+held, then release it. Copy the selected UF2 to the RP2350 drive.
 After reboot reconnect and verify the new capabilities using `:board`.
 
-Keep a compatible CELL1 monitor or install the [Cortex-M33 monitor](pico2.md).
+Keep a compatible CELL1 monitor or install the [Pico 2 monitor](pico2.md).
 Check INFO for CELL1 and, for paused global inspection, GWORD1 (bundled in Studio 0.1.12). Close other programs using the serial port and
 stop any running application. In Studio choose **Pico 2 (Hardware)** in
 Interactive. The first submission opens the port. Alternatively use

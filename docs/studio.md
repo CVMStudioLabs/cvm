@@ -819,12 +819,16 @@ debugging traffic. No external probe, Pico SDK or cross-compiler is needed.
 
 1. From Welcome choose **Connect a physical Pico 2…**. If this board
    already runs the CVM monitor, connect normally and go to step 3.
-2. Choose **Save monitor UF2…** to copy the included monitor to Downloads. Back up
+2. Select **Firmware processor** (Arm Cortex-M33 by default or RISC-V Hazard3).
+   Choose **Save monitor UF2…** to copy that monitor to Downloads.
+   This choice only affects the exported file. To switch processors, repeat
+   this step with the other image. Both use **Pico 2 (Hardware)** and the
+   same guest project, debugger and REPL. Back up
    anything you need on the board. Hold BOOTSEL while connecting USB,
    release it, then copy the UF2 to the RP2350 drive. This replaces the
    firmware. Wait for the drive to disappear and a serial port to appear.
 3. Choose **Test connection**. Confirm the suggested port belongs to this
-   board. Expect Cortex-M33 and source debugging support. If the check
+   board. Expect Cortex-M33 or Hazard3 (RISC-V) and source debugging support. If the check
    fails, see [USB troubleshooting](#usb-troubleshooting). A port name
    alone does not identify the firmware.
 
@@ -987,7 +991,7 @@ selected flash slot intact. Use **Advanced → Instruction Debug** to step
 the installed copy at VM instruction level. The advanced section contains
 registers, instruction stepping and raw monitor commands.
 
-Install the [Cortex-M33 monitor](pico2.md) and choose **Build → Hardware Device Monitor**.
+Install the [Pico 2 monitor](pico2.md) and choose **Build → Hardware Device Monitor**.
 Select **Pico 2 (Hardware)** before deploying over USB. Switching project,
 standalone source or execution destination resets the suggested application
 name and restores RAM mode on hardware. Check the source path and slot

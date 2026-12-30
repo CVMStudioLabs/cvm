@@ -3,16 +3,15 @@
 The first CVM project is a **Raspberry Pi Pico 2 thermometer** with a
 TMP102 sensor and a 128 × 64 SSD1306 display. Run it today in
 [Studio](studio.md) or with `bin/cvmlab show thermometer`.
-The [Cortex-M33 monitor](pico2.md) is ready for hardware bring-up.
+The [Pico 2 monitor](pico2.md) runs on Arm Cortex-M33 or RISC-V Hazard3.
 Use the [hosted monitor](monitor.md) to exercise uploads, control and debugging on a development computer.
-No board measurements are available yet.
+Comparative hardware timings are still pending.
 
 ## Why this board
 
 The [RP2350](https://www.raspberrypi.com/products/rp2350/) offers a choice
 of two 32-bit processor pairs at 150 MHz and 520 KiB of on-chip SRAM.
-Start on one Arm Cortex-M33 core. Build a second firmware for Hazard3
-RISC-V and repeat the tests with the same guest image. Leave the other
+Choose the monitor for one processor. Both accept the same guest image. Leave the other
 core idle until measurements justify concurrent execution.
 
 The non-wireless Pico 2 has 4 MiB of flash and a built-in LED. Use the

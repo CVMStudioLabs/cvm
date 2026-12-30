@@ -23,11 +23,11 @@ with `--self-test` from a graphical session to create Tk, check manuals and
 build and run temporary desktop, thermometer and weather examples. A successful test
 exits with status zero. No guest hardware or network is needed at runtime.
 
-The firmware job produces one Cortex-M33 UF2 for the non-wireless Pico 2.
+The firmware job produces both Cortex-M33 and Hazard3 UF2s for the non-wireless Pico 2.
 All desktop jobs download that run’s artifact before packaging. Studio
-exports the embedded image via **Help → Connect your Pico 2… → Save monitor UF2…**
-or `--save-pico2 FILE` (a new file). Delivery tests compare exported bytes
-with the build artifact. Windows setup checks the installed file twice.
+exports the selected image via **Help → Connect your Pico 2… → Save monitor UF2…**
+or `--save-pico2 FILE` (a new file, Arm by default). Add `--pico2-cpu riscv` for Hazard3. Delivery tests compare exported bytes
+with the build artifact. Windows setup checks the installed files twice.
 
 ## Desktop compatibility
 
@@ -41,14 +41,14 @@ The version gates do not replace testing on the oldest supported OS.
 
 ## Building packages
 
-Before packaging, extract the matching **pico2-arm-monitor** CI artifact
-into `build/firmware`. The packager expects `bin/cvmmon-pico2-arm.uf2` and
+Before packaging, extract the matching **pico2-monitors** CI artifact
+into `build/firmware`. The packager expects `bin/cvmmon-pico2-arm.uf2`, `bin/cvmmon-pico2-riscv.uf2` and
 `bin/pico2-notices.txt` inside that directory. Alternatively pass
-`--firmware DIR` pointing directly to both files from your own build.
+`--firmware DIR` pointing directly to all three files from your own build.
 Combine the Pico SDK, TinyUSB and newlib notices as in the firmware job.
-Only the UF2 and notices are distributed. Packaging fails for missing,
+Only the UF2s and notices are distributed. Packaging fails for missing,
 malformed, wrong-target or mismatched firmware. Ordinary desktop builds
-and CMake SDK installs still work without an Arm toolchain.
+and CMake SDK installs still work without cross-compilers.
 
 From the repository root, use a Python environment with Tk. Install
 PyInstaller 6.22.3 in the build environment. For Windows USB support also install pyserial 3.5. Start from a clean CMake install

@@ -1,7 +1,7 @@
-# Pico 2 Cortex-M33 monitor
+# Pico 2 monitor for Arm and RISC-V
 
 **Writing an application for a supported Pico 2?** Install CVM Studio and
-the prebuilt monitor once. You can skip the SDK, Arm compiler and CMake.
+the prebuilt monitor once. You can skip the SDK, cross-compiler and CMake.
 For simulation alone, you only need Studio. See the illustrated
 [Blink walkthrough](studio.md#blink-on-a-physical-pico-2) for project
 creation, source debugging, flash installation and startup.
@@ -49,7 +49,7 @@ command builds only the desktop suite.
 | What you build | Tool | Output | Runs on |
 | --- | --- | --- | --- |
 | C or BASIC application | Studio or the CVM command-line tools | Portable bytecode (`.cvm`) | The VM on the board or in the simulator |
-| Resident monitor firmware | Arm GNU Toolchain and Raspberry Pi Pico SDK | Board image (`.uf2`) | The Pico 2 Cortex-M33 |
+| Resident monitor firmware | Arm or RISC-V GCC and Raspberry Pi Pico SDK | Board image (`.uf2`) | Pico 2 Cortex-M33 or Hazard3 |
 | Desktop tools from source (optional) | [Native desktop build](build.md) | Studio, compilers, VM and utilities | Your computer |
 
 CVM distributes the compiled board support **inside the monitor UF2**.
@@ -68,10 +68,26 @@ Blink on a physical Pico 2, both standalone and as a project.
 Flash recovery, timing and I²C still need hardware qualification. The first two
 exercises need no SWD probe or temperature sensor.
 
+## Choose a processor
+
+The non-wireless Pico 2 can boot either monitor. **Arm Cortex-M33** is the
+default. **RISC-V Hazard3** runs the same VM on one RISC-V core using
+software floating point. It uses the same guest bytecode, flash layout,
+USB commands and **Pico 2 (Hardware)** target. No project conversion or
+permanent processor selection is required. The simulator models peripherals
+and guest behavior, not native processor timing.
+
+Studio through v0.1.16 ships Arm only and rejects Hazard3 over USB. For
+RISC-V use a build with **Firmware processor** and its matching UF2.
+To switch back, save and install the Arm image with the same steps.
+The selector chooses a file. **Test connection** reports the running CPU.
+
 ## Install the monitor once
 
 1. [Install Studio](install.md) for your computer. Choose **Help → Connect
-   your Pico 2… → Save monitor UF2…**. Save `cvmmon-pico2-arm.uf2` to
+   your Pico 2…**. Under **Firmware processor**, select Arm Cortex-M33
+   (`cvmmon-pico2-arm.uf2`) or RISC-V Hazard3 (`cvmmon-pico2-riscv.uf2`).
+   Choose **Save monitor UF2…** and save the selected file to
    Downloads. This works offline, including inside the Linux AppImage.
    The bundled file is under `sdk/bin` (under `Contents/Resources` on
    macOS). From a source checkout, [build the UF2](#cross-build) first.
@@ -90,7 +106,7 @@ exercises need no SWD probe or temperature sensor.
    Linux and macOS need only Python 3 for cvmctl.
    Windows source runs need `python -m pip install pyserial==3.5`.
 4. Choose **Build → Hardware Device Monitor** in Studio. Confirm or enter the
-   port if prompted, then check for `pico2 Cortex-M33` and `MON1`. Run and Debug release an idle hardware monitor automatically. A serial terminal with DTR asserted,
+   port if prompted, then check for `pico2 Cortex-M33` or `pico2 Hazard3` plus `MON1`. Run and Debug release an idle hardware monitor automatically. A serial terminal with DTR asserted,
    115200 8N1 and local echo also works. Type `HELP` followed by Enter.
    The monitor waits silently for commands.
 
@@ -149,7 +165,7 @@ An access error by itself is no reason to reinstall the monitor.
    ```
 
 4. Reopen Studio and choose **Build → Hardware Device Monitor…**. Confirm
-   the correct port. Expect `pico2 Cortex-M33` and `MON1`. After an
+   the correct port. Expect `pico2 Cortex-M33` or `pico2 Hazard3` plus `MON1`. After an
    autorun test, look for **Automatic** in the Startup column of the blink row. This
    checks the saved selection without reinstalling Blink.
 
@@ -165,7 +181,7 @@ and setup never change permissions or group memberships.
 | Port busy | Stop any active debug session. Close other Studio instances, serial terminals and monitors. On Linux, `fuser /dev/ttyACM0` can identify the owner. |
 | Port not found or USB connection lost | Check the data cable, reconnect normally without BOOTSEL and select the new port in **Build → Pico 2 USB port…**. |
 | Monitor timed out or invalid reply | Check the selected board, close competing serial tools and retry. Confirm that the Pico is running the CVM monitor. |
-| Incompatible firmware | Check that the board is a Pico 2 with the Cortex-M33 monitor. If INFO lists MON1 without DBG1, update the UF2 for source debugging. |
+| Incompatible firmware | Check that the board is a Pico 2 with a supported Arm or RISC-V monitor. If INFO lists MON1 without DBG1, update the UF2 for source debugging. |
 | Windows access denied | Close other COM port users and check the port number in Device Manager. Windows can report an occupied port as access denied. |
 
 ## First run with the bare board
@@ -294,6 +310,78 @@ suppresses startup. If already running, use `STOP` and then `AUTORUN -`.
 execution session. Loss of DTR clears the connection, guest, LED, pending
 delay and volatile upload. External display contents may remain visible.
 
+## Verify Hazard3 on a physical board
+
+On a Linux host with Studio closed, replace the sample port with your own.
+Run from a built source tree. Stop the current program first. These tests
+take over the VM, toggle GP25 and replace RAM contents. They do not install
+applications. Leave external peripherals disconnected.
+
+```sh
+port=/dev/ttyACM0
+bin/cvmctl --port "$port" info
+bin/cvmctl --port "$port" list
+bin/cvmcc -g examples/basic/blink.bas -lperipherals -lfixed -o build/rv-blink.cvm
+bin/cvmctl --port "$port" try build/rv-blink.cvm
+xvfb-run -a python3 tests/studio/usb_debug.py "$PWD/bin" --physical "$port" Hazard3
+```
+
+Expect `pico2 Hazard3`, two LED on/off pairs, result 0 and a C breakpoint
+with `edge = 0`. The optional Tk check needs Xvfb and Python Tk. It runs
+C Blink, steps into and out of a call, restarts, edits a local in RAM,
+finishes and compares application listings. Use `Cortex-M33` as the last
+argument for Arm. In Interactive select the hardware target, check `:board`,
+submit `DIM x = 42` in BASIC or `int x = 42;` in C, then `:debug`,
+`x * 2`, `:locals` and `:continue`. Expect x = 42 and result 84.
+
+A physical non-wireless Pico 2 passed C and BASIC Blink, C source debugging,
+and both Interactive sessions (paused globals, error recovery and reconnect)
+over Linux USB. The pre-existing 284-byte Arm-installed Blink retained its
+autorun flag and verified after switching to Hazard3. This check does not
+qualify I²C, interrupted flash writes, multicore operation or performance.
+
+## Build the RISC-V monitor
+
+On x86-64 Linux, prepare the host packages, SDK 2.2.0 and TinyUSB as in
+[Cross-build](#cross-build). Reuse those from `scripts/setup --install-pico2`
+if present. That installer includes Arm tools. The Hazard3 target uses a
+separate Raspberry Pi GCC 16.1.0 toolchain with newlib. From the repository
+root, the following downloads and checks the archive before extracting
+under your home directory. Use a fresh directory on first install.
+The toolchain survives clean builds. There are no system path changes.
+
+```sh
+(
+  set -eu
+  tools="$HOME/.local/opt/cvm-pico2"
+  rv="$tools/riscv-16"
+  mkdir -p "$tools"
+  wget -O "$tools/riscv.tar.gz" https://github.com/raspberrypi/pico-sdk-tools/releases/download/v2.3.1-0/riscv-toolchain-16-x86_64-lin.tar.gz
+  (cd "$tools" && echo 'fc36f1b37f99de54a358115443638023de34e15fe199e718e50cca4d212e7e9f  riscv.tar.gz' | sha256sum -c -)
+  mkdir "$rv"
+  tar -xzf "$tools/riscv.tar.gz" -C "$rv"
+  "$rv/bin/riscv32-pico-elf-gcc" --version
+)
+```
+
+After setup, or after removing `build/`, run the following block. Adjust
+the SDK path if you used a custom location. The desktop dependency summary
+covers the default Arm target. The RISC-V build checks its own tools.
+The SDK can fetch picotool on the first build as described below.
+
+```sh
+tools="$HOME/.local/opt/cvm-pico2"
+cmake -S . -B build -DPICO_SDK_PATH="$tools/pico-sdk" -DPICO_RISCV_TOOLCHAIN_PATH="$tools/riscv-16"
+cmake --build build --target pico2-riscv
+ls -lh bin/cvmmon-pico2-riscv.uf2
+```
+
+Native objects and symbols are under `build/pico2-riscv/`. The Arm target
+remains `pico2`. Build desktop tools separately before exporting with
+`bin/cvmstudio --save-pico2 monitor.uf2 --pico2-cpu riscv`. Choose a new
+file name. To uninstall only the cross-compiler remove the extracted
+`riscv-16` directory and downloaded `riscv.tar.gz` under the tools path.
+
 ## Cross-build
 
 This section is for **firmware developers**. Cross-compilation means that
@@ -302,11 +390,11 @@ the board. The resident monitor is CVM source code in `src/monitor/` and
 `platform/pico2/`. The [firmware build file](../platform/pico2/CMakeLists.txt)
 combines it with our VM and hardware abstraction layer. Raspberry Pi
 supplies startup code and hardware libraries through the Pico SDK.
-TinyUSB supplies USB support. The same Arm compiler builds those components
+TinyUSB supplies USB support. The selected cross-compiler builds those components
 and CVM into one image. You do not need to build the SDK separately.
 
 For a new board, start with the [Pico 2 port](../platform/pico2/).
-Its CMake project explicitly selects `pico2` and `rp2350-arm-s`. A port
+Its CMake project selects `pico2` with `rp2350-arm-s` or `rp2350-riscv`. A port
 needs the target's native toolchain, hardware bindings and flash layout.
 Use the SDK appropriate to that board.
 
@@ -577,7 +665,7 @@ compiles as C90. The SDK owns startup, USB and interrupt handlers.
   GP25, timers, fixed and floating point and I²C0 at 100 kHz. Transfers
   allow 0x48, 0x3c and 0x3d with a 25 ms timeout per bus phase. DEVICES
   lists capabilities without polling the bus. There is no desktop file
-  access, direct guest MMIO, second core or RISC-V support here.
+  access, direct guest MMIO, or second core here.
 - On a 4 MiB Pico 2, two 4 KiB directory sectors begin at offset 0x39e000.
   Three 128 KiB data banks follow. The spare receives new pages before a
   new directory generation is published. Reboot selects the newest

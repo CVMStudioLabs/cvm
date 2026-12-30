@@ -46,6 +46,16 @@ def walkthrough(base):
         assert not exported.exists()
         save.invoke()
         assert exported.read_bytes() == b"sample UF2"
+    cpu = find(guide, ttk.Combobox)
+    assert cpu.get() == 'Arm Cortex-M33'
+    cpu.set('RISC-V Hazard3')
+    with patch('studio_firmware.monitor_image', return_value=b'hazard') as image, \
+         patch('studio_monitor.filedialog.asksaveasfilename', return_value=str(exported)) as dialog:
+        save.invoke()
+        assert image.call_args.args[-1] == 'riscv'
+        assert dialog.call_args.kwargs['initialfile'] == 'cvmmon-pico2-riscv.uf2'
+        assert exported.read_bytes() == b'hazard'
+    # The selected file never overrides the connected board's identity.
     test = find(guide, ttk.Button, "Test connection")
     test.invoke()
     wait(lambda: test.instate(["!disabled"]))
