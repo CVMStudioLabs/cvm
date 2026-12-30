@@ -703,6 +703,9 @@ No to leave the current session intact. Replaying can repeat device writes.
 
 ### Saving a correction in progress
 
+On small displays, resize **Review and replay** or use its vertical scroll
+bar to reach the editor. **OK** and **Cancel** stay outside the scrolling area.
+
 After an unsuccessful retry, Save Session preserves the editable source,
 its diagnostic and the originally loaded text. Changing targets or closing
 Studio checks for unsaved corrections. Open the saved session and select
