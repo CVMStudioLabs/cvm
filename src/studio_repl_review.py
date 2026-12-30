@@ -6,6 +6,9 @@ from tkinter import simpledialog, ttk, messagebox
 class Review(simpledialog.Dialog):
     def __init__(self, parent, rows, title='Review and replay'):
         self.rows = list(rows)
+        # Replay selection may change repeatedly before the user confirms.
+        self.corrections = [reason if isinstance(reason, dict) else None
+                            for _, reason in self.rows]
         self.index = None
         super().__init__(parent, title)
 
@@ -64,7 +67,7 @@ class Review(simpledialog.Dialog):
         self.refresh(next((i for i, (_, reason) in enumerate(self.rows) if reason), 0))
 
     def restore_original(self):
-        reason = self.rows[self.index][1]
+        reason = self.corrections[self.index]
         self.editor.delete('1.0', 'end')
         self.editor.insert('1.0', reason['original'])
 
@@ -106,7 +109,7 @@ class Review(simpledialog.Dialog):
             self.listing.see(self.index)
             self.editor.insert('1.0', self.rows[self.index][0])
         if hasattr(self, 'error'):
-            reason = self.rows[self.index][1] if self.rows else None
+            reason = self.corrections[self.index] if self.rows else None
             self.error.configure(state='normal')
             self.error.delete('1.0', 'end')
             if isinstance(reason, dict):
@@ -119,12 +122,13 @@ class Review(simpledialog.Dialog):
         if self.index is not None:
             self.store()
             text, reason = self.rows[self.index]
-            self.rows[self.index] = text, '' if reason else 'skipped'
+            self.rows[self.index] = text, '' if reason else (self.corrections[self.index] or 'skipped')
             self.refresh(self.index)
 
     def remove(self):
         if self.index is not None:
             self.rows.pop(self.index)
+            self.corrections.pop(self.index)
             self.refresh(self.index)
 
     def validate(self):
