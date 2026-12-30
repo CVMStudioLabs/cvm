@@ -82,7 +82,8 @@ class ProgramPreview(simpledialog.Dialog):
         self.selected.pack(fill='x')
         self.indices = []
         for i, cell in enumerate(self.session.journal.cells, 1):
-            if i in self.session.superseded:
+            cell = self.session.active_source(i)
+            if cell is None:
                 continue
             self.indices.append(i-1)
             self.selected.insert('end', f'{i}  {cell[:60]}')

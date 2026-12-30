@@ -450,6 +450,21 @@ for lang in ('BASIC', 'C'):
         assert panel.snapshot()[1] == ['6*7', '1/1', '100+23']
         assert 'superseded' in enter(':history') and '1/0' not in panel.session.export()
     source = Path(home.name)/'two rows.txt'
+    zero = 'int zero = 0;' if lang == 'C' else 'DIM zero = 0'
+    init = 'int answer = 42 / zero;' if lang == 'C' else 'DIM answer = 42 / zero'
+    source.write_text(zero+'\n'+init+'\nanswer * 2\n')
+    assert 'Division by zero' in enter(':load '+str(source))
+    enter(':retry')
+    enter(':retry '+init.replace('zero', '2'))
+    assert enter(':resume').endswith('42')
+    recovered = Path(home.name)/'recovered.cvmrepl'
+    with patch('tkinter.filedialog.asksaveasfilename', return_value=str(recovered)):
+        assert panel.save_session()
+    with patch('tkinter.messagebox.askyesno', return_value=True):
+        panel.reset()
+        panel.open_session(str(recovered))
+        settle()
+    assert enter('answer * 2').endswith('42')
     source.write_text('2+3\n12345\n')
     with patch('tkinter.filedialog.askopenfilename', return_value=str(source)):
         panel.load_source(debug=True)

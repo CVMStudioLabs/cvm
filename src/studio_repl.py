@@ -159,6 +159,7 @@ class Session(CellDebug):
         self.units = []
         # A VM upload can commit storage even when its initializer traps.
         self.bindings = {}
+        self.declarations = {}
         self.loaded = []
         self.file_completed = []
         self.file_stop = None
@@ -272,7 +273,10 @@ class Session(CellDebug):
             raise
         for name in names.keys() - self.names.keys():
             if names[name] == 'INTEGER' or names[name].startswith('extern '):
-                self.bindings[len(self.units) + 1] = (name, names[name])
+                number = len(self.units) + 1
+                self.bindings[number] = (name, names[name])
+                self.declarations[number] = ('DIM ' + name if names[name] == 'INTEGER'
+                                             else names[name].removeprefix('extern '))
         self.units.append(self.pending_unit)
         self.names = names
         self.journal.commit(text)
@@ -345,6 +349,12 @@ class Session(CellDebug):
             self.faults.remove(number)
             self.superseded.add(number)
 
+    def active_source(self, number):
+        """Keep a retired binding at its original position without its failed code."""
+        if number in self.superseded:
+            return self.declarations.get(number)
+        return self.journal.cells[number-1]
+
     def export(self, flat=False, selected=None):
         """Turn accepted cells into ordinary source without executing them."""
         if self.loaded:
@@ -354,7 +364,7 @@ class Session(CellDebug):
         from textwrap import indent
         if selected is None:
             selected = set(range(len(self.units)))
-        selected = selected.difference(i-1 for i in self.superseded)
+        selected = {i for i in selected if self.active_source(i+1) is not None}
         prefix = 'example_step_'
         while any(prefix in cell.lower() for cell in self.journal.cells):
             prefix = '_' + prefix
@@ -363,6 +373,7 @@ class Session(CellDebug):
             for index, text in enumerate(self.journal.cells, 1):
                 if index-1 not in selected:
                     continue
+                text = self.active_source(index)
                 definition, body = studio_repl_c.split(text, names, self.units[index-1])
                 if text.startswith('#'):
                     parts.append(text)
@@ -381,6 +392,7 @@ class Session(CellDebug):
         globals_ = []
         for i, cell in enumerate(self.journal.cells):
             if i in selected:
+                cell = self.active_source(i+1)
                 m = re.match(r'(?i)^(?:(?:dim|global|let)\s+)?([a-z_]\w*)', cell)
                 if m and self.names.get(m[1].lower()) == 'INTEGER':
                     name = 'GLOBAL ' + m[1].lower()
@@ -388,7 +400,7 @@ class Session(CellDebug):
                         globals_.append(name)
         calls, routines = [], []
         for index, unit in enumerate(self.units, 1):
-            if index-1 not in selected:
+            if index-1 not in selected or index in self.superseded:
                 continue
             routine, _, body = unit.partition(f'\nSUB replcell{index}()\n')
             if routine:

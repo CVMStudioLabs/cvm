@@ -601,3 +601,11 @@ in BASIC. Keep the original name and type. The retry assigns the existing
 variable once. Other declarations still follow normal duplicate checks.
 Check the value with `answer`, then use `:resume`. Retry does not undo
 earlier writes, including any made by the failed initializer.
+
+### Keeping recovered variables
+
+Save Session, Review and replay, program preview and export keep the original
+declaration without its failed initializer. Successful corrections follow it
+in order. Keep the declaration selected when later lines use the variable.
+A skipped initializer leaves fresh storage zero-initialized on replay.
+Sessions save source, so changes to a live device are never rolled back.
