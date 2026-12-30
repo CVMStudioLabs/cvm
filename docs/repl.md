@@ -473,3 +473,12 @@ before resuming on USB. File contents are held in memory with original
 line numbers. Save Session keeps the unexecuted tail inactive. After a file
 error use Review and replay to inspect rejected and unsubmitted rows.
 Reset discards pending work.
+
+### Integer literal types
+
+The C prompt and paused inspector classify literals above 2147483647 as
+unsigned, even in decimal. Thus `4294967295` displays as 4294967295 and
+`2147483648 > 0` returns 1. C accepts U and L suffixes with 32-bit long.
+BASIC interprets the same decimal words as signed. Run
+`ctest --test-dir build -R 'repl.integer-'` to compare paused evaluation
+with compiled VM output for both languages.

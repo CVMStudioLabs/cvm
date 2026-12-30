@@ -194,3 +194,30 @@ if case == 'definition':
     result = script('basic', 'FUNCTION inc(n)\nRETURN n+1\nEND FUNCTION\n'*2+'inc(41)\n')
     assert 'in submission 1:1' in result.stderr and 'replcell' not in result.stderr, result
     assert result.stdout == '42\n', result
+
+if case in ('integer-c', 'integer-basic'):
+    # Exercise the actual compiler, VM and paused command dispatcher.
+    language = case.split('-')[1]
+    expressions = [
+        '0', '2147483647', '2147483648', '4294967295', '2147483648 > 0',
+        '21 + 2147483647', '-2147483648 / -1', '7 / -3', '-7 / 3',
+        '(2147483647 + 1) < 0', '65536 * 65536', '3 + 4 * 2'
+    ]
+    if language == 'c':
+        expressions += ['0xffffffff', '077', '0X80000000UL', '3L', '-1L',
+                        '1U << 31', '-1 >> 1', '-1 < 1u', '-7 % 3',
+                        '4294967295 >> 31', '0xffffffff + 2', '1 || 0']
+    else:
+        expressions += ['-7 MOD 3', '2 AND 1', 'NOT 2 = 2', '1 XOR 2']
+    session = repl.Session(language)
+    try:
+        session.line(':debug')
+        session.line('42')
+        assert session.paused
+        inspected = [session.line(expr) for expr in expressions]
+        assert session.line(':continue').strip() == '42'
+        for expr, observed in zip(expressions, inspected):
+            actual = session.line(expr)
+            assert observed == actual, (language, expr, observed, actual)
+    finally:
+        session.close()
