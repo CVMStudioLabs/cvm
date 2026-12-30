@@ -686,3 +686,15 @@ entries are part of the live transcript, excluded from executable source.
 Review file and `:pending` show the latest rejected edit separately from
 the failed row. Bare Retry still repeats the failed row. USB approval
 shows the exact source that will run.
+
+### Resume or replay?
+
+**Resume file** continues the current queue. Opening a saved session
+rebuilds it from the beginning. Studio preserves lines that had not run
+as inactive **unsubmitted** rows. Review and replay shows counts of active,
+rejected, unsubmitted and other inactive rows. **Include remaining** marks
+only unsubmitted rows for execution. Correct or exclude earlier failures
+separately and check dependencies. OK leads to confirmation.
+
+USB replay names the selected port, language and submission count. Choose
+No to leave the current session intact. Replaying can repeat device writes.

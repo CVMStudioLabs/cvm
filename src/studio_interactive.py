@@ -631,19 +631,23 @@ class Interactive(ttk.Frame):
             if reviewed is None:
                 return
             data['cells'], data['held'] = files.partition(reviewed)
-        if not messagebox.askyesno('Replay trusted source?',
-                f"Run {len(data['cells'])} {data['language']} submissions on {target}?\n"
-                'Only open files you trust. This replaces the current session and repeats '
-                'side effects, including device writes. Execution stops on the first error.',
-                parent=self, default='no'):
-            return
-        if not self.confirm_exit("opening another session"):
-            return
         port = self.session.port if self.session else None
         if target == 'Pico 2 (Hardware)' and not port:
             port = self.hardware_port()
             if not port:
                 return
+        hardware = target == 'Pico 2 (Hardware)'
+        destination = f'{target} on {port}' if hardware else target
+        title = 'Replay on hardware?' if hardware else 'Replay trusted source?'
+        warning = 'Physical outputs can change again. ' if hardware else ''
+        if not messagebox.askyesno(title,
+                f"Run {len(data['cells'])} {data['language']} submissions on {destination}?\n"
+                f'{warning}Only open files you trust. This replaces the current session and repeats '
+                'side effects, including device writes. Execution stops on the first error.',
+                parent=self, default='no'):
+            return
+        if not self.confirm_exit("opening another session"):
+            return
         self.end_session()
         self.language.set(data['language'])
         self.selection = self.language.get(), target

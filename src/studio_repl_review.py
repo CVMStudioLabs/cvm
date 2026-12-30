@@ -11,6 +11,15 @@ class Review(simpledialog.Dialog):
 
     def body(self, parent):
         ttk.Label(parent, text='Only Run rows will execute. Edit a row below, then include it to retry.').pack()
+        self.summary = tk.StringVar()
+        ttk.Label(parent, textvariable=self.summary).pack(anchor='w')
+        if any(reason == 'unsubmitted' for _, reason in self.rows):
+            ttk.Label(parent, wraplength=490, text=(
+                'Replay starts from the beginning. Unsubmitted rows never ran and stay inactive '
+                'to prevent unexpected effects. Include remaining selects only those rows. '
+                'Review dependencies before running.')).pack(anchor='w')
+            self.include = ttk.Button(parent, text='Include remaining', command=self.include_remaining)
+            self.include.pack(anchor='w')
         self.listing = tk.Listbox(parent, exportselection=False, height=9)
         self.listing.pack(fill='both', expand=True)
         self.listing.bind('<<ListboxSelect>>', self.select)
@@ -31,7 +40,21 @@ class Review(simpledialog.Dialog):
             self.store()
             self.refresh(selected[0])
 
+    def include_remaining(self):
+        """Select the unexecuted tail without enabling failures or explicit skips."""
+        self.store()
+        self.rows = [(source, '' if reason == 'unsubmitted' else reason)
+                     for source, reason in self.rows]
+        self.refresh(self.index or 0)
+
     def refresh(self, index):
+        active = sum(not reason for _, reason in self.rows)
+        rejected = sum(reason == 'rejected' for _, reason in self.rows)
+        pending = sum(reason == 'unsubmitted' for _, reason in self.rows)
+        other = len(self.rows) - active - rejected - pending
+        self.summary.set(f'{active} active · {rejected} rejected · {pending} unsubmitted · {other} other inactive')
+        if hasattr(self, 'include'):
+            self.include.configure(state='normal' if pending else 'disabled')
         self.listing.delete(0, 'end')
         self.editor.delete('1.0', 'end')
         self.index = None
