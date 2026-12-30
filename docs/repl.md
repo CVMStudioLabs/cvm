@@ -565,3 +565,13 @@ separate operation. Check the selected target before approving USB execution.
 The equivalent commands are `:load "path with spaces.txt"` and
 `:debugfile "path with spaces.txt"`. Matching single or double quotes are
 optional. Backslashes in Windows paths are literal.
+
+### Fixing paused expressions
+
+Use `:locals` to see live integer names. A misspelling may suggest a nearby
+name. Calls and assignments must wait until execution continues. In C,
+`foo == 21` compares values and a single trailing semicolon is optional
+while inspecting a value, including with `:hex`. BASIC compares with
+`foo = 21`. For an unavailable hardware global, continue and inspect it
+at the normal prompt. At that prompt C expressions still omit the semicolon
+when you want to display a result.

@@ -248,6 +248,22 @@ if case.startswith('globals-'):
             assert 'Globals\nfoo = 21' in session.line(':locals'), session.globals
             assert session.line('foo * 2').strip() == '42'
             assert session.line(':hex foo').strip() == '0x00000015'
+            invalid = [('fooo', "Did you mean 'foo'"), (':hex zzz', 'Unknown name'),
+                       ('foo()', 'calling a function'), ('foo;;', 'semicolon')]
+            if language == 'c':
+                assert session.line('foo * 2;').strip() == '42'
+                assert session.line(':hex foo;').strip() == '0x00000015'
+                invalid.append(('foo = 5;', '=='))
+            else:
+                assert session.line('FOO = 21').strip() == '1'
+                invalid.append(('foo;', 'semicolon'))
+            for expression, message in invalid:
+                try:
+                    session.line(expression)
+                    assert False, expression
+                except repl.SessionError as exc:
+                    assert message in str(exc), exc
+            assert session.line('foo').strip() == '21'
             for offset in (0, 15, 17, session.prefix, 4294967295):
                 try:
                     session.peer.request('GWORD', offset)
