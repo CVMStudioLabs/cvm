@@ -499,3 +499,13 @@ live name wins in expressions. Physical boards require **GWORD1** in
 `:board` capabilities for global reads. With an older monitor continue
 and evaluate the variable at the normal prompt. Back up the board before
 replacing firmware. Desktop and simulator use the bundled monitor.
+
+### Pasting from the clipboard
+
+Paste into an empty, ready prompt with Ctrl+V or the platform Paste command.
+When Studio detects several complete submissions, review the rows and
+choose **Run separately**, **Insert original as one block** or **Cancel**.
+Insert keeps the original clipboard text without running it. For a C
+statement followed by a bare expression choose Run separately. Single
+functions, incomplete blocks and edits inside existing text use normal
+paste. Physical execution still requires confirmation.

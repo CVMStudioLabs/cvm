@@ -15,7 +15,10 @@ from studio_repl import COMMANDS, HELP, Session, SessionError, paste_cells
 
 class PastePreview(Review):
     """Edit individual submissions, preserving validated boundaries."""
-    def __init__(self, panel, cells, retry=False):
+    INSERT = object()
+
+    def __init__(self, panel, cells, retry=False, offer_insert=False):
+        self.offer_insert = offer_insert
         self.language = panel.language.get()
         self.retry = retry
         self.target = panel.target.get()
@@ -27,9 +30,16 @@ class PastePreview(Review):
         box.pack(fill='x')
         if self.retry:
             ttk.Button(box, text='Skip first', command=self.skip_first).pack(side='left')
-        ttk.Button(box, text='Retry' if self.retry else 'Run', command=self.ok).pack(side='left')
+        action = 'Run separately' if self.offer_insert else 'Run'
+        ttk.Button(box, text='Retry' if self.retry else action, command=self.ok).pack(side='left')
+        if self.offer_insert:
+            ttk.Button(box, text='Insert original as one block', command=self.insert_block).pack(side='left')
         ttk.Button(box, text='Cancel', command=self.cancel).pack(side='right')
         self.bind('<Escape>', self.cancel)
+
+    def insert_block(self):
+        self.result = self.INSERT
+        self.cancel()
 
     def skip_first(self):
         self.store()
@@ -142,6 +152,7 @@ class Interactive(ttk.Frame):
         self.input.tag_configure('keyword', foreground=app.theme['accent'])
         self.input.bind('<KeyRelease>', self.highlight)
         self.input.bind('<Return>', self.submit)
+        self.input.bind('<<Paste>>', self.clipboard_paste)
         self.input.bind('<Tab>', self.complete_command)
         self.input.bind('<Control-r>', self.search_history)
         menu.add_command(label='Search history…', command=self.search_history)
@@ -700,7 +711,25 @@ class Interactive(ttk.Frame):
             self.highlight()
         return 'break'
 
-    def paste_run(self, retry=False):
+    def clipboard_paste(self, event=None):
+        """Use the native Tk paste for single blocks and edits in progress."""
+        if self.busy:
+            return 'break'
+        session = self.session
+        if (self.input.get('1.0', 'end-1c') or self.batch or
+                (session and (session.journal.draft or session.paused or session.pause_next or session.loaded))):
+            return None
+        try:
+            source = self.clipboard_get()
+            cells = paste_cells(self.language.get(), source)
+        except (tk.TclError, SessionError, UnicodeError):
+            return None
+        if len(cells) < 2:
+            return None
+        self.paste_run(source=source)
+        return 'break'
+
+    def paste_run(self, retry=False, source=None):
         if self.busy:
             return
         if self.session and self.session.loaded:
@@ -717,11 +746,16 @@ class Interactive(ttk.Frame):
             if self.batch and not retry:
                 self.write('Use Session → Recover paste before starting another batch.\n')
                 return
-            cells = self.batch if retry else paste_cells(self.language.get(), self.clipboard_get())
+            cells = self.batch if retry else paste_cells(
+                self.language.get(), self.clipboard_get() if source is None else source)
         except (tk.TclError, SessionError, UnicodeError) as error:
             self.write(f'Cannot paste: {error}\n', True)
             return
-        cells = PastePreview(self, cells, retry).result
+        cells = PastePreview(self, cells, retry, offer_insert=source is not None).result
+        if cells is PastePreview.INSERT:
+            self.input.insert('1.0', source)
+            self.highlight()
+            return
         if cells is None:
             return
         if retry and self.batch_fault and self.session and not self.session.broken:

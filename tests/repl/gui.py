@@ -379,6 +379,31 @@ for lang in ('BASIC', 'C'):
         panel.reset()
     if panel.language.get() != lang:
         choose(0, lang)
+    pair = '6*7\n100+23'
+    function = ('FUNCTION twice(n)\nRETURN n*2\nEND FUNCTION' if lang == 'BASIC'
+                else 'int twice(int n) {\nreturn n*2;\n}')
+    with patch('studio_interactive.PastePreview') as preview:
+        panel.clipboard_clear()
+        panel.clipboard_append(function)
+        panel.input.event_generate('<<Paste>>')
+        root.update()
+        assert not preview.called and panel.input.get('1.0','end-1c') == function
+        panel.input.delete('1.0','end')
+        panel.clipboard_clear()
+        panel.clipboard_append(pair)
+        preview.return_value.result = None
+        panel.input.event_generate('<<Paste>>')
+        assert preview.called and not panel.session and not panel.input.get('1.0','end-1c')
+        preview.return_value.result = preview.INSERT
+        panel.input.event_generate('<<Paste>>')
+        assert panel.input.get('1.0','end-1c') == pair
+        panel.input.delete('1.0','end')
+        preview.return_value.result = pair.splitlines()
+        panel.input.event_generate('<<Paste>>')
+        settle()
+        assert panel.session.journal.cells == pair.splitlines()
+    with patch('tkinter.messagebox.askyesno', return_value=True):
+        panel.reset()
     header = 'FUNCTION bar(a)' if lang == 'BASIC' else 'int bar(int a)'
     enter(':debug')
     enter(header)
