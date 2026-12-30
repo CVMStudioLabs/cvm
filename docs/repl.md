@@ -678,3 +678,11 @@ On USB check `:board`. GVALUE1 provides stopped values and GWORD1 provides
 paused ones. **Unavailable** means no safe read was possible, never an
 assumed zero. You can still evaluate a name at the normal prompt on a
 CELL1 board. This runs a new submission.
+
+A rejected file submission appears immediately in `:history` as
+**rejected, pending**. Later rejected submissions are labeled **rejected,
+retry** and have no VM number. Use `:history name` to find them. These
+entries are part of the live transcript, excluded from executable source.
+Review file and `:pending` show the latest rejected edit separately from
+the failed row. Bare Retry still repeats the failed row. USB approval
+shows the exact source that will run.

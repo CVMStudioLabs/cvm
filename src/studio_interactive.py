@@ -89,7 +89,10 @@ class FileReview(simpledialog.Dialog):
             if focus is None and state in ('Paused', 'Failed', 'Rejected', 'Pending'):
                 focus = view.index('end-1c')
             view.insert('end', f'{state} · line {line}\n{source}\n\n')
-        if self.action.startswith(':retry '):
+        if self.action == ':retry':
+            focus = view.index('end-1c')
+            view.insert('end', 'Retry unchanged source\n' + session.file_fault[1])
+        elif self.action.startswith(':retry '):
             focus = view.index('end-1c')
             view.insert('end', 'Replacement to run\n' + self.action.partition(' ')[2].strip())
         view.configure(state='disabled')
