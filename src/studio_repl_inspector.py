@@ -12,34 +12,56 @@ class Inspector:
             button = ttk.Button(toolbar, text=label, width=-1, command=lambda c=command: self.send(c))
             button.pack(side='left', padx=1)
             self.buttons[command] = button
-        self.toggle = ttk.Button(toolbar, text='Source & locals', width=-1, command=self.visibility)
+        self.toggle = ttk.Button(toolbar, text='Source', width=-1, command=self.visibility)
         self.toggle.pack(side='left', padx=2)
+        self.local_button = ttk.Button(toolbar, text='Locals', width=-1, command=self.toggle_locals)
+        self.local_button.pack(side='left')
         self.frame = ttk.Frame(panel)
-        ttk.Label(self.frame, text='Click a line to toggle a breakpoint').pack(anchor='w')
+        self.heading = ttk.Label(self.frame, text='Click a line to toggle a breakpoint')
         self.locals = tk.StringVar()
-        ttk.Label(self.frame, textvariable=self.locals, justify='left', wraplength=275).pack(
-            side='bottom', anchor='w')
+        self.local_view = ttk.Label(self.frame, textvariable=self.locals, justify='left', wraplength=240)
         theme = panel.app.theme
         self.lines = tk.Listbox(self.frame, width=32, height=4, font=panel.app.mono,
                                 exportselection=False, bg=theme['panel'], fg=theme['text'],
                                 selectbackground=theme['selection'], selectforeground=theme['text'])
-        scroll = ttk.Scrollbar(self.frame, command=self.lines.yview)
+        self.scroll = scroll = ttk.Scrollbar(self.frame, command=self.lines.yview)
         self.lines.configure(yscrollcommand=scroll.set)
         scroll.pack(side='right', fill='y')
         self.lines.pack(fill='both', expand=True)
         self.lines.bind('<ButtonRelease-1>', self.clicked)
         self.lines.bind('<Return>', self.clicked)
         self.refresh()
+        # The output scrollbar is created after the inspector.
+        self.panel.after_idle(self.initial_layout)
+
+    def initial_layout(self):
+        history = self.panel.app.history
+        self.show(history.get('prompt_source') is True, history.get('prompt_locals') is True)
 
     def visibility(self):
-        if self.frame.winfo_manager():
-            self.frame.pack_forget()
-        else:
-            self.show()
+        self.show(not bool(self.lines.winfo_manager()), bool(self.local_view.winfo_manager()))
 
-    def show(self):
+    def toggle_locals(self):
+        self.show(bool(self.lines.winfo_manager()), not bool(self.local_view.winfo_manager()))
+
+    def show(self, source=True, locals_visible=True):
+        history = self.panel.app.history
+        history['prompt_source'] = source
+        history['prompt_locals'] = locals_visible
+        for child in self.frame.pack_slaves():
+            child.pack_forget()
+        if not source and not locals_visible:
+            self.frame.pack_forget()
+            return
         if not self.frame.winfo_manager():
             self.frame.pack(side='right', fill='y', before=self.panel.output_scroll)
+        if locals_visible:
+            self.local_view.pack(side='bottom', anchor='w')
+        if source:
+            self.heading.pack(anchor='w')
+            self.scroll.pack(side='right', fill='y')
+            self.lines.pack(fill='both', expand=True)
+        self.panel.output.after_idle(self.panel.output.see, 'end')
 
     def send(self, command):
         panel = self.panel
@@ -76,7 +98,8 @@ class Inspector:
         if not session:
             return
         if session.paused:
-            self.show()
+            if not self.frame.winfo_manager():
+                self.show()
             self.panel.prompt.set('Paused · Step into, Step over or Continue')
             if values.startswith('No live'):
                 values = 'No live integers. Step past entry.'
