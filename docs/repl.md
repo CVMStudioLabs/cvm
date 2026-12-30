@@ -708,3 +708,9 @@ Studio checks for unsaved corrections. Open the saved session and select
 then use **Skip / Include** to opt in. Include remaining never activates a
 correction draft. Files with these drafts use CVMREPL3. Older formats still
 open, and sessions without correction metadata retain the earlier formats.
+
+If a compiler error prevents a recognizable variable declaration from
+running, keep the intended name in the replacement declaration. For example,
+repair `int average = total / sampls;` by correcting the spelling of
+`samples`. A bare result or a different name would leave later rows
+without `average`. To abandon the declaration choose Skip explicitly.

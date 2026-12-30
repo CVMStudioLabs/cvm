@@ -188,6 +188,12 @@ if case.startswith('debug-'):
             assert result.stderr.count('Division by zero') == 2, result
             assert result.stdout.endswith('42\n21\n'), result
 
+        path.write_text(declaration.replace('zero', 'misspelled')+'\nanswer * 2\n')
+        for wrong in ('42', correction.replace('answer', 'other')):
+            result = script(lang, f':load {path}\n:retry {wrong}\n:pending\n:retry {correction}\n:resume\n')
+            assert 'needs to declare answer' in result.stderr and 'Pending' in result.stdout, result
+            assert result.stdout.count('Correction accepted.') == 1 and result.stdout.endswith('42\n'), result
+
         path.write_text('missing_name\n12345\n')
         session = repl.Session(lang)
         try:
