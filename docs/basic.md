@@ -98,6 +98,29 @@ line and an apostrophe or REM for a comment. Diagnostics give the path,
 line and column. The compiler has private scanner, symbol, IR emitter,
 expression and statement modules in a single ANSI C translation unit.
 
+## Optimizing BASIC
+
+Use `bin/cvmcc -O2 program.bas -lguest -o build/program.cvm` for a release
+build. The driver defaults to -O2 without debug information. Invoking
+cvmbasic directly defaults to -O1. Specify the level when comparing builds.
+
+- **-O0** keeps frame storage and skips the shared optimizer.
+- **-O1** simplifies instructions and reuses temporary registers. Use
+  `-g` or `-g -O1` for source debugging with stable frame locations.
+- **-O2** also keeps integer parameters and eligible local integers in VM
+  registers. First assignments inside a conditional or loop body stay in
+  the frame. Arrays retain index checks. Global variables stay in memory.
+
+A FOR without STEP gets a shorter loop at -O2. It still captures the
+limit once, skips an empty range and increments the counter after the
+last iteration. Even at 2147483647 the final increment wraps and exits.
+An explicit STEP keeps the general signed-step code, including zero and
+negative steps. Both CVM1 and CVM2 support promotion. CVM2 also uses its
+direct zero branch. These changes require no new monitor instructions.
+
+See the [language comparison](benchmarks.md#comparing-with-python) for
+runnable examples and measurements.
+
 ## Integers
 
 Use DIM n AS INTEGER (initially zero), CONST limit = 10 and n = n + 1.

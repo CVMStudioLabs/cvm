@@ -1,10 +1,11 @@
 /** @file Structured blocks lower to ordinary CVM1 branches. */
 enum Kind { IF_BLOCK, SELECT_BLOCK, FOR_BLOCK, WHILE_BLOCK, DO_BLOCK };
 typedef struct {
+  int unit_step;
   int opening, start, again, index, step, kind, done, other, value, seen;
 } Block;
 static Block blocks[64];
-static int depth, serial;
+static int serial;
 /** Allocate a unique local destination within this object. */
 static int label_id(void) { return ++serial; }
 static void branch(int op, int r, int id) {
@@ -22,7 +23,10 @@ static void skip_arm(int id) {
   row = saved;
 }
 static void unless(int value, int id) {
-  branch(JNZ, result(EQ, value, result(IMM, 0, 0)), id);
+  if (level == 2 && compact)
+    branch(JZ, value, id);
+  else
+    branch(JNZ, result(EQ, value, result(IMM, 0, 0)), id);
 }
 static Block *begin_block(int kind) {
   Block *b = NULL;
@@ -110,7 +114,6 @@ static int loop(char *key) {
   char name[64];
   int n, v, neg;
   if (!strcmp(key, "for")) {
-    b = begin_block(FOR_BLOCK);
     identifier(name);
     need('=');
     n = slot(name);
@@ -122,19 +125,32 @@ static int loop(char *key) {
     if (types[v])
       fail("expected integer");
     bind_name(name, v, 0);
-    b->index = slot(name);
-    expose(b->index, 0);
+    n = slot(name);
+    expose(n, 0);
+    b = begin_block(FOR_BLOCK);
+    b->index = n;
     if (!word("to"))
       fail("expected TO");
     b->value = expression(0, 0);
-    b->step = word("step") ? expression(0, 0) : result(IMM, 1, 0);
+    if (word("step"))
+      b->step = expression(0, 0);
+    else {
+      b->unit_step = level == 2;
+      b->step = result(IMM, 1, 0);
+    }
     if (types[b->step] || types[b->value])
       fail("expected integer loop bounds");
-    unless(b->step, b->done);
+    if (!b->unit_step)
+      unless(b->step, b->done);
     b->start = label_id();
     b->again = label_id();
+    if (b->unit_step) {
+      branch(JNZ, result(SLT, b->value, read_local(b->index)), b->done);
+      mark(b->start);
+      return 1;
+    }
     mark(b->start);
-    n = result(LOAD, result(LOCAL, offsets[b->index], 0), 4);
+    n = read_local(b->index);
     neg = result(SLT, b->step, result(IMM, 0, 0));
     v = result(AND, neg, result(SLT, n, b->value));
     branch(JNZ, v, b->done);
@@ -151,14 +167,23 @@ static int loop(char *key) {
     }
     mark(b->again);
     n = b->index;
-    v = result(LOAD, result(LOCAL, offsets[n], 0), 4);
-    slots[n] = result(ADD, v, b->step);
-    expose(n, 0);
-    branch(JNZ,
-           result(XOR, result(SLT, slots[n], v),
-                  result(SLT, b->step, result(IMM, 0, 0))),
-           b->done);
-    jump(b->start);
+    v = read_local(n);
+    if (b->unit_step) {
+      /* Test the old counter before adding one. On INT_MAX the increment
+         still wraps visibly, but the loop cannot restart after wrapping. */
+      int more = result(SLT, v, b->value);
+      slots[n] = result(ADD, v, result(IMM, 1, 0));
+      expose(n, 0);
+      branch(JNZ, more, b->start);
+    } else {
+      slots[n] = result(ADD, v, b->step);
+      expose(n, 0);
+      branch(JNZ,
+             result(XOR, result(SLT, slots[n], v),
+                    result(SLT, b->step, result(IMM, 0, 0))),
+             b->done);
+      jump(b->start);
+    }
     mark(b->done);
     --depth;
   } else if (!strcmp(key, "while") || !strcmp(key, "do")) {

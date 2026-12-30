@@ -185,7 +185,7 @@ with assertions disabled. Block copy and fill remain VM-specific tests.
 | C and BASIC `-O0` | Guest optimization disabled |
 | C and BASIC `-O1` | Shared intermediate code optimizations |
 | C `-O2` | Also promote eligible local variables to registers |
-| BASIC `-O2` | Currently the same optimization path as BASIC `-O1` |
+| BASIC `-O2` | Promote eligible integers, shorten default FOR loops and use compact zero branches |
 | Python normal and `-O` | Separate interpreter processes ignoring PYTHONOPTIMIZE. Python `-O` disables assertions and changes `__debug__`. Neither affects these kernels. |
 
 Keep the host VM build constant. To study native compiler flags separately,
@@ -222,19 +222,21 @@ two columns use the default Python kernel for each workload.
 
 | Workload | C O0 | C O1 | C O2 | BASIC O0 | BASIC O1 | BASIC O2 | Python | Python -O |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| arithmetic | 30.18 | 18.97 | 6.19 | 48.56 | 40.91 | 41.11 | 30.35 | 29.91 |
-| registers | 16.13 | 13.33 | 3.99 | 25.61 | 23.77 | 24.45 | 15.62 | 14.60 |
-| array | 29.34 | 21.59 | 11.44 | 77.67 | 67.90 | 67.55 | 16.81 | 17.52 |
-| widths | 20.75 | 15.69 | 9.93 | 21.91 | 19.54 | 19.51 | 7.86 | 7.73 |
-| branches | 32.17 | 18.72 | 8.23 | 39.89 | 33.48 | 33.75 | 14.60 | 14.82 |
-| gcd | 24.57 | 22.34 | 5.94 | 27.14 | 25.60 | 27.04 | 9.22 | 8.85 |
-| calls | 22.84 | 15.54 | 7.06 | 23.96 | 20.28 | 20.22 | 8.64 | 8.89 |
-| recursion | 74.24 | 42.69 | 17.79 | 68.83 | 55.38 | 56.01 | 29.02 | 28.88 |
+| arithmetic | 29.70 | 19.02 | 6.29 | 48.23 | 41.42 | 6.68 | 29.82 | 30.36 |
+| registers | 16.00 | 13.21 | 3.82 | 25.40 | 24.40 | 3.23 | 14.77 | 14.56 |
+| array | 29.07 | 21.46 | 11.59 | 77.85 | 65.64 | 37.38 | 16.90 | 16.67 |
+| widths | 20.81 | 16.00 | 10.34 | 23.37 | 20.65 | 3.68 | 7.85 | 7.96 |
+| branches | 32.38 | 18.75 | 8.25 | 40.03 | 33.73 | 8.25 | 14.82 | 15.27 |
+| gcd | 24.93 | 21.67 | 5.82 | 27.13 | 27.23 | 5.71 | 8.29 | 8.99 |
+| calls | 22.61 | 15.65 | 7.10 | 24.00 | 20.27 | 9.23 | 8.66 | 8.78 |
+| recursion | 75.99 | 42.69 | 17.68 | 69.70 | 59.93 | 24.86 | 29.19 | 28.20 |
 
-BASIC O1 and O2 images matched byte for byte in all eight cases.
-The arithmetic and recursion results make local variable promotion
-worth investigating in BASIC. These timings alone cannot isolate the
-costs of loop translation, variable access and runtime checks.
+Before BASIC register promotion, -O1 and -O2 produced identical guest
+images in these tests. In this run BASIC -O2 was faster than -O1 in
+all eight cases. The largest gains came from the multiply-add loops.
+Checked array indexing and repeated calls remained slower than ordinary
+Python. The widths result includes volatile memory access only in C.
+Small differences between repeated runs can reflect host load.
 
 ## Historical C and Python measurements at guest -O2
 

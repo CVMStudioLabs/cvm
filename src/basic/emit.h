@@ -41,10 +41,30 @@ static int reserve(int size) {
   entry->c += size;
   return (int)entry->c;
 }
-/** Mirror BASIC bindings into stable frame slots for the source debugger. */
+/** Snapshot a read so loop bounds and SELECT values survive later assignments. */
+static int read_local(int index) {
+  if (homes[index] >= 0)
+    return result(MOV, homes[index], 0);
+  return result(LOAD, result(LOCAL, offsets[index], 0), 4);
+}
+
+/** Commit an assignment after the right side has been fully evaluated.
+ * Only promote an unconditional first binding. A declaration inside a
+ * branch or a skipped loop must retain the original frame semantics.
+ */
 static void expose(int index, int parameter) {
   char record[128];
   int offset, address;
+  if (level == 2 && !dimensions[index] && kinds[index] == INTEGER &&
+      !offsets[index] && (!depth || homes[index] >= 0)) {
+    if (homes[index] >= 0)
+      emit(MOV, homes[index], slots[index], 0, NULL, 0);
+    else if (parameter)
+      homes[index] = slots[index];
+    else
+      homes[index] = result(MOV, slots[index], 0);
+    return;
+  }
   if (!offsets[index])
     offsets[index] = reserve(4);
   offset = offsets[index];

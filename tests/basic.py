@@ -38,6 +38,16 @@ with tempfile.TemporaryDirectory(prefix='mixed languages ') as folder:
         invoke('cvmcc', '-mcvm1' if case == 'legacy' else '-mcvm2', source, '-o', image)
         assert image.read_bytes()[:4] == (b'CVM1' if case == 'legacy' else b'CVM2')
         invoke('cvm', image)
+    elif case == 'promotion':
+        # Check actual elimination of frame traffic without timing thresholds.
+        path = root/'benchmarks/arithmetic.bas'
+        for target in ('-mcvm1', '-mcvm2'):
+            for level in ('-O0', '-O1', '-O2'):
+                code = invoke('cvmbasic', target, level, path)
+                entry = next(row.split() for row in code.splitlines() if row.startswith('I 0 '))
+                assert (int(entry[4]) == 0) == (level == '-O2'), code
+                invoke('cvmcc', target, level, path, '-o', image)
+                invoke('cvmbench', image, '3544800801')
     elif case == 'location':
         source.write_text('FUNCTION main()\n RETURN missing(1)\nEND FUNCTION\n')
         message = invoke('cvmcc', source, '-o', image, success=False)

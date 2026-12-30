@@ -1,7 +1,7 @@
 /** @file
  * @brief Structured BASIC front end for the shared CVM register IR.
  *
- * A function owns a frame with stable local offsets. LET stores a value
+ * Debug frames have stable local offsets. At -O2 eligible integers live in registers. LET stores a value
  * after its right side has been evaluated. No C syntax tree is involved.
  */
 #include "cvm_devices.h"
@@ -15,7 +15,7 @@ static char line[4096], *cursor, *path;
 static int imported = -1;
 static int pico_limit, row, debug, compact = 1, level = -1, sites = 1;
 static Record *first, **tail = &first, *entry;
-static int registers, variables, returned, functions;
+static int registers, variables, returned, functions, depth;
 static char names[LIMIT][64];
 #include "basic/scanner.h"
 

@@ -4,6 +4,7 @@ static int dimensions[LIMIT], extent[LIMIT][4];
 static unsigned char types[MAX_REGS];
 static int kinds[LIMIT], offsets[LIMIT];
 static int strict, constant[LIMIT];
+static int homes[LIMIT]; /* Persistent integer register, or -1 for frame storage. */
 static int slots[LIMIT], ids[LIMIT], next_id;
 static int slot(char *name) {
   int i;
@@ -38,6 +39,7 @@ static void bind_name(char *name, int reg, int parameter) {
     if (variables == LIMIT)
       fail("too many variables");
     i = variables++;
+    homes[i] = -1;
     ids[i] = 0;
     constant[i] = 0;
     dimensions[i] = 0;
