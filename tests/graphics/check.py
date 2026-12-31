@@ -29,6 +29,25 @@ def guest(folder, case, address=61):
 
 
 def check(case, folder):
+    if case.startswith('failure_'):
+        from studio_session import Session, create
+        _, example, fault = case.split('_')
+        path = create(example, folder/example)
+        source, = list(path.parent.glob('*.bas' if example.startswith('basic') else '*.c'))
+        text = source.read_text()
+        if fault == 'address':
+            text = text.replace('gfx_begin(CVM_OLED_ADDRESS)', 'gfx_begin(60)').replace(
+                'GFX_BEGIN(61)', 'GFX_BEGIN(60)')
+            code, message = 2, 'I2C address'
+        else:
+            text = text.replace('2, GFX_ON', '9, GFX_ON')
+            code, message = 5, 'scale (1-8)'
+        assert text != source.read_text()
+        source.write_text(text)
+        session = Session(path)
+        assert session.execute('run') == 'Guest exit ' + str(code), (session.console, session.build)
+        assert message in session.console, session.console
+        return
     if case in ('graphics', 'readout'):
         from studio_session import Session, create
         studio = Session(create(case, folder/case))

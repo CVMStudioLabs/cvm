@@ -179,3 +179,13 @@ GFX_SHOW()
 
 Each result should be zero. The canvas persists across submissions within
 a session. Reset or changing language or target starts a new session.
+
+## Diagnose an example failure
+
+The drawing and sample readout projects leave the Console empty on success.
+For initialization or transfer failures they print the failing stage and return
+the I²C status, including 2 when no display answers. Check the address first.
+Disconnect power before checking SDA, SCL and supply wiring. Drawing calls
+return zero on success and positive errors otherwise. The examples sum
+these results, skip the transfer on error and return 5. Check text scale
+(1–8), dimensions, colors and bitmap length before retrying.

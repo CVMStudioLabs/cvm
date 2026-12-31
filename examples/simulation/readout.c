@@ -9,14 +9,24 @@
 int main(void) {
   int temperature = 23, humidity = 52;
   char value[16];
+  int errors = 0;
   int status = gfx_begin(CVM_OLED_ADDRESS);
-  if (status)
+  if (status) {
+    puts("OLED initialization failed. Check the I2C address, SDA, SCL and power.");
     return status;
-  gfx_text(3, 2, "SAMPLE DATA", 1, GFX_ON);
-  gfx_line(3, 12, 124, 12, GFX_ON);
+  }
+  errors += gfx_text(3, 2, "SAMPLE DATA", 1, GFX_ON);
+  errors += gfx_line(3, 12, 124, 12, GFX_ON);
   snprintf(value, sizeof value, "%d C", temperature);
-  gfx_text(3, 19, value, 2, GFX_ON);
+  errors += gfx_text(3, 19, value, 2, GFX_ON);
   snprintf(value, sizeof value, "%d %% RH", humidity);
-  gfx_text(3, 41, value, 2, GFX_ON);
-  return gfx_show();
+  errors += gfx_text(3, 41, value, 2, GFX_ON);
+  if (errors) {
+    puts("Invalid OLED drawing. Check dimensions, colors, scale (1-8) and bitmap data.");
+    return CVM_I2C_RANGE;
+  }
+  status = gfx_show();
+  if (status)
+    puts("OLED write failed. Check the display connection.");
+  return status;
 }
