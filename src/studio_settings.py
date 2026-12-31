@@ -367,9 +367,12 @@ class Settings(tk.Toplevel):
         self.destroy()
 
 
+OLED_STARTERS = {'OLED graphics': 'graphics', 'OLED numeric readout': 'readout',
+                 'Blank graphics application': 'canvas'}
+
 PICO_STARTERS = {'Blink LED': 'blink', 'Virtual timer': 'timer',
                  'Temperature sensor': 'tmp102', 'OLED display': 'ssd1306',
-                 'Digital thermometer': 'thermometer'}
+                 'Digital thermometer': 'thermometer', **OLED_STARTERS}
 
 
 class Wizard(tk.Toplevel):
@@ -466,7 +469,7 @@ class Wizard(tk.Toplevel):
         from studio_session import EXAMPLES
         choices = self.templates + (tuple(PICO_STARTERS) if pico else ())
         if self.language.get() == 'BASIC':
-            choices = self.templates + (('Blink LED', 'TMP102 thermometer') if pico else ())
+            choices = self.templates + (('Blink LED', 'TMP102 thermometer', *OLED_STARTERS) if pico else ())
         available = tuple(key for key in EXAMPLES if key.startswith('basic') == (self.language.get() == 'BASIC'))
         self.fields['Example'].configure(values=available)
         if available and self.example.get() not in available:
@@ -512,6 +515,7 @@ class Wizard(tk.Toplevel):
             self.hint.configure(text={
                 'Multi-file application': 'Call twice(21) in main.bas and step into twice.bas.',
                 'Single-file application': 'Print a greeting from main.bas.',
+                **dict.fromkeys(OLED_STARTERS, 'Draw on a 128 × 64 SSD1306.'),
                 'TMP102 thermometer': 'Read the simulated TMP102 at 23 degrees Celsius.',
                 'Blink LED': 'For the BASIC tutorial, check that the starter file is blink.bas.',
                 'Empty project': 'Start with a blank main.bas.',
@@ -521,6 +525,13 @@ class Wizard(tk.Toplevel):
         if not example and self.target.get() == USB_TARGET:
             self.hint.configure(text="Build offline. Run and Debug use USB and the resident monitor. "
                                      "Blink LED needs only the Pico 2. Connect any other required devices first.")
+
+        if kind in OLED_STARTERS:
+            detail = {'graphics': 'Draw shapes, text and a bitmap.',
+                      'readout': 'Format sample data without a sensor.',
+                      'canvas': 'The screen stays blank until you add a drawing call.'}
+            self.hint.configure(text=detail[OLED_STARTERS[kind]] +
+                                ' SSD1306 at 0x3D. Change it in Project settings → Hardware.')
 
     def update_preview(self, *args):
         """Describe the starter without creating files or opening a file picker."""
@@ -540,6 +551,8 @@ class Wizard(tk.Toplevel):
                 files = 'main.c, convert.c, convert.h'
             else:
                 files = 'main.c, counter.c, counter.h'
+        elif kind in OLED_STARTERS:
+            files = OLED_STARTERS[kind] + ('.bas' if basic else '.c')
         elif basic:
             files = {'Blink LED': 'blink.bas', 'TMP102 thermometer': 'thermometer.bas'}.get(kind, 'main.bas')
         elif kind == 'Empty project':
@@ -644,7 +657,7 @@ class Wizard(tk.Toplevel):
             return
         try:
             sources = None
-            if self.language.get() == 'BASIC' and kind not in ('Copy an example', 'Import existing files'):
+            if self.language.get() == 'BASIC' and kind not in ('Copy an example', 'Import existing files', *OLED_STARTERS):
                 from studio_basic import starters
                 sources = starters(kind, SDK)
             elif kind == 'Import existing files':
@@ -667,6 +680,11 @@ class Wizard(tk.Toplevel):
                 return
             if kind == 'Copy an example':
                 path = create(self.example.get(), folder)
+            elif kind in OLED_STARTERS:
+                from studio_session import Session
+                prefix = 'basic-' if self.language.get() == 'BASIC' else ''
+                path = create(prefix + OLED_STARTERS[kind], folder)
+                Session(path).configure(self.mode.get(), 'sim-pico2', usb=self.target.get() == USB_TARGET)
             elif kind == 'TMP102 thermometer' and self.language.get() == 'BASIC':
                 from studio_session import Session
                 path = create('basic-temperature', folder)

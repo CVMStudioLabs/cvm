@@ -104,6 +104,31 @@ with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, HOME=tmp, APPD
         button('Run')
         assert app.status.get().endswith('exit code 0'), app.session.build
 
+    for target in ('Pico 2 (Simulator)', 'Pico 2 (Hardware)'):
+        for label, stem in [('OLED graphics', 'graphics'), ('OLED numeric readout', 'readout'),
+                            ('Blank graphics application', 'canvas')]:
+            wizard = Wizard(app)
+            wizard.location.set(str(base))
+            wizard.name.set('BASIC ' + stem + (' USB' if 'Hardware' in target else ''))
+            wizard.language.set('BASIC')
+            wizard.target.set(target)
+            assert label in wizard.fields['Template'].cget('values')
+            wizard.template.set(label)
+            wizard.mode.set('Release')
+            assert stem + '.bas' in wizard.preview['text']
+            wizard.choose()
+            root.update()
+            assert app.session.plan.usb == ('Hardware' in target)
+            assert app.session.plan.build_type == 'Release'
+            if app.session.plan.usb:
+                button('Build')
+                assert app.status.get() == 'Build passed', app.session.build
+            else:
+                button('Run')
+                assert app.status.get().endswith('exit code 0'), app.session.build
+                assert any(app.session.pixels) == (stem != 'canvas')
+    app.history['project_language'] = 'C'
+
     # Follow the documented replay with its original disconnect and recovery.
     app.load(base/'Digital thermometer/project.json')
     editor = app.editors[0]
