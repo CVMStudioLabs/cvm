@@ -2,6 +2,9 @@
 #ifndef CVM_GRAPHICS_H
 #define CVM_GRAPHICS_H
 #include <cvm_devices.h>
+#ifndef CVM_OLED_ADDRESS
+#define CVM_OLED_ADDRESS 0x3c
+#endif
 #define GFX_OFF 0
 #define GFX_ON 1
 #define GFX_REGULAR 0

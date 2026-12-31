@@ -2,7 +2,7 @@ REM Example values only. No temperature or humidity sensor is sampled.
 FUNCTION main()
     temperature = 23
     humidity = 52
-    status = GFX_BEGIN(61)
+    status = GFX_BEGIN(CVM_OLED_ADDRESS)
     IF status <> CVM_I2C_OK THEN
         PRINT "OLED initialization failed. Check the I2C address, SDA, SCL and power."
         RETURN status

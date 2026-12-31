@@ -29,6 +29,33 @@ def guest(folder, case, address=61):
 
 
 def check(case, folder):
+    if case.startswith('address_'):
+        import json
+        from studio_session import Session, create
+        sys.path.append(str(ROOT/"src"))
+        import studio_build
+        studio_build.BIN = BIN
+        path = create(case[8:], folder/'example')
+        data = json.loads(path.read_text())
+        data['oled_address'] = 60
+        path.write_text(json.dumps(data))
+        session = Session(path)
+        assert session.execute('run') == 'Guest exit 0', session.build
+        assert '--ssd1306=0x3c' in session.plan.options and any(session.pixels)
+        if case.endswith('basic-graphics'):
+            # Check the Windows bridge as well as the shell driver.
+            source = folder/'address.bas'
+            source.write_text('PRINT CVM_OLED_ADDRESS\n')
+            for flag, value in [([], 60), (['-DCVM_OLED_ADDRESS=0x3d'], 61)]:
+                obj = folder/'address.cvo'
+                obj.write_bytes(studio_build.compile_unit(source, flag, folder, False))
+                image = folder/'address.cvm'
+                subprocess.run([BIN/'cvmcc', obj, '-lguest', '-o', image], check=True)
+                assert subprocess.check_output([BIN/'cvm', image]).strip() == str(value).encode()
+            p = subprocess.run([BIN/'cvmcc', '-DCVM_OLED_ADDRESS=62', '-c', source,
+                                '-o', obj], capture_output=True)
+            assert p.returncode and b'CVM_OLED_ADDRESS' in p.stderr
+        return
     if case.startswith('failure_'):
         from studio_session import Session, create
         _, example, fault = case.split('_')
@@ -37,7 +64,7 @@ def check(case, folder):
         text = source.read_text()
         if fault == 'address':
             text = text.replace('gfx_begin(CVM_OLED_ADDRESS)', 'gfx_begin(60)').replace(
-                'GFX_BEGIN(61)', 'GFX_BEGIN(60)')
+                'GFX_BEGIN(CVM_OLED_ADDRESS)', 'GFX_BEGIN(60)')
             code, message = 2, 'I2C address'
         else:
             text = text.replace('2, GFX_ON', '9, GFX_ON')

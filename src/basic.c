@@ -12,6 +12,8 @@
 
 #define LIMIT 128
 static char line[4096], *cursor, *path;
+/* Match the unconfigured SSD1306 simulator and C header. */
+static int oled_address = 0x3c;
 static int imported = -1;
 static int pico_limit, row, debug, compact = 1, level = -1, sites = 1;
 static Record *first, **tail = &first, *entry;
@@ -65,6 +67,16 @@ int main(int argc, char **argv) {
       if (*end || nimports < 0 || nimports > LIMIT)
         return 1;
       imported = (int)nimports;
+    } else if (!strncmp(argv[i], "-DCVM_OLED_ADDRESS=", sizeof("-DCVM_OLED_ADDRESS=") - 1)) {
+      const char *value = strchr(argv[i], '=') + 1;
+      if (!strcmp(value, "60") || !strcmp(value, "0x3c") || !strcmp(value, "0x3C"))
+        oled_address = 60;
+      else if (!strcmp(value, "61") || !strcmp(value, "0x3d") || !strcmp(value, "0x3D"))
+        oled_address = 61;
+      else {
+        fputs("CVM_OLED_ADDRESS must be 60 (0x3c) or 61 (0x3d)\n", stderr);
+        return 1;
+      }
     } else if (!strcmp(argv[i], "--basic-pico2"))
       pico_limit = 1;
     else if (!strcmp(argv[i], "-g"))
@@ -80,7 +92,7 @@ int main(int argc, char **argv) {
       break;
   }
   if (i != argc - 1 || (debug && level > 1)) {
-    fputs("usage: cvmbasic [--basic-pico2] [-g] [-O0|-O1|-O2] [-mcvm1|-mcvm2] "
+    fputs("usage: cvmbasic [-DCVM_OLED_ADDRESS=n] [--basic-pico2] [-g] [-O0|-O1|-O2] [-mcvm1|-mcvm2] "
           "file.bas\n",
           stderr);
     return 1;

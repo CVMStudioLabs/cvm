@@ -1,7 +1,4 @@
 /** @file Format two example readings. No sensor is required or sampled. */
-#ifndef CVM_OLED_ADDRESS
-#define CVM_OLED_ADDRESS 0x3d
-#endif
 #include <displays/graphics.h>
 #include <stdio.h>
 

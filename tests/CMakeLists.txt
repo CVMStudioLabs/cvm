@@ -308,6 +308,7 @@ endif()
 
 if(NOT CMAKE_CROSSCOMPILING)
   foreach(case pages invalid pixel line rect fill circle disk bitmap text small clear defer alternate
+               address_graphics address_basic-graphics address_readout address_basic-readout
                failure_graphics_scale failure_basic-graphics_scale
                failure_readout_scale failure_basic-readout_scale
                failure_graphics_address failure_basic-graphics_address
