@@ -63,14 +63,20 @@ def inspect(example):
         assert view.window.winfo_viewable()
         pixels = root.tk.call(str(view.image), 'data')
         if usb:
+            assert 'No physical readback' in view.legend.get() and view.panel is None
             assert expected == pixels and not app.panel_view.image
         else:
+            assert 'cyan on' in view.legend.get() and '· 0 differ' not in view.legend.get()
+            assert view.scaled.get(0, 0) == (41, 210, 255)
+            view.view.event_generate('<Motion>', x=view.offset + 1, y=1)
+            assert 'x=0  y=0' in view.cursor.get() and 'simulated 0' in view.cursor.get()
             expected = pixels
             assert 'Blank' in app.panel_view.caption.get()
         app.buttons['Next'].invoke()
         wait(lambda: app.ready)
         assert '0 dirty pages' in view.caption.get(), view.caption.get()
         if not usb:
+            assert '· 0 differ' in view.legend.get(), view.legend.get()
             assert root.tk.call(str(app.panel_view.image), 'data') == expected
         if not app.halted_debug:
             app.buttons['Continue'].invoke()

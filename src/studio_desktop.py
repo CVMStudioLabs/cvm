@@ -532,6 +532,7 @@ class Desktop(FileCommands):
                               highlightthickness=0)
         self.oled.pack(pady=6)
         self.canvas_view = Display(self.root)
+        self.canvas_view.zoom.set('Fit')
         self.canvas_button = ttk.Button(panel, text='Inspect framebuffer…', command=self.canvas_view.open)
         self.panel_view = Display(self.root)
         self.oled_tools = ttk.Frame(panel)
@@ -588,6 +589,8 @@ class Desktop(FileCommands):
 
     def pixels(self, data):
         self.panel_view.update(data)
+        if hasattr(self, 'canvas_view') and self.canvas_view.panel:
+            self.canvas_view.draw()
         self.oled.delete('all')
         if not data:
             self.oled.create_text(128, 64, text='No frame received', fill=self.theme['display_text'])
@@ -1722,6 +1725,8 @@ class Desktop(FileCommands):
                 mask, pages = value.split()
                 count = bin(int(mask)).count('1')
                 self.canvas_view.dirty = count
+                self.canvas_view.mask = int(mask)
+                self.canvas_view.panel = None if self.job.port else self.panel_view
                 self.canvas_view.address = f'Guest canvas · {count} dirty pages'
                 self.canvas_view.update(unpack_pages(bytes.fromhex(pages)))
                 self.canvas_button.pack(before=self.devices, anchor='w')
