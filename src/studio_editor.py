@@ -52,6 +52,9 @@ class Editor:
         self.bookmarks = set()
         for event in ('<KeyRelease>', '<ButtonRelease-1>'):
             t.bind(event, lambda ev: editing.cursor(self))
+        t.bind('<KeyRelease>', self.parameters, add='+')
+        t.bind('<FocusOut>', lambda event: t.after(50, self.check_focus), add='+')
+        t.bind('<ButtonPress-1>', self.hide_hint, add='+')
         t.bind('<Shift-Tab>', lambda ev: self.unindent())
         if t.tk.call('tk', 'windowingsystem') == 'x11':
             t.bind('<ISO_Left_Tab>', lambda ev: self.unindent())
@@ -164,6 +167,32 @@ class Editor:
         if not self.app.job:
             self.text.insert('insert', self.unit)
         return 'break'
+
+    def check_focus(self):
+        # Mapping a tip under the pointer can briefly move X11 focus.
+        if self.tip and self.text.focus_get() not in (self.text, self.tip):
+            self.hide_hint()
+
+    def parameters(self, event):
+        from studio_code import argument_hint
+        if event.keysym == 'Escape' or self.app.job:
+            self.hide_hint()
+            return
+        before = self.text.get('insert-2048c', 'insert')
+        if 'gfx_' not in before.lower():
+            self.hide_hint()
+            return
+        hint = argument_hint(before, self.buf.path.suffix == '.bas')
+        pos = self.text.bbox('insert')
+        if hint and pos:
+            x = min(self.text.winfo_rootx() + pos[0], self.text.winfo_screenwidth() - 385)
+            y = self.text.winfo_rooty() + pos[1] + pos[3]
+            px, py = self.text.winfo_pointerxy()
+            if y + 100 > self.text.winfo_screenheight() or (x <= px <= x + 385 and y <= py <= y + 100):
+                y = max(0, y - pos[3] - 110)
+            self.show_hint(hint, max(0, x), y)
+        else:
+            self.hide_hint()
 
     def hide_hint(self, event=None):
         if self.tip is not None:

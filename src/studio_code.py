@@ -14,6 +14,61 @@ IDENT = re.compile(r'[A-Za-z_]\w*')
 FUNCTION = re.compile(r'^[ \t]*(?:[A-Za-z_]\w*[ \t*]+)+([A-Za-z_]\w*)\s*\([^;{}]*\)\s*\{', re.M)
 
 
+# The SDK header supplies one-line Doxygen summaries for both languages.
+def peripheral_help(header, signatures):
+    try:
+        source = (SDK / 'include' / header).read_text(encoding='utf-8')
+    except OSError:
+        source = ''
+    docs = dict((name, doc) for doc, name in re.findall(
+        r'/\*\* ([^\n]+?) \*/\s*[^\n(]*?\b(\w+)\(', source))
+    return {key.lower(): (signature, docs.get(key.lower(), '')) for key, signature in signatures.items()}
+
+
+PERIPHERALS = peripheral_help('displays/graphics.h', basic.GRAPHICS)
+C_NAMES = set(PERIPHERALS) | {'CVM_OLED_ADDRESS', 'GFX_ON', 'GFX_OFF', 'GFX_SMALL', 'GFX_REGULAR'}
+
+
+def peripheral_signature(name, is_basic, index=None):
+    entry = PERIPHERALS.get(name.lower() if is_basic else name)
+    if not entry:
+        return ''
+    signature, doc = entry
+    if not is_basic:
+        signature = signature.lower()
+    call, args = signature[:-1].split('(')
+    fields = args.split(', ') if args else []
+    if index is not None and index < len(fields):
+        fields[index] = '[' + fields[index] + ']'
+    return (call + '(' + ', '.join(fields) + ')  ' + doc).rstrip()
+
+
+def argument_hint(source, is_basic):
+    """Track unclosed calls without counting commas inside strings or nested calls."""
+    if is_basic:
+        source = basic.code_only(source)
+        if '"' in source:
+            return ''
+    else:
+        source = re.sub(r"""/\*.*?\*/|//[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'""",
+                        ' ', source, flags=re.S)
+        if '/*' in source or '"' in source or "'" in source:
+            return ''
+    stack = []
+    for match in re.finditer(r'(?:\b([a-zA-Z_]\w*)\s*)?\(|[),]', source):
+        if match[0].endswith('('):
+            stack.append([match[1] or '', 0])
+        elif stack and match[0] == ')':
+            stack.pop()
+        elif stack:
+            stack[-1][1] += 1
+    for name, index in reversed(stack):
+        hint = peripheral_signature(name, is_basic, index)
+        if hint:
+            return hint
+    return ''
+
+
 def check(root, plan, texts):
     """Run the SDK frontend without linking, publishing or saving edits."""
     with tempfile.TemporaryDirectory(prefix='studio-check-') as work:
@@ -182,6 +237,12 @@ class Code:
 
     def signature(self):
         if self.app.editors:
+            text = self.app.editors[self.app.session.active].text
+            hint = (peripheral_signature(self.word(), self.is_basic()) or
+                    argument_hint(text.get('insert-2048c', 'insert'), self.is_basic()))
+            if hint:
+                self.app.status.set(hint)
+                return
             if self.is_basic() and self.word().upper() in basic.SIGNATURES:
                 self.app.status.set(basic.SIGNATURES[self.word().upper()])
                 return
@@ -225,6 +286,8 @@ class Code:
                      if name.startswith(prefix) and name != prefix}
             if self.is_basic():
                 names = basic.completions(self.app.session.buffers or self.app.session.documents, prefix)
+            elif prefix:
+                names.update(n for n in C_NAMES if n.startswith(prefix) and n != prefix)
             popup = tk.Menu(text, tearoff=False)
             for name in sorted(names)[:30]:
                 popup.add_command(label=name, command=lambda n=name: text.insert('insert', n[len(prefix):]))

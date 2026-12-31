@@ -272,3 +272,11 @@ Point at either image for coordinates and pixel values. Choose Fit or an
 integer zoom. Save PNG exports the original 128 × 64 monochrome guest image
 without highlighting. Over USB only guest memory is visible. Confirm the
 physical OLED visually.
+
+### Discover calls in the editor
+
+Type `gfx_` in C or `GFX_` in BASIC and press Ctrl+Space for names.
+While typing a call, brackets in the tip mark the current argument. Escape
+dismisses the tip. **Show signature** also displays the SDK description.
+Press F1 on a function for the manual. These hints use nearby source text
+and do not validate types or expand macros.
