@@ -4,7 +4,7 @@ FUNCTION main()
     humidity = 52
     status = GFX_BEGIN(CVM_OLED_ADDRESS)
     IF status <> CVM_I2C_OK THEN
-        PRINT "OLED initialization failed. Check the I2C address, SDA, SCL and power."
+        PRINT GFX_ERROR(status)
         RETURN status
     END IF
     errors = 0
@@ -13,12 +13,12 @@ FUNCTION main()
     errors = errors + GFX_TEXT(3, 19, STR$(temperature) + " C", 2, GFX_ON)
     errors = errors + GFX_TEXT(3, 41, STR$(humidity) + " % RH", 2, GFX_ON)
     IF errors <> 0 THEN
-        PRINT "Invalid OLED drawing. Check dimensions, colors, scale (1-8) and bitmap data."
+        PRINT GFX_ERROR(CVM_I2C_RANGE)
         RETURN CVM_I2C_RANGE
     END IF
     status = GFX_SHOW()
     IF status <> CVM_I2C_OK THEN
-        PRINT "OLED write failed. Check the display connection."
+        PRINT GFX_ERROR(status)
     END IF
     RETURN status
 END FUNCTION

@@ -7,7 +7,7 @@ int main(void) {
   int errors = 0;
   int status = gfx_begin(CVM_OLED_ADDRESS);
   if (status) {
-    puts("OLED initialization failed. Check the I2C address, SDA, SCL and power.");
+    puts(gfx_error(status));
     return status;
   }
   errors += gfx_rect(0, 0, 128, 64, GFX_ON);
@@ -26,11 +26,11 @@ int main(void) {
   errors += gfx_bitmap(110, 34, 8, 8, "0066FFFF7E3C1800", GFX_OFF);
   errors += gfx_text(73, 50, "HELLO WORLD!", 1, GFX_ON);
   if (errors) {
-    puts("Invalid OLED drawing. Check dimensions, colors, scale (1-8) and bitmap data.");
+    puts(gfx_error(CVM_I2C_RANGE));
     return CVM_I2C_RANGE;
   }
   status = gfx_show();
   if (status)
-    puts("OLED write failed. Check the display connection.");
+    puts(gfx_error(status));
   return status;
 }

@@ -29,6 +29,15 @@ def guest(folder, case, address=61):
 
 
 def check(case, folder):
+    if case.startswith('errors_'):
+        image = folder/'errors.cvm'
+        source = HERE/('errors.'+case.split('_')[1])
+        subprocess.run([BIN/'cvmcc', source, '-lperipherals', '-lguest', '-o', image], check=True)
+        lines = subprocess.check_output([BIN/'cvm', image], text=True).splitlines()
+        assert [s.split('.')[0] for s in lines] == [
+            'OK', 'OLED unavailable', 'OLED not responding', 'OLED request rejected',
+            'OLED timeout', 'Invalid OLED drawing or argument', 'Unknown OLED status'], lines
+        return
     if case.startswith('address_'):
         import json
         from studio_session import Session, create
