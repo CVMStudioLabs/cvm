@@ -27,13 +27,34 @@ try:
             source = Path(__file__).resolve().parents[2] / "examples/peripherals/aht30.c"
             code, message = {
                 "aht30": (0, b"25.0 C\n50.0 % RH\n" * 4 + b"-0.3 C\n39.3 % RH\n"),
+                "aht_live": (0, b"25.0 C\n50.0 % RH\n" * 4 + b"-0.3 C\n39.3 % RH\n"
+                             + b"25.0 C\n50.0 % RH\n"),
+                "aht_f": (0, b"77.0 F\n50.0 % RH\n" * 4 + b"31.5 F\n39.3 % RH\n"
+                          + b"77.0 F\n50.0 % RH\n"),
                 "aht_busy": (4, b"AHT30: measurement timeout\n"),
                 "aht_bad": (6, b"AHT30: bad checksum\n"),
                 "aht_absent": (2, b"AHT30: check 0x38, power, SDA and SCL\n")
             }[case]
+            flags = []
+            if case == "aht30":
+                flags = ["-DAHT30_SAMPLES=5"]
+            elif case == "aht_f":
+                flags = ["-DAHT30_SAMPLES=6", "-DAHT30_FAHRENHEIT=1"]
             for opt in ("-O0", "-O2"):
-                subprocess.run([tools/"cvmcc", opt, source, "-lperipherals", "-lguest",
+                subprocess.run([tools/"cvmcc", opt, *flags, source, "-lperipherals", "-lguest",
                                 "-o", path], check=True)
+                if case == "aht_live":
+                    with Client(tools, None, port=port) as client:
+                        client.request("RUN", client.upload(path, ram=True))
+                        output = bytearray()
+                        for _ in range(5000):
+                            output.extend(client.read())
+                            if len(output) >= len(message):
+                                break
+                        assert output.startswith(message), output
+                        assert client.request("STATUS").startswith("running ")
+                        client.request("STOP")
+                    continue
                 result = subprocess.run([sys.executable, tools/"cvmctl", "--port", port,
                                          "try", path], capture_output=True, check=True)
                 assert result.stdout == message, result

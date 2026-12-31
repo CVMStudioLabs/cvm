@@ -314,16 +314,28 @@ This reports monitor support even when the sensor is disconnected. If it
 is missing, update the monitor before troubleshooting the wiring.
 
 ```sh
-bin/cvmcc examples/peripherals/aht30.c -lperipherals -lguest -o build/aht30.cvm
+bin/cvmcc -DAHT30_SAMPLES=5 examples/peripherals/aht30.c -lperipherals -lguest -o build/aht30.cvm
 bin/cvmctl --port "$port" try build/aht30.cvm
 ```
 
 The [example](../examples/peripherals/aht30.c) uses OLED address `0x3d`.
 For `0x3c`, add `-DCVM_OLED_ADDRESS=0x3c` to the compiler command.
-Expect five pairs of readings about two seconds apart on USB and the OLED.
-The final frame stays visible while powered. Check for `result=0` and
-compare it with the last pair on USB. Running from RAM leaves startup
-settings and installed applications unchanged.
+The command above requests five Celsius readings. For Fahrenheit add
+`-DAHT30_FAHRENHEIT=1` to the compiler command and rebuild. The selection
+applies to both USB and the OLED. The sensor API always returns Celsius.
+
+Omit `-DAHT30_SAMPLES=5` for continuous sampling, the default in the source.
+Use Studio Run on Pico 2 (USB) and Stop for an open-ended RAM session.
+The CLI `try` command has a 30-second default timeout, so use a finite
+sample count for it or increase `--timeout` to cover the requested run.
+
+Each update takes about 2.2 seconds including the two-second pause,
+conversion and display transfer. Watch the number beside LIVE advance
+even when readings stay constant. It wraps from 9999 to 1. A finite
+run ends with DONE and the last reading. Check for `result=0` and compare
+the display with the last pair on USB. Stopping externally or losing
+the USB connection can freeze the last frame, including the LIVE label.
+Running from RAM leaves startup settings and installed applications unchanged.
 
 Include `<sensors/aht30.h>`, wait at least 100 ms after power-up and call
 `aht30_sample(&temperature, &humidity)` with two distinct integers.

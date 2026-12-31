@@ -10,13 +10,14 @@ static int scan_busy, scan_empty;
 static int reading, missing, display_only;
 static int aht_busy, aht_bad, aht_absent;
 static Word ready_at;
+static int samples;
 const unsigned char *flash_base(void) { return bytes; }
 void flash_erase(Word pos) { memset(bytes + pos, 255, SECTOR); }
 void flash_write(Word pos, const unsigned char *p) {
   memcpy(bytes + pos, p, PAGE);
 }
 void io_init(void) { memset(bytes, 255, STORAGE); }
-void io_clear(void) { led = 0; }
+void io_clear(void) { led = samples = 0; }
 Word io_level(void) { return led; }
 Word io_toggle(void) { return led ^= 1; }
 Word io_millis(void) { return now; }
@@ -47,7 +48,6 @@ int io_read(Word addr, unsigned char *p, Word n) {
     /* 50.0 percent RH and 25.0 C, including CRC. */
     static const unsigned char frame[] = {24, 128, 0, 6, 0, 0, 35};
     static const unsigned char cold[] = {24, 100, 123, 147, 249, 153, 234};
-    static int samples;
     if (!ready_at || now < ready_at || n != sizeof frame)
       abort();
     memcpy(p, ++samples % 5 == 0 ? cold : frame, n);
