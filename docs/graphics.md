@@ -217,3 +217,18 @@ magnification and resize or scroll to see the whole display. **Save PNG…**
 saves the displayed frame at its native 128 × 64 resolution regardless of
 zoom. A frame must be available. Escape closes the preview. Switching to
 hardware closes it as the simulator cannot see the physical panel.
+
+## Inspect a drawing before transfer
+
+Build with **Debug** and set a breakpoint on the call to `gfx_show()`
+or `GFX_SHOW()`. Start debugging and continue to that breakpoint.
+Choose **Debug → Inspect framebuffer…**. The canvas is guest RAM as of
+the last debugger stop. It works with both the simulator and the USB
+source debugger. There is no readback from the physical OLED.
+
+The example shows eight dirty pages before the first transfer. Each page
+covers eight rows. Step over the call. A successful update clears those
+flags. On a failed transfer the remaining pages are still dirty. The
+inspector uses the same zoom and native PNG export as the simulator.
+Before successful initialization, or when debugging an older binary without
+the canvas symbols, inspection is unavailable. Rebuild with the new SDK.

@@ -131,7 +131,9 @@ def install(app, primary, mod):
                     menu.entryconfigure(i, accelerator=keys['Debug'] if ended else 'Ctrl+Shift+F5')
                 if item == 'Start debugging':
                     menu.entryconfigure(i, accelerator='' if ended else keys['Debug'])
-                if item == 'Show VM details':
+                if item == 'Inspect framebuffer…':
+                    enabled = app.ready and app.canvas_view.image is not None
+                elif item == 'Show VM details':
                     enabled = True
                 elif item == 'Start debugging':
                     enabled = idle and buildable

@@ -1,0 +1,90 @@
+"""Compare paused guest pixels with panel output, optionally on an attached Pico 2."""
+import os
+from pathlib import Path
+import sys
+import tempfile
+import time
+import tkinter as tk
+from unittest.mock import patch
+
+sys.path.insert(0, sys.argv[1])
+from studio_desktop import Desktop
+from studio_session import create
+from studio_monitor_client import Client
+
+port = sys.argv[3] if len(sys.argv) == 4 and sys.argv[2] == '--physical' else None
+
+
+def wait(condition):
+    deadline = time.monotonic() + 45
+    while not condition():
+        root.update()
+        time.sleep(.01)
+        assert time.monotonic() < deadline, (app.status.get(), app.session.build)
+    root.update()
+
+
+def inspect(example):
+    path = create(example, Path(folder)/example)
+    app.load(path)
+    root.update()
+    editor = app.editors[0]
+    row = next(i for i, line in enumerate(editor.buf.text.splitlines(), 1)
+               if 'gfx_show()' in line.lower())
+    editor.text.mark_set('insert', f'{row}.0')
+    app.breakpoints()
+    expected = None
+    for usb in ([False, True] if port else [False]):
+        if usb:
+            app.build_choices['Target'].invoke('Pico 2 (Hardware)')
+            root.update()
+            assert app.session.plan.usb
+        with patch('studio_monitor.simpledialog.askstring', return_value=port):
+            app.buttons['Debug'].invoke()
+        wait(lambda: app.ready and not app.pending)
+        assert app.canvas_view.image is None
+        app.buttons['Continue'].invoke()
+        wait(lambda: app.ready and 'breakpoint' in app.status.get())
+        view = app.canvas_view
+        assert view.image and '8 dirty pages' in view.caption.get(), view.caption.get()
+        app.canvas_button.invoke()
+        root.update()
+        assert view.window.winfo_viewable()
+        pixels = root.tk.call(str(view.image), 'data')
+        if usb:
+            assert expected == pixels and not app.panel_view.image
+        else:
+            expected = pixels
+            assert 'Blank' in app.panel_view.caption.get()
+        app.buttons['Next'].invoke()
+        wait(lambda: app.ready)
+        assert '0 dirty pages' in view.caption.get(), view.caption.get()
+        if not usb:
+            assert root.tk.call(str(app.panel_view.image), 'data') == expected
+        if not app.halted_debug:
+            app.buttons['Continue'].invoke()
+            wait(lambda: app.halted_debug)
+        assert 'exit code 0' in app.status.get(), app.status.get()
+        assert ('physical OLED' if usb else 'simulated OLED') in app.status.get()
+        app.buttons['Stop'].invoke()
+        wait(lambda: not app.job)
+        assert view.window is None and view.image is None
+        print(example, 'USB' if usb else 'simulator', 'canvas matches')
+
+
+with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, HOME=folder, APPDATA=folder,
+                                                        USERPROFILE=folder, XDG_CONFIG_HOME=folder):
+    root = tk.Tk()
+    root.report_callback_exception = lambda typ, exc, tb: sys.exit(str(exc))
+    app = Desktop(root)
+    if port:
+        with Client(Path(sys.argv[1]), None, port=port) as client:
+            before = client.request('DIR')
+    try:
+        for name in ('graphics', 'basic-graphics'):
+            inspect(name)
+    finally:
+        root.destroy()
+    if port:
+        with Client(Path(sys.argv[1]), None, port=port) as client:
+            assert client.request('DIR') == before

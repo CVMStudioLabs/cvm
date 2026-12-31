@@ -39,7 +39,7 @@ static Type integer = {4, 0, 'i', NULL, NULL, NULL, 0},
             byte = {1, 0, 'i', NULL, NULL, NULL, 0};
 static Sym *symbols, *addressed;
 static Node *source;
-static int debug, warn_shadow, warnings_fatal, repl;
+static int debug, global_debug, warn_shadow, warnings_fatal, repl;
 static int level = 2, compact = 1;
 static Record *first, **tail = &first;
 static int seq, regno, frame, fn, noemit;
@@ -130,7 +130,7 @@ static int debug_type(Type *t) {
 static void variable(Sym *s, char storage, int arg) {
   char buf[2 * LEN + 128];
   int id;
-  if (!debug || !*s->name)
+  if ((!debug && !(global_debug && storage == 'g')) || !*s->name)
     return;
   id = debug_type(s->type);
   s->debug_id = ++next_variable;
@@ -1342,6 +1342,8 @@ int main(int argc, char **argv) {
       warnings_fatal = 1;
     else if (EQS(argv[i], "--repl"))
       repl = 1;
+    else if (EQS(argv[i], "-gdata"))
+      global_debug = 1;
     else if (EQS(argv[i], "-g"))
       debug = 1;
     else if (EQS(argv[i], "-O0") || EQS(argv[i], "-O1") || EQS(argv[i], "-O2"))
@@ -1349,7 +1351,7 @@ int main(int argc, char **argv) {
     else if (EQS(argv[i], "-mcvm1") || EQS(argv[i], "-mcvm2"))
       compact = EQS(argv[i], "-mcvm2");
     else
-      error("usage: cvmgen [--repl] [-g] [-Wshadow] [-Werror] [-O0|-O1|-O2] [-mcvm1|-mcvm2]");
+      error("usage: cvmgen [--repl] [-g] [-gdata] [-Wshadow] [-Werror] [-O0|-O1|-O2] [-mcvm1|-mcvm2]");
   }
   if (debug && level > 1)
     error("-g requires -O0 or -O1");

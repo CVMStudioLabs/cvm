@@ -87,3 +87,16 @@ class Display:
         if self.window:
             self.window.destroy()
             self.window = self.scaled = None
+
+
+def unpack_pages(data):
+    """Convert eight vertical SSD1306 pages into horizontal packed rows."""
+    if len(data) != 1024:
+        raise ValueError('Expected 8 pages of 128 bytes')
+    rows = bytearray(1024)
+    for offset, column in enumerate(data):
+        page, x = divmod(offset, 128)
+        for bit in range(8):
+            if column & (1 << bit):
+                rows[page * 128 + bit * 16 + x // 8] |= 128 >> (x % 8)
+    return bytes(rows)
