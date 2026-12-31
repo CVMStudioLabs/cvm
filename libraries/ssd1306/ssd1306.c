@@ -8,6 +8,16 @@ int oled_enable(void) {
   panel = 0x3c;
   return i2c_status(i2c_send(panel, 0, commands, 2));
 }
+/** Adjust segment current without changing graphics memory. */
+int oled_contrast(unsigned int level) {
+  unsigned char commands[2];
+  if (level > 255)
+    return CVM_I2C_RANGE;
+  commands[0] = 0x81;
+  commands[1] = level;
+  return i2c_status(i2c_send(panel, 0, commands, 2));
+}
+
 int oled_page(unsigned int page, unsigned int column,
               const unsigned char *pixels, unsigned int count) {
   unsigned char position[3];
@@ -27,6 +37,7 @@ int oled_begin(unsigned int address) {
   unsigned char setup[] = {
       0xae, 0xa8, 0x3f, 0xda, 0x12, /* off, 64 lines, alternate COM pins */
       0x8d, 0x14, 0x20, 0x02,       /* internal pump, page addressing */
+      0x81, 0x7f,                   /* restore normal contrast after dimming */
       0xa1, 0xc8, 0xa4, 0xa6};      /* orientation, RAM, normal pixels */
   unsigned char blank[128];
   unsigned char on = 0xaf;

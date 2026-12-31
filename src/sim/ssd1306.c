@@ -3,6 +3,7 @@
 static void clear_panel(void *ctx) {
   CvmSimOled *d = ctx;
   memset(d->ram, 0, sizeof d->ram);
+  d->contrast = 0x7f;
   d->page = d->column = 0;
   d->written = d->inverse = d->enabled = 0;
 }
@@ -37,7 +38,11 @@ static unsigned stream(void *ctx, int sending, Word address, Word reg,
     unsigned char cmd = data[*done];
     /* Consume page-mode and charge-pump parameters as part of the
        command packet. Electrical timing and voltage are not simulated. */
-    if (!reg && (cmd == 0x20 || cmd == 0x8d || cmd == 0xda || cmd == 0xa8)) {
+    if (!reg && cmd == 0x81) {
+      if (*done + 1 == n)
+        return CVM_I2C_REJECTED;
+      ((CvmSimOled *)ctx)->contrast = data[++*done];
+    } else if (!reg && (cmd == 0x20 || cmd == 0x8d || cmd == 0xda || cmd == 0xa8)) {
       unsigned char expected = cmd == 0x20   ? 2
                                : cmd == 0x8d ? 0x14
                                : cmd == 0xda ? 0x12

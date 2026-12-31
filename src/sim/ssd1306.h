@@ -9,6 +9,7 @@ typedef struct {
   unsigned char ram[8][128];
   unsigned page, column;
   int enabled, inverse, written;
+  unsigned contrast; /**< Segment current setting. Pixels remain monochrome. */
 } CvmSimOled;
 
 /** Attach a panel at either supported seven-bit address (0x3c or 0x3d). */

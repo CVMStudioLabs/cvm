@@ -10,14 +10,15 @@ static int scan_busy, scan_empty;
 static int reading, missing, display_only;
 static int aht_busy, aht_bad, aht_absent;
 static Word ready_at;
-static int samples;
+static int samples, expect_eco, dimmed;
+static Word previous_trigger;
 const unsigned char *flash_base(void) { return bytes; }
 void flash_erase(Word pos) { memset(bytes + pos, 255, SECTOR); }
 void flash_write(Word pos, const unsigned char *p) {
   memcpy(bytes + pos, p, PAGE);
 }
 void io_init(void) { memset(bytes, 255, STORAGE); }
-void io_clear(void) { led = samples = 0; }
+void io_clear(void) { led = samples = dimmed = 0; }
 Word io_level(void) { return led; }
 Word io_toggle(void) { return led ^= 1; }
 Word io_millis(void) { return now; }
@@ -30,8 +31,19 @@ int io_write(Word addr, const unsigned char *p, Word n, int more) {
       abort();
     if (aht_absent)
       return -1;
+    if (expect_eco && samples) {
+      Word interval = samples >= 6 ? 10085 : 2085;
+      if (now - previous_trigger != interval || dimmed != (samples >= 6))
+        abort();
+    }
+    previous_trigger = now;
     ready_at = now + 80;
     return 3;
+  }
+  if (expect_eco && addr == 0x3d && n == 3 && !*p && p[1] == 0x81) {
+    if (samples != 6 || dimmed || p[2] != 16)
+      abort();
+    dimmed = 1;
   }
   if (addr == 0x48 && display_only)
     abort();
@@ -78,6 +90,7 @@ int main(int argc, char **argv) {
   scan_empty = argc > 1 && !strcmp(argv[1], "scan_empty");
   missing = argc > 1 && !strcmp(argv[1], "missing");
   display_only = argc > 1 && !strcmp(argv[1], "oled_check");
+  expect_eco = argc > 1 && !strcmp(argv[1], "aht_eco");
   aht_bad = argc > 1 && !strcmp(argv[1], "aht_bad");
   aht_busy = argc > 1 && !strcmp(argv[1], "aht_busy");
   aht_absent = argc > 1 && !strcmp(argv[1], "aht_absent");
