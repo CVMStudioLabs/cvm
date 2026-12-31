@@ -528,14 +528,14 @@ foreach(scenario interrupt corruption capacity)
 endforeach()
 if(UNIX AND NOT CMAKE_CROSSCOMPILING)
   if(Python3_Interpreter_FOUND)
-    add_executable(pico_peer monitor/pico_peer.c ${PROJECT_SOURCE_DIR}/src/debugger/agent.c ${pico_dir}/board.c ${pico_dir}/endpoint.c
+    add_executable(pico_peer monitor/pico_peer.c ${pico_dir}/scan.c ${PROJECT_SOURCE_DIR}/src/debugger/agent.c ${pico_dir}/board.c ${pico_dir}/endpoint.c
       ${pico_dir}/flash.c ${mon_dir}/directory.c ${mon_dir}/request.c ${mon_dir}/loader.c
       ${mon_dir}/session.c ${mon_dir}/wire.c)
     target_include_directories(pico_peer PRIVATE ${pico_dir} ${mon_dir})
     target_compile_definitions(pico_peer PRIVATE CVM_PICO2)
     target_link_libraries(pico_peer PRIVATE cvm_monitor cvm_core cvm_hal)
   endif()
-  foreach(scenario blink thermometer oled_check missing debug reconnect reject source old cells checked bounds)
+  foreach(scenario scan scan_busy scan_empty blink thermometer oled_check missing debug reconnect reject source old cells checked bounds)
     cvm_optional_test(python monitor.usb.${scenario} 20 monitor
       "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/monitor/usb.py" $<TARGET_FILE:pico_peer> "${bin_dir}" ${scenario})
   endforeach()

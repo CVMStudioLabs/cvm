@@ -226,3 +226,13 @@ decimal word from retained VM data. The offset must be aligned, at least
 16 and leave four bytes inside the retained prefix. Running, paused,
 reset and ordinary program sessions reject this request. **GWORD** remains
 pause-only. Check INFO for GVALUE1 before using GVALUE on a physical board.
+
+## Optional SCAN1 discovery
+
+`SCAN` is an explicit idle-only MON1 request. A successful response begins
+with `I2C0` followed by zero or more space-separated two-digit hexadecimal
+addresses in ascending order. A held line is an error, not an empty result.
+Running, paused and retained Interactive sessions block the request.
+The hosted Pico model enumerates its modeled bus. The physical implementation
+uses address-only probes. See [limitations and wiring](pico2.md#scan-i²c-bus).
+`DEVICES` remains a passive capability query.

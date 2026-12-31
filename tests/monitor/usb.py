@@ -102,6 +102,32 @@ try:
                 client.usb.debug_write(b"Q")
                 assert client.request("STATUS").startswith("idle ")
                 assert client.request("DIR") == "END"
+        elif case.startswith("scan"):
+            with Client(tools, None, port=port) as client:
+                if case == "scan_busy":
+                    try:
+                        client.scan()
+                    except MonitorError as error:
+                        assert "held low" in str(error)
+                    else:
+                        raise AssertionError("busy bus accepted")
+                elif case == "scan_empty":
+                    assert "No addresses" in client.scan()
+                else:
+                    result = client.scan()
+                    assert "0x3D (61)" in result and "0x3C" not in result
+                    assert "possible TMP102" in result and "unknown device" in result
+                    assert client.scan() == result
+                    client.upload(path, ram=True)
+                    client.request("DEBUG", "-")
+                    try:
+                        client.scan()
+                    except MonitorError as error:
+                        assert "stop guest" in str(error)
+                    else:
+                        raise AssertionError("scan while paused")
+                    client.request("STOP")
+                assert client.request("DIR") == "END"
         elif case == "old":
             from unittest.mock import patch
             with Client(tools, None, port=port) as client:
@@ -112,6 +138,14 @@ try:
                         assert "Update" in str(error)
                     else:
                         raise AssertionError("legacy monitor accepted")
+                    wire.assert_called_once_with("INFO")
+                    wire.reset_mock()
+                    try:
+                        client.scan()
+                    except MonitorError as error:
+                        assert "SCAN1" in str(error)
+                    else:
+                        raise AssertionError("legacy monitor probed")
                     wire.assert_called_once_with("INFO")
         elif case == "debug":
             with Client(tools, None, port=port) as client:

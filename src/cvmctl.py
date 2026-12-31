@@ -32,11 +32,13 @@ def main():
     parser.add_argument("--ssd1306", choices=("0x3c", "0x3d"), default="0x3c",
                         help="simulated OLED address")
     parser.add_argument("--timeout", type=float, default=30, help="run limit in seconds")
-    parser.add_argument("command", choices=("info", "devices", "mem", "list", "upload",
+    parser.add_argument("command", choices=("info", "devices", "scan", "mem", "list", "upload",
                         "try", "verify", "delete", "autorun", "run", "shell", "console"))
     parser.add_argument("args", nargs="*")
     options = parser.parse_args()
     cmd, args = options.command, options.args
+    if cmd == "scan" and args:
+        parser.error("scan takes no arguments")
     if cmd == "try" and (not options.port or len(args) != 1):
         parser.error("use --port DEVICE try FILE for RAM execution")
     if cmd == "upload" and len(args) not in (1, 2):
@@ -45,6 +47,9 @@ def main():
         parser.error("run NAME")
     with Client(Path(__file__).parent, options.flash, oled=int(options.ssd1306, 16),
                 port=options.port) as client:
+        if cmd == "scan":
+            print(client.scan())
+            return 0
         if cmd == "try":
             return run(client, client.upload(args[0], ram=True), options.timeout)
         if cmd == "upload":

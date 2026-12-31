@@ -267,6 +267,26 @@ class Client:
     def __exit__(self, *exc):
         self.close()
 
+    def scan(self):
+        """Probe explicitly. Never treat DEVICES permissions as acknowledgments."""
+        if "SCAN1" not in self.request("INFO").split():
+            raise MonitorError("Scan unavailable. Update the monitor UF2 for SCAN1. "
+                               "Normal Run and Debug do not require scanning.")
+        fields = self.request("SCAN").split()
+        if not fields or fields[0] != "I2C0":
+            raise MonitorError("Invalid I2C scan response")
+        names = {0x3c: "possible SSD1306", 0x3d: "possible SSD1306",
+                 0x48: "possible TMP102", 0x38: "possible AHT sensor"}
+        lines = []
+        for token in fields[1:]:
+            if len(token) != 2 or not all(c in '0123456789abcdefABCDEF' for c in token):
+                raise MonitorError("Invalid I2C scan address")
+            address = int(token, 16)
+            if not 8 <= address < 120:
+                raise MonitorError("Reserved I2C address in response")
+            lines.append(f"0x{address:02X} ({address}) · {names.get(address, 'unknown device')}")
+        return "\n".join(lines) or "No addresses acknowledged. Check power, SDA and SCL."
+
     def request(self, verb, *args):
         fields = [verb.upper(), *map(str, args)]
         if any(not s or not s.isascii() or not s.isprintable() or " " in s
