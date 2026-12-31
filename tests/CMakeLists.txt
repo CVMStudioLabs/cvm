@@ -308,6 +308,10 @@ endif()
 
 if(NOT CMAKE_CROSSCOMPILING)
   foreach(case pages invalid pixel line rect fill circle disk bitmap text small clear defer alternate
+               failure_graphics_scale failure_basic-graphics_scale
+               failure_readout_scale failure_basic-readout_scale
+               failure_graphics_address failure_basic-graphics_address
+               failure_readout_address failure_basic-readout_address
                bad_integer bad_argument bad_string graphics readout editor repl_c repl_basic)
     cvm_optional_test(python graphics.${case} 30 "graphics;vm;simulation"
       "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/graphics/check.py" "${case}")
