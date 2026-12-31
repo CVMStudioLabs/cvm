@@ -32,6 +32,7 @@ Usage: cvmcc [options] input.c [more.c module.bas file.cvo ...]
   -h, --help          show this help
   -L DIR, -l NAME     search DIR for libNAME.cva
   -Map FILE           write a linker symbol and resource report
+  --check-frame       warn on unsent graphics at normal return
   --gc-sections       keep only sections reachable from main
   --standalone        package the hosted VM and image as one executable
 HELP
@@ -47,7 +48,7 @@ fi
 tmp=$(mktemp -d "$scratch/cvmcc.XXXXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 link_sites=--link-locations
-data_symbols= basic_limits= listing= collect= standalone= deps= depfile= shadow= fatal=
+data_symbols= basic_limits= listing= collect= frame_check= standalone= deps= depfile= shadow= fatal=
 : > "$tmp/dirs"
 : > "$tmp/libs"
 mode=link target=-mcvm2 debug= opt= output= pending= verbose=no options=yes n=0
@@ -86,6 +87,7 @@ parse() {
         -Wall|-Wshadow) shadow=-Wshadow;;
         -Werror) fatal=-Werror;;
         -Map*) listing=${arg#-Map};;
+        --check-frame) frame_check="--wrap-if-used cvm_gfx_dirty __cvm_check_frame";;
         --gc-sections) collect=--gc-sections;;
         --standalone) standalone=yes;;
         -o*) [ -z "$output" ] || fail 'duplicate -o'; output=${arg#-o};;
@@ -185,7 +187,7 @@ if [ "$mode" = link ]; then
         [ "$listing" != "$output" ] || fail 'link map conflicts with output'
         set -- -Map "$tmp/listing" "$@"
     fi
-    stage "$bin/cvmld" "$target" $collect "$@" > "$tmp/image"
+    stage "$bin/cvmld" "$target" $collect $frame_check "$@" > "$tmp/image"
     if [ "$listing" ]; then cat "$tmp/listing" > "$listing"; fi
     if [ "$standalone" ]; then
         [ "$output" != - ] && [ -z "$debug" ] || fail 'standalone needs a filename and a non-debug build'

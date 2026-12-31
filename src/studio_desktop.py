@@ -1721,6 +1721,7 @@ class Desktop(FileCommands):
             elif key == 'canvas':
                 mask, pages = value.split()
                 count = bin(int(mask)).count('1')
+                self.canvas_view.dirty = count
                 self.canvas_view.address = f'Guest canvas · {count} dirty pages'
                 self.canvas_view.update(unpack_pages(bytes.fromhex(pages)))
                 self.canvas_button.pack(before=self.devices, anchor='w')
@@ -1775,6 +1776,8 @@ class Desktop(FileCommands):
                 self.inspector.points.restore_view()
                 if value == 'halted' and self.exit_status is not None:
                     destination = self.output_hint(self.job.session)
+                    if not self.exit_status and self.canvas_view.image and self.canvas_view.dirty:
+                        destination = 'OLED warning: unsent changes. Call gfx_show() or GFX_SHOW().'
                     self.status.set(f'Program finished · exit code {self.exit_status} · {destination} · Restart or Edit')
                 if self.pending:
                     self.send(self.pending.pop(0))
@@ -1872,7 +1875,9 @@ class Desktop(FileCommands):
         if status.startswith('Guest exit '):
             code = status.split()[-1]
             message = 'Program finished successfully' if code == '0' else 'Program finished'
-            if s.plan and 'ssd1306' in s.plan.devices and not s.console and code == '0':
+            if code == '0' and s.console.rstrip().endswith('OLED warning: unsent changes. Call gfx_show() or GFX_SHOW().'):
+                message += ' · OLED warning: unsent changes. See Console'
+            elif s.plan and 'ssd1306' in s.plan.devices and not s.console and code == '0':
                 message += ' · ' + ('Check physical OLED' if s.plan.usb else 'See simulated OLED')
             status = message + ' · exit code ' + code
         self.status.set(status)

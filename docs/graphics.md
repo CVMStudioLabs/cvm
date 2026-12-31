@@ -249,3 +249,13 @@ flags. On a failed transfer the remaining pages are still dirty. The
 inspector uses the same zoom and native PNG export as the simulator.
 Before successful initialization, or when debugging an older binary without
 the canvas symbols, inspection is unavailable. Rebuild with the new SDK.
+
+### Unsent changes on exit
+
+Studio warns when a successful program leaves dirty canvas pages. Finish drawing
+with `gfx_show()` in C or `GFX_SHOW()` in BASIC and check the result. Sending an
+intentionally blank frame is valid. This warning does not change the exit code
+or verify the physical display. Debug uses the final guest snapshot. For Run,
+Studio requests `--check-frame` on temporary OLED builds, which checks normal
+returns from main. Direct exit and custom startup code including exit handlers
+can bypass this check. Ordinary builds and installed images omit the wrapper.

@@ -136,7 +136,7 @@ static void read_objects(char *path) {
   index_sections(obj);
 }
 
-static char *entry_name = "main";
+static const char *entry_name = "main";
 static int activate(Input *from, const char *name) {
   Section *s, *candidate = NULL;
   if (EQS(name, "-"))
@@ -161,7 +161,7 @@ static int activate(Input *from, const char *name) {
 /* Resolve transitive member dependencies until no further symbols are
    requested. Internal control-flow labels stay in their parent function. */
 
-static void select_objects(void) {
+static void select_objects(const char *trigger, const char *wrapper) {
   int changed;
   Input *obj;
   if (collect && !EQS(entry_name, "main")) {
@@ -197,6 +197,18 @@ static void select_objects(void) {
              line->section->name[0] &&
              sscanf(s, "G D %511s %c", name, &storage) == 2 && storage == 'b'))
           changed |= activate(obj, name);
+      }
+    }
+    /* Only after ordinary reachability settles, wrap a used feature.
+       Never replace the startup routine for exit handlers. */
+    if (!changed && trigger && EQS(entry_name, "main")) {
+      for (section = sections; section; section = section->next) {
+        if (section->live && EQS(section->name, trigger)) {
+          changed = activate(NULL, wrapper);
+          if (changed)
+            entry_name = wrapper;
+          break;
+        }
       }
     }
   } while (changed);

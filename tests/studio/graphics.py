@@ -94,6 +94,21 @@ with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, HOME=folder
     try:
         for name in ('graphics', 'basic-graphics'):
             inspect(name)
+            path = create(name, Path(folder)/('unsent-' + name))
+            source = next(path.parent.glob('graphics.*'))
+            source.write_text(source.read_text().replace('gfx_show()', '0').replace('GFX_SHOW()', '0'))
+            app.load(path)
+            root.update()
+            app.buttons['Run'].invoke()
+            wait(lambda: not app.job)
+            assert 'unsent changes' in app.status.get(), app.status.get()
+            app.buttons['Debug'].invoke()
+            wait(lambda: app.ready and not app.pending)
+            app.buttons['Continue'].invoke()
+            wait(lambda: app.halted_debug)
+            assert 'unsent changes' in app.status.get(), app.status.get()
+            app.buttons['Stop'].invoke()
+            wait(lambda: not app.job)
     finally:
         root.destroy()
     if port:

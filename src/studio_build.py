@@ -72,6 +72,8 @@ def build(args, folder):
             sys.exit('library not found: ' + name)
     target = next((s for s in reversed(flags) if s.startswith('-mcvm')), '-mcvm2')
     gc = ['--gc-sections'] if '--gc-sections' in flags else []
+    if '--check-frame' in flags:
+        gc.extend(['--wrap-if-used', 'cvm_gfx_dirty', '__cvm_check_frame'])
     symbols = ['-g', image.with_suffix('.cvmd')] if debug else []
     image.write_bytes(stage('cvmld', [target, *gc, *symbols, *inputs]))
 
