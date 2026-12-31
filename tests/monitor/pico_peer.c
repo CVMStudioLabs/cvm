@@ -5,25 +5,35 @@
 #include "session.h"
 #include <stdlib.h>
 static unsigned char bytes[STORAGE];
-static Word led, now;
+static Word led;
+static uint64_t now;
 static int scan_busy, scan_empty;
 static int reading, missing, display_only;
 static int aht_busy, aht_bad, aht_absent;
-static Word ready_at;
+static uint64_t ready_at;
 static int samples, expect_eco, dimmed;
-static Word previous_trigger;
+static uint64_t previous_trigger;
 const unsigned char *flash_base(void) { return bytes; }
 void flash_erase(Word pos) { memset(bytes + pos, 255, SECTOR); }
 void flash_write(Word pos, const unsigned char *p) {
   memcpy(bytes + pos, p, PAGE);
 }
 void io_init(void) { memset(bytes, 255, STORAGE); }
-void io_clear(void) { led = samples = dimmed = 0; }
+void io_clear(void) {
+  delay_cancel();
+  led = samples = dimmed = 0;
+}
 Word io_level(void) { return led; }
 Word io_toggle(void) { return led ^= 1; }
-Word io_millis(void) { return now; }
-void io_sleep(Word duration) { now += duration; }
-int delay_pending(void) { return 0; }
+Word io_millis(void) { return (Word)now; }
+uint64_t io_now_us(void) { return now * 1000; }
+void io_sleep_until(uint64_t target) { now = target / 1000; }
+
+/** Advance virtual time without making USB tests wait in real time. */
+static void finish_delay(void) {
+  while (delay_pending())
+    delay_idle(0);
+}
 void io_bus_reset(void) { reading = 0; }
 int io_write(Word addr, const unsigned char *p, Word n, int more) {
   if (addr == 0x38) {
@@ -82,7 +92,11 @@ int io_read(Word addr, unsigned char *p, Word n) {
 int debug_read(void *context) { (void)context; return getchar(); }
 int debug_write(int c, void *context) { (void)context; return putchar(c); }
 int debug_flush(void *context) { (void)context; return fflush(stdout); }
-int debug_wait(void *context) { (void)context; return 0; }
+int debug_wait(void *context) {
+  (void)context;
+  finish_delay();
+  return 0;
+}
 
 int main(int argc, char **argv) {
   int c;
@@ -102,6 +116,7 @@ int main(int argc, char **argv) {
     else
       endpoint_feed(c);
     tick();
+    finish_delay();
     fflush(stdout);
   }
   return 0;

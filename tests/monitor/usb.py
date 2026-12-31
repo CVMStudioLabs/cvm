@@ -23,6 +23,7 @@ try:
         path.write_bytes(sample)
         if case.startswith("aht"):
             with Client(tools, None, port=port) as client:
+                assert "SLEEP1" in client.request("INFO").split()
                 assert "38" in client.request("DEVICES").split("allowed=")[1].split(",")
             source = Path(__file__).resolve().parents[2] / "examples/peripherals/aht30.c"
             code, message = {

@@ -356,9 +356,37 @@ between samples from two to ten seconds. The screen stays readable
 without a wake button. The next `oled_begin` restores normal contrast.
 See the [SSD1306 contrast command, section 10.1.7](https://cdn-shop.adafruit.com/datasheets/SSD1306.pdf#page=36).
 The display simulator tracks the setting but renders monochrome pixels.
-The monitor still polls between samples. This is not processor sleep.
-Measure average supply current over several cycles at the same voltage
-in each mode before estimating battery life.
+
+### Processor sleep between readings
+
+The Pico 2 monitor advertises `SLEEP1` in `bin/cvmctl --port "$port" info`.
+The original v0.1.20 release lacks it. If the marker is absent, install
+a monitor built with this feature for Arm or Hazard3. Existing guests
+need no rebuild. C `delay_ms(10000)` and BASIC `DELAY_MS 10000` both
+yield the processor. A loop repeatedly reading the clock keeps it busy.
+
+During a guest delay the firmware uses Pico SDK `sleep_until` with an
+absolute timer deadline. It checks for a serial connection at intervals
+of up to 50 ms, or for commands at intervals of up to 1 ms with CDC open.
+It drains incoming data before waiting. Debugger delay heartbeats continue.
+Stop, reset and serial disconnect cancel the delay. The SDK may briefly
+spin near the deadline or if no timer alarm is available. Timers and USB
+stay powered. This is timed core sleep, not dormant mode or a shutdown.
+
+To check the ECO example, close the serial connection and power cycle
+without BOOTSEL after selecting automatic startup. Allow three seconds
+for the monitor's startup window. Expect five bright readings followed
+by a dimmer display updating about every ten seconds. The overlay is
+optional. Warm the sensor briefly to see changing values. To check USB
+responsiveness, connect during the long wait and request STATUS in the
+monitor shell. Closing the session stops the guest, so power cycle again
+to resume unattended operation.
+
+For a power comparison, use the same application, brightness, supply
+voltage and instrumentation with the old and new monitors. Keep USB data
+disconnected, exclude the bright startup interval and average current
+over several whole measurement cycles. Include the OLED and sensor.
+Timing checks alone cannot establish battery life.
 
 ### Sensor API
 

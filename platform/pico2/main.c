@@ -44,7 +44,7 @@ int debug_wait(void *context) {
         return -1;
       last = io_millis();
     }
-    tight_loop_contents();
+    delay_idle(1);
   }
   return 0;
 }
@@ -62,6 +62,7 @@ int main(void) {
       start_guest(store.slots[store.boot - 1].name);
   }
   for (;;) {
+    int received = 0;
     if (stdio_usb_connected()) {
       int i;
       connected = 1;
@@ -69,6 +70,7 @@ int main(void) {
         int c = getchar_timeout_us(0);
         if (c < 0)
           break;
+        received = 1;
         endpoint_feed(c);
         if (c == '\n' || c == '\r') {
           stdio_flush();
@@ -80,6 +82,8 @@ int main(void) {
       endpoint_disconnect();
     }
     tick();
-    tight_loop_contents();
+    /* Drain queued input before waiting, especially multi-packet writes. */
+    if (!received)
+      delay_idle(connected);
   }
 }

@@ -9,7 +9,7 @@
 #define START (PICO_FLASH_SIZE_BYTES - STORAGE)
 #define LED PICO_DEFAULT_LED_PIN
 #define TIMEOUT_US 25000
-static uint64_t deadline;
+
 
 extern char __flash_binary_end;
 
@@ -37,16 +37,16 @@ Word io_toggle(void) {
   return gpio_get_out_level(LED);
 }
 Word io_millis(void) { return to_ms_since_boot(get_absolute_time()); }
-void io_sleep(Word duration) {
-  deadline = time_us_64() + (uint64_t)duration * 1000;
+/** Use the same clock for the deadline and the SDK alarm. */
+uint64_t io_now_us(void) { return time_us_64(); }
+
+/** SDK alarm sleep leaves the timer and USB interrupts running. */
+void io_sleep_until(uint64_t target) {
+  sleep_until(from_us_since_boot(target));
 }
-int delay_pending(void) {
-  if (deadline && time_us_64() >= deadline)
-    deadline = 0;
-  return deadline != 0;
-}
+
 void io_clear(void) {
-  deadline = 0;
+  delay_cancel();
   gpio_put(LED, 0);
 }
 
