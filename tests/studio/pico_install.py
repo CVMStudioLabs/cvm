@@ -13,7 +13,12 @@ from unittest.mock import patch
 
 sys.path.insert(0, sys.argv[1])
 from studio_desktop import Desktop
-from studio_monitor import connect
+from studio_monitor import connect, oled_capabilities
+
+legacy = oled_capabilities('CVM 0.1.16 pico2 Hazard3 DBG1', 'I2C0 GP4/GP5 allowed=48,3c,3d')
+assert '0x3C, 0x3D' in legacy and 'Scan unavailable' in legacy and 'No probe' in legacy
+assert 'Scan available' in oled_capabilities('SCAN1', 'I2C0 allowed=3d')
+assert 'not reported' in oled_capabilities('NOSCAN1', '')
 from studio_settings import Wizard
 
 
@@ -60,6 +65,8 @@ def walkthrough(base):
     test.invoke()
     wait(lambda: test.instate(["!disabled"]))
     assert "Cortex-M33" in app.board_summary.get()
+    assert find(guide, ttk.Button, "Monitor details…").winfo_ismapped()
+    assert cpu.get() == 'Arm Cortex-M33'
     scan = find(guide, ttk.Button, "Scan I²C bus…")
     with patch("studio_monitor.messagebox.askokcancel", return_value=False), \
          patch("studio_monitor.Client") as client:
