@@ -266,7 +266,8 @@ class Desktop(FileCommands):
         for category, names in [('Desktop VM', ('desktop', 'resistor', 'parts', 'maze')),
                                 ('BASIC', tuple(k for k in EXAMPLES if k.startswith('basic'))),
                                 ('Getting started', ('hello', 'counter')),
-                                ('Displays', ('graphics', 'readout', 'canvas', 'ssd1306', 'thermometer')),
+                                ('Displays', ('graphics', 'readout', 'canvas', 'bars', 'gauge',
+                                              'dashboard', 'ssd1306', 'thermometer')),
                                 ('Sensors', ('tmp102', 'weather', 'emc2101')),
                                 ('GPIO and timing', ('led', 'blink', 'timer', 'events'))]:
             if not names:

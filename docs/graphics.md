@@ -280,3 +280,33 @@ While typing a call, brackets in the tip mark the current argument. Escape
 dismisses the tip. **Show signature** also displays the SDK description.
 Press F1 on a function for the manual. These hints use nearby source text
 and do not validate types or expand macros.
+
+### Explore seven-frame animations
+
+Choose **File → Open examples**, then **Displays** for C or **BASIC** for
+BASIC. Each pair draws the same pixels and requests a 250 ms delay per frame.
+
+| Example | What to look for |
+| --- | --- |
+| OLED moving bars | Ten levels scroll left using a repeating pattern. |
+| OLED analog gauge | Integer offsets move the needle from 0 to 60. |
+| OLED climate dashboard | Synthetic values rise from 20 to 26 C and fall from 60 to 48 percent RH. No sensor is read. |
+
+Simulator Run can finish before you see the intermediate frames. For each
+frame, break on the show call, inspect the canvas, then Step over and Continue.
+On hardware, use Run to watch the changes in real time. The shipped examples
+default to 0x3D. Select your address before running them.
+
+The optional hardware test requires a built SDK, an idle monitor and a wired
+display. Close Studio first. Supply your own port and address. For example,
+from the repository root on Linux run
+
+```sh
+python3 tests/graphics/hardware.py --physical /dev/ttyACM0 --address 0x3d
+```
+
+This replaces the running RAM image, sends six programs in turn and compares
+the installed application directory before and after. It never installs to
+flash or scans the bus. Watch the display for two sequences per example.
+USB can check exit status and output but cannot confirm the visible pixels.
+Normal CTest runs use simulated frames only.

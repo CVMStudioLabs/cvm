@@ -36,7 +36,8 @@ EXAMPLES = {
 
 OLED_EXAMPLES = {}
 for stem, title in [('graphics', 'OLED graphics'), ('readout', 'OLED sample readings'),
-                    ('canvas', 'Blank OLED canvas')]:
+                    ('canvas', 'Blank OLED canvas'), ('bars', 'OLED moving bars'),
+                    ('gauge', 'OLED analog gauge'), ('dashboard', 'OLED climate dashboard')]:
     for suffix, prefix, label in [('.c', '', 'C'), ('.bas', 'basic-', 'BASIC')]:
         example = 'simulation/' + stem + suffix
         if suffix in SOURCES and (SDK/'examples'/example).is_file():
@@ -142,8 +143,9 @@ def create(name, folder):
         for filename in ('counter.c', 'counter.h'):
             shutil.copyfile(source.parent / filename, folder / filename)
     elif name in OLED_EXAMPLES or name in ('tmp102', 'emc2101', 'ssd1306', 'basic-temperature'):
-        if name == 'readout':
+        if name in ('readout', 'dashboard'):
             data['build'] = dict(libraries=['peripherals', 'guest'])
+        animated = name.split('-')[-1] in ('bars', 'gauge', 'dashboard')
         if name in OLED_EXAMPLES:
             name = 'ssd1306'
         if name == 'basic-temperature':
@@ -151,7 +153,10 @@ def create(name, folder):
         item = catalog(SDK)[name]
         if name == 'ssd1306':
             data['oled_address'] = 0x3d
-        data.update(devices={name: item['version']}, requires=item['requires'])
+        requirements = list(item['requires'])
+        if animated:
+            requirements.append('CVM_DELAY_MS')
+        data.update(devices={name: item['version']}, requires=requirements)
     else:
         data['requires'] = {'basic-blink': ['CVM_GPIO_TOGGLE', 'CVM_DELAY_MS'],
                             'blink': ['CVM_GPIO_TOGGLE', 'CVM_DELAY_MS'],
