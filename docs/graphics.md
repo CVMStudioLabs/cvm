@@ -27,9 +27,11 @@ buffered writes can run these examples without a firmware update.
    output. BASIC Pico project defaults already include both libraries.
 
 The examples use the [SparkFun 1.3-inch OLED](https://www.sparkfun.com/sparkfun-qwiic-oled-1-3in-128x64.html)
-at its default seven-bit address of 0x3D (61). For 0x3C (60), change the
-project OLED address **and** change 61 to 60 in the BASIC example.
-The C examples use the project's `CVM_OLED_ADDRESS` definition.
+at its default seven-bit address of 0x3D (61). For 0x3C (60), choose **Project settings → Hardware → OLED address → 0x3c** and save.
+Both languages use `CVM_OLED_ADDRESS`. Existing working copies with literal
+addresses still need to replace the number in the begin call with that name.
+Without project settings the default is 60. Pass `-DCVM_OLED_ADDRESS=61`
+to cvmcc to override it in C or BASIC.
 
 ## A first frame
 
@@ -39,7 +41,7 @@ codes from `<cvm_devices.h>`. Check both initialization and transfer.
 ```c
 #include <displays/graphics.h>
 int main(void) {
-  int status = gfx_begin(61);
+  int status = gfx_begin(CVM_OLED_ADDRESS);
   if (status)
     return status;
   gfx_text(5, 25, "CVM STUDIO", 2, GFX_ON);
@@ -51,7 +53,7 @@ BASIC accepts the same functions as expressions or parenthesized statements.
 A standalone statement discards the status. Use an expression to check it.
 
 ```basic
-IF GFX_BEGIN(61) = CVM_I2C_OK THEN
+IF GFX_BEGIN(CVM_OLED_ADDRESS) = CVM_I2C_OK THEN
     GFX_TEXT(5, 25, "CVM STUDIO", 2, GFX_ON)
     PRINT GFX_SHOW()
 ELSE
@@ -128,8 +130,8 @@ From the built repository root on Linux or macOS, run these commands.
 The two PBM images should be identical.
 
 ```sh
-bin/cvmcc examples/simulation/graphics.c -lperipherals -o build/art.cvm
-bin/cvmcc examples/simulation/graphics.bas -lperipherals -o build/basic-art.cvm
+bin/cvmcc -DCVM_OLED_ADDRESS=61 examples/simulation/graphics.c -lperipherals -o build/art.cvm
+bin/cvmcc -DCVM_OLED_ADDRESS=61 examples/simulation/graphics.bas -lperipherals -o build/basic-art.cvm
 bin/cvm --target sim-pico2 --ssd1306=0x3d --capture build/art.pbm build/art.cvm
 bin/cvm --target sim-pico2 --ssd1306=0x3d --capture build/basic-art.pbm build/basic-art.cvm
 cmp build/art.pbm build/basic-art.pbm

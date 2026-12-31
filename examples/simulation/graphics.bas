@@ -1,6 +1,6 @@
-REM Draw the same frame as graphics.c. Use 60 for a panel at 0x3C.
+REM Draw the same frame as graphics.c. Select the address in Project settings.
 FUNCTION main()
-    status = GFX_BEGIN(61)
+    status = GFX_BEGIN(CVM_OLED_ADDRESS)
     IF status <> CVM_I2C_OK THEN
         PRINT "OLED initialization failed. Check the I2C address, SDA, SCL and power."
         RETURN status

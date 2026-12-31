@@ -114,6 +114,8 @@ static int atom(int depth) {
       if (!strcmp(name, constants[j].name))
         return result(IMM, constants[j].value, 0);
   }
+  if (i < 0 && !strcmp(name, "cvm_oled_address"))
+    return result(IMM, oled_address, 0);
   if (i < 0 && (!strcmp(name, "led_green") || !strcmp(name, "led_user")))
     return result(IMM, CVM_LED_GREEN, 0);
   if (i < 0 && !strcmp(name, "button_user"))

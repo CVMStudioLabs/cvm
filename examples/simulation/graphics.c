@@ -1,7 +1,4 @@
 /** @file Draw a framed greeting with an icon and a small signal trace. */
-#ifndef CVM_OLED_ADDRESS
-#define CVM_OLED_ADDRESS 0x3d
-#endif
 #include <displays/graphics.h>
 #include <stdio.h>
 

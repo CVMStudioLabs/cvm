@@ -115,7 +115,14 @@ opt=${opt:--O2}
 if [ "$mode" != link ] && { [ -s "$tmp/libs" ] || [ "$standalone$collect$listing" ]; }; then fail 'link options require linking'; fi
 [ "$mode" = link ] || [ "$n" = 1 ] || fail "$mode requires one source"
 set --
-while IFS= read -r arg; do set -- "$@" "$arg"; done < "$tmp/ppargs"
+oled=
+while IFS= read -r arg; do
+    set -- "$@" "$arg"
+    case "$arg" in
+        -DCVM_OLED_ADDRESS=*) oled=$arg;;
+        -UCVM_OLED_ADDRESS) oled=;;
+    esac
+done < "$tmp/ppargs"
 case "$mode" in
     -E) file=pre; output=${output:--};;
     -S) file=tree; output=${output:-${first%.*}.tree};;
@@ -140,7 +147,7 @@ while IFS= read -r input; do
         case "$mode" in -S|-E) fail 'this stage requires C';; esac
         omit=
         [ "$link_sites" ] || omit=-fno-link-locations
-        stage "$bin/cvmbasic" $basic_limits $debug $omit "$opt" "$target" "$input" > "$tmp/$i.cvo";;
+        stage "$bin/cvmbasic" ${oled:+"$oled"} $basic_limits $debug $omit "$opt" "$target" "$input" > "$tmp/$i.cvo";;
     *.c)
         stage "$bin/cvmpp" "$input" "$headers" "$tmp/locations" "$@" > "$tmp/pre"
         [ "$mode" != -E ] || continue

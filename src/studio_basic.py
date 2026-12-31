@@ -26,7 +26,7 @@ GRAPHICS = {
     'GFX_BITMAP': 'GFX_BITMAP(x, y, width, height, hex, color)',
 }
 KEYWORDS.extend(GRAPHICS)
-KEYWORDS.extend(('GFX_ON', 'GFX_OFF', 'GFX_REGULAR', 'GFX_SMALL'))
+KEYWORDS.extend(('CVM_OLED_ADDRESS', 'GFX_ON', 'GFX_OFF', 'GFX_REGULAR', 'GFX_SMALL'))
 
 TOKENS = re.compile(
     r"(?P<comment>'[^\n]*|^[ \t]*REM\b[^\n]*)|"
