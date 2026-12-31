@@ -372,6 +372,8 @@ void sim_snapshot(Sim *s, FILE *out) {
           fputc("0123456789abcdef"[bits], out);
         }
       fputc('\n', out);
+      if (!s->display.written)
+        fputs("\036oled_idle 1\n", out);
     }
   }
 }

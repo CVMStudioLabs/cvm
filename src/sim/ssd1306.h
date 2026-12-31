@@ -8,7 +8,7 @@ typedef struct {
   CvmSimDevice device;
   unsigned char ram[8][128];
   unsigned page, column;
-  int enabled, inverse;
+  int enabled, inverse, written;
 } CvmSimOled;
 
 /** Attach a panel at either supported seven-bit address (0x3c or 0x3d). */
