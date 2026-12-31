@@ -259,3 +259,16 @@ or verify the physical display. Debug uses the final guest snapshot. For Run,
 Studio requests `--check-frame` on temporary OLED builds, which checks normal
 returns from main. Direct exit and custom startup code including exit handlers
 can bypass this check. Ordinary builds and installed images omit the wrapper.
+
+### Compare a frame while paused
+
+Open **Inspect framebuffer…** before show. The left image is guest memory.
+The right image is the simulator's last OLED frame. Cyan marks pixels that
+would turn on and orange marks those that would turn off. After a successful
+show, expect zero differences. Dirty page numbers run from 0 to 7 (eight
+rows each). A rewritten page can be dirty even if all pixels match.
+
+Point at either image for coordinates and pixel values. Choose Fit or an
+integer zoom. Save PNG exports the original 128 × 64 monochrome guest image
+without highlighting. Over USB only guest memory is visible. Confirm the
+physical OLED visually.

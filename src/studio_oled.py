@@ -20,8 +20,14 @@ class Display:
         self.zoom = tk.StringVar(root, '4')
         self.caption = tk.StringVar(root)
         self.address = 'SSD1306'
+        self.data = b''
+        self.panel = None
+        self.mask = None
+        self.cursor = tk.StringVar(root)
+        self.legend = tk.StringVar(root)
 
     def update(self, data):
+        self.data = data
         self.image = photo(self.root, data) if data else None
         if self.window:
             self.window.title(self.address + " · CVM Studio")
@@ -43,28 +49,83 @@ class Display:
         ttk.Label(bar, textvariable=self.caption).pack(side='left')
         self.export = ttk.Button(bar, text='Save PNG…', command=self.save)
         self.export.pack(side='right')
-        scale = ttk.Combobox(bar, state='readonly', width=3, values=tuple(range(1, 9)),
+        scale = ttk.Combobox(bar, state='readonly', width=4, values=('Fit', *range(1, 9)),
                              textvariable=self.zoom)
         scale.pack(side='right', padx=5)
         scale.bind('<<ComboboxSelected>>', lambda e: self.draw())
         ttk.Label(bar, text='Zoom ×').pack(side='right')
-        self.view = tk.Canvas(win, bg='#20242a', width=512, height=256, highlightthickness=0)
+        ttk.Label(win, textvariable=self.legend).pack(anchor='w', padx=6)
+        ttk.Label(win, textvariable=self.cursor).pack(side='bottom', anchor='w', padx=6)
+        self.view = tk.Canvas(win, bg='#20242a', width=780 if self.panel else 512, height=256, highlightthickness=0)
         x = ttk.Scrollbar(win, orient='horizontal', command=self.view.xview)
         y = ttk.Scrollbar(win, command=self.view.yview)
         self.view.configure(xscrollcommand=x.set, yscrollcommand=y.set)
         x.pack(side='bottom', fill='x')
         y.pack(side='right', fill='y')
         self.view.pack(fill='both', expand=True)
+        self.view.bind('<Configure>', lambda event: self.draw() if self.zoom.get() == 'Fit' else None)
+        self.view.bind('<Motion>', self.point)
+        self.view.bind('<Leave>', lambda event: self.cursor.set(''))
         self.draw()
+
+    def point(self, event):
+        self.cursor.set('')
+        if not self.data:
+            return
+        x = int(self.view.canvasx(event.x))
+        y = int(self.view.canvasy(event.y)) // self.factor
+        if self.panel and x >= self.offset:
+            x -= self.offset
+        x //= self.factor
+        if 0 <= x < 128 and 0 <= y < 64:
+            def bit(data):
+                return int(bool(data[y * 16 + x // 8] & (128 >> (x % 8))))
+            value = f'x={x}  y={y}  ·  pixel {bit(self.data)}'
+            if self.panel and self.panel.data:
+                value += f'  ·  simulated {bit(self.panel.data)}'
+            self.cursor.set(value)
 
     def draw(self):
         if not self.window:
             return
         panel = self.view
+        self.legend.set('')
+        self.cursor.set('')
         panel.delete('all')
         self.export.configure(state='normal' if self.image else 'disabled')
         if self.image:
-            self.scaled = self.image.zoom(int(self.zoom.get()))
+            width = panel.winfo_width()
+            fit = (width - 12) // 256 if self.panel else width // 128
+            self.factor = (max(1, min(fit, panel.winfo_height() // 64))
+                           if self.zoom.get() == 'Fit' else int(self.zoom.get()))
+            self.offset = 128 * self.factor + 12
+            frame = self.image
+            if self.mask is not None:
+                dirty = ', '.join(str(i) for i in range(8) if self.mask & (1 << i))
+                self.legend.set('Guest only · No physical readback · Dirty pages: ' + (dirty or 'none'))
+            if self.panel:
+                label = 'Guest  |  Simulated OLED'
+                if self.panel.data:
+                    diff = bytes(a ^ b for a, b in zip(self.data, self.panel.data))
+                    count = sum(bin(b).count('1') for b in diff)
+                    if count:
+                        pixels = bytearray()
+                        for a, d in zip(self.data, diff):
+                            for i in range(8):
+                                mask = 128 >> i
+                                if d & mask:
+                                    pixels.extend((41, 210, 255) if a & mask else (255, 148, 55))
+                                else:
+                                    pixels.extend([255 if a & mask else 0] * 3)
+                        frame = tk.PhotoImage(master=self.root, format='PPM',
+                                              data=b'P6\n128 64\n255\n' + pixels)
+                    label += f' · {count} differ (cyan on, orange off)'
+                    self.other = self.panel.image.zoom(self.factor)
+                    panel.create_image(self.offset, 0, anchor='nw', image=self.other)
+                else:
+                    label += ' · No panel frame'
+                self.legend.set(label + ' · Dirty pages: ' + (dirty or 'none'))
+            self.scaled = frame.zoom(self.factor)
             panel.create_image(0, 0, anchor='nw', image=self.scaled)
         else:
             panel.create_text(20, 20, anchor='nw', fill='white', text='No frame')
