@@ -20,6 +20,7 @@ import studio_workspace as workspace
 import studio_editing as editing
 from studio_editor import Editor
 from studio_job import Job
+from studio_oled import Display
 from studio_export import Export
 from studio_debug import Inspector
 from studio_code import Code
@@ -527,6 +528,10 @@ class Desktop(FileCommands):
         self.oled = tk.Canvas(panel, width=256, height=128, bg=self.theme['display'],
                               highlightthickness=0)
         self.oled.pack(pady=6)
+        self.panel_view = Display(self.root)
+        self.oled_tools = ttk.Frame(panel)
+        ttk.Label(self.oled_tools, textvariable=self.panel_view.caption).pack()
+        ttk.Button(self.oled_tools, text='Expand OLED…', command=self.panel_view.open).pack()
         self.pico_indicator = PicoIndicator(panel, self.theme['background'])
         self.pixels(b'')
         self.temp_row = row = ttk.Frame(panel)
@@ -563,6 +568,8 @@ class Desktop(FileCommands):
             self.temp.set(value)
         elif key == 'oled':
             self.pixels(bytes.fromhex(value))
+        elif key == 'oled_idle':
+            self.pixels(b'')
         elif key == 'led':
             self.pico_indicator.display(value)
             self.led.configure(text='● LED ' + value,
@@ -575,15 +582,12 @@ class Desktop(FileCommands):
                            (ms, pending, ', '.join(pins) or 'none'))
 
     def pixels(self, data):
+        self.panel_view.update(data)
         self.oled.delete('all')
         if not data:
-            self.oled.create_text(128, 64, text='OLED   /   No frame', fill=self.theme['display_text'])
+            self.oled.create_text(128, 64, text='No frame received', fill=self.theme['display_text'])
             return
-        # One Tk image update preserves all 128 by 64 visible pixels.
-        frame = tk.PhotoImage(data=b'P5\n128 64\n255\n' + bytes(
-            255 if byte & (128 >> i) else 0 for byte in data for i in range(8)),
-            format='PPM')
-        self.frame = frame.zoom(2)
+        self.frame = self.panel_view.image.zoom(2)
         self.oled.create_image(0, 0, anchor='nw', image=self.frame)
 
     def can_inject(self):
@@ -997,6 +1001,9 @@ class Desktop(FileCommands):
             self.instruments.bar.pack(fill='x', pady=3)
 
     def target_panel(self, plan, port=None):
+        self.oled_tools.pack_forget()
+        if plan.usb or port or 'ssd1306' not in plan.devices:
+            self.panel_view.close()
         self.host.pack_forget()
         self.clock_label.pack_forget()
         self.advanced_toggle.pack_forget()
@@ -1030,7 +1037,9 @@ class Desktop(FileCommands):
         self.temp_row.pack_forget()
         self.event.pack_forget()
         if 'ssd1306' in plan.devices:
+            self.panel_view.address = '0x3D' if '--ssd1306=0x3d' in plan.options else '0x3C'
             self.oled.pack(pady=6)
+            self.oled_tools.pack()
         if {'tmp102', 'emc2101'}.intersection(plan.devices):
             self.sensor.configure(text=('TMP102' if 'tmp102' in plan.devices else 'EMC2101') + ' °C')
             self.temp_row.pack(fill='x', pady=5)
@@ -1092,6 +1101,7 @@ class Desktop(FileCommands):
             self.panes.mode = None
             self.workbench.pack_forget()
             self.welcome.refresh()
+            self.panel_view.close()
             self.welcome.pack(fill='both', expand=True)
         self.editors = []
         self.files.delete(0, 'end')

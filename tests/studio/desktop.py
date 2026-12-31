@@ -694,6 +694,22 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
     run('run')
     assert app.temp.get() == '27' and '4000 ms' in app.clock.get()
     assert app.temp_row.winfo_manager() and app.oled.winfo_manager()
+    view = app.panel_view
+    view.open()
+    assert '0x3D' in view.caption.get()
+    view.zoom.set('5')
+    view.draw()
+    assert view.scaled.width() == 640
+    with patch('studio_oled.filedialog.asksaveasfilename', return_value=str(base/'shot.png')):
+        view.save()
+    saved = tk.PhotoImage(file=str(base/'shot.png'))
+    assert saved.width() == 128 and saved.height() == 64
+    assert root.tk.call(str(saved), 'data') == root.tk.call(str(view.image), 'data')
+    app.pixels(bytes(1024))
+    assert 'Blank' in view.caption.get()
+    app.instrument('oled_idle', '1')
+    assert 'No frame' in view.caption.get() and view.export.instate(['disabled'])
+    view.close()
     assert '-5.0625 C' in app.session.console and any(app.session.pixels)
     app.start('debug')
     wait(lambda: app.ready)

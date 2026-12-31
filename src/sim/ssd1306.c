@@ -4,11 +4,12 @@ static void clear_panel(void *ctx) {
   CvmSimOled *d = ctx;
   memset(d->ram, 0, sizeof d->ram);
   d->page = d->column = 0;
-  d->inverse = d->enabled = 0;
+  d->written = d->inverse = d->enabled = 0;
 }
 static int panel_byte(void *ctx, unsigned char control, unsigned char byte) {
   CvmSimOled *d = ctx;
   if (control == 0x40) {
+    d->written = 1;
     d->ram[d->page][d->column] = byte;
     d->column = (d->column + 1) % 128;
   } else if (control != 0)

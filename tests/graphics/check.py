@@ -74,6 +74,8 @@ def check(case, folder):
         session = Session(path)
         assert session.execute('run') == 'Guest exit ' + str(code), (session.console, session.build)
         assert message in session.console, session.console
+        if fault == "address":
+            assert ("oled_idle", "1") in session.snapshot
         return
     if case in ('graphics', 'readout'):
         from studio_session import Session, create

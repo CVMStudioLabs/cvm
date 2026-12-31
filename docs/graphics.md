@@ -204,3 +204,16 @@ or **Pico 2 (Hardware)**, then C or BASIC. Choose a template.
 
 All three select an SSD1306 at 0x3D and include the needed libraries.
 The C **OLED display** starter remains available for low-level page writes.
+
+## Inspect and export the simulated display
+
+The simulator panel shows the configured address and 128 × 64 dimensions.
+**No frame** means the controller has not received pixel data. **Blank**
+means the display received data but has no visible lit pixels, as after
+initialization. **Frame** means at least one visible pixel is lit.
+
+Click **Expand OLED…** for a separate live window. Choose 1× through 8×
+magnification and resize or scroll to see the whole display. **Save PNG…**
+saves the displayed frame at its native 128 × 64 resolution regardless of
+zoom. A frame must be available. Escape closes the preview. Switching to
+hardware closes it as the simulator cannot see the physical panel.
