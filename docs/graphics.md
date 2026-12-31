@@ -7,9 +7,13 @@ level, so the guest executes the same drawing and transfer code on a
 simulated or physical display. An existing CVM monitor with I²C0 and
 buffered writes can run these examples without a firmware update.
 
+Open **Help → OLED graphics** offline. Place the editor cursor inside a
+drawing function name such as `gfx_line` or `GFX_TEXT` and press **F1**
+to jump to its entry in the table below.
+
 ## Try it in Studio
 
-1. Build the updated SDK and launch its Studio. Choose **Browse examples**
+1. Launch the installed Studio. Choose **Browse examples**
    on Welcome. Open **Displays → OLED graphics in C** or
    **BASIC → OLED graphics in BASIC**. Studio creates a working copy on
    first use and reopens it on later visits. Use **File → Open examples**

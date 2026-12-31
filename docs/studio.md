@@ -811,6 +811,11 @@ Double-click a Problems row to navigate. Stop cancels the active tool.
 
 ## OLED graphics
 
+Choose **Tutorials → Pico 2 · OLED graphics (C and BASIC)** on Welcome
+or under Help for the offline walkthrough. **Help → OLED graphics** opens
+the reference. Press **F1** inside a function name such as `GFX_RECT`
+in BASIC or `gfx_text` in C to jump to its arguments and effect.
+
 On Welcome choose **Browse examples** and open **OLED graphics in C** or **OLED graphics in BASIC**. Run on the Pico 2 simulator first. The [graphics guide](graphics.md) covers the fonts, drawing functions, sample readings, wiring and physical display.
 
 ## Blink on a physical Pico 2
@@ -1534,7 +1539,7 @@ below use Control. Some keyboards require Fn for function keys.
 | Ctrl+N / Ctrl+W | New file / close file (Ctrl+W in Locals adds a watch). |
 | Ctrl+Shift+O / Ctrl+Shift+S | Open project / Save as. |
 | Enter | Submit the command field, select a Stack frame, edit a selected local or search offline Help, depending on focus. |
-| F1 | Open Studio help, or debugger help when paused. |
+| F1 | Look up an OLED drawing call under the cursor. Otherwise open Studio help, or debugger help when paused. |
 | F5 / F6 / F7 | Run or continue while paused / debug / build. |
 | Shift+F5 / Ctrl+Shift+F5 | Stop / restart the debugger. |
 | Ctrl+F10 | Run to cursor while paused. |

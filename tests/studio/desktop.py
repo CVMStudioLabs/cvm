@@ -159,7 +159,8 @@ with tempfile.TemporaryDirectory(prefix='Studio smoke ') as folder:
         group = root.nametowidget(examples.entrycget(category, 'menu'))
         for key, title in [('graphics', 'OLED graphics'), ('readout', 'OLED sample readings')]:
             with patch.object(app, 'example') as open_example:
-                group.invoke(f'{prefix}{key}    {title} in {language}')
+                suffix = 'c' if language == 'C' else 'bas'
+                group.invoke(f'{title} in {language} ({key}.{suffix})')
                 open_example.assert_called_once_with(prefix + key)
     start_panel = app.welcome.history.master.winfo_children()[0]
     from cvmproject import SOURCES

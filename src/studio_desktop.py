@@ -25,7 +25,7 @@ from studio_export import Export
 from studio_debug import Inspector
 from studio_code import Code
 from studio_sim import Instruments, PicoIndicator
-from studio_session import EXAMPLES, Session, create, new_project
+from studio_session import EXAMPLES, OLED_EXAMPLES, Session, create, new_project
 from studio_settings import Wizard, Settings, scroll_body, WORKSPACE_TARGETS, USB_TARGET, load_theme, target_name
 
 
@@ -275,7 +275,10 @@ class Desktop(FileCommands):
             for name in names:
                 if name not in EXAMPLES:
                     continue
-                command(group, name + '    ' + EXAMPLES[name][0], lambda n=name: self.example(n))
+                title, example_path = EXAMPLES[name][:2]
+                label = (f'{title} ({Path(example_path).name})' if name in OLED_EXAMPLES
+                         else name + '    ' + title)
+                command(group, label, lambda n=name: self.example(n))
         file.add_separator()
         command(file, 'Close file', self.close_files, primary+'W')
         command(file, 'Close all files', lambda: self.close_files('all'))
