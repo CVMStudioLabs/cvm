@@ -1,6 +1,9 @@
-/** @file Five live AHT30 samples on a Pico 2 with a 128x64 SSD1306. */
+/** @file Live AHT30 samples on a Pico 2 with a 128x64 SSD1306. */
 #ifndef CVM_OLED_ADDRESS
 #define CVM_OLED_ADDRESS 0x3d
+#endif
+#ifndef AHT30_SAMPLES
+#define AHT30_SAMPLES 0
 #endif
 #include <displays/graphics.h>
 #include <hal/timer.h>
@@ -15,12 +18,19 @@ static void format_value(char *text, int value, const char *unit) {
 }
 
 /** Show the same validated sample on the display and USB console. */
-static int display(int t, int rh) {
+static int display(int t, int rh, int sample, int last) {
   char text[24];
   int errors = gfx_clear();
-  errors += gfx_text(4, 2, "AHT30  LIVE", 1, GFX_ON);
+  snprintf(text, 24, "CVM Studio %s %d", last ? "DONE" : "LIVE", sample);
+  errors += gfx_text(4, 2, text, 1, GFX_ON);
   errors += gfx_line(3, 12, 124, 12, GFX_ON);
+#ifdef AHT30_FAHRENHEIT
+  /* Round to the nearest tenth on either side of zero. */
+  t = 320 + (t * 9 + (t < 0 ? -2 : 2)) / 5;
+  format_value(text, t, "F");
+#else
   format_value(text, t, "C");
+#endif
   puts(text);
   errors += gfx_text(4, 18, text, 2, GFX_ON);
   format_value(text, rh, "% RH");
@@ -29,13 +39,14 @@ static int display(int t, int rh) {
   return errors ? CVM_I2C_RANGE : gfx_show();
 }
 
-/** Leave the last frame visible after the RAM program returns. */
+/** Sample until stopped, or finish after a requested number of readings. */
 int main(void) {
-  int i, t, rh, status;
+  int t, rh, status, sample = 0;
+  int remaining = AHT30_SAMPLES;
   delay_ms(100);
   status = gfx_begin(CVM_OLED_ADDRESS);
-  for (i = 0; i < 5 && !status; ++i) {
-    if (i)
+  while (!status) {
+    if (sample)
       delay_ms(2000);
     status = aht30_sample(&t, &rh);
     if (status) {
@@ -49,7 +60,10 @@ int main(void) {
         puts("AHT30: check 0x38, power, SDA and SCL");
       return status;
     }
-    status = display(t, rh);
+    sample = sample % 9999 + 1;
+    status = display(t, rh, sample, remaining == 1);
+    if (remaining > 0 && --remaining == 0)
+      break;
   }
   if (status)
     puts(gfx_error(status));

@@ -537,7 +537,7 @@ if(UNIX AND NOT CMAKE_CROSSCOMPILING)
     target_compile_definitions(pico_peer PRIVATE CVM_PICO2)
     target_link_libraries(pico_peer PRIVATE cvm_monitor cvm_core cvm_hal)
   endif()
-  foreach(scenario aht30 aht_busy aht_bad aht_absent scan scan_busy scan_empty blink thermometer oled_check missing debug reconnect reject source old cells checked bounds)
+  foreach(scenario aht30 aht_live aht_f aht_busy aht_bad aht_absent scan scan_busy scan_empty blink thermometer oled_check missing debug reconnect reject source old cells checked bounds)
     cvm_optional_test(python monitor.usb.${scenario} 20 monitor
       "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/monitor/usb.py" $<TARGET_FILE:pico_peer> "${bin_dir}" ${scenario})
   endforeach()
