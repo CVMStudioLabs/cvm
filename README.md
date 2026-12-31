@@ -20,11 +20,13 @@ Release and development builds lack publisher signatures and Apple notarization.
 | Linux x86-64 | [Run the AppImage](docs/install.md#linux) | tar.gz archive |
 | macOS Apple silicon | [Drag from DMG](docs/install.md#macos) | ZIP |
 
-**New in Studio 0.1.18.** Draw text, shapes and bitmaps on a simulated
-or physical SSD1306 OLED in [C and BASIC](docs/graphics.md). From Welcome,
-choose **Browse examples** and open **OLED graphics in C** or **OLED graphics
-in BASIC**. Press **Run** to preview the drawing without hardware. The two
-**OLED sample readings** projects show how to format numbers using sample data.
+**New in Studio 0.1.19.** Create a Pico 2 project in C or BASIC with
+**OLED graphics**, **OLED numeric readout** or **Blank graphics application**.
+Run on the simulator, expand the display and save a native PNG. In Debug,
+pause before the show call and choose **Inspect framebuffer…** to see the
+pending drawing. Press F1 inside a graphics call for its arguments.
+See the [graphics guide](docs/graphics.md) and the optional
+[I²C scan](docs/pico2.md) for a physical board.
 
 All six packages include both resident monitors
 for the non-wireless Pico 2. Choose **Help → Connect your Pico 2… →
