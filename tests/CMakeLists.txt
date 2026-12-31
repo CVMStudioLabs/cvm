@@ -522,6 +522,12 @@ endif()
 # Compile the device storage and endpoint on the host without the Pico SDK.
 set(pico_dir "${PROJECT_SOURCE_DIR}/platform/pico2")
 set(mon_dir "${PROJECT_SOURCE_DIR}/src/monitor")
+add_executable(pico_delay monitor/pico_delay.c ${pico_dir}/delay.c)
+target_include_directories(pico_delay PRIVATE ${pico_dir} ../src)
+foreach(scenario zero eco attach cancel late rollover)
+  add_test(NAME monitor.pico2.sleep.${scenario} COMMAND pico_delay ${scenario})
+  set_tests_properties(monitor.pico2.sleep.${scenario} PROPERTIES LABELS "monitor;pico2" TIMEOUT 5)
+endforeach()
 add_executable(pico_flash monitor/pico_flash.c ${pico_dir}/flash.c ${mon_dir}/directory.c)
 target_compile_definitions(pico_flash PRIVATE CVM_PICO2)
 target_include_directories(pico_flash PRIVATE ${pico_dir} ${mon_dir} ../src)
@@ -530,7 +536,7 @@ foreach(scenario interrupt corruption capacity)
 endforeach()
 if(UNIX AND NOT CMAKE_CROSSCOMPILING)
   if(Python3_Interpreter_FOUND)
-    add_executable(pico_peer monitor/pico_peer.c ${pico_dir}/scan.c ${PROJECT_SOURCE_DIR}/src/debugger/agent.c ${pico_dir}/board.c ${pico_dir}/endpoint.c
+    add_executable(pico_peer monitor/pico_peer.c ${pico_dir}/delay.c ${pico_dir}/scan.c ${PROJECT_SOURCE_DIR}/src/debugger/agent.c ${pico_dir}/board.c ${pico_dir}/endpoint.c
       ${pico_dir}/flash.c ${mon_dir}/directory.c ${mon_dir}/request.c ${mon_dir}/loader.c
       ${mon_dir}/session.c ${mon_dir}/wire.c)
     target_include_directories(pico_peer PRIVATE ${pico_dir} ${mon_dir})

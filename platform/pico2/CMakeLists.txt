@@ -25,7 +25,7 @@ if(PICO_PLATFORM STREQUAL "rp2350-riscv")
 else()
   set(app cvmmon-pico2-arm)
 endif()
-add_executable(${app} main.c endpoint.c io.c scan.c board.c flash.c
+add_executable(${app} main.c endpoint.c delay.c io.c scan.c board.c flash.c
   ${src}/debugger/agent.c ${src}/core.c ${mon}/monitor.c ${mon}/request.c ${mon}/directory.c
   ${mon}/loader.c ${mon}/session.c ${mon}/wire.c
   ${src}/hal/hal.c ${src}/hal/timer.c ${src}/hal/i2c.c
