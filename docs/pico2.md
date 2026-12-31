@@ -329,8 +329,8 @@ Use Studio Run on Pico 2 (USB) and Stop for an open-ended RAM session.
 The CLI `try` command has a 30-second default timeout, so use a finite
 sample count for it or increase `--timeout` to cover the requested run.
 
-Each update takes about 2.2 seconds including the two-second pause,
-conversion and display transfer. Watch the number beside LIVE advance
+On the tested Pico 2 each update took about 2.3 seconds including the two-second pause,
+conversion and display transfer. Watch the number beside `CVM Studio LIVE` advance
 even when readings stay constant. It wraps from 9999 to 1. A finite
 run ends with DONE and the last reading. Check for `result=0` and compare
 the display with the last pair on USB. Stopping externally or losing

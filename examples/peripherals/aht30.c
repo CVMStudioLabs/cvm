@@ -21,7 +21,7 @@ static void format_value(char *text, int value, const char *unit) {
 static int display(int t, int rh, int sample, int last) {
   char text[24];
   int errors = gfx_clear();
-  snprintf(text, 24, "AHT30  %s  %d", last ? "DONE" : "LIVE", sample);
+  snprintf(text, 24, "CVM Studio %s %d", last ? "DONE" : "LIVE", sample);
   errors += gfx_text(4, 2, text, 1, GFX_ON);
   errors += gfx_line(3, 12, 124, 12, GFX_ON);
 #ifdef AHT30_FAHRENHEIT
