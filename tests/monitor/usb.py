@@ -34,10 +34,13 @@ try:
                 "aht_busy": (4, b"AHT30: measurement timeout\n"),
                 "aht_bad": (6, b"AHT30: bad checksum\n"),
                 "aht_absent": (2, b"AHT30: check 0x38, power, SDA and SCL\n")
-            }[case]
+            }["aht_live" if case == "aht_eco" else case]
             flags = []
             if case == "aht30":
                 flags = ["-DAHT30_SAMPLES=5"]
+            elif case == "aht_eco":
+                flags = ["-DAHT30_ECO=1", "-DAHT30_SAMPLES=7", "-DAHT30_STATUS=1"]
+                message += b"25.0 C\n50.0 % RH\n"
             elif case == "aht_f":
                 flags = ["-DAHT30_SAMPLES=6", "-DAHT30_FAHRENHEIT=1"]
             for opt in ("-O0", "-O2"):

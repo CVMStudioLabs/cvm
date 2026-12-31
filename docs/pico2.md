@@ -329,13 +329,38 @@ Use Studio Run on Pico 2 (USB) and Stop for an open-ended RAM session.
 The CLI `try` command has a 30-second default timeout, so use a finite
 sample count for it or increase `--timeout` to cover the requested run.
 
-On the tested Pico 2 each update took about 2.3 seconds including the two-second pause,
-conversion and display transfer. Watch the number beside `CVM Studio LIVE` advance
-even when readings stay constant. It wraps from 9999 to 1. A finite
-run ends with DONE and the last reading. Check for `result=0` and compare
-the display with the last pair on USB. Stopping externally or losing
-the USB connection can freeze the last frame, including the LIVE label.
-Running from RAM leaves startup settings and installed applications unchanged.
+The default header is **CVM Studio**. Add `-DAHT30_STATUS=1` to show
+LIVE, ECO or DONE and a counter that wraps from 9999 to 1. The normal
+update interval measured about 2.3 seconds including the two-second
+pause, conversion and display transfer. A powered OLED retains its
+last frame even after a stop or disconnect. Check the counter or USB
+output for new readings.
+
+### Optional thermometer power management
+
+For a standalone Fahrenheit display, build from the source root with
+
+```sh
+bin/cvmcc -DAHT30_FAHRENHEIT=1 -DAHT30_ECO=1 examples/peripherals/aht30.c -lperipherals -lguest -o build/eco.cvm
+```
+
+Test in RAM before replacing an installed image. For a short USB test,
+add `-DAHT30_SAMPLES=7 -DAHT30_STATUS=1` to the build above and run
+`bin/cvmctl --port "$port" --timeout 45 try build/eco.cvm`. Expect five
+bright readings, a dimmer sixth reading labelled ECO, then DONE about
+ten seconds later. Rebuild without the sample limit before installing.
+See [Persistence and recovery](#persistence-and-recovery) for startup.
+
+ECO sets the SSD1306 contrast from 127 to 16 and increases the pause
+between samples from two to ten seconds. The screen stays readable
+without a wake button. The next `oled_begin` restores normal contrast.
+See the [SSD1306 contrast command, section 10.1.7](https://cdn-shop.adafruit.com/datasheets/SSD1306.pdf#page=36).
+The display simulator tracks the setting but renders monochrome pixels.
+The monitor still polls between samples. This is not processor sleep.
+Measure average supply current over several cycles at the same voltage
+in each mode before estimating battery life.
+
+### Sensor API
 
 Include `<sensors/aht30.h>`, wait at least 100 ms after power-up and call
 `aht30_sample(&temperature, &humidity)` with two distinct integers.

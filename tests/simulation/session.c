@@ -29,6 +29,18 @@ int main(int argc, char **argv) {
     return 1;
   if (a.driver.write(&a, 0x3c, 0, 0xaf) || !cvm_sim_pixel(&left, 127, 63))
     return 1;
+  if (!strcmp(argv[1], "contrast")) {
+    unsigned char dim[] = {0x81, 16};
+    if (cvm_sim_transfer(&a, 1, 0x3c, 0, dim, 2, &done) || done != 2 ||
+        left.contrast != 16 || right.contrast != 127 ||
+        !cvm_sim_pixel(&left, 127, 63) || left.column != 0)
+      return 1;
+    if (cvm_sim_transfer(&a, 1, 0x3c, 0, dim, 1, &done) != CVM_I2C_REJECTED ||
+        left.contrast != 16)
+      return 1;
+    cvm_sim_bus_reset(&a);
+    return left.contrast != 127;
+  }
   if (!strcmp(argv[1], "isolation")) {
     cvm_sim_bus_reset(&b);
     return right.ram[7][127] || !cvm_sim_pixel(&left, 127, 63);
