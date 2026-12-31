@@ -20,11 +20,13 @@ Release and development builds lack publisher signatures and Apple notarization.
 | Linux x86-64 | [Run the AppImage](docs/install.md#linux) | tar.gz archive |
 | macOS Apple silicon | [Drag from DMG](docs/install.md#macos) | ZIP |
 
-**New in Studio 0.1.19.** Create a Pico 2 project in C or BASIC with
-**OLED graphics**, **OLED numeric readout** or **Blank graphics application**.
-Run on the simulator, expand the display and save a native PNG. In Debug,
-pause before the show call and choose **Inspect framebuffer…** to see the
-pending drawing. Press F1 inside a graphics call for its arguments.
+**New in Studio 0.1.20.** Open the moving bars, analog gauge or simulated
+climate dashboard from **File → Open examples** under **Displays** for C or
+**BASIC** for BASIC. Type a graphics call for parameter hints. Break on the
+show call and choose **Debug → Inspect framebuffer…** to compare guest
+pixels with the simulated OLED. Studio warns about unsent frames. On USB,
+Test connection explains scan support and you can review an acknowledged
+OLED address before saving it in project settings.
 See the [graphics guide](docs/graphics.md) and the optional
 [I²C scan](docs/pico2.md) for a physical board.
 
