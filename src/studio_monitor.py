@@ -159,6 +159,20 @@ def oled_capabilities(info, devices):
     return bus + ' · No probe performed.\n' + scan
 
 
+def review_oled(app, session, address):
+    """Stage an acknowledged address. Only Save settings makes it persistent."""
+    from studio_settings import Settings
+    if app.job or app.session is not session or not session.project or not session.plan or session.plan.desktop:
+        return False
+    settings = Settings(app)
+    settings.devices['ssd1306'].set(True)
+    settings.oled.set(hex(address))
+    settings.add_library('peripherals')
+    settings.tabs.select(next(tab for tab in settings.tabs.tabs()
+                              if settings.tabs.tab(tab, 'text') == 'Hardware'))
+    return True
+
+
 def connect(app):
     """Offer offline instructions and an explicit, short-lived serial test."""
     from studio_help import manual
@@ -244,6 +258,9 @@ def connect(app):
                            change=not scan)
         if not port:
             return
+        session = app.session
+        for child in candidates.winfo_children():
+            child.destroy()
         details.pack_forget()
         save.configure(text="Save monitor UF2…")
         replies = queue.Queue()
@@ -252,7 +269,7 @@ def connect(app):
             try:
                 if scan:
                     with Client(BIN, None, port=port) as client:
-                        replies.put((client.scan(),))
+                        replies.put((client.scan_addresses(),))
                 else:
                     replies.put(inspect_device(port))
             except (OSError, MonitorError) as exc:
@@ -274,9 +291,20 @@ def connect(app):
             if scan:
                 messagebox.showinfo("I²C0 · GP4 SDA / GP5 SCL",
                                     "Address matches are hints, not device identification.\n\n" +
-                                    reply[0] + "\n\nOLED address: Project settings → Hardware",
+                                    Client.describe_scan(reply[0]) + "\n\nOLED address: Project settings → Hardware",
                                     parent=win)
                 result.set("Scan complete. Guest access still follows the monitor allowlist.")
+                if session and session.project and session.plan and not session.plan.desktop:
+                    def review(address):
+                        if review_oled(app, session, address):
+                            win.destroy()
+                        else:
+                            result.set("Project changed or busy. Stop and scan again.")
+                    for address in reply[0]:
+                        if address in (0x3c, 0x3d):
+                            result.set("Acknowledged, device type unknown. Review then Save settings to apply.")
+                            ttk.Button(candidates, text=f"Review OLED 0x{address:02X}…",
+                                       command=lambda a=address: review(a)).pack(side="left")
                 return
             info, devices, status, directory = reply
             app.device_snapshot(info, directory)
@@ -299,6 +327,8 @@ def connect(app):
         threading.Thread(target=probe, daemon=True).start()
         finish()
 
+    candidates = ttk.Frame(body)
+    candidates.pack(anchor="w", before=actions)
     files = ttk.Frame(body)
     files.pack(anchor="w", before=actions, pady=5)
     save = ttk.Button(files, text="Save monitor UF2…", command=save_monitor)

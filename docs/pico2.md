@@ -733,3 +733,13 @@ Run and Debug do not require it. To enable scanning, check the processor
 selection and use **Save upgrade UF2…**, then follow the installation steps
 above. The selector follows the detected CPU until you choose one manually.
 Saving a file to your computer does not install firmware.
+
+### Use an acknowledged OLED address
+
+With an idle Pico 2 project open, choose **Scan I²C bus…** and read the warning
+before probing. An ACK confirms only that something responded. Verify the device
+from its markings or datasheet. After closing the results choose **Review OLED
+0x3C…** or **Review OLED 0x3D…** for the matching response. Hardware opens with
+the display and peripherals library staged. **Cancel** discards the selection.
+**Save settings** applies it. Use CVM_OLED_ADDRESS in code so a hardcoded
+address does not override your choice. Scans never change the monitor allowlist.

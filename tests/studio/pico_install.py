@@ -19,7 +19,7 @@ legacy = oled_capabilities('CVM 0.1.16 pico2 Hazard3 DBG1', 'I2C0 GP4/GP5 allowe
 assert '0x3C, 0x3D' in legacy and 'Scan unavailable' in legacy and 'No probe' in legacy
 assert 'Scan available' in oled_capabilities('SCAN1', 'I2C0 allowed=3d')
 assert 'not reported' in oled_capabilities('NOSCAN1', '')
-from studio_settings import Wizard
+from studio_settings import Wizard, Settings
 
 
 def wait(done):
@@ -86,6 +86,21 @@ def walkthrough(base):
     wizard.choose()
     root.update()
     assert app.session.plan.usb
+    dialog = connect(app)
+    button = find(dialog, ttk.Button, "Scan I²C bus…")
+    with patch("studio_monitor.messagebox.askokcancel", return_value=True), \
+         patch("studio_monitor.messagebox.showinfo"), \
+         patch("studio_monitor.Client.scan_addresses", return_value=(60, 61, 72)):
+        button.invoke()
+        wait(lambda: button.instate(["!disabled"]))
+    assert not find(dialog, ttk.Button, "Review OLED 0x48…")
+    assert find(dialog, ttk.Button, "Review OLED 0x3D…")
+    find(dialog, ttk.Button, "Review OLED 0x3C…").invoke()
+    settings = find(root, Settings)
+    assert settings.oled.get() == "0x3c" and settings.devices['ssd1306'].get()
+    assert settings.tabs.tab(settings.tabs.select(), 'text') == 'Hardware'
+    settings.destroy()
+    assert 'ssd1306' not in app.session.plan.devices
     app.buttons["Run"].invoke()
     wait(lambda: not app.job)
     assert app.views["Console"].get("1.0", "end-1c") == "LED on\nLED off\n" * 2
