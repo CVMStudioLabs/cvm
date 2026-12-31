@@ -54,9 +54,10 @@ def check_tutorials():
     assert button.winfo_viewable() and button['text'] == 'Tutorials'
     for path in (button['menu'], help_menu.entrycget('Tutorials', 'menu')):
         menu = root.nametowidget(str(path))
-        assert menu.index('end') == 3
+        assert menu.index('end') == 4
         for i, title in enumerate(('Run a desktop C greeting', 'Debug a desktop function',
-                                   'First embedded program', 'Blink on a physical Pico 2')):
+                                   'First embedded program', 'Blink on a physical Pico 2',
+                                   'Try it in Studio')):
             menu.invoke(i)
             root.update()
             win = next(w for w in root.winfo_children() if isinstance(w, tk.Toplevel)

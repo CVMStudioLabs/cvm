@@ -194,7 +194,7 @@ def manual(app, topic='studio', section=''):
         except (OSError, UnicodeError) as error:
             data = str(error)
         fenced = False
-        for line in manual_lines(data, page.stem in ('studio', 'install', 'basic', 'repl')):
+        for line in manual_lines(data, page.stem in ('studio', 'install', 'basic', 'repl', 'graphics')):
             if line.startswith('```'):
                 fenced = not fenced
                 continue
@@ -209,13 +209,16 @@ def manual(app, topic='studio', section=''):
                 text.insert('end', title + '\n', 'h%d' % len(heading[1]))
             elif picture:
                 illustration(page, picture[2], picture[1])
-            elif page.stem not in ('studio', 'install', 'basic', 'repl'):
+            elif page.stem not in ('studio', 'install', 'basic', 'repl', 'graphics'):
                 text.insert('end', line + '\n', 'code' if line.startswith('|') else '')
             elif line.startswith('|'):
                 if not re.fullmatch(r'[| -]+', line):
                     first, rest = line.strip('|').split('|', 1)
                     pos = text.index('end-1c')
-                    text.insert('end', first.strip().replace('`', '') + '   ', 'bold')
+                    label = first.strip().replace('`', '')
+                    if page.stem == 'graphics' and label.startswith('gfx_'):
+                        anchors[label.partition('(')[0]] = pos
+                    text.insert('end', label + '   ', 'bold')
                     inline(rest.strip().replace(' | ', '   ·   '))
                     text.tag_add('row', pos, 'end-1c')
             else:
@@ -246,6 +249,16 @@ def manual(app, topic='studio', section=''):
     return win
 
 
+def context_help(app, widget):
+    """Prefer a drawing call under the editor caret to the general manual."""
+    from studio_basic import GRAPHICS
+    if any(editor.text is widget for editor in app.editors):
+        word = widget.get('insert wordstart', 'insert wordend')
+        if word.upper() in GRAPHICS and any(p.stem == 'graphics' for p in manuals()):
+            return manual(app, 'graphics', word.lower())
+    return manual(app, 'debugger' if app.ready else 'studio')
+
+
 def tutorials(app, parent):
     """Share the same offline destinations between Welcome and Help."""
     from cvmproject import SOURCES
@@ -255,7 +268,10 @@ def tutorials(app, parent):
             ('Desktop C · Greeting', 'studio', 'run-a-desktop-c-greeting'),
             ('Desktop BASIC · Debug a function', 'basic', 'debug-a-desktop-function'),
             ('Pico 2 simulator · BASIC Blink', 'basic', 'first-embedded-program'),
-            ('Pico 2 hardware · C Blink', 'studio', 'blink-on-a-physical-pico-2')):
+            ('Pico 2 hardware · C Blink', 'studio', 'blink-on-a-physical-pico-2'),
+            ('Pico 2 · OLED graphics (C and BASIC)', 'graphics', 'try-it-in-studio')):
+        if topic == 'graphics' and topic not in available:
+            continue
         if topic == 'basic' and ('.bas' not in SOURCES or topic not in available):
             continue
         menu.add_command(label=label, command=lambda t=topic, s=section: manual(app, t, s))
@@ -274,6 +290,8 @@ def install(app, menu):
     help_menu = tk.Menu(menu, tearoff=False)
     menu.add_cascade(label='Help', menu=help_menu)
     help_menu.add_command(label='Studio manual', accelerator='F1', command=lambda: manual(app))
+    if any(page.stem == 'graphics' for page in manuals()):
+        help_menu.add_command(label='OLED graphics', command=lambda: manual(app, 'graphics'))
     help_menu.add_command(label='Interactive guide', command=lambda: manual(app, 'repl', 'first-session'))
     help_menu.add_cascade(label='Tutorials', menu=tutorials(app, help_menu))
     help_menu.add_command(label='Restore debug entry hint', command=lambda: app.inspector.entry_hint.restore())
@@ -314,7 +332,7 @@ def install(app, menu):
         (VERSION, build_label(), sys.version.split()[0], app.root.tk.call('info', 'patchlevel'))))
     used = app.prefs['keys'].values()
     if 'F1' not in used:
-        app.root.bind('<F1>', lambda event: manual(app, 'debugger' if app.ready else 'studio'))
+        app.root.bind('<F1>', lambda event: context_help(app, event.widget))
     toolbar_help(app)
 
 

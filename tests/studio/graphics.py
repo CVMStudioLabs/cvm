@@ -31,6 +31,17 @@ def inspect(example):
     editor = app.editors[0]
     row = next(i for i, line in enumerate(editor.buf.text.splitlines(), 1)
                if 'gfx_show()' in line.lower())
+    editor.text.focus_force()
+    root.update()
+    editor.text.mark_set('insert', editor.text.search('gfx_show', '1.0', nocase=True) + '+3c')
+    editor.text.event_generate('<F1>')
+    root.update()
+    win = next(w for w in root.winfo_children() if isinstance(w, tk.Toplevel)
+               and w.title().endswith('Offline manuals'))
+    text = next(t for t in win.winfo_children() if isinstance(t, tk.Text))
+    assert text.get('insert', 'insert lineend').startswith('gfx_show()')
+    assert text.bbox('insert')
+    win.destroy()
     editor.text.mark_set('insert', f'{row}.0')
     app.breakpoints()
     expected = None
