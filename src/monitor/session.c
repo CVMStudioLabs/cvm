@@ -198,7 +198,7 @@ const char *control(int n, char **v) {
   } else if (n == 1 && IS("DEVICES")) {
 #ifdef CVM_PICO2
     strcpy(response,
-           "pico2 GP25 timer fixed float I2C0 GP4/GP5 allowed=48,3c,3d");
+           "pico2 GP25 timer fixed float I2C0 GP4/GP5 allowed=48,3c,3d,38");
 #else
     sprintf(response, "sim-pico2 GP25 TMP102@48 SSD1306@%lx",
             (unsigned long)sim.oled_address);

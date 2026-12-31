@@ -137,7 +137,7 @@ install(DIRECTORY include/ DESTINATION share/cvm/include)
 install(DIRECTORY examples/simulation/ DESTINATION share/cvm/examples/simulation)
 install(FILES libraries/emc2101/device.json DESTINATION share/cvm/libraries/emc2101)
 install(FILES libraries/tmp102/device.json DESTINATION share/cvm/libraries/tmp102)
-install(FILES examples/peripherals/temperature.c examples/peripherals/tmp102.c DESTINATION share/cvm/examples/peripherals)
+install(FILES examples/peripherals/aht30.c examples/peripherals/temperature.c examples/peripherals/tmp102.c DESTINATION share/cvm/examples/peripherals)
 install(FILES src/cvm_ir.h src/tool_version.h src/checksum.h src/cvm.h src/debug.h src/profile.h src/isa.h include/cvm_version.h include/cvm_stream.h include/cvm_devices.h
         DESTINATION include/cvm)
 install(FILES src/hal/hal.h src/hal/events.h DESTINATION include/cvm/hal)
@@ -166,7 +166,7 @@ if(WIN32)
     elseif(name STREQUAL "fixed" OR name STREQUAL "fixed_hal")
       set(units ${fixed_sources})
     else()
-      set(units libraries/tmp102/tmp102.c libraries/emc2101/emc2101.c libraries/peripherals_version.c libraries/ssd1306/ssd1306.c libraries/ssd1306/graphics.c libraries/ssd1306/check_frame.c)
+      set(units libraries/aht30/aht30.c libraries/tmp102/tmp102.c libraries/emc2101/emc2101.c libraries/peripherals_version.c libraries/ssd1306/ssd1306.c libraries/ssd1306/graphics.c libraries/ssd1306/check_frame.c)
     endif()
     add_custom_target(${name}_library ALL
       COMMAND "${CMAKE_COMMAND}" -E env "CVM_FLOAT=$<IF:$<BOOL:${CVM_FLOAT}>,ON,OFF>"
@@ -233,6 +233,7 @@ else()
               scripts/peripheral-library include/cvm_version.h include/cvm_libraries.h src/cvmar.sh libraries/emc2101/emc2101.c libraries/peripherals_version.c
               libraries/ssd1306/ssd1306.c include/displays/ssd1306.h
               libraries/ssd1306/graphics.c libraries/ssd1306/check_frame.c libraries/ssd1306/fonts.h include/displays/graphics.h
+              libraries/aht30/aht30.c include/sensors/aht30.h include/hal/timer.h
               libraries/tmp102/tmp102.c include/sensors/tmp102.h
               include/sensors/emc2101.h include/hal/i2c.h include/cvm_devices.h
       VERBATIM)

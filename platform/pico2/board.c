@@ -40,16 +40,30 @@ static unsigned transfer_bytes(void *ctx, int sending, Word addr, Word reg,
   *done = 0;
   if (reg > 255)
     return CVM_I2C_RANGE;
-  if (addr != 0x48 && addr != 0x3c && addr != 0x3d)
-    return CVM_I2C_REJECTED;
-  buf[0] = (unsigned char)reg;
-  if (sending)
-    memcpy(buf + 1, data, count);
-  rc = io_write(addr, buf, sending ? count + 1 : 1, !sending);
-  if (!sending && rc == 1)
-    rc = io_read(addr, data, count);
-  else if (sending && rc > 0)
-    --rc;
+  /* At 0x38 permit only an AHT30 trigger and a direct seven-byte read.
+     A receive selector of zero is local to the HAL, never sent on SDA. */
+  if (addr == 0x38) {
+    if (sending && reg == 0xac && count == 2 && data[0] == 0x33 && !data[1]) {
+      static const unsigned char trigger[] = {0xac, 0x33, 0};
+      rc = io_write(addr, trigger, sizeof trigger, 0);
+      if (rc > 0)
+        --rc;
+    } else if (!sending && !reg && count == 7)
+      rc = io_read(addr, data, count);
+    else
+      return CVM_I2C_REJECTED;
+  } else {
+    if (addr != 0x48 && addr != 0x3c && addr != 0x3d)
+      return CVM_I2C_REJECTED;
+    buf[0] = (unsigned char)reg;
+    if (sending)
+      memcpy(buf + 1, data, count);
+    rc = io_write(addr, buf, sending ? count + 1 : 1, !sending);
+    if (!sending && rc == 1)
+      rc = io_read(addr, data, count);
+    else if (sending && rc > 0)
+      --rc;
+  }
   if (rc < 0) {
     /* Clear a pending repeated START after a missing register device. */
     io_bus_reset();

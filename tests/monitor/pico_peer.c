@@ -8,6 +8,8 @@ static unsigned char bytes[STORAGE];
 static Word led, now;
 static int scan_busy, scan_empty;
 static int reading, missing, display_only;
+static int aht_busy, aht_bad, aht_absent;
+static Word ready_at;
 const unsigned char *flash_base(void) { return bytes; }
 void flash_erase(Word pos) { memset(bytes + pos, 255, SECTOR); }
 void flash_write(Word pos, const unsigned char *p) {
@@ -22,6 +24,14 @@ void io_sleep(Word duration) { now += duration; }
 int delay_pending(void) { return 0; }
 void io_bus_reset(void) { reading = 0; }
 int io_write(Word addr, const unsigned char *p, Word n, int more) {
+  if (addr == 0x38) {
+    if (more || n != 3 || p[0] != 0xac || p[1] != 0x33 || p[2])
+      abort();
+    if (aht_absent)
+      return -1;
+    ready_at = now + 80;
+    return 3;
+  }
   if (addr == 0x48 && display_only)
     abort();
   if (addr == 0x48 && missing)
@@ -33,6 +43,22 @@ int io_write(Word addr, const unsigned char *p, Word n, int more) {
   return (int)n;
 }
 int io_read(Word addr, unsigned char *p, Word n) {
+  if (addr == 0x38) {
+    /* 50.0 percent RH and 25.0 C, including CRC. */
+    static const unsigned char frame[] = {24, 128, 0, 6, 0, 0, 35};
+    static const unsigned char cold[] = {24, 100, 123, 147, 249, 153, 234};
+    static int samples;
+    if (!ready_at || now < ready_at || n != sizeof frame)
+      abort();
+    memcpy(p, ++samples % 5 == 0 ? cold : frame, n);
+    if (aht_bad)
+      p[6] ^= 1;
+    if (aht_busy)
+      p[0] |= 128;
+    else
+      ready_at = 0;
+    return (int)n;
+  }
   if (!reading || addr != 0x48 || n != 2)
     abort();
   reading = 0;
@@ -52,6 +78,9 @@ int main(int argc, char **argv) {
   scan_empty = argc > 1 && !strcmp(argv[1], "scan_empty");
   missing = argc > 1 && !strcmp(argv[1], "missing");
   display_only = argc > 1 && !strcmp(argv[1], "oled_check");
+  aht_bad = argc > 1 && !strcmp(argv[1], "aht_bad");
+  aht_busy = argc > 1 && !strcmp(argv[1], "aht_busy");
+  aht_absent = argc > 1 && !strcmp(argv[1], "aht_absent");
   board_init();
   store_open(NULL, &store);
   while ((c = getchar()) != EOF) {

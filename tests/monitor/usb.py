@@ -21,7 +21,24 @@ try:
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp, "demo.cvm")
         path.write_bytes(sample)
-        if case in ("blink", "thermometer", "oled_check", "missing"):
+        if case.startswith("aht"):
+            with Client(tools, None, port=port) as client:
+                assert "38" in client.request("DEVICES").split("allowed=")[1].split(",")
+            source = Path(__file__).resolve().parents[2] / "examples/peripherals/aht30.c"
+            code, message = {
+                "aht30": (0, b"25.0 C\n50.0 % RH\n" * 4 + b"-0.3 C\n39.3 % RH\n"),
+                "aht_busy": (4, b"AHT30: measurement timeout\n"),
+                "aht_bad": (6, b"AHT30: bad checksum\n"),
+                "aht_absent": (2, b"AHT30: check 0x38, power, SDA and SCL\n")
+            }[case]
+            for opt in ("-O0", "-O2"):
+                subprocess.run([tools/"cvmcc", opt, source, "-lperipherals", "-lguest",
+                                "-o", path], check=True)
+                result = subprocess.run([sys.executable, tools/"cvmctl", "--port", port,
+                                         "try", path], capture_output=True, check=True)
+                assert result.stdout == message, result
+                assert f"result={code} ".encode() in result.stderr, result
+        elif case in ("blink", "thermometer", "oled_check", "missing"):
             guest = "thermometer" if case == "missing" else case
             src = Path(__file__).resolve().parents[2] / "examples" / "simulation"
             subprocess.run([tools / "cvmcc", "-g", src / (guest + ".c"), "-lperipherals",
