@@ -22,6 +22,7 @@ Usage: cvmcc [options] input.c [more.c module.bas file.cvo ...]
   -Werror             fail on enabled warnings
   -fno-link-locations  omit source paths for linker diagnostics in objects
   -nostdinc           omit CVM's built-in header directory
+  -gdata              emit global C data types without source stepping
   --basic-pico2       check BASIC functions against Pico 2 resource limits
   -mcvm1, -mcvm2      legacy or compact VM image (default -mcvm2)
   -O0, -O1, -O2       baseline, optimize temporaries, promote locals (default -O2)
@@ -46,7 +47,7 @@ fi
 tmp=$(mktemp -d "$scratch/cvmcc.XXXXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 link_sites=--link-locations
-basic_limits= listing= collect= standalone= deps= depfile= shadow= fatal=
+data_symbols= basic_limits= listing= collect= standalone= deps= depfile= shadow= fatal=
 : > "$tmp/dirs"
 : > "$tmp/libs"
 mode=link target=-mcvm2 debug= opt= output= pending= verbose=no options=yes n=0
@@ -71,6 +72,7 @@ parse() {
             mode=$arg;;
         --basic-pico2) basic_limits=$arg;;
         -mcvm1|-mcvm2) target=$arg;;
+        -gdata) data_symbols=-gdata;;
         -g) debug=-g;;
         -fno-link-locations) link_sites=;;
         -O) opt=-O1;;
@@ -154,7 +156,7 @@ while IFS= read -r input; do
         stage "$bin/cvmscan" < "$tmp/pre" > "$tmp/tok"
         stage "$bin/cvmparse" $locations $link_sites --locations "$tmp/locations" < "$tmp/tok" > "$tmp/tree"
         if [ "$mode" != -S ] && [ "$mode" != -fsyntax-only ]; then
-            stage "$bin/cvmgen" $debug $shadow $fatal "$opt" "$target" < "$tmp/tree" > "$tmp/$i.cvo"
+            stage "$bin/cvmgen" $debug $data_symbols $shadow $fatal "$opt" "$target" < "$tmp/tree" > "$tmp/$i.cvo"
         fi;;
     esac
 done < "$tmp/inputs"

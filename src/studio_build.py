@@ -33,7 +33,7 @@ def compile_unit(source, flags, folder, debug, sites=True):
     symbols = ['-g'] if debug else []
     mapping = ['--link-locations'] if sites else []
     tree = stage('cvmparse', [*symbols, *mapping, '--locations', locations], tokens)
-    options = [s for s in flags if s in ('-Werror', '-O0', '-O1', '-O2', '-mcvm1', '-mcvm2')]
+    options = [s for s in flags if s in ('-gdata', '-Werror', '-O0', '-O1', '-O2', '-mcvm1', '-mcvm2')]
     if '-Wall' in flags or '-Wshadow' in flags:
         options.append('-Wshadow')
     return stage('cvmgen', [*symbols, '-O0' if debug else '-O2', *options], tree)
@@ -44,7 +44,11 @@ def build(args, folder):
         flags = ['-DCVM_NO_FLOAT'] if os.getenv('CVM_FLOAT') == 'OFF' else []
         if Path(args[1]).name == 'libfixed_hal.cva':
             flags.append('-DCVM_FIXED_HAL')
-        objects = [compile_unit(Path(name), flags, folder, False, sites=False) for name in args[2:]]
+        objects = []
+        for name in args[2:]:
+            source = Path(name)
+            options = flags + ['-gdata'] if source.name == 'graphics.c' else flags
+            objects.append(compile_unit(source, options, folder, False, sites=False))
         Path(args[1]).write_bytes(b'CVA1\n' + b''.join(objects))
         return
     image = Path(args[-1])

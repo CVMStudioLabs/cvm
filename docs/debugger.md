@@ -646,3 +646,13 @@ In Studio, select **Debug → Add fixed-point watch…**. Enter an expression
 and a fractional bit count. The Watches tab refreshes the value at stops,
 including after a frame change. Use **Clear expressions** to remove the
 watches. The Studio command field accepts `observeq 16 temperature`.
+
+### Inspect an OLED framebuffer
+
+Studio's [framebuffer inspector](graphics.md#inspect-a-drawing-before-transfer)
+uses typed global symbols from the graphics archive. The compiler's
+`-gdata` option preserves exported C data descriptions without source
+stepping through optimized library code. The linker writes them to the
+normal debug map when linking with `-g`. Studio reads a bounded 1,024-byte
+canvas from the debugger's existing local or USB memory mirror at stops.
+No additional target connection or monitor memory is needed.

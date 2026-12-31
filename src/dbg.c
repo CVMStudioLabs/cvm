@@ -607,6 +607,23 @@ static int observe(char *line) {
   return 0;
 }
 
+/** Read a typed graphics canvas from the existing VM memory mirror.
+ * value_lookup checks each object's full span before exposing an address.
+ * A panel snapshot is independent of this untransferred guest data. */
+static void studio_canvas(View *v) {
+  DValue canvas, dirty, initialized;
+  unsigned i;
+  if (!locations || !value_lookup(v, "cvm_gfx_canvas", &canvas) ||
+      canvas.type->kind != 'a' || canvas.type->size != 1024 ||
+      !value_lookup(v, "cvm_gfx_ready", &initialized) || !initialized.value ||
+      !value_lookup(v, "cvm_gfx_dirty", &dirty))
+    return;
+  fprintf(stderr, "\036canvas %lu ", U(dirty.value & 255));
+  for (i = 0; i < 1024; ++i)
+    fprintf(stderr, "%02x", (unsigned)vm.memory[canvas.address + i]);
+  fputc('\n', stderr);
+}
+
 static void studio_snapshot(void) {
   View v = view();
   Location *l = locations && v.pc < state.size ? &locations[v.pc] : NULL;
@@ -643,6 +660,7 @@ static void studio_snapshot(void) {
       fputs("<unavailable> (check scope, type, index or divisor)", stderr);
     fputc('\n', stderr);
   }
+  studio_canvas(&v);
   sim_snapshot(&sim, stderr);
   if (state.status == CVM_HALTED)
     fprintf(stderr, "\036result %lu\n", U(vm.result));

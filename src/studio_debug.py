@@ -250,6 +250,7 @@ class Inspector:
             watches.add_command(label=name, command=fn)
         action('Set value…', self.assign)
         debug.add_separator()
+        action('Inspect framebuffer…', lambda: app.canvas_view.open())
         action('Memory…', lambda: self.ask('mem', 'Offset and byte count', '0 32'))
         for name, command in [('Registers', 'regs'), ('Disassemble', 'disasm'), ('Globals', 'globals')]:
             action(name, lambda cmd=command: app.send(cmd))

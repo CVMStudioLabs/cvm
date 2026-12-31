@@ -20,7 +20,7 @@ import studio_workspace as workspace
 import studio_editing as editing
 from studio_editor import Editor
 from studio_job import Job
-from studio_oled import Display
+from studio_oled import Display, unpack_pages
 from studio_export import Export
 from studio_debug import Inspector
 from studio_code import Code
@@ -528,6 +528,8 @@ class Desktop(FileCommands):
         self.oled = tk.Canvas(panel, width=256, height=128, bg=self.theme['display'],
                               highlightthickness=0)
         self.oled.pack(pady=6)
+        self.canvas_view = Display(self.root)
+        self.canvas_button = ttk.Button(panel, text='Inspect framebuffer…', command=self.canvas_view.open)
         self.panel_view = Display(self.root)
         self.oled_tools = ttk.Frame(panel)
         ttk.Label(self.oled_tools, textvariable=self.panel_view.caption).pack()
@@ -1001,6 +1003,7 @@ class Desktop(FileCommands):
             self.instruments.bar.pack(fill='x', pady=3)
 
     def target_panel(self, plan, port=None):
+        self.canvas_button.pack_forget()
         self.oled_tools.pack_forget()
         if plan.usb or port or 'ssd1306' not in plan.devices:
             self.panel_view.close()
@@ -1308,6 +1311,9 @@ class Desktop(FileCommands):
         self.root.clipboard_append(self.problem_text.get('1.0', 'end-1c'))
 
     def reset(self):
+        self.canvas_button.pack_forget()
+        self.canvas_view.close()
+        self.canvas_view.update(b'')
         self.display_issues([])
         self.inspector.clear()
         self.instruments.reset()
@@ -1709,9 +1715,17 @@ class Desktop(FileCommands):
                 self.instruments.scenario.append(value)
             elif key == 'applied':
                 self.instruments.record(value)
-            elif key in ('input', 'board', 'oled', 'temperature', 'led', 'gpio_input'):
+            elif key == 'canvas':
+                mask, pages = value.split()
+                count = bin(int(mask)).count('1')
+                self.canvas_view.address = f'Guest canvas · {count} dirty pages'
+                self.canvas_view.update(unpack_pages(bytes.fromhex(pages)))
+                self.canvas_button.pack(before=self.devices, anchor='w')
+            elif key in ('input', 'board', 'oled', 'oled_idle', 'temperature', 'led', 'gpio_input'):
                 self.instrument(key, value)
             elif key == 'at':
+                self.canvas_button.pack_forget()
+                self.canvas_view.update(b'')
                 table = self.instruments.table
                 table.delete(*table.get_children())
                 self.inspector.points.remember_view()
@@ -1757,7 +1771,8 @@ class Desktop(FileCommands):
                 self.sync_points()
                 self.inspector.points.restore_view()
                 if value == 'halted' and self.exit_status is not None:
-                    self.status.set('Program finished · exit code %d · Output in Console · Restart or Edit' % self.exit_status)
+                    destination = self.output_hint(self.job.session)
+                    self.status.set(f'Program finished · exit code {self.exit_status} · {destination} · Restart or Edit')
                 if self.pending:
                     self.send(self.pending.pop(0))
                 elif self.root.focus_get() == self.inspector.points.tree and self.inspector.points.winfo_viewable():
@@ -1813,7 +1828,16 @@ class Desktop(FileCommands):
                 if buf in editors:
                     editors[buf].inactive[row] = reason
 
+    def output_hint(self, session):
+        if session.plan and 'ssd1306' in session.plan.devices:
+            if not self.views['Console'].get('1.0', 'end-1c').strip():
+                return 'Check physical OLED' if self.job and self.job.port else 'See simulated OLED'
+        return 'Output in Console'
+
     def finish(self, status):
+        self.canvas_button.pack_forget()
+        self.canvas_view.close()
+        self.canvas_view.update(b'')
         self.inspector.entry_hint.pack_forget()
         self.completed_debug = self.halted_debug = False
         self.explorer.inventory()
@@ -1845,6 +1869,8 @@ class Desktop(FileCommands):
         if status.startswith('Guest exit '):
             code = status.split()[-1]
             message = 'Program finished successfully' if code == '0' else 'Program finished'
+            if s.plan and 'ssd1306' in s.plan.devices and not s.console and code == '0':
+                message += ' · ' + ('Check physical OLED' if s.plan.usb else 'See simulated OLED')
             status = message + ' · exit code ' + code
         self.status.set(status)
         if monitor_done and not self.closing:
