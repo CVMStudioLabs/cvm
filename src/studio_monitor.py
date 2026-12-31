@@ -147,6 +147,18 @@ def inspect_device(port):
     return info, devices, status, directory
 
 
+def oled_capabilities(info, devices):
+    """Describe permissions separately from any electrical test."""
+    fields = devices.split()
+    permissions = next((s[8:].lower().split(',') for s in fields if s.startswith('allowed=')), [])
+    oled = ', '.join('0x' + a.upper() for a in ('3c', '3d') if a in permissions)
+    bus = ('I²C0 · OLED addresses permitted: ' + (oled or 'none reported')
+           if 'I2C0' in fields else 'I²C0 not reported')
+    scan = ('Scan available (SCAN1)' if 'SCAN1' in info.split() else
+            'Scan unavailable. Save upgrade UF2… for SCAN1. Run and Debug need no scan.')
+    return bus + ' · No probe performed.\n' + scan
+
+
 def connect(app):
     """Offer offline instructions and an explicit, short-lived serial test."""
     from studio_help import manual
@@ -176,6 +188,8 @@ def connect(app):
     ttk.Label(row, text="Firmware processor  ").pack(side="left")
     cpu = ttk.Combobox(row, values=tuple(choices), state="readonly", width=20)
     cpu.current(0)
+    selected = tk.BooleanVar(value=False)
+    cpu.bind("<<ComboboxSelected>>", lambda event: selected.set(True))
     cpu.pack(side="left")
     result = tk.StringVar(value="Selection affects Save monitor UF2 only. Test connection reads the running processor.")
     ttk.Label(body, textvariable=result, wraplength=500).pack(anchor="w", pady=12)
@@ -230,6 +244,8 @@ def connect(app):
                            change=not scan)
         if not port:
             return
+        details.pack_forget()
+        save.configure(text="Save monitor UF2…")
         replies = queue.Queue()
 
         def probe():
@@ -265,7 +281,15 @@ def connect(app):
             info, devices, status, directory = reply
             app.device_snapshot(info, directory)
             debug = "Source debugging available" if "DBG1" in info.split() else "Update UF2 for source debugging"
-            result.set(f"Test passed on {port} · {board_summary(info, port)}\n{debug}\n{devices}")
+            if processor(info) and not selected.get():
+                cpu.current(1 if 'Hazard3' in info.split() else 0)
+            save.configure(text="Save monitor UF2…" if 'SCAN1' in info.split() else "Save upgrade UF2…")
+            summary = board_summary(info, port)
+            details.configure(command=lambda: messagebox.showinfo(
+                "Monitor details", summary + "\n" + devices, parent=win))
+            details.pack(side="left", padx=6)
+            result.set(f"Test passed · {summary.splitlines()[0]}\n{summary.splitlines()[1]} · {debug}\n"
+                       + oled_capabilities(info, devices))
 
         result.set(("Scanning " if scan else "Testing ") + port + "…")
         for button in actions.winfo_children():
@@ -275,7 +299,11 @@ def connect(app):
         threading.Thread(target=probe, daemon=True).start()
         finish()
 
-    ttk.Button(body, text="Save monitor UF2…", command=save_monitor).pack(anchor="w", before=actions, pady=5)
+    files = ttk.Frame(body)
+    files.pack(anchor="w", before=actions, pady=5)
+    save = ttk.Button(files, text="Save monitor UF2…", command=save_monitor)
+    save.pack(side="left")
+    details = ttk.Button(files, text="Monitor details…")
     ttk.Button(actions, text="Installation guide", command=lambda: manual(
         app, "pico2", section="install-the-monitor-once")).pack(side="left")
     ttk.Button(actions, text="Test connection", command=test).pack(side="left", padx=6)

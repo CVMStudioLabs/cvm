@@ -723,3 +723,13 @@ continue to support their existing operations. Install a newer UF2 with
 that capability to enable scanning. The equivalent explicit console command
 is `bin/cvmctl --port /dev/ttyACM0 scan` (replace the port as needed).
 Without a port, `bin/cvmctl scan` lists modeled addresses only.
+
+### Check OLED monitor support
+
+**Connect your Pico 2 → Test connection** reads monitor capabilities without
+probing GP4/GP5. Permitted addresses describe guest access only. **Monitor
+details…** includes the raw device report. If SCAN1 is missing, ordinary OLED
+Run and Debug do not require it. To enable scanning, check the processor
+selection and use **Save upgrade UF2…**, then follow the installation steps
+above. The selector follows the detected CPU until you choose one manually.
+Saving a file to your computer does not install firmware.
