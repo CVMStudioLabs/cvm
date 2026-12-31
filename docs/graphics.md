@@ -191,3 +191,16 @@ Disconnect power before checking SDA, SCL and supply wiring. Drawing calls
 return zero on success and positive errors otherwise. The examples sum
 these results, skip the transfer on error and return 5. Check text scale
 (1–8), dimensions, colors and bitmap length before retrying.
+
+## Start a new drawing
+
+Choose **Project → New project**, an unused name, **Pico 2 (Simulator)**
+or **Pico 2 (Hardware)**, then C or BASIC. Choose a template.
+
+- **OLED graphics** draws the title, trace and heart.
+- **OLED numeric readout** formats two constants. It needs no sensor.
+- **Blank graphics application** clears the panel. Uncomment the example
+  pixel line to light the center pixel and then add your own shapes.
+
+All three select an SSD1306 at 0x3D and include the needed libraries.
+The C **OLED display** starter remains available for low-level page writes.

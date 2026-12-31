@@ -35,7 +35,8 @@ EXAMPLES = {
 }
 
 OLED_EXAMPLES = {}
-for stem, title in [('graphics', 'OLED graphics'), ('readout', 'OLED sample readings')]:
+for stem, title in [('graphics', 'OLED graphics'), ('readout', 'OLED sample readings'),
+                    ('canvas', 'Blank OLED canvas')]:
     for suffix, prefix, label in [('.c', '', 'C'), ('.bas', 'basic-', 'BASIC')]:
         example = 'simulation/' + stem + suffix
         if suffix in SOURCES and (SDK/'examples'/example).is_file():
