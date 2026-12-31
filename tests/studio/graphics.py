@@ -9,6 +9,21 @@ from unittest.mock import patch
 
 sys.path.insert(0, sys.argv[1])
 from studio_desktop import Desktop
+from studio_code import argument_hint, peripheral_signature, C_NAMES
+from studio_basic import GRAPHICS
+
+for function in GRAPHICS:
+    assert function.lower() in C_NAMES
+    for basic in (True, False):
+        hint = peripheral_signature(function if basic else function.lower(), basic)
+        assert ')  ' in hint, hint
+        assert '[scale]' in argument_hint('gfx_text(f(1,2), 3, "a,b", ', basic)
+        assert not argument_hint('gfx_show()', basic)
+assert not argument_hint('REM gfx_text(', True)
+assert not argument_hint('/* gfx_text(', False)
+assert not argument_hint('// gfx_text(', False)
+assert not argument_hint('GFX_RECT(', False)
+assert '[width]' in argument_hint('gfx_rect(1, /* , */ 2, ', False)
 from studio_session import create
 from studio_monitor_client import Client
 
@@ -33,7 +48,18 @@ def inspect(example):
                if 'gfx_show()' in line.lower())
     editor.text.focus_force()
     root.update()
+    editor.text.mark_set('insert', editor.text.search('gfx_text(', '1.0', nocase=True) + '+9c')
+    editor.text.see('insert')
+    root.update()
+    editor.text.event_generate('<KeyRelease-parenleft>')
+    root.update()
+    assert editor.tip and '[x]' in editor.tip_label['text']
+    editor.text.event_generate('<KeyRelease-Escape>')
+    root.update()
+    assert not editor.tip
     editor.text.mark_set('insert', editor.text.search('gfx_show', '1.0', nocase=True) + '+3c')
+    app.code.signature()
+    assert 'transfer changed pages' in app.status.get().lower(), app.status.get()
     editor.text.event_generate('<F1>')
     root.update()
     win = next(w for w in root.winfo_children() if isinstance(w, tk.Toplevel)
