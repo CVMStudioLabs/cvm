@@ -6,6 +6,7 @@
 #include <stdlib.h>
 static unsigned char bytes[STORAGE];
 static Word led, now;
+static int scan_busy, scan_empty;
 static int reading, missing, display_only;
 const unsigned char *flash_base(void) { return bytes; }
 void flash_erase(Word pos) { memset(bytes + pos, 255, SECTOR); }
@@ -47,6 +48,8 @@ int debug_wait(void *context) { (void)context; return 0; }
 
 int main(int argc, char **argv) {
   int c;
+  scan_busy = argc > 1 && !strcmp(argv[1], "scan_busy");
+  scan_empty = argc > 1 && !strcmp(argv[1], "scan_empty");
   missing = argc > 1 && !strcmp(argv[1], "missing");
   display_only = argc > 1 && !strcmp(argv[1], "oled_check");
   board_init();
@@ -60,4 +63,55 @@ int main(int argc, char **argv) {
     fflush(stdout);
   }
   return 0;
+}
+
+/** Emulate only the target ACK bit. Reject a data byte, R/W=1 or a
+ * reserved, repeated or skipped address at the wire boundary. */
+static unsigned bits, device, next_address;
+static int scanning, scl, sda, started;
+void scan_begin(void) {
+  if (scanning)
+    abort();
+  scanning = scl = sda = 1;
+  started = 0;
+  next_address = 8;
+}
+int scan_clock(int release) {
+  if (!scanning)
+    abort();
+  if (scan_busy && release)
+    return 0;
+  if (release && !scl && started) {
+    ++bits;
+    if (bits <= 8)
+      device = 2 * device + sda;
+    else if (bits == 9 && (!sda || device != 2 * next_address))
+      abort();
+    else if (bits > 10)
+      abort();
+  }
+  return scl = release;
+}
+int scan_data(int release) {
+  if (!scanning)
+    abort();
+  if (scl && sda && !release) {
+    started = 1;
+    device = bits = 0;
+  } else if (scl && !sda && release) {
+    if (!started || bits != 10)
+      abort();
+    ++next_address;
+    started = 0;
+  }
+  sda = release;
+  if (scl && started && bits == 9 && !scan_empty &&
+      (next_address == 0x3d || next_address == 0x48 || next_address == 0x72))
+    return 0;
+  return sda;
+}
+void scan_end(void) {
+  if (!scanning || (!scan_busy && (started || next_address != 120)))
+    abort();
+  scanning = 0;
 }

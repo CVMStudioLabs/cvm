@@ -72,3 +72,41 @@ void io_init(void) {
   gpio_pull_up(PICO_DEFAULT_I2C_SDA_PIN);
   gpio_pull_up(PICO_DEFAULT_I2C_SCL_PIN);
 }
+
+/** Temporarily use open-drain GPIO for address-only probes. The SDK
+ * I2C write API requires a data byte, which might mutate a peripheral. */
+void scan_begin(void) {
+  const unsigned mask = (1u << PICO_DEFAULT_I2C_SDA_PIN) |
+                        (1u << PICO_DEFAULT_I2C_SCL_PIN);
+  gpio_set_dir_in_masked(mask);
+  gpio_clr_mask(mask);
+  gpio_set_function(PICO_DEFAULT_I2C_SDA_PIN, GPIO_FUNC_SIO);
+  gpio_set_function(PICO_DEFAULT_I2C_SCL_PIN, GPIO_FUNC_SIO);
+  busy_wait_us_32(5);
+}
+
+/** Wait at least one standard-mode half period before sampling SDA. */
+int scan_data(int release) {
+  gpio_set_dir(PICO_DEFAULT_I2C_SDA_PIN, !release);
+  busy_wait_us_32(5);
+  return gpio_get(PICO_DEFAULT_I2C_SDA_PIN);
+}
+
+/** Bound clock stretching per transition. */
+int scan_clock(int release) {
+  unsigned start = time_us_32();
+  gpio_set_dir(PICO_DEFAULT_I2C_SCL_PIN, !release);
+  while (release && !gpio_get(PICO_DEFAULT_I2C_SCL_PIN))
+    if (time_us_32() - start >= 500)
+      return 0;
+  busy_wait_us_32(5);
+  return gpio_get(PICO_DEFAULT_I2C_SCL_PIN);
+}
+
+/** Return the bus to the controller on both success and timeout. */
+void scan_end(void) {
+  gpio_set_dir(PICO_DEFAULT_I2C_SDA_PIN, GPIO_IN);
+  gpio_set_dir(PICO_DEFAULT_I2C_SCL_PIN, GPIO_IN);
+  gpio_set_function(PICO_DEFAULT_I2C_SDA_PIN, GPIO_FUNC_I2C);
+  gpio_set_function(PICO_DEFAULT_I2C_SCL_PIN, GPIO_FUNC_I2C);
+}

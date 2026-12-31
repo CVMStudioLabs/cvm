@@ -25,14 +25,14 @@ if(PICO_PLATFORM STREQUAL "rp2350-riscv")
 else()
   set(app cvmmon-pico2-arm)
 endif()
-add_executable(${app} main.c endpoint.c io.c board.c flash.c
+add_executable(${app} main.c endpoint.c io.c scan.c board.c flash.c
   ${src}/debugger/agent.c ${src}/core.c ${mon}/monitor.c ${mon}/request.c ${mon}/directory.c
   ${mon}/loader.c ${mon}/session.c ${mon}/wire.c
   ${src}/hal/hal.c ${src}/hal/timer.c ${src}/hal/i2c.c
   ${src}/hal/fixed.c ${src}/hal/floating.c)
 set_source_files_properties(${src}/core.c PROPERTIES COMPILE_OPTIONS "-std=c90;-pedantic-errors")
 target_compile_options(${app} PRIVATE -g -fstack-usage)
-target_include_directories(${app} PRIVATE ${src} ${mon})
+target_include_directories(${app} PRIVATE ${src} ${mon} ${CMAKE_CURRENT_LIST_DIR})
 target_compile_definitions(${app} PRIVATE CVM_STEP CVM_PICO2 PICO_STACK_SIZE=4096
   PICO_STDIO_USB_DEFAULT_CRLF=0 PICO_STDIO_USB_ENABLE_RESET_VIA_BAUD_RATE=0
   PICO_STDIO_USB_ENABLE_RESET_VIA_VENDOR_INTERFACE=0)

@@ -60,6 +60,16 @@ def walkthrough(base):
     test.invoke()
     wait(lambda: test.instate(["!disabled"]))
     assert "Cortex-M33" in app.board_summary.get()
+    scan = find(guide, ttk.Button, "Scan I²C bus…")
+    with patch("studio_monitor.messagebox.askokcancel", return_value=False), \
+         patch("studio_monitor.Client") as client:
+        scan.invoke()
+        client.assert_not_called()
+    with patch("studio_monitor.messagebox.askokcancel", return_value=True), \
+         patch("studio_monitor.messagebox.showinfo") as info:
+        scan.invoke()
+        wait(lambda: scan.instate(["!disabled"]))
+        assert "possible SSD1306" in info.call_args.args[1]
     find(guide, ttk.Button, "New Blink project…").invoke()
     wizard = find(root, Wizard)
     assert wizard.target.get() == "Pico 2 (Hardware)"

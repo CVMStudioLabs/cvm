@@ -210,19 +210,35 @@ def connect(app):
         wizard.mode.set("Debug")
         wizard.template.set("Blink LED")
 
-    def test():
+    def test(scan=False):
         panel = getattr(app, "monitor", None)
         if app.job or (panel and panel.winfo_exists()):
             result.set("Stop the active job and close the device monitor before testing.")
             return
-        port = choose_port(app, "Test connection", "Read Pico 2 firmware and capabilities.", change=True)
+        interactive = getattr(app, 'interactive', None)
+        if interactive and interactive.session and interactive.session.port:
+            result.set("Reset Interactive to release the Pico 2 USB port first.")
+            return
+        if scan and not messagebox.askokcancel(
+                "Scan I²C bus",
+                "Probe GP4/GP5 addresses 0x08–0x77 with no data bytes? "
+                "Use only an idle, single-controller bus. Address probes can affect some devices. "
+                "The scan will not change project settings.", parent=win):
+            return
+        port = choose_port(app, "Scan I²C bus" if scan else "Test connection",
+                           "Probe GP4/GP5." if scan else "Read Pico 2 firmware and capabilities.",
+                           change=not scan)
         if not port:
             return
         replies = queue.Queue()
 
         def probe():
             try:
-                replies.put(inspect_device(port))
+                if scan:
+                    with Client(BIN, None, port=port) as client:
+                        replies.put((client.scan(),))
+                else:
+                    replies.put(inspect_device(port))
             except (OSError, MonitorError) as exc:
                 replies.put(str(exc))
 
@@ -239,12 +255,19 @@ def connect(app):
                 forget_port(app)
                 result.set(reply)
                 return
+            if scan:
+                messagebox.showinfo("I²C0 · GP4 SDA / GP5 SCL",
+                                    "Address matches are hints, not device identification.\n\n" +
+                                    reply[0] + "\n\nOLED address: Project settings → Hardware",
+                                    parent=win)
+                result.set("Scan complete. Guest access still follows the monitor allowlist.")
+                return
             info, devices, status, directory = reply
             app.device_snapshot(info, directory)
             debug = "Source debugging available" if "DBG1" in info.split() else "Update UF2 for source debugging"
             result.set(f"Test passed on {port} · {board_summary(info, port)}\n{debug}\n{devices}")
 
-        result.set("Testing " + port + "…")
+        result.set(("Scanning " if scan else "Testing ") + port + "…")
         for button in actions.winfo_children():
             button.configure(state="disabled")
         win.grab_set()
@@ -256,6 +279,7 @@ def connect(app):
     ttk.Button(actions, text="Installation guide", command=lambda: manual(
         app, "pico2", section="install-the-monitor-once")).pack(side="left")
     ttk.Button(actions, text="Test connection", command=test).pack(side="left", padx=6)
+    ttk.Button(actions, text="Scan I²C bus…", command=lambda: test(True)).pack(side="left", padx=3)
     ttk.Button(actions, text="New Blink project…", command=blink).pack(side="left")
     return win
 

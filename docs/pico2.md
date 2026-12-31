@@ -698,3 +698,28 @@ Use the matching UF2 built from this revision. Sessions own the USB port
 until reset or exit and never install a startup program. Console output
 supports integer PRINT and printf. The stream adapter provides console
 output and flush only. It cannot open files on the workstation.
+
+## Scan I²C bus
+
+Use **Help → Connect your Pico 2… → Scan I²C bus…** with the physical Pico 2
+connected normally. Stop running or paused programs, reset a USB Interactive
+session and close other serial tools first. Use an idle, single-controller
+bus with 3.3 V pull-ups. Disconnect power before changing wiring.
+
+Confirm the prompt only if address probing is appropriate for every attached
+device. The monitor temporarily takes control of GP4 (SDA) and GP5 (SCL).
+It sends a write-direction address and STOP without a register or payload,
+skipping reserved addresses. Even an address-only transaction may affect
+some devices. The scan stops on a held line and restores I²C0.
+
+The result lists acknowledgments, in hex and decimal. An address suggests
+a possible device, never a confirmed identity. Some devices may not respond.
+For a known SSD1306 select its address in **Project settings → Hardware**.
+Scanning leaves project settings, guest permissions and flash unchanged.
+**Test connection** and **devices** report capabilities without probing.
+
+The physical monitor must advertise `SCAN1` in **INFO**. Older monitors
+continue to support their existing operations. Install a newer UF2 with
+that capability to enable scanning. The equivalent explicit console command
+is `bin/cvmctl --port /dev/ttyACM0 scan` (replace the port as needed).
+Without a port, `bin/cvmctl scan` lists modeled addresses only.
