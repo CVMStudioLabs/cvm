@@ -8,4 +8,5 @@ bin/cvmcc -fno-link-locations -c libraries/ssd1306/ssd1306.c -o build/guest/ssd1
 bin/cvmcc -fno-link-locations -gdata -c libraries/ssd1306/graphics.c -o build/guest/graphics.cvo
 bin/cvmcc -fno-link-locations -c libraries/tmp102/tmp102.c -o build/guest/tmp102.cvo
 bin/cvmcc -fno-link-locations -c libraries/peripherals_version.c -o build/guest/peripherals_version.cvo
-bin/cvmar lib/libperipherals.cva build/guest/tmp102.cvo build/guest/emc2101.cvo build/guest/ssd1306.cvo build/guest/graphics.cvo build/guest/peripherals_version.cvo
+bin/cvmcc -fno-link-locations -c libraries/ssd1306/check_frame.c -o build/guest/check_frame.cvo
+bin/cvmar lib/libperipherals.cva build/guest/tmp102.cvo build/guest/emc2101.cvo build/guest/ssd1306.cvo build/guest/graphics.cvo build/guest/check_frame.cvo build/guest/peripherals_version.cvo

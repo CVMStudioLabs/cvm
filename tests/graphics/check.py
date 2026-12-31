@@ -29,6 +29,22 @@ def guest(folder, case, address=61):
 
 
 def check(case, folder):
+    if case.startswith('pending_'):
+        from studio_session import Session, create
+        basic = case.endswith('bas')
+        path = create('basic-graphics' if basic else 'graphics', folder/'guest')
+        source, = path.parent.glob('*.bas' if basic else '*.c')
+        show = 'GFX_SHOW()' if basic else 'gfx_show()'
+        saved = source.read_text()
+        source.write_text(saved.replace(show, '0'))
+        session = Session(path)
+        assert session.execute('run') == 'Guest exit 0', session.build
+        assert 'unsent changes' in session.console, session.console
+        assert not any(session.pixels)
+        source.write_text(saved)
+        session = Session(path)
+        assert session.execute('run') == 'Guest exit 0' and not session.console
+        return
     if case.startswith('errors_'):
         image = folder/'errors.cvm'
         source = HERE/('errors.'+case.split('_')[1])

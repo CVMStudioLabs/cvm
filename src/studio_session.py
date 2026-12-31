@@ -608,6 +608,8 @@ class Session(Documents):
             image = Path(folder) / (Path(self.plan.output).name + '.cvm')
             vm = [BIN/'cvm', *self.plan.options]
             build = plan.compile(image)
+            if action == 'run' and 'ssd1306' in plan.devices:
+                build.insert(build.index(plan.sources[0]), '--check-frame')
             if self.plan.desktop:
                 args = shlex.split(arguments) if action in ('run', 'debug') else []
                 require(len(args) <= 64 and len(arguments.encode()) <= 2048,

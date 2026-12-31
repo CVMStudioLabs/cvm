@@ -52,7 +52,7 @@ static void located_error(Site *site, const char *message) {
   exit(1);
 }
 
-static Symbol *find(char *name, int define, int code, Site *site) {
+static Symbol *find(const char *name, int define, int code, Site *site) {
   Symbol *p;
   int scope = name[0] == '.' ? unit : 0;
   for (p = symbols; p; p = p->next)
@@ -278,7 +278,7 @@ static void save_session(const char *path) {
 }
 
 int main(int argc, char **argv) {
-  const char *session = NULL;
+  const char *session = NULL, *trigger = NULL, *wrapper = NULL;
   int pass;
   Symbol *main_sym;
   Word i;
@@ -298,6 +298,12 @@ int main(int argc, char **argv) {
     collect = 1;
     argv++;
     argc--;
+  }
+  if (argc >= 5 && EQS(argv[1], "--wrap-if-used")) {
+    trigger = argv[2];
+    wrapper = argv[3];
+    argv += 3;
+    argc -= 3;
   }
   if (argc >= 5 && EQS(argv[1], "--session")) {
     if (!compact || EQS(argv[2], "main"))
@@ -326,7 +332,7 @@ int main(int argc, char **argv) {
     error("usage: cvmld [-mcvm1|-mcvm2] file.cvo ...");
   for (unit = 1; unit < argc; unit++)
     read_objects(argv[unit]);
-  select_objects();
+  select_objects(trigger, wrapper);
   for (pass = 0; pass < 3; pass++) {
     Input *obj;
     pc = 1;

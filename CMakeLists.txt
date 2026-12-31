@@ -166,7 +166,7 @@ if(WIN32)
     elseif(name STREQUAL "fixed" OR name STREQUAL "fixed_hal")
       set(units ${fixed_sources})
     else()
-      set(units libraries/tmp102/tmp102.c libraries/emc2101/emc2101.c libraries/peripherals_version.c libraries/ssd1306/ssd1306.c libraries/ssd1306/graphics.c)
+      set(units libraries/tmp102/tmp102.c libraries/emc2101/emc2101.c libraries/peripherals_version.c libraries/ssd1306/ssd1306.c libraries/ssd1306/graphics.c libraries/ssd1306/check_frame.c)
     endif()
     add_custom_target(${name}_library ALL
       COMMAND "${CMAKE_COMMAND}" -E env "CVM_FLOAT=$<IF:$<BOOL:${CVM_FLOAT}>,ON,OFF>"
@@ -232,7 +232,7 @@ else()
       DEPENDS cvmcc "${driver}" cvmpp cvmscan cvmparse cvmgen
               scripts/peripheral-library include/cvm_version.h include/cvm_libraries.h src/cvmar.sh libraries/emc2101/emc2101.c libraries/peripherals_version.c
               libraries/ssd1306/ssd1306.c include/displays/ssd1306.h
-              libraries/ssd1306/graphics.c libraries/ssd1306/fonts.h include/displays/graphics.h
+              libraries/ssd1306/graphics.c libraries/ssd1306/check_frame.c libraries/ssd1306/fonts.h include/displays/graphics.h
               libraries/tmp102/tmp102.c include/sensors/tmp102.h
               include/sensors/emc2101.h include/hal/i2c.h include/cvm_devices.h
       VERBATIM)
