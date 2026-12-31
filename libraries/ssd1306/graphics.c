@@ -273,3 +273,22 @@ int gfx_bitmap(int x, int y, int w, int h, const char *hex, int color) {
     }
   return 0;
 }
+
+/** Explain a single status without writing to the console or the bus. */
+const char *gfx_error(int status) {
+  switch (status) {
+  case CVM_I2C_OK:
+    return "OK";
+  case CVM_I2C_UNAVAILABLE:
+    return "OLED unavailable. Check I2C support and call gfx_begin first.";
+  case CVM_I2C_ABSENT:
+    return "OLED not responding. Check the I2C address, SDA, SCL and power.";
+  case CVM_I2C_REJECTED:
+    return "OLED request rejected. Check the controller and permitted addresses.";
+  case CVM_I2C_TIMEOUT:
+    return "OLED timeout. Check the bus wiring and pull-ups.";
+  case CVM_I2C_RANGE:
+    return "Invalid OLED drawing or argument. Check address, dimensions, colors, scale (1-8) and bitmap data.";
+  }
+  return "Unknown OLED status";
+}

@@ -10,6 +10,8 @@
 #define GFX_REGULAR 0
 #define GFX_SMALL 1
 
+/** Describe an I2C or drawing result. The returned text is read-only. */
+const char *gfx_error(int status);
 /** Initialize the panel and start a blank canvas with the regular font. */
 int gfx_begin(unsigned int address);
 /** Clear the canvas without changing the font. */

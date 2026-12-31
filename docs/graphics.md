@@ -42,27 +42,39 @@ to cvmcc to override it in C or BASIC.
 Include `<displays/graphics.h>` in C. Return values use the I²C status
 codes from `<cvm_devices.h>`. Check both initialization and transfer.
 
+Link `peripherals` and `guest` for these examples. Pass a single result to
+`gfx_error(status)` or `GFX_ERROR(status)`. The function returns a string
+without performing I/O. Preserve the original exit status.
+
 ```c
 #include <displays/graphics.h>
+#include <stdio.h>
 int main(void) {
   int status = gfx_begin(CVM_OLED_ADDRESS);
+  if (!status)
+    status = gfx_text(5, 25, "CVM STUDIO", 2, GFX_ON);
+  if (!status)
+    status = gfx_show();
   if (status)
-    return status;
-  gfx_text(5, 25, "CVM STUDIO", 2, GFX_ON);
-  return gfx_show();
+    puts(gfx_error(status));
+  return status;
 }
 ```
 
-BASIC accepts the same functions as expressions or parenthesized statements.
-A standalone statement discards the status. Use an expression to check it.
-
 ```basic
-IF GFX_BEGIN(CVM_OLED_ADDRESS) = CVM_I2C_OK THEN
-    GFX_TEXT(5, 25, "CVM STUDIO", 2, GFX_ON)
-    PRINT GFX_SHOW()
-ELSE
-    PRINT "Check the display and address"
-END IF
+FUNCTION main()
+    status = GFX_BEGIN(CVM_OLED_ADDRESS)
+    IF status = 0 THEN
+        status = GFX_TEXT(5, 25, "CVM STUDIO", 2, GFX_ON)
+    END IF
+    IF status = 0 THEN
+        status = GFX_SHOW()
+    END IF
+    IF status <> 0 THEN
+        PRINT GFX_ERROR(status)
+    END IF
+    RETURN status
+END FUNCTION
 ```
 
 ## Drawing reference
@@ -74,6 +86,7 @@ All parameters are integers except the two string arguments below.
 
 | Call | Effect |
 | --- | --- |
+| `gfx_error(status)` | Return a read-only description or Unknown OLED status. |
 | `gfx_begin(address)` | Initialize and blank the panel and canvas, select the regular font. |
 | `gfx_clear()` | Erase the canvas, preserving the font. Call show to update the panel. |
 | `gfx_show()` | Send only changed eight-row pages. A clean frame requires no writes. |

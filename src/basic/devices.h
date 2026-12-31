@@ -57,7 +57,8 @@ static void device_statement(const DeviceCall *p) {
 static const char *graphics_signature(const char *name) {
   static const struct {
     const char *name, *args;
-  } functions[] = {{"gfx_begin", "i"},
+  } functions[] = {{"gfx_error", "i"},
+                   {"gfx_begin", "i"},
                    {"gfx_clear", ""},
                    {"gfx_show", ""},
                    {"gfx_pixel", "iii"},
@@ -88,6 +89,8 @@ static int graphics_call(char *name, const char *args, int *a, int n) {
     if (args[i] == 'i' && types[a[i]] != INTEGER)
       fail("expected graphics integer argument");
   }
+  if (!strcmp(name, "gfx_error"))
+    return typed(call(name, 0, a, n), STRING);
   return call(name, 0, a, n);
 }
 
