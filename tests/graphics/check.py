@@ -29,6 +29,27 @@ def guest(folder, case, address=61):
 
 
 def check(case, folder):
+    if case.startswith('motion_'):
+        from studio_session import Session, create
+        stem = case.split('_')[1]
+        frames = []
+        for prefix in ('', 'basic-'):
+            path = create(prefix + stem, folder/(prefix + stem))
+            source = path.parent/(stem + ('.bas' if prefix else '.c'))
+            original = source.read_text()
+            sequence = []
+            for count in (1, 4, 7):
+                text = original.replace('frame < 7', 'frame < ' + str(count))
+                text = text.replace('frame = 0 TO 6', 'frame = 0 TO ' + str(count - 1))
+                source.write_text(text)
+                session = Session(path)
+                assert session.execute('run') == 'Guest exit 0', (session.build, session.console, session.runtime)
+                assert not session.console and any(session.pixels)
+                sequence.append(bytes(session.pixels))
+            assert len(set(sequence)) == 3
+            frames.append(sequence)
+        assert frames[0] == frames[1]
+        return
     if case.startswith('pending_'):
         from studio_session import Session, create
         basic = case.endswith('bas')
