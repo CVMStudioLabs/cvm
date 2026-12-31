@@ -290,6 +290,50 @@ bin/cvmcc -g examples/simulation/thermometer.c -lperipherals -lfixed -o bin/ther
 bin/cvmctl --port "$port" try bin/thermometer.cvm
 ```
 
+## AHT30 and SSD1306 on one bus
+
+This C example requires the physical Pico 2 and a monitor built with AHT30
+support. The v0.1.20 release predates this driver. Build the host tools,
+peripheral archive and monitor from the same checkout. The general Pico 2
+simulator does not model this sensor.
+
+Disconnect USB and any other power before wiring. Use a 3.3 V compatible
+AHT30 breakout. Connect both boards in parallel, matching signal names
+even if the headers put them in different orders.
+
+| Both breakouts | Pico 2 | Physical pin |
+| --- | --- | --- |
+| 3V3 / VCC | 3V3 OUT | 36 |
+| GND | GND | 8 |
+| SDA | GP4 | 6 |
+| SCL | GP5 | 7 |
+
+Reconnect and set `port` to the monitor's serial port. From the source root
+run `bin/cvmctl --port "$port" devices`. Look for `38` in the allowed list.
+This reports monitor support even when the sensor is disconnected. If it
+is missing, update the monitor before troubleshooting the wiring.
+
+```sh
+bin/cvmcc examples/peripherals/aht30.c -lperipherals -lguest -o build/aht30.cvm
+bin/cvmctl --port "$port" try build/aht30.cvm
+```
+
+The [example](../examples/peripherals/aht30.c) uses OLED address `0x3d`.
+For `0x3c`, add `-DCVM_OLED_ADDRESS=0x3c` to the compiler command.
+Expect five pairs of readings about two seconds apart on USB and the OLED.
+The final frame stays visible while powered. Check for `result=0` and
+compare it with the last pair on USB. Running from RAM leaves startup
+settings and installed applications unchanged.
+
+Include `<sensors/aht30.h>`, wait at least 100 ms after power-up and call
+`aht30_sample(&temperature, &humidity)` with two distinct integers.
+On success, 235 means 23.5 °C and 518 means 51.8 % RH respectively.
+On error neither output changes. If the OLED fails, try the display-only
+test first. For a missing sensor check the sensor supply, ground and bus
+connections with power off. A timeout can mean the sensor stayed busy.
+A checksum failure invalidates the reading. Check for loose or long leads
+before retrying.
+
 ## Persistence and recovery
 
 `try` runs from RAM. To persist a guest, clear the RAM checkbox before
@@ -672,7 +716,9 @@ compiles as C90. The SDK owns startup, USB and interrupt handlers.
   checks need this service even when every index is valid. If an older
   board rejects an array program with `unbound native function`, update
   the monitor before running it again. I²C transfers
-  allow 0x48, 0x3c and 0x3d with a 25 ms timeout per bus phase. DEVICES
+  allow 0x48, 0x3c and 0x3d with a 25 ms timeout per bus phase. At 0x38
+  only the AHT30 trigger (AC 33 00) and a direct seven-byte read with
+  selector zero are allowed, with the same timeout. DEVICES
   lists capabilities without polling the bus. There is no desktop file
   access, direct guest MMIO, or second core here.
 - On a 4 MiB Pico 2, two 4 KiB directory sectors begin at offset 0x39e000.
