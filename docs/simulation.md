@@ -198,3 +198,46 @@ temporary file about 30 times a second. A guest with no delays runs at
 normal VM speed. Scheduling and I/O add overhead, so use virtual time for
 tests and benchmarks. This flag applies to simulated Run only. It cannot
 be used for verification, resource inspection, profiling or desktop execution.
+
+## ESP32-P4 simulator
+
+Choose **ESP32-P4 (Simulator)** for a C or BASIC project or standalone
+file. For a ready-made exercise use **New project → Copy an example**,
+select C or BASIC and choose **ESP32-P4 simulator check** in that language.
+The example supplies its own target. Run prints `LED on`, `released`
+and `25`. In Debug, pause before the button read and set input bit 0
+high in **View → Simulator → GPIO input pins…**. Continue to see `pressed`.
+
+The virtual LED uses output bit 1 and the active-high button uses input
+bit 0. These numbers belong to the simulation only. Never use them as
+wiring instructions. The simulator runs portable CVM bytecode with the
+shared console, clock, debugger and peripheral models. It does not model
+the chip's instruction timing, physical pins, boot ROM, PSRAM, Ethernet
+or parallel cores. Interactive and USB deployment retain their existing
+targets. There is no ESP32-P4 firmware in this release.
+
+Run the same check from the repository root after building the tools.
+The replay changes the input exactly when the 25 ms delay completes.
+
+```sh
+bin/cvmcc -g examples/simulation/esp32p4.c -lguest -o build/p4.cvm
+bin/cvmcc -g examples/simulation/esp32p4.bas -lguest -o build/p4basic.cvm
+echo '25 gpio 1' > build/p4.trace
+bin/cvm --target sim-esp32p4 --replay build/p4.trace build/p4.cvm
+bin/cvm --target sim-esp32p4 --replay build/p4.trace build/p4basic.cvm
+bin/cvmdbg --target sim-esp32p4 build/p4.cvm
+```
+
+At the debugger prompt, `devices` identifies the profile, LED and button.
+Use `c` to continue. Elapsed time here measures the guest clock only.
+
+### Before connecting a physical board
+
+Record the vendor, exact product and PCB revision. Identify the programming
+connector and recovery procedure from that board's documentation. Start
+with a single board and identify the new serial port by comparing the
+device list before and after connection. Save the factory boot log and
+confirm the recovery image or backup procedure before writing flash.
+Verify each board independently. A Pico 2 UF2 cannot boot an ESP32-P4.
+
+See Espressif's [ESP32-P4 serial connection guide](https://docs.espressif.com/projects/esp-idf/en/stable/esp32p4/get-started/establish-serial-connection.html).

@@ -56,6 +56,12 @@ if '.bas' in SOURCES and (SDK/'examples/basic/project.json').is_file():
         EXAMPLES['basic-desktop'] = ('BASIC tables', 'basic/tables.bas')
 
 
+for lang, suffix, prefix in [('C', '.c', ''), ('BASIC', '.bas', 'basic-')]:
+    example = 'simulation/esp32p4' + suffix
+    if suffix in SOURCES and (SDK/'examples'/example).is_file():
+        EXAMPLES[prefix + 'esp32p4'] = ('ESP32-P4 simulator check in ' + lang, example)
+
+
 def save_json(path, data):
     text = json.dumps(data, indent=2, ensure_ascii=False) + '\n'
     require(len(text.encode()) <= 16384, 'Settings file too large')
@@ -133,7 +139,10 @@ def create(name, folder):
     path = folder / 'project.json'
     data = dict(schema=1, board='sim-pico2', source=source.name,
                 devices={}, requires=[], pins=[], trace=None)
-    if name in ('weather', 'thermometer'):
+    if name in ('esp32p4', 'basic-esp32p4'):
+        data.update(board='sim-esp32p4', build_type='Debug', build=dict(libraries=['guest']),
+                    requires=['CVM_GPIO_GET', 'CVM_GPIO_TOGGLE', 'CVM_DELAY_MS', 'CVM_MILLIS'])
+    elif name in ('weather', 'thermometer'):
         data = json.loads(source.with_suffix('.json').read_text(encoding='utf-8'))
         shutil.copyfile(source.with_suffix('.trace'), folder/(name + '.trace'))
     elif name in ('desktop', 'basic-desktop', 'basic-input', 'basic-files'):

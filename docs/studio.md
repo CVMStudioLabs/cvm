@@ -687,6 +687,7 @@ The port name is never saved in project settings.
 | --- | --- | --- |
 | Desktop VM | `vm` | Programs running locally on the development computer |
 | Feather RP2350 | `sim-feather` | Virtual Feather and compatible peripherals |
+| ESP32-P4 (Simulator) | `sim-esp32p4` | [Virtual button, LED and timer exercise](simulation.md#esp32-p4-simulator) |
 | Pico 2 (Simulator) | `sim-pico2` | Simulated Pico 2 |
 | Pico 2 (Hardware) | `sim-pico2` with local `usb` enabled | Physical Pico 2 via its resident monitor |
 | STM32 F446RE | `sim-f446re` | Simulated STM32 board |

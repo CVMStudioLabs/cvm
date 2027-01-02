@@ -104,6 +104,17 @@ def check(case, root):
         with patch('studio_health.writable', return_value=False):
             assert 'Projects folder is not writable' in studio_health.problems(True, folder)
         return
+    if case == 'esp32p4':
+        for key in ('esp32p4', 'basic-esp32p4'):
+            app = Session(create(key, root/key))
+            assert app.plan.options == ['--target', 'sim-esp32p4']
+            assert app.execute('run') == 'Guest exit 0', app.build
+            assert app.console == 'LED on\nreleased\n25\n', app.console
+            for pin in (0, 1):
+                rejected(lambda: app.update(dict(app.data, pins=[pin])))
+            rejected(lambda: app.configure('Debug', 'sim-esp32p4', usb=True))
+            assert not Session(app.path).plan.usb
+        return
     if case == 'pico_share':
         import shutil
         app = Session(create('hello', folder))
@@ -368,7 +379,7 @@ def check(case, root):
             rejected(lambda: second.configure('Debug', 'sim'))
             rejected(lambda: second.execute('run'))
     elif case == 'targets':
-        for target in ('sim', 'sim-pico2', 'sim-f446re', 'sim-feather', 'vm'):
+        for target in ('sim', 'sim-pico2', 'sim-f446re', 'sim-feather', 'sim-esp32p4', 'vm'):
             studio.configure('Debug', target)
             assert Session(path).plan.options == ['--target', target]
             assert studio.execute('run') == 'Guest exit 0'

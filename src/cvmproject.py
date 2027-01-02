@@ -25,7 +25,7 @@ MODELS = {
                 ['--ssd1306']),
 }
 BOARDS = {'sim': {0, 5}, 'sim-feather': {2, 3, 7}, 'sim-pico2': {4, 5, 25},
-          'sim-f446re': {5, 13}}
+          'sim-f446re': {5, 13}, 'sim-esp32p4': {0, 1}}
 SERVICES = {'CVM_' + name for name in (
     'I2C_READ I2C_WRITE I2C_RECEIVE I2C_SEND GPIO_READ GPIO_CLEAR GPIO_SET '
     'GPIO_TOGGLE UART_WRITE MILLIS DELAY_MS SPI_TRANSFER EVENT_POLL '
@@ -198,7 +198,7 @@ def validate_project(base, config, entries):
         require(pin not in pins, 'GP%d is already assigned to %s' % (pin, owner))
         pins.add(pin)
     available = SERVICES.copy()
-    if board in ('sim', 'sim-f446re', 'sim-pico2'):
+    if board in ('sim', 'sim-f446re', 'sim-pico2', 'sim-esp32p4'):
         available.add('CVM_GPIO_GET')
     require(isinstance(config['requires'], list) and
             set(config['requires']) <= available, 'unavailable HAL service')

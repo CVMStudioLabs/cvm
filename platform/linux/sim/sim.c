@@ -12,10 +12,14 @@ static const CvmPin f446re[] = {{CVM_LED_GREEN, CVM_GPIO_TOGGLE, 5, 0},
 static const CvmPin feather[] = {{CVM_LED_USER, CVM_GPIO_TOGGLE, 7, 0}};
 static const CvmPin pico2[] = {{CVM_LED_GREEN, CVM_GPIO_TOGGLE, 25, 0},
                                {CVM_LED_GREEN, CVM_GPIO_GET, 25, 0}};
+/* Test fixtures only. These bit positions are not package pin numbers. */
+static const CvmPin esp32p4[] = {{CVM_LED_USER, CVM_GPIO_TOGGLE, 1, 0},
+                                 {CVM_BUTTON_USER, CVM_GPIO_GET, 0, 0}};
 #define COUNT(a) (sizeof(a) / sizeof((a)[0]))
 static const SimProfile profiles[] = {
     {"sim", "OUT5", "IN0", "green", generic, COUNT(generic)},
     {"sim-f446re", "PA5", "PC13", "green", f446re, COUNT(f446re)},
+    {"sim-esp32p4", "OUT1", "IN0", "green", esp32p4, COUNT(esp32p4)},
     {"sim-feather", "GP7", "none", "red", feather, COUNT(feather)},
     {"sim-pico2", "GP25", "none", "green", pico2, COUNT(pico2)}};
 

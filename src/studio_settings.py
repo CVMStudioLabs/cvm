@@ -12,7 +12,7 @@ from studio_session import save_json
 
 PICO_SIM_TARGET = 'Pico 2 (Simulator)'
 TARGETS = {'Desktop VM': 'vm', 'Feather RP2350': 'sim-feather', PICO_SIM_TARGET: 'sim-pico2',
-           'STM32 F446RE': 'sim-f446re', 'Generic simulator': 'sim'}
+           'ESP32-P4 (Simulator)': 'sim-esp32p4', 'STM32 F446RE': 'sim-f446re', 'Generic simulator': 'sim'}
 
 
 # The USB route uses the same guest ABI and verifier as the simulator.
@@ -522,6 +522,8 @@ class Wizard(tk.Toplevel):
                 'Import existing files': 'Select the primary .bas source first. C helpers are welcome.',
                 'Copy an example': 'Copy BASIC sources with their example target and settings.'
             }[kind])
+        if not example and self.target.get() == 'ESP32-P4 (Simulator)':
+            self.hint.configure(text='Virtual LED on OUT1 and button on IN0. No physical pins or USB connection.')
         if not example and self.target.get() == USB_TARGET:
             self.hint.configure(text="Build offline. Run and Debug use USB and the resident monitor. "
                                      "Blink LED needs only the Pico 2. Connect any other required devices first.")

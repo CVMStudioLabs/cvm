@@ -212,6 +212,7 @@ bin/cvmdbg --target sim-f446re build/board.cvm
 | `sim-f446re` | PA5 | PC13, active low | button released |
 | `sim-pico2` | GP25 | unmapped | no button |
 | `sim-feather` | GP7 (red) | unmapped | no button |
+| `sim-esp32p4` | virtual OUT1 | virtual IN0, active high | button released |
 
 See the [reference wiring](embedded.md#board-connections) and
 [peripheral model API](peripherals.md) for optional I²C devices.

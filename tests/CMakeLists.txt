@@ -300,7 +300,7 @@ foreach(case isolation reset bounds unavailable contrast)
   set_tests_properties(oled.${case} PROPERTIES LABELS "simulation;peripheral;vm" TIMEOUT 5)
 endforeach()
 if(NOT CMAKE_CROSSCOMPILING)
-  foreach(case realtime-options tmp102-samples tmp102-faults tmp102-options thermometer transfer range partial errors local remote replay controls invalid gpio events)
+  foreach(case esp32p4-c esp32p4-basic esp32p4-debug realtime-options tmp102-samples tmp102-faults tmp102-options thermometer transfer range partial errors local remote replay controls invalid gpio events)
     add_test(NAME simulation.${case} COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/simulation/check.sh" "${case}")
     set_tests_properties(simulation.${case} PROPERTIES LABELS "simulation;peripheral;vm" TIMEOUT 15)
   endforeach()
@@ -358,7 +358,7 @@ if(NOT CMAKE_CROSSCOMPILING)
       "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/studio/ports.py" "${bin_dir}" ${case})
   endforeach()
 
-  foreach(case linux_install installation pico_share pico_led examples recovery external budget paths invalid create targets modes membership import_sources
+  foreach(case esp32p4 linux_install installation pico_share pico_led examples recovery external budget paths invalid create targets modes membership import_sources
                duplicate_main missing_module converter_module standalone_cycle standalone_scope standalone_outputs standalone_errors standalone_disk manifest layers cleanup publication denied_save unicode_io limits macros arguments manuals tutorial)
     cvm_optional_test(python studio.${case} 30 "simulation;studio"
       "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/studio/check.py" "${case}")
