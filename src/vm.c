@@ -136,7 +136,7 @@ int main(int argc, char **argv) {
   const CvmHost *host = NULL;
   const char *usage =
       "usage: cvm --float-support\n       cvm [--files] [--target "
-      "vm|sim|sim-f446re|sim-pico2|sim-feather] [--tmp102 C] [--emc2101 C] [--ssd1306[=0x3c|0x3d]] "
+      "vm|sim|sim-f446re|sim-pico2|sim-feather|sim-esp32p4] [--tmp102 C] [--emc2101 C] [--ssd1306[=0x3c|0x3d]] "
       "[--replay FILE] "
       "[--console stdio|uart] "
       "[--ram BYTES] [--registers WORDS] [--frames COUNT] "

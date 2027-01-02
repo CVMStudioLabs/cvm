@@ -180,7 +180,7 @@ See the [lab guide](simulation.md) for direct C tool commands without Python.
 
 The default `--target vm` runs without device bindings. Choose `--target sim`
 to run the same image with simulated peripherals. Both `cvm` and `cvmdbg`
-also accept `--target sim-feather`, `--target sim-f446re` and `--target sim-pico2` for the
+also accept `--target sim-esp32p4`, `--target sim-feather`, `--target sim-f446re` and `--target sim-pico2` for the
 [board example](hal.md#board-profiles). See the [temperature example](peripherals.md) for `-lperipherals` and `--tmp102`.
 
 ```sh

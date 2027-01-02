@@ -11,6 +11,22 @@ trap cleanup EXIT
 img=$d/a.cvm
 trace=examples/simulation/weather.trace
 case "$1" in
+esp32p4-c|esp32p4-basic|esp32p4-debug)
+    ext=c
+    if [ "$1" = esp32p4-basic ]; then ext=bas; fi
+    bin/cvmcc -g "examples/simulation/esp32p4.$ext" -lguest -o "$img"
+    if [ "$1" = esp32p4-debug ]; then
+        printf '%s\n' devices c > "$d/cmd"
+        bin/cvmdbg --target sim-esp32p4 -x "$d/cmd" "$img" 2>"$d/log"
+        grep -q 'board sim-esp32p4 LED OUT1 button IN0' "$d/log"
+        grep -q 'halted result 0' "$d/log"
+    else
+        echo '25 gpio 1' >"$d/input"
+        bin/cvm --target sim-esp32p4 --snapshot "$d/state" --replay "$d/input" "$img" >"$d/out"
+        printf 'LED on\npressed\n25\n' >"$d/expected"
+        cmp "$d/expected" "$d/out"
+        grep -q 'board 25 0 2$' "$d/state"
+    fi;;
 realtime-options)
     bin/cvmcc examples/basic/blink.bas -o "$img"
     reject_pacing() {

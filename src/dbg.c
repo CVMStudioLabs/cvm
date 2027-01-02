@@ -532,7 +532,7 @@ static struct {
 #include "debugger/commands.h"
 
 static void usage(void) {
-  fputs("usage: cvmdbg [--files] [--target vm|sim|sim-f446re|sim-pico2|sim-feather] "
+  fputs("usage: cvmdbg [--files] [--target vm|sim|sim-f446re|sim-pico2|sim-feather|sim-esp32p4] "
         "[--tmp102 C] [--emc2101 C] [--ssd1306[=0x3c|0x3d]] [--replay FILE] [--console "
         "stdio|uart] [-x commands] "
         "[--input bytes] [--tui|--studio] [--remote TX RX [--timeout MS]] "
